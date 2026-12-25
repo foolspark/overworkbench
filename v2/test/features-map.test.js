@@ -1,0 +1,171 @@
+// T-013 R1／R2：功能清單＝模組宣告（v2/plugins/<id>/module.json、v2/modules/*.module.json）。
+// 守門：插件、路由、核心功能都有宣告；宣告欄位完整、證據路徑存在；docs/AI/features.md 與宣告同步（node tools/features.mjs 重產）。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  REPO, KEYS, LABELS, loadDecls, builtinPlugins, serverMounts, coverageErrors, declErrors, evidenceErrors, renderFeatures, syncError, FEATURES_MD, testErrors,
+} from '../../tools/features.mjs';
+import { readManifests, lockErrors, manifestHash, LOCK_FILE } from './plugin-lock.js';
+
+const decls = loadDecls();
+const byId = (id) => decls.find((d) => d.id === id);
+const md = () => fs.readFileSync(path.join(REPO, FEATURES_MD), 'utf8').replace(/\r\n/g, '\n');
+const PLUGIN_MOUNTS = { mountKnowledge: 'knowledge', mountIssues: 'handoff', mountHandoffFull: 'handoff', mountNotes: 'notes', mountFeedback: 'feedback', mountSpec: 'spec', mountGrill: 'grill', mountRemote: 'remote', mountQuota: 'quota' };
+const CORE_MOUNTS = ['mountConversations', 'mountMisc', 'mountAccount', 'mountAgentAccount', 'mountGit', 'mountView', 'mountPlugins', 'mountUpdate', 'mountAgents'];
+const CORE6 = ['terminal', 'pty', 'agents', 'windows', 'mobile', 'packs'];
+const mountsOf = (d) => (Array.isArray(d.entry) ? d.entry : []).filter((e) => e && e.mount).map((e) => e.mount);
+
+test('AC1.1 功能清單涵蓋全部內建插件、路由群組與核心功能', () => {
+  const plugins = builtinPlugins();
+  assert.equal(plugins.length, 12, '鎖檔有 12 包內建插件');
+  const pluginDecls = decls.filter((d) => d._kind === 'plugin').map((d) => d.id).sort();
+  assert.deepEqual(pluginDecls, [...plugins].sort(), '插件層剛好列出這 12 包');
+  const mounts = serverMounts();
+  assert.equal(mounts.length, 18, 'index.js 掛了 18 組 mount*（T-026 加 mountHandoffFull）');
+  assert.deepEqual(coverageErrors({ plugins, mounts, decls }), [], '每組路由只出現在一份宣告裡、每包插件都有宣告');
+  for (const [m, id] of Object.entries(PLUGIN_MOUNTS)) {
+    const owner = decls.find((d) => mountsOf(d).includes(m));
+    assert.ok(owner && owner._kind === 'plugin' && owner.id === id, `${m} 歸 ${id} 插件宣告（實際：${owner && owner._src}）`);
+  }
+  for (const m of CORE_MOUNTS) {
+    const owner = decls.find((d) => mountsOf(d).includes(m));
+    assert.ok(owner && owner._kind === 'module', `${m} 歸 v2/modules（實際：${owner && owner._src}）`);
+  }
+  for (const id of CORE6) assert.ok(byId(id) && byId(id)._kind === 'module', `核心功能 ${id} 有宣告`);
+  const text = md();
+  for (const m of mounts) assert.ok(text.includes('`' + m + '`'), `features.md 列出 ${m}`);
+  for (const id of [...plugins, ...CORE6]) assert.ok(text.includes(`## ${id}`) || text.includes(`### ${id}`), `features.md 列出 ${id}`);
+});
+
+test('AC1.2 manifest 或路由多出未宣告項目時守門測試報紅', () => {
+  const plugins = [...builtinPlugins(), 'fake-plugin'];
+  const mounts = [...serverMounts(), 'mountFake'];
+  const a = coverageErrors({ plugins, mounts: serverMounts(), decls });
+  assert.ok(a.length > 0 && a.some((e) => e.includes('fake-plugin')), '多一包插件：點名 fake-plugin');
+  const b = coverageErrors({ plugins: builtinPlugins(), mounts, decls });
+  assert.ok(b.length > 0 && b.some((e) => e.includes('mountFake')), '多一組路由：點名 mountFake');
+  // 同一組 mount 出現在兩份宣告也算錯
+  const dup = [...decls, { id: 'dup', _src: 'fake', _kind: 'module', entry: [{ mount: 'mountSpec', at: 'v2/server/index.js:411' }] }];
+  assert.ok(coverageErrors({ plugins: builtinPlugins(), mounts: serverMounts(), decls: dup }).some((e) => e.includes('mountSpec')), '重複歸屬點名 mountSpec');
+});
+
+test('AC1.3 模組宣告的證據路徑都指向存在的檔案與行號', () => {
+  assert.deepEqual(evidenceErrors(decls), [], '每個 entry[].at、files[] 的路徑存在、行號不超過檔案行數');
+  // 檢查函式本身：不存在的檔、超出行數都要抓得到
+  const bad = [{ id: 'x', _src: 'fake', entry: [{ what: 'a', at: 'v2/nope.js:1' }], files: ['v2/server/index.js:99999', 'v2/server/index.js'] }];
+  const errs = evidenceErrors(bad);
+  assert.equal(errs.length, 2, '兩個壞證據：' + errs.join('；'));
+  assert.ok(errs.some((e) => e.includes('v2/nope.js')) && errs.some((e) => e.includes('99999')));
+});
+
+test('AC1.4 對話快照兩段信任時間照實記錄', () => {
+  const c = byId('conversations');
+  assert.ok(c, '有 conversations 宣告');
+  const inv = [].concat(c.invariants).join('\n');
+  assert.match(inv, /沒有監看 1500ms、有監看 10000ms/, '宣告的 invariants 寫兩段');
+  // 引用的行號照目前的程式找（基準 commit 是 index.js:206、:247、convindex.js:4；index.js 之後改過行號會跟著變）
+  const linesWith = (f, re) => fs.readFileSync(path.join(REPO, f), 'utf8').split(/\r?\n/).flatMap((l, i) => (re.test(l) ? [`${f}:${i + 1}`] : []));
+  const refs = [...linesWith('v2/server/index.js', /index\.trustMs = storeWatchers\.size \? 10000 : 1500/), ...linesWith('v2/core/convindex.js', /trustMs = 1500/)];
+  assert.equal(refs.length, 3, '程式裡有兩處切換、一處預設值：' + refs.join('、'));
+  const text = md();
+  assert.match(text, /沒有監看 1500ms、有監看 10000ms/, 'features.md 也照實寫');
+  for (const ref of refs) {
+    assert.ok(inv.includes(ref), `宣告附 ${ref}`);
+    assert.ok(text.includes(ref), `features.md 附 ${ref}`);
+  }
+});
+
+test('AC2.1 每份模組宣告都有完整的欄位', () => {
+  assert.deepEqual(KEYS, ['id', 'purpose', 'entry', 'data', 'external', 'files', 'tests', 'docs', 'invariants', 'mergeCandidates']);
+  assert.deepEqual(declErrors(decls), [], '每份宣告 10 個鍵都在、都不是空的');
+  for (const d of decls) {
+    assert.ok(Array.isArray(d.entry), `${d._src} 的 entry 是陣列`);
+    for (const e of d.entry) if (e.mount) assert.ok(e.at, `${d._src} 的 ${e.mount} 有 at`);
+  }
+  const text = md();
+  for (const k of KEYS.slice(1)) assert.ok(text.includes(`**${LABELS[k]}**`), `features.md 用中文欄名「${LABELS[k]}」`);
+  assert.deepEqual(Object.values(LABELS), ['目的', '入口', '資料', 'app 外讀寫', '檔案', '測試', '文件', '不變量', '合併候選']);
+});
+
+test('AC2.2 會碰全域或專案設定的模組都在宣告中被標出', () => {
+  const want = { plugins: 'v2/core/plugins.js:380-391', discover: 'v2/core/plugins.js:163-191', ctxwin: 'v2/core/ctxwin.js:20-34' };
+  for (const [id, at] of Object.entries(want)) {
+    const d = byId(id);
+    assert.ok(d, `有 ${id} 宣告`);
+    assert.ok(Array.isArray(d.external) && d.external.length, `${id} 的 external 不是「無」`);
+    assert.ok(d.external.some((x) => x.at === at && /讀|寫/.test(x.rw || '')), `${id} 標出讀寫 app 外設定並附 ${at}`);
+  }
+});
+
+test('AC2.3 需求三功能標為合併候選且入口未變動', () => {
+  const trio = ['vibe', 'grill', 'spec'];
+  for (const id of trio) {
+    const d = byId(id);
+    assert.ok(Array.isArray(d.mergeCandidates), `${id} 有合併候選`);
+    for (const o of trio.filter((x) => x !== id)) {
+      const m = d.mergeCandidates.find((x) => x.with === o);
+      assert.ok(m, `${id} 標 ${o} 為合併候選`);
+      assert.match(m.note, /R4/, `${id}↔${o} 註明交給 R4 的 spec`);
+    }
+  }
+  const html = fs.readFileSync(path.join(REPO, 'v2', 'web', 'index.html'), 'utf8');
+  for (const b of ['vibe-btn', 'grill-btn', 'spec-btn']) assert.ok(html.includes(`id="${b}"`), `頂列仍有 ${b}`);
+});
+
+test('AC2.4 模組宣告缺欄位時守門測試報紅並點名', () => {
+  const full = (id) => ({ id, _src: `fake/${id}.module.json`, purpose: 'p', entry: [{ what: 'x', at: 'package.json' }], data: '無', external: '無', files: ['package.json'], tests: ['v2/test/core.test.js'], docs: '無', invariants: '無', mergeCandidates: '無' });
+  const a = full('no-inv'); delete a.invariants;
+  const b = { ...full('empty-tests'), tests: [] };
+  const errs = declErrors([a, b, full('ok')]);
+  assert.equal(errs.length, 2, '只點名兩份');
+  assert.deepEqual(errs.find((e) => e.id === 'no-inv').missing, ['invariants']);
+  assert.deepEqual(errs.find((e) => e.id === 'empty-tests').missing, ['tests']);
+  assert.ok(!errs.some((e) => e.id === 'ok'));
+  // 路由項目少了 at
+  const c = { ...full('no-at'), entry: [{ mount: 'mountX' }] };
+  assert.ok(declErrors([c])[0].problems.some((p) => p.includes('mountX')), 'mount 沒有 at 也點名');
+});
+
+test('AC2.5 features.md 與模組宣告同步且不同步時報紅', () => {
+  const index = fs.readFileSync(path.join(REPO, 'docs', 'AI', 'INDEX.md'), 'utf8');
+  assert.match(index, /\]\(features\.md\)/, 'INDEX 登記 features.md');
+  assert.match(md(), /^# .+\n\n- 涵蓋：/, 'docs/AI 的格式：標題＋「涵蓋」一行');
+  assert.equal(renderFeatures(decls), md(), '記憶體裡重產一次，內容完全相同');
+  assert.equal(syncError(decls, md()), null);
+  const changed = decls.map((d) => (d.id === 'spec' ? { ...d, purpose: d.purpose + '（改過）' } : d));
+  const err = syncError(changed, md());
+  assert.ok(err, '改了 purpose 沒重產：報紅');
+  assert.match(err, /node tools\/features\.mjs/, '訊息提示要跑 node tools/features.mjs');
+});
+
+test('AC2.6 模組宣告不改 plugin.json 與鎖檔', () => {
+  const lock = JSON.parse(fs.readFileSync(LOCK_FILE, 'utf8'));
+  const manifests = readManifests();
+  assert.deepEqual(lockErrors(manifests, lock), []);
+  for (const [id, m] of Object.entries(manifests)) {
+    assert.equal(manifestHash(m), lock[id].hash, `${id} 的 plugin.json 內容與鎖檔相同（沒有塞宣告欄位）`);
+    for (const k of ['purpose', 'entry', 'invariants', 'mergeCandidates']) assert.ok(!(k in m), `${id} 的 plugin.json 沒有 ${k}`);
+    assert.ok(fs.existsSync(path.join(REPO, 'v2', 'plugins', id, 'module.json')), `${id} 有獨立的 module.json`);
+  }
+});
+
+// ── S2：模組與測試的對照（D8：每份宣告至少一支會紅綠、npm test 會跑的測試） ──
+test('AC3.1 每個模組都對應至少一支 npm test 會跑的測試', () => {
+  assert.deepEqual(testErrors(decls), [], '每份宣告的 tests 都存在、npm test 都會跑');
+  for (const d of decls) assert.ok(Array.isArray(d.tests) && d.tests.length >= 1, `${d._src} 至少一支測試`);
+});
+
+test('AC3.2 模組測試不存在或被 npm test 排除時守門測試報紅', () => {
+  const fake = [
+    { id: 'ghost', _src: 'fake/ghost.module.json', tests: ['v2/test/nope.test.js'] },
+    { id: 'unlisted', _src: 'fake/unlisted.module.json', tests: ['v2/test/core.test.js'] },
+    { id: 'none', _src: 'fake/none.module.json', tests: '無' },
+  ];
+  const errs = testErrors(fake, { excluded: new Map([['core.test.js', '假的排除']]) });
+  assert.equal(errs.length, 3, errs.join('\n'));
+  assert.ok(errs.some((e) => e.includes('ghost') && e.includes('v2/test/nope.test.js') && e.includes('不存在')), '點名不存在的測試檔');
+  assert.ok(errs.some((e) => e.includes('unlisted') && e.includes('v2/test/core.test.js') && e.includes('EXCLUDED')), '點名被排除、npm test 不會跑的測試檔');
+  assert.ok(errs.some((e) => e.includes('none') && e.includes('沒有測試')), '「無」也算缺測');
+});

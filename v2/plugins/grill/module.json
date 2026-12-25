@@ -1,0 +1,21 @@
+{
+  "id": "grill",
+  "purpose": "需求問答：照 grilling 設計樹逐輪出題，在面板逐題點選作答直到有共識；另含對話版「一次問完」（Claude 寫題目檔、工作台開面板）",
+  "entry": [
+    { "mount": "mountGrill", "at": "v2/server/index.js:466" },
+    { "what": "頂列 grill-btn", "at": "v2/web/index.html:20" },
+    { "what": "對話版一次問完：asks/<終端 id>.json 監看，開分頁時注入 CC_WB_ASK", "at": "v2/server/index.js" }
+  ],
+  "data": ["cc-client 的 grill 執行紀錄（v2/core/grill-run.js）", "cc-client/asks/<終端 id>.json（一次問完的題目檔）"],
+  "external": [
+    { "rw": "寫", "what": "Claude 端元件（skill）經插件安裝進 Claude 的 scope", "at": "v2/plugins/grill/claude/.claude-plugin/plugin.json" }
+  ],
+  "files": ["v2/server/routes/grill.js", "v2/core/grill.js", "v2/core/grill-run.js", "v2/web/js/ui/grill.js", "v2/web/js/ui/grillrun.js", "v2/plugins/grill/plugin.json"],
+  "tests": ["v2/test/grill.test.js", "v2/test/grill-run.test.js", "v2/test/grill-brief.test.js", "v2/test/grill-prefs-api.test.js"],
+  "docs": ["docs/AI/plugins.md", "docs/AI/brief.md"],
+  "invariants": ["面板版全程不碰對話；對話版只在插件開著時才把題目檔位置（CC_WB_ASK）告訴 claude，看開關不看 declOn", "背景呼叫一律經 core/bgjobs.js 的 runBackground"],
+  "mergeCandidates": [
+    { "with": "vibe", "note": "同屬需求三段，入口可收成一顆「需求」按鈕；交給後續 R4 的 spec（D6）" },
+    { "with": "spec", "note": "同屬需求三段，共用 brief 與升級按鈕；交給後續 R4 的 spec（D6）" }
+  ]
+}

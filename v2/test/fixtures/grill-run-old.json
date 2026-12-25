@@ -1,0 +1,95 @@
+{
+ "id": "202611240049-ee8139",
+ "createdAt": "2026-11-01T02:03:00.000Z",
+ "topic": "深色模式",
+ "project": "",
+ "model": "haiku",
+ "status": "done",
+ "rounds": [
+  {
+   "n": 1,
+   "at": "2026-11-01T02:04:00.000Z",
+   "questions": [
+    {
+     "id": "Q1",
+     "title": "開關放哪",
+     "body": "設定頁或頂列",
+     "options": [
+      "A 設定頁",
+      "B 頂列"
+     ],
+     "rec": "A 設定頁",
+     "recOpt": true,
+     "why": "少用"
+    },
+    {
+     "id": "Q2",
+     "title": "預設",
+     "body": "",
+     "options": [
+      "A 跟系統",
+      "B 自訂"
+     ],
+     "rec": "A 跟系統",
+     "recOpt": true,
+     "why": ""
+    }
+   ],
+   "answers": {
+    "Q1": {
+     "v": "A 設定頁",
+     "how": "rec"
+    },
+    "Q2": {
+     "v": "",
+     "how": "skip"
+    }
+   }
+  },
+  {
+   "n": 2,
+   "at": "2026-11-01T02:06:00.000Z",
+   "questions": [
+    {
+     "id": "Q3",
+     "title": "要動畫嗎",
+     "body": "切換時",
+     "options": [
+      "A 要",
+      "B 不要"
+     ],
+     "rec": "B 不要",
+     "recOpt": true,
+     "why": "簡單"
+    }
+   ],
+   "answers": {
+    "Q3": {
+     "v": "不要，切換要快",
+     "how": "own"
+    }
+   }
+  }
+ ],
+ "summary": {
+  "text": "放設定頁、跟系統",
+  "decisions": [
+   {
+    "q": "Q1",
+    "decision": "設定頁"
+   },
+   {
+    "q": "Q3",
+    "decision": "不要動畫"
+   }
+  ],
+  "open": [
+   "預設要不要跟系統"
+  ]
+ },
+ "log": [],
+ "error": null,
+ "cost": 0.03,
+ "updatedAt": "2026-11-01T02:10:00.000Z",
+ "focus": null
+}

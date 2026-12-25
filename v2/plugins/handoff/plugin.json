@@ -1,0 +1,23 @@
+{
+  "id": "handoff",
+  "name": "接續與待辦",
+  "icon": "pin",
+  "version": "1.5.0",
+  "agents": ["claude"],
+  "desc": "對話結尾的「接續」小報告＋各工作目錄的跨對話待辦（ISSUES.md）。離開再回來，30 秒看懂停在哪、下一步是什麼。",
+  "features": ["資訊欄接續卡片（主題／目前／下一步三段、可點的回覆選項、寫入時間與本輪未更新提示）", "側欄接續一行與待辦徽章", "待辦清單（改狀態寫回 ISSUES.md）", "動作「依接續繼續」", "用詳細接續開新對話：壓縮過的對話直接用壓縮摘要，否則本機擷取事實與最後幾則回覆（不叫模型、不往對話送字）"],
+  "contributes": {
+    "menu": ["issues-btn", "more-issues", "more-fullnew", "triage-btn", "triage-menu"],
+    "command": ["issues"],
+    "inspector": ["handoff-card"],
+    "actions": ["b-resume-handoff"],
+    "api": ["^/api/handoff/"],
+    "routes": ["^/api/issues(/|$)"]
+  },
+  "claude": {
+    "plugin": "cc-handoff",
+    "provides": ["回覆規則：結尾附「接續」（主題／目前／下一步，補寫輪漏附時記 missed）", "SessionStart：注入未完成待辦與下一個編號", "Stop：檢查接續格式並存給工作台", "Stop：spec 報告檢查（spec 開發對話沒更新 _報告.html 時擋一次）"],
+    "without": "Claude 不會寫接續、也不會維護 ISSUES.md，接續卡片與待辦區會是空的。",
+    "manualHooks": ["handoff-guard.js", "issues-hint.js"]
+  }
+}

@@ -1,0 +1,46 @@
+mattpocock-skills 1.3.1
+  Description: Matt Pocock's agent skills for real engineering — grilling, spec/ticket flows, TDD, code review, domain modelling and more. Plug-and-play, not vibe coding.
+  Source: mattpocock-skills@claude-plugins-official
+
+Component inventory
+  Skills (27)  ask-matt, code-review, codebase-design, diagnosing-bugs, domain-modeling, grill-me, grill-with-docs, grilling, handoff, implement, implement-spec, improve-codebase-architecture, pr, prototype, research, retro, setup-matt-pocock-skills, tdd, teach, to-questionnaire, to-spec, to-tickets, triage, wait-what, wayfinder, wizard, writing-for-agents
+  Agents (0)
+  Hooks (0)
+  MCP servers (0)
+  LSP servers (0)
+
+Projected token cost
+  Always-on:   ~1,169 tok   added to every session
+
+Per-component (rounded)
+  component                      always-on  on-invoke
+  ask-matt                             ~30      ~3.1k
+  diagnosing-bugs                      ~50      ~2.2k
+  grill-with-docs                      ~40       < 20
+  triage                               ~40      ~1.6k
+  improve-codebase-architecture        ~40      ~1.5k
+  setup-matt-pocock-skills             ~60      ~1.7k
+  tdd                                  ~40       ~870
+  to-spec                              ~40       ~720
+  to-tickets                           ~70      ~1.4k
+  wayfinder                            ~60      ~3.1k
+  implement                            ~20       ~130
+  implement-spec                       ~20       ~670
+  prototype                            ~50       ~680
+  research                             ~70       ~130
+  domain-modeling                      ~50       ~770
+  codebase-design                      ~80      ~1.5k
+  code-review                         ~110      ~1.6k
+  pr                                  < 20        ~1k
+  retro                               < 20      ~1.1k
+  wizard                               ~90       ~950
+  grill-me                             ~20       < 20
+  grilling                             ~50       ~470
+  handoff                              ~30       ~180
+  teach                                ~20      ~2.4k
+  to-questionnaire                     ~30       ~700
+  wait-what                            ~20        ~70
+  writing-for-agents                   ~40      ~2.7k
+
+  On-invoke cost is paid each time a skill or agent fires.
+  Token counts are estimates and may differ from actual usage.

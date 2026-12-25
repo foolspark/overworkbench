@@ -1,0 +1,17 @@
+{
+  "id": "packs",
+  "purpose": "使用者插件包：宣告式的使用者插件包（plugin.json、actions.json、themes.json、claude/），預覽 → 確認安裝、Git 來源、開關同步 Claude 端、移除走回收區",
+  "entry": [
+    { "what": "/api/plugins/packs/*（掛在 mountPlugins 底下）", "at": "v2/server/routes/plugins.js" },
+    { "what": "設定 → 插件頁的使用者插件包", "at": "v2/web/js/ui/settings.js" }
+  ],
+  "data": ["cc-client 的使用者插件包資料夾（PACKS_DIR）", "共用 marketplace overworkbench-user"],
+  "external": [
+    { "rw": "寫", "what": "包內有 claude/ 時經 claude plugin 指令裝進 Claude 的 scope；Git 來源 clone 到暫存", "at": "v2/core/packs.js" }
+  ],
+  "files": ["v2/core/packs.js", "v2/web/js/packs-map.js", "v2/server/routes/plugins.js", "examples/plugin-pack-sample/plugin.json"],
+  "tests": ["v2/test/packs.test.js"],
+  "docs": ["docs/AI/plugin-packs.md"],
+  "invariants": ["禁止項（PACK_FORBIDDEN）在驗證時拒絕，與文件同步", "移除走回收區", "更新前標出 hook 變動"],
+  "mergeCandidates": "無"
+}

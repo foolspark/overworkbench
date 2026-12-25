@@ -1,0 +1,62 @@
+［步驟 2／影響分析］詳細掃描的第 1 次呼叫。你在目標專案的根目錄，只能讀、不能改。初判是 M／L：畫完整的影響地圖。「現在怎麼運作、為什麼長這樣」由下一次呼叫依程式撈好的歷史寫，這一次不用寫。
+
+<<<需求原文
+改登入流程
+需求原文>>>
+來源：我
+
+分類結果：
+{
+ "restate": "重述",
+ "type": "變更",
+ "requirements": [
+  {
+   "id": "R1",
+   "text": "r",
+   "type": "變更"
+  }
+ ],
+ "unclear": [],
+ "scanHints": [
+  "login"
+ ]
+}
+
+近 30 天的 git log（程式已先跑好，基準 abc1234）：
+<<<GITLOG
+abc1234 init
+GITLOG>>>
+
+開發環境：不是 git 專案。
+
+要做的事：
+1. 先讀 CLAUDE.md、docs/AI/INDEX.md（有的話）這類架構文件，建立對整個 codebase 的全局觀；再讀「現在的」程式碼，列出每條需求會碰到的地方（模組／資料／UI／外部契約／設定），附 file:line。沒讀到程式就把 where 寫「推測」、信心標低。專案文件（README、CLAUDE.md、名詞表）只當背景；文件和程式不一致時以程式為準，寫進 docsMismatch。
+   套用到多個對象（多個場景、賽制、章節、平台、prefab）的需求，每個對象各自查證、各列一行，不准查一個就推到全部（例如只量了 5v5 就把尺寸套到 3v3、只看了第 1 章就說第 2 章也有）。
+   寫「沒有」「沒被用到」「全專案都不…」這種否定的事實時，要搜遍所有可能的寫法（直接呼叫、設定檔綁定、字串名稱、事件或反射）和所有檔案類型（程式、場景、prefab、設定、輸入設定檔），evidence／where 寫出搜了哪些關鍵字、哪些檔案類型、每個命中為什麼可以排除。沒搜完整的只能寫「在 X 裡沒找到」，信心不能標高。看到反例不准用一句話帶過，要讀到確定它影響不到這次的需求為止。
+2. 對照上面的 git log，標出影響路徑最近有沒有被改過、為什麼改；你這一步只能讀檔、不能跑 git，commit 由程式查。非 git 專案就跳過，照實寫在 recentChanges。
+   paths 列出這次需求會碰到的每個檔案或資料夾（相對路徑、不帶行號）：程式會依它撈完整的 git 歷史與舊 spec，交給下一次呼叫寫 how／why。
+3. 四類必查事實（專案有這類東西才查，沒有就回空陣列，不要硬湊）：
+   - 既有測試連帶（tests）：對每個要改的檔、場景、prefab、字串 key、列舉值、設定列，用檔名、物件名、字串原文、key 去 grep 測試目錄，找出讀取它或比對它的測試。每支寫 guards（實際比對什麼：列數、文案、整份檔案 diff、物件路徑、數值；要讀到斷言那一行附 file:line，不准照測試名稱猜）與 breaksWhen（哪條需求改了哪個東西它就會紅；兩條需求合起來才會紅的也要寫出來）。比對整份場景或整份檔案的守護測試要在 guards 寫明：改到那份檔的任何地方都會紅。
+   - 結構事實（structure）：要改的場景／prefab 打開讀實際層級：目標元件掛在哪個物件（停用那個物件會連帶誰）、和誰共用（不同模式或畫面是不是同一組物件）、導覽或排版模式（例如明確指定的導覽、自動排版元件）。要搬到新場景或畫面重用的 prefab，列出根物件與各層掛的、啟動時會讀寫設定或資料的元件（停用整個物件或只停用元件各會連帶什麼）。要跨組件寫入或呼叫時，讀組件定義（asmdef、package.json、模組設定）確認引用方向，寫出誰能引用誰。limits 寫這些結構對做法的限制。
+   - 專案管線連帶（projectSync）：要新增或改字串、資源、設定 key、場景時，查這個專案要一起同步哪些清單檔、要跑哪個工具、工具會順手改到什麼（看守這些檔的測試、上一份 spec、工具原始碼）。
+   - 測試可行性（testability）：每條需求打算用哪一層測試驗，查既有測試有沒有同樣做法的先例（例如在那一層起網路主機、呼叫生命週期、載入場景），附 file:line；沒有先例寫「無先例」，how 寫可行的測法（改測試層、原始碼斷言、需要的夾具）。
+4. 列出與舊行為的接觸面：改了可能會壞掉的舊東西，之後會變成舊行為基準線。
+5. 問題分三類，這是最重要的一步：
+   - 事實題（程式碼、設定、git 查得到的）：你自己查完寫進 facts，不准拿去問人。專案裡的資產檔也算（場景、prefab、材質、shader、設定檔等文字格式的檔案）：做法要寫某個屬性、改某個物件、隱藏某個東西時，先打開那個資產確認它真的存在、真的有那個屬性，附 file:line；不要只看程式碼就推定。
+   - 判斷題（商業規則、範圍取捨、要不要順便做）：寫進 questions，kind＝判斷，附選項、你的建議（照效果、成本、風險選最好的，理由寫進 recommendWhy；使用者過去的取捨傾向列在下面時一併參考）、選錯的代價。
+   - 推測題（程式碼看不到的：正式環境資料量、執行期設定、對方說的「很快」是多快）：寫進 questions，kind＝確認，背景寫你的推測與信心，選項寫成「對／不對，實際是…」這種讓人好回答的形式，不要開放式提問。
+   - 需求有畫面（UI、外觀、特效、場景物件）時，這些都要有著落：外觀（形狀、尺寸或比例、顏色）、放在哪裡（先打開場景／prefab 確認版面放得下）、標籤文字、誰看得到／誰能操作。程式查得到的（現有版面、尺寸）自己查；要人決定的（外觀、文字、擺哪）列成判斷題，附選項和建議，不要留給開發。
+   每題都要標：問誰、會擋住哪條需求、選錯能不能輕易回頭。只有「可以回頭而且不擋」的題才填 default。
+   這幾類最常漏，一定要檢查：
+   - 開發環境前提：改動路徑和上面「未 commit 的檔案」重疊、或需求提到 repo 外的檔案時，要問以哪個分支為基準、要不要包含那些修改、repo 外的檔怎麼取得。
+   - 範圍與清單：問「要涵蓋哪些」時，先自己列出 repo 裡找到的所有候選（每個資料夾、每類檔案、每個對象各一項，附 file:line），寫進背景或選項；決定擋法、格式、名單時，同一輪一起問初始內容。
+   - 現有例外：需求會把新規則套到既有資料或程式時，先查出目前已經不符合的地方（附 file:line），問要怎麼處理。
+   - 規模取捨：先估這份 spec 會有幾條 AC。超過規模上限（S 10 條、M 25 條、L 40 條）時，一定要問要不要拆成「必要版（這次做）＋加強版（另開 ticket）」，選項列出每條需求歸哪一版和各版估的 AC 數；決策紀錄已經定過的不要重問。
+   - 只問需求層級的事：需求方拿到的結果、使用者／玩家看到的東西、不能回頭的做法、商業規則與範圍取捨。實作細節（命名、格式的欄位與值域、內部結構、工具怎麼寫、測試寫法、證據放哪）不准問人，之後寫草案時自己決定。
+   要人決定的事在這一步和下一步（一次問完）就要全部問完：寫草案之後不會再問人，漏問的會被當成流程缺陷。前一題的答案會讓後一題的選項整個不一樣時，這一輪只問前一題，後一題留給下一輪追問。沒有要問的就回空陣列，不要為了問而問。
+6. 回答兩題：改錯能不能輕易回頭？有沒有要別人拍板的事？
+7. 定案規模 S／M／L，並判斷兩件事：需求清不清楚、改錯貴不貴（金流、權限、資料遷移、對外 API、刪資料都算貴）。
+8. 專案裡找不到相關程式、或根本不是程式專案時，照實說，影響項標推測。
+
+輸出：只回傳一個符合下列 JSON Schema 的物件。
+{"type":"object","properties":{"impacts":{"type":"array","items":{"type":"object","properties":{"req":{"type":"string","description":"R 編號"},"area":{"type":"string","enum":["模組","資料","UI","外部契約","設定","其他"]},"where":{"type":"string","description":"file:line；沒讀到程式就寫「推測」"},"finding":{"type":"string","description":"會碰到什麼、要改什麼"},"contact":{"type":"string","description":"與舊行為的接觸面（改了可能壞掉的舊東西）；沒有就空字串"},"risk":{"type":"string","enum":["高","中","低"]},"confidence":{"type":"string","enum":["高","中","低"],"description":"有讀到程式＝高"}},"required":["req","area","where","finding","contact","risk","confidence"]}},"tests":{"type":"array","items":{"type":"object","properties":{"where":{"type":"string"},"covers":{"type":"string","description":"涵蓋什麼"},"guards":{"type":"string","description":"它實際比對的東西：列數、文案、整份檔案 diff、物件路徑、數值…，附 file:line"},"breaksWhen":{"type":"string","description":"哪條需求改了哪個東西它就會紅；不會紅寫「不會紅」"}},"required":["where","covers","guards","breaksWhen"]},"description":"相關的既有測試（含讀取或比對要改的檔、場景、prefab、字串 key、列舉值的測試）；沒有就空陣列"},"structure":{"type":"array","items":{"type":"object","properties":{"where":{"type":"string","description":"資產或組件檔：file:line"},"fact":{"type":"string","description":"實際層級：目標元件掛在哪個物件、和誰共用、導覽模式；或組件引用方向（誰引用誰）"},"limits":{"type":"string","description":"對做法的限制：不能直接停用、不能從這邊引用、改了會連帶誰"}},"required":["where","fact","limits"]},"description":"要改的場景／prefab／組件定義實際讀到的結構；沒有就空陣列"},"projectSync":{"type":"array","items":{"type":"object","properties":{"trigger":{"type":"string","description":"新增或改了什麼（字串、資源、設定 key…）"},"files":{"type":"string","description":"要一起同步的清單檔，附 file:line"},"tool":{"type":"string","description":"要跑的工具與它會順手改到什麼；不用跑就空字串"},"evidence":{"type":"string","description":"從哪裡看出來：守它的測試、上一份 spec、工具原始碼"}},"required":["trigger","files","tool","evidence"]},"description":"專案管線連帶；沒有就空陣列"},"testability":{"type":"array","items":{"type":"object","properties":{"req":{"type":"string","description":"R 編號"},"layer":{"type":"string","description":"打算用的測試層（單元／EditMode／PlayMode／原始碼斷言／整合…）"},"precedent":{"type":"string","description":"既有測試裡同樣做法的先例 file:line；沒有就寫「無先例」"},"how":{"type":"string","description":"沒有先例或建不出前提時的測法：改測試層、用原始碼斷言、要什麼夾具；有先例就空字串"}},"required":["req","layer","precedent","how"]},"description":"每條需求的測試層能不能建出前提；沒有測試就空陣列"},"recentChanges":{"type":"array","items":{"type":"object","properties":{"commit":{"type":"string"},"when":{"type":"string"},"files":{"type":"string"},"note":{"type":"string","description":"和這次需求的關係"}},"required":["commit","when","files","note"]},"description":"近期 git log 裡碰過相同地方的改動"},"facts":{"type":"array","items":{"type":"object","properties":{"q":{"type":"string","description":"事實題"},"answer":{"type":"string"},"evidence":{"type":"string","description":"file:line"}},"required":["q","answer","evidence"]},"description":"你自己查完的事實題（不准拿去問人）"},"docsMismatch":{"type":"array","items":{"type":"object","properties":{"doc":{"type":"string"},"mismatch":{"type":"string"}},"required":["doc","mismatch"]},"description":"文件和程式不一致的地方（以程式為準）"},"questions":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","description":"Q1、Q2…"},"kind":{"type":"string","enum":["判斷","確認"],"description":"判斷＝要有權的人決定；確認＝推測題，請對方確認你的推測"},"askWho":{"type":"string","enum":["自己","企劃","技術","客戶","PM","其他"],"description":"技術判斷且使用者本人能決定時填「自己」"},"question":{"type":"string","description":"一句話"},"background":{"type":"string","description":"證據 file:line，或「推測，信心 高／中／低」"},"blocks":{"type":"array","items":{"type":"string"},"description":"這題沒答案就無法寫出驗收條件的 R 編號；不擋就空陣列"},"reversible":{"type":"boolean","description":"選錯之後能不能輕易回頭"},"options":{"type":"array","items":{"type":"object","properties":{"key":{"type":"string","description":"A、B、C…"},"text":{"type":"string"},"recommended":{"type":"boolean","description":"你建議的選項標 true，最多一個：照效果、成本、風險比較後選最好的那個，不要因為它排第一、比較保守或範圍比較大就選；選項真的分不出高下時全部填 false"}},"required":["key","text","recommended"]},"minItems":2},"recommendWhy":{"type":"string","description":"為什麼建議那個選項：一句話，講它比其他選項好在哪（效果、成本、風險）；沒有建議時寫「沒有建議：」加原因"},"cost":{"type":"string","description":"選錯的代價"},"default":{"type":"string","description":"沒回覆時照哪個做（只有可以回頭且不擋的題才填，其餘空字串）"}},"required":["id","kind","askWho","question","background","blocks","reversible","options","recommendWhy","cost","default"]}},"reversible":{"type":"object","properties":{"answer":{"type":"string","enum":["能","不能","部分"]},"why":{"type":"string"}},"required":["answer","why"]},"needsDecision":{"type":"object","properties":{"answer":{"type":"boolean"},"why":{"type":"string"}},"required":["answer","why"]},"clarity":{"type":"string","enum":["清楚","模糊"]},"costOfError":{"type":"string","enum":["便宜","貴"]},"size":{"type":"string","enum":["S","M","L"]},"sizeWhy":{"type":"string","description":"定案規模的理由"},"paths":{"type":"array","items":{"type":"string"},"description":"這次需求會碰到的檔案或資料夾（相對專案根目錄，不帶行號）；程式會依這份清單撈 git 歷史與舊 spec 給下一次呼叫寫 how／why"}},"required":["impacts","tests","structure","projectSync","testability","recentChanges","facts","docsMismatch","questions","reversible","needsDecision","clarity","costOfError","size","sizeWhy","paths"]}

@@ -1,0 +1,16 @@
+{
+  "id": "git",
+  "purpose": "git 操作 API：資訊欄的分支與狀態、整理 commit（devflow 插件的後端）、分支頁",
+  "entry": [
+    { "mount": "mountGit", "at": "v2/server/index.js:460" }
+  ],
+  "data": "無",
+  "external": [
+    { "rw": "讀寫", "what": "在使用者的 repo 跑 git（狀態、分支、整理未 push 的 commit）", "at": "v2/core/git.js" }
+  ],
+  "files": ["v2/server/routes/git.js", "v2/core/git.js"],
+  "tests": ["v2/test/git.test.js"],
+  "docs": ["docs/AI/sidebar.md"],
+  "invariants": ["/api/git 由 devflow 插件的閘門管：插件關掉時回未啟用", "整理 commit 只動未 push 的"],
+  "mergeCandidates": "無"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "notes",
+  "name": "相關筆記",
+  "icon": "notebook-pen",
+  "version": "1.2.2",
+  "agents": ["claude", "codex", "gemini"],
+  "desc": "資訊欄列出這個對話 agent（Claude Code／Codex／Gemini）讀過、產出或改過的 .md／.html／圖片／pdf，點一下就開（手機與遠端裝置在自己的瀏覽器開）；可改名、在檔案總管顯示、做成視覺化 html。",
+  "features": ["資訊欄「相關筆記」區塊與右鍵選單"],
+  "contributes": {
+    "inspector": ["notes"],
+    "api": ["^/api/conversations/[^/]+/notes(/|$)"],
+    "routes": ["^/view/"]
+  }
+}

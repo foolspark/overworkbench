@@ -1,0 +1,30 @@
+{
+  "id": "grill",
+  "name": "需求問答",
+  "icon": "circle-help",
+  "version": "1.1.2",
+  "agents": [],
+  "desc": "把一個主題拷問到有共識（grilling 設計樹）：版面照「需求規格」，每輪題目在面板逐題點選、自己寫或略過，AI 接著出下一輪，最後整理成定案。紀錄可閱讀（Markdown）、可移除；全程不碰對話。",
+  "features": [
+    "頂列問號按鈕與 Ctrl+K 指令：輸入主題開始",
+    "左側紀錄清單：閱讀、開 Markdown、移除（搬進 trash）",
+    "有共識後一鍵開新對話照定案做",
+    "對話裡用 /cc-grill:grill-board 時，題目也開成面板作答再送回對話"
+  ],
+  "contributes": {
+    "menu": ["grill-btn", "vibe-to-grill"],
+    "command": ["grill"],
+    "inspector": ["ask-board"],
+    "api": ["^/api/grill(/|$)"]
+  },
+  "claude": {
+    "plugin": "cc-grill",
+    "provides": [
+      "skill grill-board：照 grilling 的設計樹逐輪出題，在工作台開面板作答；不在工作台時改用 AskUserQuestion 分批問"
+    ],
+    "without": "Claude 不會把題目送到面板；照舊在對話裡問。",
+    "manualSkills": [
+      "grill-board"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+electron-boot-ok.txt
+_*.mjs
+.shots/
+.env
+.env.*
+
+dist/
+
+# 跨對話待辦與研究筆記只留本機（工作台的「接續與待辦」插件會在工作目錄產生）
+/ISSUES.md
+/ISSUES-archive.md
+/docs/research/
+
+# 贊助素材與 agent skill 設定只留本機
+/docs/assets/
+/docs/agents/
+
+# 原型與範例草稿只留本機
+/docs/proto/
+/docs/AI/public-release.md
+
+# spec 與開發證據只留本機
+/docs/specs/

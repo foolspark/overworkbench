@@ -1,0 +1,15 @@
+{
+  "id": "packaging",
+  "purpose": "打包與重新打包：Windows／macOS 打包（不簽章）、打包版自檢、重新打包並重開（備份與回復）、安裝檔",
+  "entry": [
+    { "what": "npm run pack", "at": "tools/pack.mjs" },
+    { "what": "安裝.cmd → install.ps1", "at": "tools/install.ps1" }
+  ],
+  "data": ["dist/（打包產物）"],
+  "external": "無",
+  "files": ["tools/pack.mjs", "tools/relaunch.mjs", "tools/relaunch-lib.mjs", "tools/install.ps1", "package.json", ".github/workflows/release.yml"],
+  "tests": ["v2/test/relaunch.test.js", "v2/test/install.test.js", "v2/test/update-packaged.test.js"],
+  "docs": ["docs/AI/packaging.md"],
+  "invariants": ["asar: false 與 npmRebuild: false 不可改", "productName 保持 ASCII", "install.ps1 必須存成 UTF-8 含 BOM"],
+  "mergeCandidates": "無"
+}

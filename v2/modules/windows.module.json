@@ -1,0 +1,21 @@
+{
+  "id": "windows",
+  "purpose": "多視窗與分頁拖出：Electron 伺服器只啟動一次、每個視窗一個 WinCtx，分頁拖出開新視窗、合併回來，關閉 App 前確認進行中的對話",
+  "entry": [
+    { "what": "Electron 主行程（startServer 後 createWindow）", "at": "electron/main.js" },
+    { "what": "preload 的 ccWin", "at": "electron/preload.cjs" }
+  ],
+  "data": ["額外視窗的分頁與版面只存 sessionStorage"],
+  "external": "無",
+  "files": ["electron/main.js", "electron/preload.cjs", "v2/web/js/winmode.js", "v2/web/js/winmode-map.js", "v2/core/quitguard.js"],
+  "tests": ["v2/test/winmode.test.js", "v2/test/quitguard.test.js"],
+  "docs": ["docs/AI/windows.md"],
+  "invariants": [
+    "原視窗只 detach、絕不 kill",
+    "關閉確認的判斷必須同步（close 的 preventDefault 不能等）",
+    "收尾要等 PTY onExit（killAllAndWait）才 app.quit()，否則 SIGABRT（#69）",
+    "拖出與合併只傳終端 id、目標只送 attach，絕不 start（#135）",
+    "整個 App 的伺服器只啟動一次，Electron 等 startServer() resolve 之後才 createWindow"
+  ],
+  "mergeCandidates": "無"
+}

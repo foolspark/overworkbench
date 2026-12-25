@@ -1,0 +1,16 @@
+{
+  "id": "ctxwin",
+  "purpose": "🧠 用量的分母：開 claude 時用 --settings 掛 statusline relay 記下 context 上限，同時轉交使用者原本的 statusLine；分母三層退路",
+  "entry": [
+    { "what": "relayArgs（claude 的 launch() 帶 --settings）", "at": "v2/core/ctxwin.js:29" }
+  ],
+  "data": ["cc-client/ctx/<session_id>.json"],
+  "external": [
+    { "rw": "讀", "what": "讀專案與使用者 settings.json 的 statusLine，用 --settings 注入（不改使用者的檔）", "at": "v2/core/ctxwin.js:20-34" }
+  ],
+  "files": ["v2/core/ctxwin.js", "v2/core/statusline-relay.cjs", "v2/core/agents/claude/launch.js"],
+  "tests": ["v2/test/core.test.js", "v2/test/claude-launch.test.js"],
+  "docs": ["docs/AI/ctxwin.md"],
+  "invariants": ["relay 只掛在 claude 的 launch()，不改使用者設定"],
+  "mergeCandidates": "無"
+}

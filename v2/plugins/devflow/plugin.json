@@ -1,0 +1,20 @@
+{
+  "id": "devflow",
+  "name": "開發流程",
+  "icon": "wrench",
+  "version": "1.0.3",
+  "agents": [],
+  "desc": "開發收尾一條龍：審查、總結成文件、拆 commit；也能把太碎的未 push commit 依主題重整。",
+  "features": ["動作「收尾」「審查目前變更」「跑測試並修正」", "資訊欄「整理未 push」"],
+  "contributes": {
+    "inspector": ["git-buttons", "reorg"],
+    "actions": ["b-wrap", "b-review", "b-test"],
+    "api": ["^/api/git(/|$)"]
+  },
+  "claude": {
+    "plugin": "cc-devflow",
+    "provides": ["skill dev-wrap-up：審查 → 總結 → 拆 commit", "skill dev-summary、commit-split、commit-reorganize、audit-refactor、skill-harvest"],
+    "without": "「收尾」「整理未 push」仍會送出，但 Claude 沒有對應的 skill，只能照字面自由發揮。",
+    "manualSkills": ["dev-wrap-up", "dev-summary", "commit-split", "commit-reorganize", "audit-refactor", "skill-harvest"]
+  }
+}

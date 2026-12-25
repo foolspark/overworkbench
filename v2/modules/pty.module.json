@@ -1,0 +1,28 @@
+{
+  "id": "pty",
+  "purpose": "PTY 與終端管理：TermManager 常駐在伺服器開 agent／shell 行程，單一多工 WebSocket 的 start／attach／in／size／kill，/clear 與 continued-in 重綁、輸入咽喉（貼上去重、草稿保留）",
+  "entry": [
+    { "what": "WS /ws?token= 的 hello／start／attach／in／size／claim／kill", "at": "v2/server/index.js" },
+    { "what": "TermManager", "at": "v2/core/pty.js:29" },
+    { "what": "loadPtySpawn（@lydell/node-pty，載不到就退化成外部終端）", "at": "v2/core/pty.js:24" }
+  ],
+  "data": "無（PTY 輸出緩衝只在記憶體）",
+  "external": "無",
+  "files": ["v2/core/pty.js", "v2/core/jobs.js", "v2/web/js/tabs.js", "v2/web/js/api.js", "v2/web/js/paste-map.js", "v2/web/js/textinput-map.js"],
+  "tests": ["v2/test/tui-profile.test.js", "v2/test/paste.test.js", "v2/test/textinput.test.js", "v2/test/shellpath-server.test.js"],
+  "docs": ["docs/AI/agents-tui.md", "docs/AI/agents-session.md"],
+  "invariants": [
+    "注入作用在真實對話：動 /clear、/compact 這類注入邏輯，先用拋棄式對話或 CC_HOME 假資料試",
+    "/clear 重綁在 server：Enter 時整行是 newSessionCommands 之一就快照，新 session 用快照差集判定，不看 mtime",
+    "spawn 前先 existsSync(cwd)：不存在的 cwd 會讓 node-pty 在 worker 非同步拋錯而讓整個 App 崩潰",
+    "所有進 PTY 的輸入走同一個咽喉；貼上去重只比對來自剪貼簿或帶 bracketed-paste 標記的輸入",
+    "inject() 送出前保留草稿（先送 \\x13 再隔 60ms 送文字）",
+    "node-pty 載入失敗時 server 照樣啟動，hasPty 與 hello 回報沒有 PTY；有傳 ptySpawn 時優先用它",
+    "方向鍵是 escape 序列、IME 組字也是多字元，不可拿「多字元」當貼上判斷；capture 階段的 paste 事件攔截是第二層保險（觸控裝置由它接手系統的貼上，#62）",
+    "非 claude 認得的圖片（HEIC 等）由 tabs.js 的 toClaudeImage 在瀏覽器端轉 JPEG、長邊縮到 2048 再上傳",
+    "Ctrl+C 有選取時複製、沒選取時送 SIGINT；左鍵圈選放開即複製",
+    "xterm 會丟掉同一下鍵 keydown 沒送出字、之後才來的 insertText（#51）：createDropGuard 補送，keydown 掛 pane 的 capture、input 掛 textarea 的 bubble；組字中一律不補；網址帶 ?inputlog=1 看真機事件順序",
+    "快捷鍵避開 claude TUI 用到的組合（Ctrl+B、Ctrl+T、Ctrl+W、Esc）；Esc 只在有圖層或選單時才攔"
+  ],
+  "mergeCandidates": "無"
+}

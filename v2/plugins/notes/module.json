@@ -1,0 +1,19 @@
+{
+  "id": "notes",
+  "purpose": "相關筆記：資訊欄列出這個對話的 agent 讀過、產出或改過的 .md／.html／圖片／pdf，點一下就開；可改名、在檔案總管顯示、做成視覺化 html",
+  "entry": [
+    { "mount": "mountNotes", "at": "v2/server/index.js:461" },
+    { "what": "資訊欄的相關筆記卡片", "at": "v2/web/js/ui/inspector.js" }
+  ],
+  "data": "無（只讀對話存檔推出檔案清單；視覺化 html 寫在原檔旁）",
+  "external": [
+    { "rw": "讀", "what": "讀對話提到的工作目錄檔案（LIST_EXT 限定副檔名）", "at": "v2/core/notes.js" }
+  ],
+  "files": ["v2/server/routes/notes.js", "v2/core/notes.js", "v2/core/agents/notescan.js", "v2/core/visualize.js", "v2/plugins/notes/plugin.json"],
+  "tests": ["v2/test/notes.test.js", "v2/test/notes-agents.test.js"],
+  "docs": ["docs/AI/viewer.md"],
+  "invariants": ["證據資料夾（docs/specs/*_evidence/）不列進相關筆記", "遠端裝置開檔走 /view/ 簽章網址，不叫主機開東西"],
+  "mergeCandidates": [
+    { "with": "knowledge", "note": "都在列 md 文件，入口可整合；交給後續 R4 的 spec 逐項核准（D6）" }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "motion",
+  "purpose": "動態規範與圖示點擊動態：全站 transition／animation 的 motion tokens、減少動態、JS 動畫時長、面板與清單進出場、按鈕圖示點擊動畫",
+  "entry": [
+    { "what": "style.css 的 :root motion tokens", "at": "v2/web/style.css" },
+    { "what": "wireIconAnim（document capture click 委派）", "at": "v2/web/js/icon-anim.js" }
+  ],
+  "data": "無",
+  "external": "無",
+  "files": ["v2/web/js/motion-map.js", "v2/web/js/panelfx.js", "v2/web/js/listfx.js", "v2/web/js/listfx-map.js", "v2/web/js/icon-anim-map.js", "v2/web/js/icon-anim.js", "v2/web/style.css"],
+  "tests": ["v2/test/motion.test.js", "v2/test/motion-map.test.js", "v2/test/icon-anim.test.js", "v2/test/panelfx.test.js"],
+  "docs": ["docs/AI/motion.md", "docs/AI/icon-anim.md"],
+  "invariants": ["transition／animation 一律引用 motion tokens，JS 的 .animate() 時長取自 motion-map.js", "不動畫版面屬性（#terms 尺寸一變就 refit＋送 PTY size）", "例外標 motion-ok：原因（motion.test.js 會掃）"],
+  "mergeCandidates": "無"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "cc-devflow",
+  "version": "1.0.0",
+  "description": "🛠 開發收尾流程 skills：dev-wrap-up（審查 → 總結 → 拆 commit）、dev-summary、commit-split、commit-reorganize、audit-refactor、skill-harvest。Claude 工作台「開發流程」插件的 Claude 端。",
+  "author": { "name": "foolspark" },
+  "repository": "https://github.com/foolspark/overworkbench",
+  "keywords": ["dev-workflow", "commit", "overworkbench"]
+}

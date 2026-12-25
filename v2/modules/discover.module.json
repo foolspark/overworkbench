@@ -1,0 +1,18 @@
+{
+  "id": "discover",
+  "purpose": "找插件：列出 marketplace 上可裝的 Claude Code 插件、依 scope 安裝、marketplace 增刪，並判定插件的 Claude 端是不是手動安裝",
+  "entry": [
+    { "what": "/api/plugins 的 discover 與 external 路由（掛在 mountPlugins 底下）", "at": "v2/server/routes/plugins.js" },
+    { "what": "設定 → 插件頁的「找插件」頁籤", "at": "v2/web/js/discover-map.js" }
+  ],
+  "data": ["可再生的 discover 快取檔（AVAILABLE_FILE）"],
+  "external": [
+    { "rw": "讀", "what": "讀 ~/.claude/settings.json 的 hooks 與 ~/.claude/skills，判定是不是手動安裝", "at": "v2/core/plugins.js:163-191" },
+    { "rw": "寫", "what": "依 scope 安裝與 marketplace 增刪（同 plugins 模組的 claude plugin 指令）", "at": "v2/core/plugins.js:380-391" }
+  ],
+  "files": ["v2/core/plugins.js", "v2/core/plugin-details.js", "v2/web/js/discover-map.js"],
+  "tests": ["v2/test/discover.test.js"],
+  "docs": ["docs/AI/plugins.md"],
+  "invariants": ["工作台自己的兩個 marketplace（overworkbench、overworkbench-user）不能從這裡移除", "只限本機（路由擋遠端）", "在 CC_HOME 時 claude 也用那份設定，不碰真的 ~/.claude"],
+  "mergeCandidates": "無"
+}

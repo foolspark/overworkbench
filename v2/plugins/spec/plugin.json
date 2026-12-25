@@ -1,0 +1,14 @@
+{
+  "id": "spec",
+  "name": "需求規格",
+  "icon": "compass",
+  "version": "1.7.0",
+  "agents": [],
+  "desc": "把原始需求照個人版流程自動跑完（分類 → 詳細掃描 → 一次問完：依答案追問到沒有問題 → 草案與審查：不再問人、出一份文件給你看 → 寫出規格），在目標專案輸出 spec；產出後一鍵開新對話照 spec 開發：一般模式每個切片做完更新 docs/specs/<編號>_報告.html，全自動模式做完或停下前交最終報告和 _報告.html；裝了「接續與待辦」的 Claude 端時，報告漏寫會在那一輪結尾擋一次。",
+  "features": ["頂列 Spec 按鈕與 Ctrl+K 指令", "三種模式：關鍵題才停／全自動／每步確認", "開新對話帶入開發指示", "產出時在目標專案 ISSUES.md 記一行 ticket，待辦顯示 AC 進度"],
+  "contributes": {
+    "menu": ["spec-btn", "empty-spec", "more-spec", "vibe-to-spec", "grill-to-spec"],
+    "command": ["spec"],
+    "api": ["^/api/spec(/|$)"]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "update",
+  "purpose": "更新檢查：source／packaged 兩種安裝的新版偵測、自動排程、前端小點與 toast",
+  "entry": [
+    { "mount": "mountUpdate", "at": "v2/server/index.js:468" }
+  ],
+  "data": ["cc-client 的更新狀態檔"],
+  "external": [
+    { "rw": "讀", "what": "用 gh api 或 fetch 查 GitHub 上的最新版（CC_NO_UPDATE_CHECK 時不排程）", "at": "v2/core/update.js" }
+  ],
+  "files": ["v2/server/routes/update.js", "v2/core/update.js"],
+  "tests": ["v2/test/update.test.js", "v2/test/update-schedule.test.js", "v2/test/update-packaged.test.js"],
+  "docs": ["docs/AI/packaging.md"],
+  "invariants": ["測試一律設 CC_NO_UPDATE_CHECK，不去 fetch 真 repo"],
+  "mergeCandidates": "無"
+}

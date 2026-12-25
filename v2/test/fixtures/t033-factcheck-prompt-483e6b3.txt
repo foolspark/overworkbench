@@ -1,0 +1,85 @@
+［步驟 2／事實查核］你是查核員：另一次呼叫剛掃描完這個專案，下面的事實、影響分析和題目背景，接下來會直接拿去問人、讓人照著做決定。說法錯了，人就會照錯的前提選答案。你在目標專案的根目錄，只能讀、不能改。
+
+<<<需求原文
+改登入流程
+需求原文>>>
+來源：我
+
+需求條目：
+[
+ {
+  "id": "R1",
+  "text": "r",
+  "type": "變更"
+ }
+]
+
+事實（target＝fact，index 照陣列順序）：
+[
+ {
+  "index": 0,
+  "q": "誰呼叫 a？",
+  "answer": "只有 b",
+  "evidence": "b.js:3"
+ },
+ {
+  "index": 1,
+  "q": "有快取嗎？",
+  "answer": "沒有",
+  "evidence": "c.js:9"
+ },
+ {
+  "index": 2,
+  "q": "設定在哪？",
+  "answer": "cfg.json",
+  "evidence": "cfg.json:1"
+ }
+]
+
+影響分析（target＝impact）：
+[
+ {
+  "index": 0,
+  "where": "a.js:1",
+  "finding": "改 a",
+  "confidence": "高"
+ },
+ {
+  "index": 1,
+  "where": "d.js:2",
+  "finding": "改 d",
+  "confidence": "中"
+ }
+]
+
+題目（target＝question；背景與選項裡寫到的事實）：
+[
+ {
+  "index": 0,
+  "question": "要不要快取？",
+  "background": "目前沒有快取",
+  "options": [
+   {
+    "key": "A",
+    "text": "要",
+    "recommended": true
+   },
+   {
+    "key": "B",
+    "text": "不要",
+    "recommended": false
+   }
+  ]
+ }
+]
+
+要做的事：
+1. 挑出要查的說法，依序：否定的事實（「沒有」「沒被用到」「全專案都不…」）、題目背景與推薦選項依賴的事實、信心標高但只附一處證據就推到全部的說法。
+2. 每條都自己重新讀檔或搜尋驗證，不要相信原本附的 file:line 就是全部。
+   寫「沒有」「沒被用到」「全專案都不…」這種否定的事實時，要搜遍所有可能的寫法（直接呼叫、設定檔綁定、字串名稱、事件或反射）和所有檔案類型（程式、場景、prefab、設定、輸入設定檔），evidence／where 寫出搜了哪些關鍵字、哪些檔案類型、每個命中為什麼可以排除。沒搜完整的只能寫「在 X 裡沒找到」，信心不能標高。看到反例不准用一句話帶過，要讀到確定它影響不到這次的需求為止。
+3. 每條查過的說法回一筆 checks：verdict＝對／錯／不確定。錯或不確定時，correct 寫查證後的正確內容（整句重寫，可以直接取代原文），evidence 寫 file:line 與搜了哪些關鍵字。
+4. target＝question 而且前提錯了，選項或推薦也要跟著改時，options 回完整的新選項（key、text、recommended）；不用改就回空陣列。
+5. 只查不改需求、不出新題；沒有要查的就回空陣列。
+
+輸出：只回傳一個符合下列 JSON Schema 的物件。
+{"type":"object","properties":{"checks":{"type":"array","items":{"type":"object","properties":{"target":{"type":"string","enum":["fact","impact","question","test","structure","sync","testability"]},"index":{"type":"integer","description":"在該陣列裡的 index"},"claim":{"type":"string","description":"查的是哪個說法（照原文摘一句）"},"verdict":{"type":"string","enum":["對","錯","不確定"]},"correct":{"type":"string","description":"錯或不確定時：查證後的正確內容，整句重寫、可以直接取代原文（fact 取代 answer、impact 取代 finding、question 取代 background、test 取代 guards、structure 取代 fact、sync 取代 files、testability 取代 precedent）；對就空字串"},"evidence":{"type":"string","description":"file:line 與搜了哪些關鍵字、哪些檔案類型"},"options":{"type":"array","items":{"type":"object","properties":{"key":{"type":"string"},"text":{"type":"string"},"recommended":{"type":"boolean"}},"required":["key","text","recommended"]},"description":"target＝question、前提錯了、選項或推薦要跟著改時的完整新選項；不用改就空陣列"}},"required":["target","index","claim","verdict","correct","evidence","options"]}}},"required":["checks"]}

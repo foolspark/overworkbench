@@ -1,0 +1,521 @@
+{
+ "_note": "claude 2.1.294 的 plugin list --available --json 真實輸出（T-011 D18，2026-11-26 抓）：取 claude-plugins-official 與 anthropic-plugin-directory 各前 20 筆＋cc-workbench 那 1 筆；installed 只留形狀。測試用它的欄位形狀複製出 4000 筆。",
+ "installed": [
+  {
+   "id": "cc-grill@cc-workbench",
+   "version": "1.0.0",
+   "scope": "user",
+   "enabled": true,
+   "installPath": "<path>"
+  }
+ ],
+ "available": [
+  {
+   "pluginId": "42crunch-api-security-testing@claude-plugins-official",
+   "name": "42crunch-api-security-testing",
+   "description": "Automate API security directly in Claude Code with 42Crunch - automatically audit OpenAPI specs, detect vulnerabilities aligned with OWASP API Security risks (including BOLA/BFLA), and apply AI-powered fixes. Designed for AI-assisted development workflows, it provides continuous guardrails through an audit->scan->remediate->validate loop, ensuring APIs meet enterprise security standards before deployment.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/42Crunch-AI/claude-plugins.git",
+    "path": "plugins/api-security-testing",
+    "ref": "v1.5.5",
+    "sha": "faf5305385de8afed9468904e8639be737aff39e"
+   },
+   "installCount": 3474
+  },
+  {
+   "pluginId": "adobe-for-creativity@claude-plugins-official",
+   "name": "adobe-for-creativity",
+   "description": "Harness Adobe's creative AI-powered tools to edit images, automate design workflows, and bring creative visions to life — from background removal to vectorization and professional retouching.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/adobe/skills.git",
+    "path": "plugins/creative-cloud/adobe-for-creativity",
+    "ref": "main",
+    "sha": "0f487c9b1b98d8e62dfc80ee4d28b29f5471261f"
+   },
+   "installCount": 3986
+  },
+  {
+   "pluginId": "agent-sdk-dev@claude-plugins-official",
+   "name": "agent-sdk-dev",
+   "description": "Development kit for working with the Claude Agent SDK",
+   "marketplaceName": "claude-plugins-official",
+   "source": "./plugins/agent-sdk-dev",
+   "installCount": 67988
+  },
+  {
+   "pluginId": "agentforce-adlc@claude-plugins-official",
+   "name": "agentforce-adlc",
+   "description": "Agentforce Agent Development Life Cycle — author, discover, scaffold, deploy, test, and optimize .agent files",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/SalesforceAIResearch/agentforce-adlc.git",
+    "sha": "09bf1539d41f9ff355ba3eb5d05d4a75813423bb"
+   },
+   "installCount": 1536
+  },
+  {
+   "pluginId": "ai-plugins@claude-plugins-official",
+   "name": "ai-plugins",
+   "description": "Set up endorctl and use Endor Labs to scan, prioritize, and fix security risks across your software supply chain",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/endorlabs/ai-plugins.git",
+    "sha": "2de00883bd2be8b8578b46ab09baf2c8731376de"
+   },
+   "installCount": 5254
+  },
+  {
+   "pluginId": "aikido@claude-plugins-official",
+   "name": "aikido",
+   "description": "Aikido Security scanning for Claude Code — SAST, secrets, and IaC vulnerability detection powered by the Aikido MCP server.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/AikidoSec/aikido-claude-plugin.git",
+    "sha": "e72df7749ff54736bc1a6b57acff0c7799c9bda7"
+   },
+   "installCount": 10363
+  },
+  {
+   "pluginId": "airtable@claude-plugins-official",
+   "name": "airtable",
+   "description": "Airtable is the database and operations layer for your agents — whether running product, marketing, sales, ops, HR, or a custom business app. It combines structured data with multiplayer visual surfaces (grid, kanban, calendar, gallery, timeline) humans and agents share — plus sync integrations to Jira, Salesforce, Zendesk, Google Drive, Databricks, and the rest of your stack, all backed by enterprise governance. This plugin makes Claude fluent in Airtable: creating bases and schema, working with records, and sharing UI for collaboration. Bundles the official Airtable MCP server.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/Airtable/skills.git",
+    "path": "plugins/airtable",
+    "ref": "main",
+    "sha": "812ee67f1fd3d76fb45ff8df40afaa0448602ba8"
+   },
+   "installCount": 1886
+  },
+  {
+   "pluginId": "airwallex-agentos@claude-plugins-official",
+   "name": "airwallex-agentos",
+   "description": "Bring Airwallex's global financial infrastructure to Claude. Orchestrate actions across your account in plain language, e.g., set up invoices from a PO, onboard suppliers from invoices, and check current cash position across currencies. AgentOS bundles pre-built finance Skills with MCP servers. A public CLI connects your agent to Airwallex's capabilities.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/airwallex/airwallex-marketplace.git",
+    "path": "plugins/airwallex-agentos",
+    "ref": "master",
+    "sha": "877551077786664d1cbeb32013443291c66e69e6"
+   },
+   "installCount": 447
+  },
+  {
+   "pluginId": "aiven@claude-plugins-official",
+   "name": "aiven",
+   "description": "Easily deploy managed PostgreSQL (pg), Kafka, OpenSearch, Clickhouse and other databases, streaming and apps. Free tier available, up and running in minutes.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/aiven/aiven-ai-plugins.git",
+    "sha": "634f41d6852957cb9280e9245f2ea6f74645b4f1"
+   },
+   "installCount": 177
+  },
+  {
+   "pluginId": "alloydb@claude-plugins-official",
+   "name": "alloydb",
+   "description": "Create, connect, and interact with an AlloyDB for PostgreSQL database and data.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/gemini-cli-extensions/alloydb.git",
+    "sha": "f9b3280bdcfe8910451f00b2a40eb32685766cd1"
+   },
+   "installCount": 1110
+  },
+  {
+   "pluginId": "alloydb-omni@claude-plugins-official",
+   "name": "alloydb-omni",
+   "description": "Create, connect, and interact with an AlloyDB Omni database and data.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/gemini-cli-extensions/alloydb-omni.git",
+    "sha": "37101e3f9aaf0bd4d0acaeee540a0da2fd773d00"
+   },
+   "installCount": 483
+  },
+  {
+   "pluginId": "altimate-code@claude-plugins-official",
+   "name": "altimate-code",
+   "description": "Delegates dbt and warehouse work to altimate-code, a specialized CLI agent with 100+ purpose-built data tools (SQL analysis, column-level lineage, dbt build/test/run, warehouse profiling, FinOps, connectivity to Snowflake, BigQuery, Redshift, Databricks, Postgres, MySQL, DuckDB).",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/AltimateAI/altimate-claude-plugin.git",
+    "path": "plugins/altimate-code",
+    "ref": "main",
+    "sha": "b7c8f68b3dfd303ab3ccf2f43934098811dfe2aa"
+   },
+   "installCount": 212
+  },
+  {
+   "pluginId": "amazon-location-service@claude-plugins-official",
+   "name": "amazon-location-service",
+   "description": "Guide developers through adding maps, places search, geocoding, routing, and other geospatial features with Amazon Location Service, including authentication setup, SDK integration, and best practices.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/awslabs/agent-plugins.git",
+    "path": "plugins/amazon-location-service",
+    "ref": "main",
+    "sha": "097fe8ad56d8a1d5e2c81d7880adf145553cf244"
+   },
+   "installCount": 3623
+  },
+  {
+   "pluginId": "amd-skills@claude-plugins-official",
+   "name": "amd-skills",
+   "description": "AMD's verified Agent Skills in one plugin: route image/audio through local AI on Ryzen AI, serve LLMs on AMD Instinct GPUs with vLLM, optimize inference throughput with Hyperloom, and analyze GPU kernel and PyTorch trace performance.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/amd/skills.git",
+    "path": "skills",
+    "ref": "main",
+    "sha": "d4417422312c82d4761d3255b69bfcd411147cf3"
+   },
+   "installCount": 431
+  },
+  {
+   "pluginId": "amplitude@claude-plugins-official",
+   "name": "amplitude",
+   "description": "Use Amplitude as an expert analyst — instrument Amplitude, discover product opportunities, analyze charts, create dashboards, manage experiments, and understand users and accounts.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/amplitude/mcp-marketplace.git",
+    "path": "plugins/amplitude",
+    "ref": "main",
+    "sha": "c4bcb5feff54cf3332290ee0071a2def2b1f149d"
+   },
+   "installCount": 2911
+  },
+  {
+   "pluginId": "apollo@claude-plugins-official",
+   "name": "apollo",
+   "description": "Prospect, enrich leads, load outreach sequences, and query sales analytics with Apollo.io — one-click MCP server integration for Claude Code and Cowork.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/apolloio/apollo-mcp-plugin.git",
+    "sha": "bd0513c961f02105492fcff0d7d29c9cccf1ed23"
+   },
+   "installCount": 1857
+  },
+  {
+   "pluginId": "apollo-skills@claude-plugins-official",
+   "name": "apollo-skills",
+   "description": "Apollo GraphQL agent skills for Claude Code — Apollo Client, Server, Federation, Connectors, Router, Rover CLI, iOS, Kotlin, and the Apollo MCP server. Covers schema design, query optimization, and GraphQL best practices.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/apollographql/skills.git",
+    "sha": "c288eb80629dd2309eed81f23d693f66a452d043"
+   },
+   "installCount": 1135
+  },
+  {
+   "pluginId": "appwrite@claude-plugins-official",
+   "name": "appwrite",
+   "description": "Appwrite tools for Claude Code, including SDK skills, Appwrite MCP servers, and deployment commands.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/appwrite/claude-plugin.git",
+    "sha": "ab3c90b37c95b7068f0c064dc562cf21958e8e19"
+   },
+   "installCount": 1017
+  },
+  {
+   "pluginId": "asana@claude-plugins-official",
+   "name": "asana",
+   "description": "Asana project management integration. Connects Claude Code to Asana's V2 MCP server to create and manage tasks, search projects, update assignments, and track progress. Requires a one-time Asana OAuth app setup — run /asana-setup after installing.",
+   "marketplaceName": "claude-plugins-official",
+   "source": "./external_plugins/asana",
+   "installCount": 11369
+  },
+  {
+   "pluginId": "astronomer-data-agents@claude-plugins-official",
+   "name": "astronomer-data-agents",
+   "description": "Data engineering for Apache Airflow and Astronomer. Author DAGs with best practices, debug pipeline failures, trace data lineage, profile tables, migrate Airflow 2 to 3, and manage local and cloud deployments.",
+   "marketplaceName": "claude-plugins-official",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/astronomer/agents.git",
+    "sha": "35b9610bb2710c37ca11326c4cbf7818b6725fec"
+   },
+   "installCount": 2588
+  },
+  {
+   "pluginId": "superpowers@anthropic-plugin-directory",
+   "name": "superpowers",
+   "description": "Core skills library for Claude Code: TDD, debugging, collaboration patterns, and proven techniques",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "7.0.2",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/obra/superpowers.git",
+    "sha": "22f0b463e7a5e579904dd6211a520321035526f7"
+   }
+  },
+  {
+   "pluginId": "frontend-design@anthropic-plugin-directory",
+   "name": "frontend-design",
+   "description": "Frontend design skill for UI/UX implementation",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.1.1",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/claude-plugins-official",
+    "path": "plugins/frontend-design",
+    "sha": "0fbfda5a91f4adc311daca25acc99132f40f0b6e"
+   }
+  },
+  {
+   "pluginId": "design@anthropic-plugin-directory",
+   "name": "design",
+   "description": "Accelerate design workflows — critique, design system management, UX writing, accessibility audits, research synthesis, and dev handoff. From exploration to pixel-perfect specs.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.2.0",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/knowledge-work-plugins",
+    "path": "design",
+    "sha": "5e504ae11498f2b8daa30d86b7dab97b2ecd8092"
+   }
+  },
+  {
+   "pluginId": "small-business@anthropic-plugin-directory",
+   "name": "small-business",
+   "description": "Pre-built small business workflows to help you run and grow your business. Supports a majority of the tools you already use. You approve every step that touches money or customers. Install and then ask Claude to help you get onboarded.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.35.2",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/knowledge-work-plugins",
+    "path": "small-business",
+    "sha": "5e504ae11498f2b8daa30d86b7dab97b2ecd8092"
+   }
+  },
+  {
+   "pluginId": "marketing@anthropic-plugin-directory",
+   "name": "marketing",
+   "description": "Create content, plan campaigns, and analyze performance across marketing channels. Maintain brand voice consistency, track competitors, and report on what's working.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.2.0",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/knowledge-work-plugins",
+    "path": "marketing",
+    "sha": "5e504ae11498f2b8daa30d86b7dab97b2ecd8092"
+   }
+  },
+  {
+   "pluginId": "engineering@anthropic-plugin-directory",
+   "name": "engineering",
+   "description": "Streamline engineering workflows — standups, code review, architecture decisions, incident response, and technical documentation. Works with your existing tools or standalone.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.2.0",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/knowledge-work-plugins",
+    "path": "engineering",
+    "sha": "5e504ae11498f2b8daa30d86b7dab97b2ecd8092"
+   }
+  },
+  {
+   "pluginId": "vercel@anthropic-plugin-directory",
+   "name": "vercel",
+   "description": "Build and deploy web apps and agents",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "0.57.0",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/vercel/vercel-plugin.git",
+    "sha": "5e43a50cf5d4d10a02f1c20aaf634a202d3d0753"
+   }
+  },
+  {
+   "pluginId": "data@anthropic-plugin-directory",
+   "name": "data",
+   "description": "Write SQL, explore datasets, and generate insights faster. Build visualizations and dashboards, and turn raw data into clear stories for stakeholders.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.1.0",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/knowledge-work-plugins",
+    "path": "data",
+    "sha": "5e504ae11498f2b8daa30d86b7dab97b2ecd8092"
+   }
+  },
+  {
+   "pluginId": "remotion@anthropic-plugin-directory",
+   "name": "remotion",
+   "description": "Remotion video creation skills — best practices, animations, audio, captions, 3D, and more for building programmatic videos with React.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "4.0.528",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/remotion-dev/claude-code-plugin.git",
+    "sha": "b54a19c1e2448a45e205cdb434576e796114c33d"
+   }
+  },
+  {
+   "pluginId": "feature-dev@anthropic-plugin-directory",
+   "name": "feature-dev",
+   "description": "Comprehensive feature development workflow with specialized agents for codebase exploration, architecture design, and quality review",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.0.1",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/claude-plugins-official",
+    "path": "plugins/feature-dev",
+    "sha": "0fbfda5a91f4adc311daca25acc99132f40f0b6e"
+   }
+  },
+  {
+   "pluginId": "humanizer-blader@anthropic-plugin-directory",
+   "name": "humanizer-blader",
+   "description": "Rewrite AI-sounding text so it reads like the writer without changing what it says.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "3.1.0",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/blader/humanizer.git",
+    "sha": "225a6f39ac85f76ee48dbad772ea4abe4ed6c9d8"
+   }
+  },
+  {
+   "pluginId": "productivity@anthropic-plugin-directory",
+   "name": "productivity",
+   "description": "Manage tasks, plan your day, and build up memory of important context about your work. Syncs with your calendar, email, and chat to keep everything organized and on track.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.3.1",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/knowledge-work-plugins",
+    "path": "productivity",
+    "sha": "5e504ae11498f2b8daa30d86b7dab97b2ecd8092"
+   }
+  },
+  {
+   "pluginId": "slack@anthropic-plugin-directory",
+   "name": "slack",
+   "description": "Slack AI tools for users and developers: interact with your workspace via the Slack MCP server and use skills to develop Slack apps.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.6.0",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/slackapi/slack-mcp-plugin.git",
+    "sha": "c32ae5607afe5a5d0ff6a5f065a76882ed3c77a2"
+   }
+  },
+  {
+   "pluginId": "product-management@anthropic-plugin-directory",
+   "name": "product-management",
+   "description": "Write feature specs, plan roadmaps, and synthesize user research faster. Keep stakeholders updated and stay ahead of the competitive landscape.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.2.0",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/knowledge-work-plugins",
+    "path": "product-management",
+    "sha": "5e504ae11498f2b8daa30d86b7dab97b2ecd8092"
+   }
+  },
+  {
+   "pluginId": "social-media-skills@anthropic-plugin-directory",
+   "name": "social-media-skills",
+   "description": "106 social media skills for AI agents — strategy, writing, video, design, platform growth, publishing, and analytics.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.0.1",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/social-media-skills/skills.git",
+    "sha": "6e30eeb2f6736bda8683b6bbaa674af3641d7945"
+   }
+  },
+  {
+   "pluginId": "legal@anthropic-plugin-directory",
+   "name": "legal",
+   "description": "Speed up contract review, NDA triage, and compliance workflows for in-house legal teams. Draft legal briefs, organize precedent research, and manage institutional knowledge.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.3.0",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/knowledge-work-plugins",
+    "path": "legal",
+    "sha": "5e504ae11498f2b8daa30d86b7dab97b2ecd8092"
+   }
+  },
+  {
+   "pluginId": "sales@anthropic-plugin-directory",
+   "name": "sales",
+   "description": "Prep calls, summarize and follow up, research accounts, review deals and pipeline, and write the forecast, using the CRM, email, calendar and chat tools your team already uses, or uploaded files. Updates records, drafts or sends email, posts to chat and books meetings when you ask.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "2.1.0",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/knowledge-work-plugins",
+    "path": "sales",
+    "sha": "5e504ae11498f2b8daa30d86b7dab97b2ecd8092"
+   }
+  },
+  {
+   "pluginId": "canva@anthropic-plugin-directory",
+   "name": "canva",
+   "description": "Create, edit, review, resize, and brand-check Canva designs with the Canva MCP server.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.0.0",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/canva-sdks/canva-skills",
+    "path": "plugins/canva",
+    "sha": "e3102902d13ac3e14f37c9cd36c79430af83194e"
+   }
+  },
+  {
+   "pluginId": "pr-review-toolkit@anthropic-plugin-directory",
+   "name": "pr-review-toolkit",
+   "description": "Comprehensive PR review agents specializing in comments, tests, error handling, type design, code quality, and code simplification",
+   "marketplaceName": "anthropic-plugin-directory",
+   "version": "1.0.1",
+   "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/anthropics/claude-plugins-official",
+    "path": "plugins/pr-review-toolkit",
+    "sha": "0fbfda5a91f4adc311daca25acc99132f40f0b6e"
+   }
+  },
+  {
+   "pluginId": "atlassian-mcp@anthropic-plugin-directory",
+   "name": "atlassian-mcp",
+   "description": "Connect to Atlassian products including Jira and Confluence. Search and create issues, access documentation, manage sprints, and integrate your development workflow with Atlassian's collaboration tools.",
+   "marketplaceName": "anthropic-plugin-directory",
+   "source": {
+    "source": "url",
+    "url": "https://github.com/atlassian/atlassian-mcp-server.git",
+    "sha": "eb9a5956a7ac6380c731c725a8382da53ad6d980"
+   }
+  },
+  {
+   "pluginId": "cc-devflow@cc-workbench",
+   "name": "cc-devflow",
+   "description": "🛠 開發收尾流程 skills：dev-wrap-up、dev-summary、commit-split、commit-reorganize、audit-refactor、skill-harvest。",
+   "marketplaceName": "cc-workbench",
+   "source": "./devflow/claude"
+  }
+ ]
+}

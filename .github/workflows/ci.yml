@@ -1,0 +1,30 @@
+name: CI
+
+# 每次 push 與 PR 都跑完整測試；發布流程（release.yml）只在版號變動時才跑測試，這支補上平常的提交
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      # 同 release.yml：Windows runner 預設 autocrlf=true 會讓 git show 讀的基準對不上；有些測試要讀舊 commit，淺層 clone 讀不到
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test

@@ -1,0 +1,36 @@
+name: Snapshot
+
+# 重錄只能在 POSIX 跑的測試快照（bg-runner 的假 claude 是 shebang 腳本）：推 snapshot/** 分支觸發，新快照放在 artifact，下載後 commit 回 main
+on:
+  push:
+    branches: ['snapshot/**']
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 重錄 bg-runner 快照
+        env:
+          CC_SNAPSHOT_UPDATE: '1'
+        run: node --test v2/test/bg-runner.test.js
+      # 用剛錄的快照再跑一次比對模式：確認平行掃描的 spawn 順序穩定，錄出來的快照之後不會時過時不過
+      - name: 用新快照再比對一次
+        run: node --test v2/test/bg-runner.test.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: v2/test/bg-runner.snap.json
+          if-no-files-found: error
+          retention-days: 3

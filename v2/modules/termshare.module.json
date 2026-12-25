@@ -1,0 +1,14 @@
+{
+  "id": "termshare",
+  "purpose": "多個前端共用一個終端的尺寸：同一個對話同時開在電腦與手機（或兩個視窗）時以 owner 的版面為準，寬限期、hi／claim／tsize、非 owner 的顯示",
+  "entry": [
+    { "what": "WS hi／claim／size 與 tsize 推送", "at": "v2/server/index.js" }
+  ],
+  "data": "無",
+  "external": "無",
+  "files": ["v2/core/termshare.js", "v2/core/termmirror.js", "v2/web/js/termshare-map.js", "v2/web/js/tabs.js"],
+  "tests": ["v2/test/termshare.test.js", "v2/test/termmirror.test.js"],
+  "docs": ["docs/AI/termshare.md"],
+  "invariants": ["只有一個前端時送出的 size 序列必須與沒有這套規則時相同", "只有 owner 的版面決定 PTY 尺寸，其他前端送來的 size 丟掉"],
+  "mergeCandidates": "無"
+}

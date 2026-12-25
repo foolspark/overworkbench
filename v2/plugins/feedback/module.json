@@ -1,0 +1,17 @@
+{
+  "id": "feedback",
+  "purpose": "意見回報：用白話寫，AI 整理成固定格式並附上遮掉使用者名稱的環境資訊，開好預填內容的 GitHub Issue 頁，由使用者自己按送出",
+  "entry": [
+    { "mount": "mountFeedback", "at": "v2/server/index.js:464" },
+    { "what": "頂列 fb-btn", "at": "v2/web/index.html:30" }
+  ],
+  "data": ["cc-client 的回報副本", "cc-client/logs/app.log（CC-65 日誌檔，輪替 3 份）"],
+  "external": [
+    { "rw": "開", "what": "用系統瀏覽器開 GitHub Issue 預填頁（不自動送出）", "at": "v2/core/browser.js" }
+  ],
+  "files": ["v2/server/routes/feedback.js", "v2/core/feedback.js", "v2/core/applog.js", "v2/web/js/ui/feedback.js", "v2/plugins/feedback/plugin.json"],
+  "tests": ["v2/test/api.test.js", "v2/test/applog.test.js"],
+  "docs": ["docs/AI/plugins.md"],
+  "invariants": ["空內容在呼叫 agent／開瀏覽器前就擋下", "環境資訊不含家目錄與使用者名稱", "全新安裝也預設打開（manifest 的 defaultOn）", "日誌寫入前遮掉家目錄、使用者名稱、這次的 token 與常見金鑰；只有使用者勾選才附進回報"],
+  "mergeCandidates": "無"
+}

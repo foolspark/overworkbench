@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="cc-token" content="__CC_TOKEN__">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'">
+  <title>Agents 工作台</title>
+  <link rel="stylesheet" href="/vendor/xterm/css/xterm.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/md.js"></script>
+</head>
+<body data-theme="dark">
+  <!--ICONS-->
+  <header id="top">
+    <div class="top-left">
+    <button id="side-toggle" class="icon" title="側欄（Ctrl+B）" aria-label="側欄"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <button id="pc-btn" class="hide" title="切換電腦" aria-label="切換電腦"><span class="il"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><span class="pc-name"></span><svg class="ic pc-caret" aria-hidden="true"><use href="#i-chevron-down"/></svg></span></button>
+    <button id="vibe-btn" class="icon" title="需求簡報：白話需求整理成給 Claude 的需求簡報" aria-label="需求簡報"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg></button>
+    <button id="grill-btn" class="icon" title="需求問答：輸入主題，Claude 逐輪出題、在面板逐題作答" aria-label="需求問答"><svg class="ic" aria-hidden="true"><use href="#i-circle-help"/></svg></button>
+    <button id="spec-btn" class="icon" title="需求規格：原始需求自動跑成規格" aria-label="需求規格"><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg></button>
+    </div>
+    <button id="palette-btn" title="Ctrl+K">
+      <span class="pb-ico"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span><span class="pb-text">搜尋對話、內文、動作、知識…</span><kbd>Ctrl K</kbd>
+    </button>
+    <div class="top-right">
+      <div id="jobs"></div>
+      <button id="usage" class="chip" title="目前對話的 context 用量"><span class="il"><svg class="ic" aria-hidden="true"><use href="#i-brain"/></svg>—</span></button>
+      <select id="model-sel" title="目前對話的模型（送出 /model）"></select>
+      <button id="fb-btn" class="icon" title="回報問題／提供意見" aria-label="回報問題／提供意見"><svg class="ic" aria-hidden="true"><use href="#i-bug"/></svg></button>
+      <button id="insp-toggle" class="icon" title="對話資訊（Ctrl+I）" aria-label="對話資訊"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></button>
+      <button id="settings-btn" class="icon" title="設定" aria-label="設定"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      <button id="more-btn" class="icon m-only" title="更多" aria-label="更多"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+    </div>
+  </header>
+  <div id="main">
+    <aside id="sidebar">
+      <button id="pc-row" class="m-only hide" title="切換電腦" aria-label="切換電腦"><span class="il"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><span class="pc-name"></span><span class="pc-do">切換電腦</span><svg class="ic pc-caret" aria-hidden="true"><use href="#i-chevron-down"/></svg></span></button>
+      <div id="convlist"></div>
+      <div class="side-foot">
+        <button id="new-btn" class="primary"><span class="il"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>新對話</span></button>
+        <button id="kb-btn"><span class="il"><svg class="ic" aria-hidden="true"><use href="#i-library"/></svg>知識庫</span></button>
+        <button id="issues-btn" title="各目錄的 ISSUES.md"><span class="il"><svg class="ic" aria-hidden="true"><use href="#i-clipboard-list"/></svg>待辦</span></button>      </div>
+    </aside>
+    <div class="gutter" data-for="side" title="拖拉調整寬度，雙擊還原"></div>
+    <section id="center">
+      <nav id="tabs"></nav>
+      <div class="gutter h" data-for="tabs" title="拖拉調整分頁欄高度，雙擊還原"></div>
+      <div id="terms"><div id="empty"></div></div>
+      <div id="softkeys" role="toolbar" aria-label="終端特殊鍵" hidden></div>
+      <div id="actionbar"></div>
+    </section>
+    <div class="gutter" data-for="insp" title="拖拉調整寬度，雙擊還原"></div>
+    <aside id="inspector"></aside>
+    <div id="m-scrim" class="m-only"></div>
+  </div>
+  <div id="layers"></div>
+  <div id="toasts"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "id": "misc",
+  "purpose": "雜項 API：設定與狀態讀寫、專案清單與最愛、選資料夾、動作目錄、長任務、模型清單、外部終端、關於與贊助、貼圖與上傳、關閉伺服器",
+  "entry": [
+    { "mount": "mountMisc", "at": "v2/server/index.js:455" },
+    { "what": "GET／POST /api/settings", "at": "v2/server/routes/misc.js:33" }
+  ],
+  "data": ["cc-client/v2-settings.json", "cc-client/v2-state.json", "cc-client/paste-images/", "cc-client/uploads/"],
+  "external": [
+    { "rw": "開", "what": "開外部終端或系統瀏覽器（/api/external、/api/donate/open）", "at": "v2/server/routes/misc.js:154" }
+  ],
+  "files": ["v2/server/routes/misc.js", "v2/core/settings.js", "v2/core/store.js", "v2/core/actions.js", "v2/core/upload.js", "v2/core/donate.js"],
+  "tests": ["v2/test/api.test.js", "v2/test/upload.test.js", "v2/test/donate.test.js", "v2/test/agent-settings.test.js"],
+  "docs": ["docs/AI/agents-enable.md"],
+  "invariants": ["設定與狀態都走 core/store.js 的原子寫入＋序列化＋.bak 退路", "上傳上限 100MB 前後端各擋一次", "POST /api/settings 守住最後一個 agent、預設與背景 agent 移轉的不變式"],
+  "mergeCandidates": "無"
+}

@@ -1,0 +1,67 @@
+圖示點擊動畫（icon-anim）的素材來源與授權。
+
+來源：lucide-animated（pqoqubbw/icons），https://github.com/pqoqubbw/icons ，https://lucide-animated.com/
+取用版本：main @ 0f9920917a5d45d1d263299d56f9015c69c21b70（2026-11-15），檔案 icons/refresh-cw.tsx
+移植內容：原作以 React＋Motion 的 spring（rotate 0deg → 50deg）實作；本專案不引入 React／Motion，
+只把「旋轉 50deg 再回正」的動畫定義轉寫成 style.css 的 @keyframes ic-anim-refresh（只動 transform）。
+底圖仍是 icons.svg 的 Lucide 圖示（授權見 icons.LICENSE）。
+新增動畫的方式與登記處見 docs/AI/icon-anim.md。
+
+第一批（#108）取用的動畫：
+- lucide-animated（同上 commit）：copy、check、settings、download、rotate-ccw（icons/<名稱>.tsx 的 Motion variants，轉寫成整顆圖示的 CSS transform）。
+- Ultra Lab 動態小圖示 ultralab-anim-icons（ppcvote/ultralab-anim-icons），https://github.com/ppcvote/ultralab-anim-icons ，https://ultralab.tw/
+  取用版本：main @ a7d9168aac3b307e24ed61a414de3530ae962138；icons/spark.svg → sparkles、icons/search.svg → search、icons/scan.svg → scan-search
+  （只取其 @keyframes 的動作概念，轉寫成單次、時長取 motion tokens；原作是無限循環）。
+本檔含兩份授權全文：先是 lucide-animated，後是 Ultra Lab。
+
+---
+
+MIT License
+
+Copyright (c) 2024-2026 pqoqubbw
+
+Copyright (c) 2024-2026 pqoqubbw
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Ultra Lab（ppcvote/ultralab-anim-icons）
+
+MIT License
+
+Copyright (c) 2026 Ultra Lab
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

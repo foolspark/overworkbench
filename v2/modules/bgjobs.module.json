@@ -1,0 +1,16 @@
+{
+  "id": "bgjobs",
+  "purpose": "背景工作：App 自己發起的一次性 AI 呼叫（AI 命名、補關鍵字、意見回報、vibe、視覺化、AI 配色、整理 commit、萃取知識、需求 → Spec、一次問完、工作台盤點），選 runner、兩級模型與退路",
+  "entry": [
+    { "what": "runBackground（唯一入口）", "at": "v2/core/bgjobs.js:134" }
+  ],
+  "data": ["cc-client 的 bg-sessions.json（背景 session 黑名單）"],
+  "external": [
+    { "rw": "執行", "what": "spawn claude／codex／gemini 跑一次性工作", "at": "v2/core/agents/runchild.js" }
+  ],
+  "files": ["v2/core/bgjobs.js", "v2/core/agents/runchild.js", "v2/core/agents/claude/runner.js", "v2/core/agents/codex/runner.js", "v2/core/agents/gemini/runner.js", "v2/core/bgsessions.js"],
+  "tests": ["v2/test/bg-runner.test.js", "v2/test/bg-jobs.test.js", "v2/test/bg-pick.test.js"],
+  "docs": ["docs/AI/agents-runner.md"],
+  "invariants": ["一律經 core/bgjobs.js 的 runBackground（唯一入口，呼叫端不自己 spawn、不注入現有對話）", "claude 的 argv 守在凍結的 bg-runner.snap.json"],
+  "mergeCandidates": "無"
+}

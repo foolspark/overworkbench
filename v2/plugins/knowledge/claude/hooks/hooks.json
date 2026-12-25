@@ -1,0 +1,12 @@
+{
+  "description": "提問命中 tech-kb/INDEX.md 時注入一行相關筆記提示（UserPromptSubmit）",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/tech-kb-hint.cjs\"", "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}

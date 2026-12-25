@@ -1,0 +1,7 @@
+{
+  "id": "sample-pack",
+  "name": "範例插件包",
+  "version": "1.0.0",
+  "desc": "overworkbench 使用者插件包的範例：兩個文字動作、一套配色、一個 skill、一條 hook。複製這個資料夾改成自己的內容即可。",
+  "icon": "puzzle"
+}

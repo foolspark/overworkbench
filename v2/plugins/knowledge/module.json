@@ -1,0 +1,20 @@
+{
+  "id": "knowledge",
+  "purpose": "知識庫：跨專案的技術筆記、筆記、專案記憶與 Skills 一處瀏覽；把對話裡踩過的坑萃取成技術筆記，並維護 tech-kb/INDEX.md 回流給之後的對話",
+  "entry": [
+    { "mount": "mountKnowledge", "at": "v2/server/index.js:454" },
+    { "what": "側欄 kb-btn", "at": "v2/web/index.html:42" },
+    { "what": "tech-kb 監看與 INDEX 重建", "at": "v2/server/index.js" }
+  ],
+  "data": ["claude 的家裡的 tech-kb/（技術筆記與 INDEX.md）"],
+  "external": [
+    { "rw": "讀寫", "what": "讀寫 ~/.claude/tech-kb 與讀 ~/.claude 的 skills、專案記憶（claude 沒啟用就不碰）", "at": "v2/core/knowledge.js" }
+  ],
+  "files": ["v2/server/routes/knowledge.js", "v2/core/knowledge.js", "v2/core/harvest.js", "v2/web/js/ui/knowledge.js", "v2/plugins/knowledge/plugin.json"],
+  "tests": ["v2/test/core.test.js", "v2/test/api.test.js"],
+  "docs": ["docs/AI/plugins.md"],
+  "invariants": ["tech-kb/INDEX.md 只在插件啟用且 claude 啟用時維護", "save 會先備份並限制在知識庫範圍內"],
+  "mergeCandidates": [
+    { "with": "notes", "note": "相關筆記與知識庫都在列 md 文件，入口可整合；交給後續 R4 的 spec 逐項核准（D6）" }
+  ]
+}

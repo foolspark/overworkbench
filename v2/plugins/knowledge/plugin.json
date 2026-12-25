@@ -1,0 +1,23 @@
+{
+  "id": "knowledge",
+  "name": "知識庫",
+  "icon": "library",
+  "version": "1.0.2",
+  "agents": ["claude"],
+  "desc": "跨專案的技術筆記、筆記、專案記憶與 Skills 一處瀏覽；把對話裡踩過的坑萃取成技術筆記，並透過 INDEX 回流給日後的對話。",
+  "features": ["知識庫視窗（Ctrl+Shift+L）與 Ctrl+K 知識搜尋", "資訊欄「相關知識」", "萃取技術知識（動作、右鍵、資訊欄）", "補關鍵字、教我這個、維護 tech-kb/INDEX.md"],
+  "contributes": {
+    "menu": ["kb-btn", "empty-kb", "more-kb", "sidebar-harvest"],
+    "command": ["kb", "kb-reindex", "kb-search"],
+    "inspector": ["related", "harvest"],
+    "actions": ["b-kb-extract"],
+    "api": ["^/api/knowledge(/|$)", "^/api/conversations/[^/]+/harvest$"]
+  },
+  "claude": {
+    "plugin": "cc-knowledge",
+    "provides": ["UserPromptSubmit：提問命中索引時提示相關筆記", "skill tech-kb：動手前先查技術筆記"],
+    "without": "Claude 不會自動想起已有的技術筆記；App 端的瀏覽與萃取照常可用。",
+    "manualHooks": ["tech-kb-hint.js"],
+    "manualSkills": ["tech-kb"]
+  }
+}

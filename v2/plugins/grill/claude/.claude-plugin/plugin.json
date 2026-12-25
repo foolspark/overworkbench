@@ -1,0 +1,8 @@
+{
+  "name": "cc-grill",
+  "version": "1.0.0",
+  "description": "一次問完：照 grilling 的設計樹逐輪出題，在 Claude 工作台開面板讓使用者逐題作答；不在工作台時改用 AskUserQuestion 分批問。Claude 工作台「一次問完」插件的 Claude 端。",
+  "author": { "name": "foolspark" },
+  "repository": "https://github.com/foolspark/overworkbench",
+  "keywords": ["grilling", "questions", "overworkbench"]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "cc-handoff",
+  "version": "1.0.17",
+  "description": "📌 接續小報告與跨對話待辦（ISSUES.md）。Claude 工作台「接續與待辦」插件的 Claude 端。",
+  "author": { "name": "foolspark" },
+  "repository": "https://github.com/foolspark/overworkbench",
+  "keywords": ["handoff", "issues", "todo", "overworkbench"]
+}

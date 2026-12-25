@@ -1,0 +1,16 @@
+{
+  "id": "tabcolor",
+  "name": "分頁顏色",
+  "icon": "swatch-book",
+  "version": "1.0.2",
+  "agents": [],
+  "desc": "在對話裡用 /color 設定的顏色，同步標示在上方分頁與側欄對話列；資訊欄也能直接點色塊換色。多個對話並開時一眼分得出來。",
+  "features": [
+    "分頁上框與側欄對話列左側色條（顏色與終端裡 claude 顯示的一致）",
+    "資訊欄色塊：點一下送出 /color 換色，最後一顆是不標示"
+  ],
+  "contributes": {
+    "menu": ["tab-color"],
+    "inspector": ["color-swatches"]
+  }
+}

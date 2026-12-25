@@ -1,0 +1,95 @@
+{
+  "name": "overworkbench",
+  "version": "0.19.3",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.js",
+  "description": "overworkbench：跨專案瀏覽、接續與管理 Claude Code 對話的桌面工具（Electron／瀏覽器）",
+  "license": "MIT",
+  "author": "foolspark",
+  "homepage": "https://github.com/foolspark/overworkbench#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/foolspark/overworkbench.git"
+  },
+  "bugs": {
+    "url": "https://github.com/foolspark/overworkbench/issues"
+  },
+  "funding": [
+    "https://portaly.cc/foolspark/support",
+    "https://ko-fi.com/foolspark"
+  ],
+  "bin": {
+    "cc": "bin/cc.js"
+  },
+  "scripts": {
+    "start": "node bin/cc.js",
+    "web": "node bin/cc.js web",
+    "web:dev": "node bin/cc.js web --dev",
+    "electron": "electron electron/main.js",
+    "electron:dev": "node bin/cc.js electron --dev",
+    "test": "node tools/test.mjs",
+    "pack": "node tools/pack.mjs",
+    "hooks:install": "node tools/hooks.mjs install",
+    "hooks:uninstall": "node tools/hooks.mjs uninstall"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-serialize": "^0.14.0",
+    "@xterm/headless": "^6.0.0",
+    "@xterm/xterm": "^6.0.0",
+    "express": "^5.2.1",
+    "qrcode-generator": "^2.0.4",
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "@lydell/node-pty": "1.2.0-beta.12"
+  },
+  "devDependencies": {
+    "electron": "42.4.0",
+    "electron-builder": "26.18.0"
+  },
+  "comment_pty": "不要改裝原版 node-pty 或 *-prebuilt-multiarch：不能假設使用者有 Python/MSVC，缺編譯工具時 node-gyp 會失敗。只用 @lydell/node-pty（N-API、免編譯）。",
+  "build": {
+    "appId": "io.github.foolspark.overworkbench",
+    "productName": "overworkbench",
+    "executableName": "overworkbench",
+    "electronVersion": "42.4.0",
+    "asar": false,
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "package.json",
+      "bin/**",
+      "electron/**",
+      "v2/**",
+      "!v2/test/**",
+      "v2/test/boot-probe.js",
+      "node_modules/**"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "identity": null
+    },
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    }
+  }
+}

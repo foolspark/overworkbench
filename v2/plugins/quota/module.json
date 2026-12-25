@@ -1,0 +1,17 @@
+{
+  "id": "quota",
+  "purpose": "用量額度：在資訊欄顯示 Claude 訂閱方案（與 Codex）的額度已用百分比與重置時間；預設關閉，打開才讀本機 Claude Code 的登入 token",
+  "entry": [
+    { "mount": "mountQuota", "at": "v2/server/index.js:469" },
+    { "what": "資訊欄的額度卡片（wireQuota）", "at": "v2/web/js/ui/quota.js" }
+  ],
+  "data": "無（token 與結果只在記憶體）",
+  "external": [
+    { "rw": "讀", "what": "讀本機 Claude Code 的登入憑證（macOS 鑰匙圈、Windows／Linux 的 .credentials.json），只送到 api.anthropic.com", "at": "v2/core/quota.js" }
+  ],
+  "files": ["v2/server/routes/quota.js", "v2/core/quota.js", "v2/core/quota-map.js", "v2/web/js/quota-view.js", "v2/web/js/ui/quota.js", "v2/plugins/quota/plugin.json"],
+  "tests": ["v2/test/quota.test.js", "v2/test/quota-core.test.js", "v2/test/quota-api.test.js", "v2/test/quota-view.test.js", "v2/test/quota-codex.test.js"],
+  "docs": ["docs/AI/quota.md"],
+  "invariants": ["沒開時絕不讀憑證、不打 endpoint", "token 只在記憶體（不寫檔、不進 log、不回前端、不放命令列）", "不自動重試"],
+  "mergeCandidates": "無"
+}

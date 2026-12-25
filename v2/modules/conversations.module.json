@@ -1,0 +1,24 @@
+{
+  "id": "conversations",
+  "purpose": "對話清單與對話生命週期：掃描已啟用 agent 的存檔、快照索引、排序、接續、歸檔／還原、刪除進系統回收區、改名與 AI 命名",
+  "entry": [
+    { "mount": "mountConversations", "at": "v2/server/index.js:453" },
+    { "what": "側欄對話清單 #convlist", "at": "v2/web/index.html:39" }
+  ],
+  "data": ["各 agent 自己的對話存檔（claude 的 projects/*.jsonl 等，唯讀為主）", "cc-client/archive/conversations/（歸檔）", "cc-client/v2-state.json", "~/.claude/cache/ 的清單索引（可再生）"],
+  "external": [
+    { "rw": "讀寫", "what": "讀 agent 的對話存檔；歸檔＝搬到 cc-client，刪除＝送進系統回收區", "at": "v2/core/conversations.js:265" }
+  ],
+  "files": ["v2/server/routes/conversations.js", "v2/core/conversations.js", "v2/core/convindex.js", "v2/core/convmeta.js", "v2/core/autotitle.js", "v2/core/cleararchive.js", "v2/core/paths.js", "v2/web/js/ui/sidebar.js"],
+  "tests": ["v2/test/core.test.js", "v2/test/api.test.js", "v2/test/sessionstore.test.js", "v2/test/agents-store.test.js", "v2/test/compact-usage.test.js"],
+  "docs": ["docs/AI/agents-session.md", "docs/AI/sidebar.md"],
+  "invariants": [
+    "對話快照的信任時間：沒有監看 1500ms、有監看 10000ms，由 storeWatch.sync() 切換（v2/server/index.js:257、v2/server/index.js:300；預設值 v2/core/convindex.js:4）",
+    "對話真實工作目錄以 jsonl 內的 cwd 為準，不是資料夾名（資料夾名＝cwd 把非英數字元換成 -，不可逆）",
+    "工作台資料放 ~/.claude/cc-client/；~/.claude/cache/ 視為可再生、只放清單索引",
+    "使用者資料只進回收區或歸檔：刪除走 sendToRecycleBin，其他平台直接拒絕、絕不退回 rm；搬移或刪除 jsonl 前先關掉該對話的分頁",
+    "清單只看已啟用 agent 的存檔；排序看 activeAt（最後一次送出訊息），不看 mtime",
+    "App 自己搬動或改寫對話後一律呼叫 ctx.convChanged()，不直接 broadcast changed"
+  ],
+  "mergeCandidates": "無"
+}

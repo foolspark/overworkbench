@@ -1,0 +1,2046 @@
+{
+ "fresh": {
+  "none": {
+   "list": [
+    {
+     "id": "b-mode",
+     "icon": "refresh-cw",
+     "name": "切換模式",
+     "key": "cycleMode",
+     "group": "對話",
+     "desc": "Shift+Tab：切換權限模式（預設 → 自動接受 → plan），可連按",
+     "submit": false,
+     "builtin": true
+    },
+    {
+     "id": "b-compact",
+     "icon": "shrink",
+     "name": "壓縮對話",
+     "cmd": "compact",
+     "group": "對話",
+     "desc": "摘要先前內容以釋放 context",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-clear",
+     "icon": "eraser",
+     "name": "清空對話",
+     "cmd": "clear",
+     "group": "對話",
+     "desc": "開新局；舊對話會自動歸檔（可在設定關閉）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-context",
+     "icon": "chart-column",
+     "name": "內容用量",
+     "cmd": "context",
+     "group": "對話",
+     "desc": "查看 context 組成",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-model",
+     "icon": "cpu",
+     "name": "切換模型",
+     "cmd": "model",
+     "group": "對話",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-rename",
+     "icon": "pencil",
+     "name": "重新命名對話",
+     "cmd": "rename",
+     "group": "對話",
+     "desc": "重新命名目前對話（不帶名稱時自動產生）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-effort",
+     "icon": "sliders-horizontal",
+     "name": "思考強度",
+     "cmd": "effort",
+     "group": "對話",
+     "desc": "調整模型的推理強度（effort）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-advisor",
+     "icon": "user-star",
+     "name": "顧問模型",
+     "cmd": "advisor",
+     "group": "對話",
+     "desc": "設定或開關 advisor 顧問模型",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-explain",
+     "icon": "lightbulb",
+     "name": "解釋這個專案",
+     "text": "請閱讀並解釋這個專案：整體架構、用途、主要檔案與如何執行。",
+     "group": "學習",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-terminal",
+     "icon": "terminal",
+     "name": "開 Terminal",
+     "app": "terminal",
+     "group": "工具",
+     "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "skill-demo",
+     "name": "demo",
+     "text": "/demo",
+     "group": "Skills",
+     "icon": "puzzle",
+     "desc": "示範 demo",
+     "submit": true,
+     "skill": true,
+     "file": "cc/skills/demo/SKILL.md"
+    }
+   ],
+   "pins": [
+    "b-mode",
+    "b-compact",
+    "b-clear",
+    "b-terminal"
+   ],
+   "tui": {
+    "keys": {
+     "stash": "\u0013",
+     "sendNow": [
+      "\u0018",
+      "\u0013"
+     ],
+     "newline": "\u001b\r",
+     "cycleMode": "\u001b[Z",
+     "interrupt": "\u001b",
+     "killLineStart": "\u0015"
+    },
+    "input": {
+     "box": "rules"
+    },
+    "paste": {
+     "wrapInject": false,
+     "imagePath": true
+    },
+    "newSessionCommands": [
+     {
+      "cmd": "/clear",
+      "args": false
+     }
+    ],
+    "commands": {
+     "compact": "/compact",
+     "clear": "/clear",
+     "context": "/context",
+     "model": "/model",
+     "rename": "/rename",
+     "effort": "/effort",
+     "advisor": "/advisor",
+     "color": "/color"
+    }
+   }
+  },
+  "claude": {
+   "list": [
+    {
+     "id": "b-mode",
+     "icon": "refresh-cw",
+     "name": "切換模式",
+     "key": "cycleMode",
+     "group": "對話",
+     "desc": "Shift+Tab：切換權限模式（預設 → 自動接受 → plan），可連按",
+     "submit": false,
+     "builtin": true
+    },
+    {
+     "id": "b-compact",
+     "icon": "shrink",
+     "name": "壓縮對話",
+     "cmd": "compact",
+     "group": "對話",
+     "desc": "摘要先前內容以釋放 context",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-clear",
+     "icon": "eraser",
+     "name": "清空對話",
+     "cmd": "clear",
+     "group": "對話",
+     "desc": "開新局；舊對話會自動歸檔（可在設定關閉）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-context",
+     "icon": "chart-column",
+     "name": "內容用量",
+     "cmd": "context",
+     "group": "對話",
+     "desc": "查看 context 組成",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-model",
+     "icon": "cpu",
+     "name": "切換模型",
+     "cmd": "model",
+     "group": "對話",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-rename",
+     "icon": "pencil",
+     "name": "重新命名對話",
+     "cmd": "rename",
+     "group": "對話",
+     "desc": "重新命名目前對話（不帶名稱時自動產生）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-effort",
+     "icon": "sliders-horizontal",
+     "name": "思考強度",
+     "cmd": "effort",
+     "group": "對話",
+     "desc": "調整模型的推理強度（effort）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-advisor",
+     "icon": "user-star",
+     "name": "顧問模型",
+     "cmd": "advisor",
+     "group": "對話",
+     "desc": "設定或開關 advisor 顧問模型",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-explain",
+     "icon": "lightbulb",
+     "name": "解釋這個專案",
+     "text": "請閱讀並解釋這個專案：整體架構、用途、主要檔案與如何執行。",
+     "group": "學習",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-terminal",
+     "icon": "terminal",
+     "name": "開 Terminal",
+     "app": "terminal",
+     "group": "工具",
+     "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "skill-demo",
+     "name": "demo",
+     "text": "/demo",
+     "group": "Skills",
+     "icon": "puzzle",
+     "desc": "示範 demo",
+     "submit": true,
+     "skill": true,
+     "file": "cc/skills/demo/SKILL.md"
+    }
+   ],
+   "pins": [
+    "b-mode",
+    "b-compact",
+    "b-clear",
+    "b-terminal"
+   ],
+   "tui": {
+    "keys": {
+     "stash": "\u0013",
+     "sendNow": [
+      "\u0018",
+      "\u0013"
+     ],
+     "newline": "\u001b\r",
+     "cycleMode": "\u001b[Z",
+     "interrupt": "\u001b",
+     "killLineStart": "\u0015"
+    },
+    "input": {
+     "box": "rules"
+    },
+    "paste": {
+     "wrapInject": false,
+     "imagePath": true
+    },
+    "newSessionCommands": [
+     {
+      "cmd": "/clear",
+      "args": false
+     }
+    ],
+    "commands": {
+     "compact": "/compact",
+     "clear": "/clear",
+     "context": "/context",
+     "model": "/model",
+     "rename": "/rename",
+     "effort": "/effort",
+     "advisor": "/advisor",
+     "color": "/color"
+    }
+   }
+  }
+ },
+ "full": {
+  "none": {
+   "list": [
+    {
+     "id": "b-mode",
+     "icon": "refresh-cw",
+     "name": "切換模式",
+     "key": "cycleMode",
+     "group": "對話",
+     "desc": "Shift+Tab：切換權限模式（預設 → 自動接受 → plan），可連按",
+     "submit": false,
+     "builtin": true
+    },
+    {
+     "id": "b-compact",
+     "icon": "shrink",
+     "name": "壓縮對話",
+     "cmd": "compact",
+     "group": "對話",
+     "desc": "摘要先前內容以釋放 context",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-clear",
+     "icon": "eraser",
+     "name": "清空對話",
+     "cmd": "clear",
+     "group": "對話",
+     "desc": "開新局；舊對話會自動歸檔（可在設定關閉）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-context",
+     "icon": "chart-column",
+     "name": "內容用量",
+     "cmd": "context",
+     "group": "對話",
+     "desc": "查看 context 組成",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-model",
+     "icon": "cpu",
+     "name": "切換模型",
+     "cmd": "model",
+     "group": "對話",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-rename",
+     "icon": "pencil",
+     "name": "重新命名對話",
+     "cmd": "rename",
+     "group": "對話",
+     "desc": "重新命名目前對話（不帶名稱時自動產生）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-effort",
+     "icon": "sliders-horizontal",
+     "name": "思考強度",
+     "cmd": "effort",
+     "group": "對話",
+     "desc": "調整模型的推理強度（effort）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-advisor",
+     "icon": "user-star",
+     "name": "顧問模型",
+     "cmd": "advisor",
+     "group": "對話",
+     "desc": "設定或開關 advisor 顧問模型",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-resume-handoff",
+     "icon": "play",
+     "name": "依接續繼續",
+     "text": "請依上次「📌 接續」小報告的「下一步」繼續；先用一句話確認進度再動手。",
+     "group": "對話",
+     "desc": "帶入「接續」第 1 個未完成步驟與完成判準",
+     "fill": "handoff-step",
+     "plugin": "handoff",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-wrap",
+     "icon": "flag",
+     "name": "收尾",
+     "text": "收尾",
+     "group": "開發",
+     "desc": "dev-wrap-up：審查→總結→拆 commit",
+     "plugin": "devflow",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-review",
+     "icon": "scan-search",
+     "name": "審查目前變更",
+     "text": "/code-review",
+     "group": "開發",
+     "plugin": "devflow",
+     "agents": [
+      "claude"
+     ],
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-test",
+     "icon": "flask-conical",
+     "name": "跑測試並修正",
+     "text": "請執行這個專案的測試，若有失敗請修正後重新執行，直到通過或說明卡點。",
+     "group": "開發",
+     "plugin": "devflow",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-explain",
+     "icon": "lightbulb",
+     "name": "解釋這個專案",
+     "text": "請閱讀並解釋這個專案：整體架構、用途、主要檔案與如何執行。",
+     "group": "學習",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-kb-extract",
+     "icon": "library",
+     "name": "萃取技術知識",
+     "text": "請回顧這段對話，把值得長期沉澱、可跨專案重用的技術知識（踩過的坑、非顯而易見的作法、決策與理由、可複用的模式）寫進 ~/.claude/tech-kb/：檔名「<技術主題>_技術筆記.md」，去專案化、繁體中文，內容含適用情境、核心作法、坑與原因、範例；frontmatter 要有 keywords（5–10 個，含英文技術名詞）與一句話 summary。先看 tech-kb/INDEX.md，已有相近主題就合併進既有那篇，不要新建重複的。若這段對話沒有可沉澱的技術點，直接說明即可，不要硬寫。",
+     "group": "知識",
+     "desc": "把這段對話值得沉澱的技術點寫進 tech-kb",
+     "plugin": "knowledge",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-terminal",
+     "icon": "terminal",
+     "name": "開 Terminal",
+     "app": "terminal",
+     "group": "工具",
+     "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "skill-demo",
+     "name": "demo",
+     "text": "/demo",
+     "group": "Skills",
+     "icon": "puzzle",
+     "desc": "示範 demo",
+     "submit": true,
+     "skill": true,
+     "file": "cc/skills/demo/SKILL.md"
+    }
+   ],
+   "pins": [
+    "b-mode",
+    "b-compact",
+    "b-clear",
+    "b-wrap",
+    "b-kb-extract",
+    "b-resume-handoff",
+    "b-terminal"
+   ],
+   "tui": {
+    "keys": {
+     "stash": "\u0013",
+     "sendNow": [
+      "\u0018",
+      "\u0013"
+     ],
+     "newline": "\u001b\r",
+     "cycleMode": "\u001b[Z",
+     "interrupt": "\u001b",
+     "killLineStart": "\u0015"
+    },
+    "input": {
+     "box": "rules"
+    },
+    "paste": {
+     "wrapInject": false,
+     "imagePath": true
+    },
+    "newSessionCommands": [
+     {
+      "cmd": "/clear",
+      "args": false
+     }
+    ],
+    "commands": {
+     "compact": "/compact",
+     "clear": "/clear",
+     "context": "/context",
+     "model": "/model",
+     "rename": "/rename",
+     "effort": "/effort",
+     "advisor": "/advisor",
+     "color": "/color"
+    }
+   }
+  },
+  "claude": {
+   "list": [
+    {
+     "id": "b-mode",
+     "icon": "refresh-cw",
+     "name": "切換模式",
+     "key": "cycleMode",
+     "group": "對話",
+     "desc": "Shift+Tab：切換權限模式（預設 → 自動接受 → plan），可連按",
+     "submit": false,
+     "builtin": true
+    },
+    {
+     "id": "b-compact",
+     "icon": "shrink",
+     "name": "壓縮對話",
+     "cmd": "compact",
+     "group": "對話",
+     "desc": "摘要先前內容以釋放 context",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-clear",
+     "icon": "eraser",
+     "name": "清空對話",
+     "cmd": "clear",
+     "group": "對話",
+     "desc": "開新局；舊對話會自動歸檔（可在設定關閉）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-context",
+     "icon": "chart-column",
+     "name": "內容用量",
+     "cmd": "context",
+     "group": "對話",
+     "desc": "查看 context 組成",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-model",
+     "icon": "cpu",
+     "name": "切換模型",
+     "cmd": "model",
+     "group": "對話",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-rename",
+     "icon": "pencil",
+     "name": "重新命名對話",
+     "cmd": "rename",
+     "group": "對話",
+     "desc": "重新命名目前對話（不帶名稱時自動產生）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-effort",
+     "icon": "sliders-horizontal",
+     "name": "思考強度",
+     "cmd": "effort",
+     "group": "對話",
+     "desc": "調整模型的推理強度（effort）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-advisor",
+     "icon": "user-star",
+     "name": "顧問模型",
+     "cmd": "advisor",
+     "group": "對話",
+     "desc": "設定或開關 advisor 顧問模型",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-resume-handoff",
+     "icon": "play",
+     "name": "依接續繼續",
+     "text": "請依上次「📌 接續」小報告的「下一步」繼續；先用一句話確認進度再動手。",
+     "group": "對話",
+     "desc": "帶入「接續」第 1 個未完成步驟與完成判準",
+     "fill": "handoff-step",
+     "plugin": "handoff",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-wrap",
+     "icon": "flag",
+     "name": "收尾",
+     "text": "收尾",
+     "group": "開發",
+     "desc": "dev-wrap-up：審查→總結→拆 commit",
+     "plugin": "devflow",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-review",
+     "icon": "scan-search",
+     "name": "審查目前變更",
+     "text": "/code-review",
+     "group": "開發",
+     "plugin": "devflow",
+     "agents": [
+      "claude"
+     ],
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-test",
+     "icon": "flask-conical",
+     "name": "跑測試並修正",
+     "text": "請執行這個專案的測試，若有失敗請修正後重新執行，直到通過或說明卡點。",
+     "group": "開發",
+     "plugin": "devflow",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-explain",
+     "icon": "lightbulb",
+     "name": "解釋這個專案",
+     "text": "請閱讀並解釋這個專案：整體架構、用途、主要檔案與如何執行。",
+     "group": "學習",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-kb-extract",
+     "icon": "library",
+     "name": "萃取技術知識",
+     "text": "請回顧這段對話，把值得長期沉澱、可跨專案重用的技術知識（踩過的坑、非顯而易見的作法、決策與理由、可複用的模式）寫進 ~/.claude/tech-kb/：檔名「<技術主題>_技術筆記.md」，去專案化、繁體中文，內容含適用情境、核心作法、坑與原因、範例；frontmatter 要有 keywords（5–10 個，含英文技術名詞）與一句話 summary。先看 tech-kb/INDEX.md，已有相近主題就合併進既有那篇，不要新建重複的。若這段對話沒有可沉澱的技術點，直接說明即可，不要硬寫。",
+     "group": "知識",
+     "desc": "把這段對話值得沉澱的技術點寫進 tech-kb",
+     "plugin": "knowledge",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-terminal",
+     "icon": "terminal",
+     "name": "開 Terminal",
+     "app": "terminal",
+     "group": "工具",
+     "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "skill-demo",
+     "name": "demo",
+     "text": "/demo",
+     "group": "Skills",
+     "icon": "puzzle",
+     "desc": "示範 demo",
+     "submit": true,
+     "skill": true,
+     "file": "cc/skills/demo/SKILL.md"
+    }
+   ],
+   "pins": [
+    "b-mode",
+    "b-compact",
+    "b-clear",
+    "b-wrap",
+    "b-kb-extract",
+    "b-resume-handoff",
+    "b-terminal"
+   ],
+   "tui": {
+    "keys": {
+     "stash": "\u0013",
+     "sendNow": [
+      "\u0018",
+      "\u0013"
+     ],
+     "newline": "\u001b\r",
+     "cycleMode": "\u001b[Z",
+     "interrupt": "\u001b",
+     "killLineStart": "\u0015"
+    },
+    "input": {
+     "box": "rules"
+    },
+    "paste": {
+     "wrapInject": false,
+     "imagePath": true
+    },
+    "newSessionCommands": [
+     {
+      "cmd": "/clear",
+      "args": false
+     }
+    ],
+    "commands": {
+     "compact": "/compact",
+     "clear": "/clear",
+     "context": "/context",
+     "model": "/model",
+     "rename": "/rename",
+     "effort": "/effort",
+     "advisor": "/advisor",
+     "color": "/color"
+    }
+   }
+  }
+ },
+ "minimal": {
+  "none": {
+   "list": [
+    {
+     "id": "b-mode",
+     "icon": "refresh-cw",
+     "name": "切換模式",
+     "key": "cycleMode",
+     "group": "對話",
+     "desc": "Shift+Tab：切換權限模式（預設 → 自動接受 → plan），可連按",
+     "submit": false,
+     "builtin": true
+    },
+    {
+     "id": "b-compact",
+     "icon": "shrink",
+     "name": "壓縮對話",
+     "cmd": "compact",
+     "group": "對話",
+     "desc": "摘要先前內容以釋放 context",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-clear",
+     "icon": "eraser",
+     "name": "清空對話",
+     "cmd": "clear",
+     "group": "對話",
+     "desc": "開新局；舊對話會自動歸檔（可在設定關閉）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-context",
+     "icon": "chart-column",
+     "name": "內容用量",
+     "cmd": "context",
+     "group": "對話",
+     "desc": "查看 context 組成",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-model",
+     "icon": "cpu",
+     "name": "切換模型",
+     "cmd": "model",
+     "group": "對話",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-rename",
+     "icon": "pencil",
+     "name": "重新命名對話",
+     "cmd": "rename",
+     "group": "對話",
+     "desc": "重新命名目前對話（不帶名稱時自動產生）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-effort",
+     "icon": "sliders-horizontal",
+     "name": "思考強度",
+     "cmd": "effort",
+     "group": "對話",
+     "desc": "調整模型的推理強度（effort）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-advisor",
+     "icon": "user-star",
+     "name": "顧問模型",
+     "cmd": "advisor",
+     "group": "對話",
+     "desc": "設定或開關 advisor 顧問模型",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-explain",
+     "icon": "lightbulb",
+     "name": "解釋這個專案",
+     "text": "請閱讀並解釋這個專案：整體架構、用途、主要檔案與如何執行。",
+     "group": "學習",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-kb-extract",
+     "icon": "library",
+     "name": "萃取技術知識",
+     "text": "請回顧這段對話，把值得長期沉澱、可跨專案重用的技術知識（踩過的坑、非顯而易見的作法、決策與理由、可複用的模式）寫進 ~/.claude/tech-kb/：檔名「<技術主題>_技術筆記.md」，去專案化、繁體中文，內容含適用情境、核心作法、坑與原因、範例；frontmatter 要有 keywords（5–10 個，含英文技術名詞）與一句話 summary。先看 tech-kb/INDEX.md，已有相近主題就合併進既有那篇，不要新建重複的。若這段對話沒有可沉澱的技術點，直接說明即可，不要硬寫。",
+     "group": "知識",
+     "desc": "把這段對話值得沉澱的技術點寫進 tech-kb",
+     "plugin": "knowledge",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-terminal",
+     "icon": "terminal",
+     "name": "開 Terminal",
+     "app": "terminal",
+     "group": "工具",
+     "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "skill-demo",
+     "name": "demo",
+     "text": "/demo",
+     "group": "Skills",
+     "icon": "puzzle",
+     "desc": "示範 demo",
+     "submit": true,
+     "skill": true,
+     "file": "cc/skills/demo/SKILL.md"
+    }
+   ],
+   "pins": [
+    "b-mode",
+    "b-compact",
+    "b-clear",
+    "b-kb-extract",
+    "b-terminal"
+   ],
+   "tui": {
+    "keys": {
+     "stash": "\u0013",
+     "sendNow": [
+      "\u0018",
+      "\u0013"
+     ],
+     "newline": "\u001b\r",
+     "cycleMode": "\u001b[Z",
+     "interrupt": "\u001b",
+     "killLineStart": "\u0015"
+    },
+    "input": {
+     "box": "rules"
+    },
+    "paste": {
+     "wrapInject": false,
+     "imagePath": true
+    },
+    "newSessionCommands": [
+     {
+      "cmd": "/clear",
+      "args": false
+     }
+    ],
+    "commands": {
+     "compact": "/compact",
+     "clear": "/clear",
+     "context": "/context",
+     "model": "/model",
+     "rename": "/rename",
+     "effort": "/effort",
+     "advisor": "/advisor",
+     "color": "/color"
+    }
+   }
+  },
+  "claude": {
+   "list": [
+    {
+     "id": "b-mode",
+     "icon": "refresh-cw",
+     "name": "切換模式",
+     "key": "cycleMode",
+     "group": "對話",
+     "desc": "Shift+Tab：切換權限模式（預設 → 自動接受 → plan），可連按",
+     "submit": false,
+     "builtin": true
+    },
+    {
+     "id": "b-compact",
+     "icon": "shrink",
+     "name": "壓縮對話",
+     "cmd": "compact",
+     "group": "對話",
+     "desc": "摘要先前內容以釋放 context",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-clear",
+     "icon": "eraser",
+     "name": "清空對話",
+     "cmd": "clear",
+     "group": "對話",
+     "desc": "開新局；舊對話會自動歸檔（可在設定關閉）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-context",
+     "icon": "chart-column",
+     "name": "內容用量",
+     "cmd": "context",
+     "group": "對話",
+     "desc": "查看 context 組成",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-model",
+     "icon": "cpu",
+     "name": "切換模型",
+     "cmd": "model",
+     "group": "對話",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-rename",
+     "icon": "pencil",
+     "name": "重新命名對話",
+     "cmd": "rename",
+     "group": "對話",
+     "desc": "重新命名目前對話（不帶名稱時自動產生）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-effort",
+     "icon": "sliders-horizontal",
+     "name": "思考強度",
+     "cmd": "effort",
+     "group": "對話",
+     "desc": "調整模型的推理強度（effort）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-advisor",
+     "icon": "user-star",
+     "name": "顧問模型",
+     "cmd": "advisor",
+     "group": "對話",
+     "desc": "設定或開關 advisor 顧問模型",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-explain",
+     "icon": "lightbulb",
+     "name": "解釋這個專案",
+     "text": "請閱讀並解釋這個專案：整體架構、用途、主要檔案與如何執行。",
+     "group": "學習",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-kb-extract",
+     "icon": "library",
+     "name": "萃取技術知識",
+     "text": "請回顧這段對話，把值得長期沉澱、可跨專案重用的技術知識（踩過的坑、非顯而易見的作法、決策與理由、可複用的模式）寫進 ~/.claude/tech-kb/：檔名「<技術主題>_技術筆記.md」，去專案化、繁體中文，內容含適用情境、核心作法、坑與原因、範例；frontmatter 要有 keywords（5–10 個，含英文技術名詞）與一句話 summary。先看 tech-kb/INDEX.md，已有相近主題就合併進既有那篇，不要新建重複的。若這段對話沒有可沉澱的技術點，直接說明即可，不要硬寫。",
+     "group": "知識",
+     "desc": "把這段對話值得沉澱的技術點寫進 tech-kb",
+     "plugin": "knowledge",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-terminal",
+     "icon": "terminal",
+     "name": "開 Terminal",
+     "app": "terminal",
+     "group": "工具",
+     "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "skill-demo",
+     "name": "demo",
+     "text": "/demo",
+     "group": "Skills",
+     "icon": "puzzle",
+     "desc": "示範 demo",
+     "submit": true,
+     "skill": true,
+     "file": "cc/skills/demo/SKILL.md"
+    }
+   ],
+   "pins": [
+    "b-mode",
+    "b-compact",
+    "b-clear",
+    "b-kb-extract",
+    "b-terminal"
+   ],
+   "tui": {
+    "keys": {
+     "stash": "\u0013",
+     "sendNow": [
+      "\u0018",
+      "\u0013"
+     ],
+     "newline": "\u001b\r",
+     "cycleMode": "\u001b[Z",
+     "interrupt": "\u001b",
+     "killLineStart": "\u0015"
+    },
+    "input": {
+     "box": "rules"
+    },
+    "paste": {
+     "wrapInject": false,
+     "imagePath": true
+    },
+    "newSessionCommands": [
+     {
+      "cmd": "/clear",
+      "args": false
+     }
+    ],
+    "commands": {
+     "compact": "/compact",
+     "clear": "/clear",
+     "context": "/context",
+     "model": "/model",
+     "rename": "/rename",
+     "effort": "/effort",
+     "advisor": "/advisor",
+     "color": "/color"
+    }
+   }
+  }
+ },
+ "custom": {
+  "none": {
+   "list": [
+    {
+     "id": "b-mode",
+     "icon": "refresh-cw",
+     "name": "切換模式",
+     "key": "cycleMode",
+     "group": "對話",
+     "desc": "Shift+Tab：切換權限模式（預設 → 自動接受 → plan），可連按",
+     "submit": false,
+     "builtin": true
+    },
+    {
+     "id": "b-compact",
+     "icon": "shrink",
+     "name": "壓縮對話",
+     "cmd": "compact",
+     "group": "對話",
+     "desc": "摘要先前內容以釋放 context",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-clear",
+     "icon": "eraser",
+     "name": "清空對話",
+     "cmd": "clear",
+     "group": "對話",
+     "desc": "開新局；舊對話會自動歸檔（可在設定關閉）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-context",
+     "icon": "chart-column",
+     "name": "內容用量",
+     "cmd": "context",
+     "group": "對話",
+     "desc": "查看 context 組成",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-model",
+     "icon": "cpu",
+     "name": "切換模型",
+     "cmd": "model",
+     "group": "對話",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-rename",
+     "icon": "pencil",
+     "name": "重新命名對話",
+     "cmd": "rename",
+     "group": "對話",
+     "desc": "重新命名目前對話（不帶名稱時自動產生）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-effort",
+     "icon": "sliders-horizontal",
+     "name": "思考強度",
+     "cmd": "effort",
+     "group": "對話",
+     "desc": "調整模型的推理強度（effort）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-advisor",
+     "icon": "user-star",
+     "name": "顧問模型",
+     "cmd": "advisor",
+     "group": "對話",
+     "desc": "設定或開關 advisor 顧問模型",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-resume-handoff",
+     "icon": "play",
+     "name": "依接續繼續",
+     "text": "請依上次「📌 接續」小報告的「下一步」繼續；先用一句話確認進度再動手。",
+     "group": "對話",
+     "desc": "帶入「接續」第 1 個未完成步驟與完成判準",
+     "fill": "handoff-step",
+     "plugin": "handoff",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-wrap",
+     "icon": "flag",
+     "name": "收尾",
+     "text": "收尾",
+     "group": "開發",
+     "desc": "dev-wrap-up：審查→總結→拆 commit",
+     "plugin": "devflow",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-review",
+     "icon": "scan-search",
+     "name": "審查目前變更",
+     "text": "/code-review",
+     "group": "開發",
+     "plugin": "devflow",
+     "agents": [
+      "claude"
+     ],
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-test",
+     "icon": "flask-conical",
+     "name": "跑測試並修正",
+     "text": "請執行這個專案的測試，若有失敗請修正後重新執行，直到通過或說明卡點。",
+     "group": "開發",
+     "plugin": "devflow",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-explain",
+     "icon": "lightbulb",
+     "name": "解釋這個專案",
+     "text": "請閱讀並解釋這個專案：整體架構、用途、主要檔案與如何執行。",
+     "group": "學習",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-kb-extract",
+     "icon": "library",
+     "name": "萃取技術知識",
+     "text": "請回顧這段對話，把值得長期沉澱、可跨專案重用的技術知識（踩過的坑、非顯而易見的作法、決策與理由、可複用的模式）寫進 ~/.claude/tech-kb/：檔名「<技術主題>_技術筆記.md」，去專案化、繁體中文，內容含適用情境、核心作法、坑與原因、範例；frontmatter 要有 keywords（5–10 個，含英文技術名詞）與一句話 summary。先看 tech-kb/INDEX.md，已有相近主題就合併進既有那篇，不要新建重複的。若這段對話沒有可沉澱的技術點，直接說明即可，不要硬寫。",
+     "group": "知識",
+     "desc": "把這段對話值得沉澱的技術點寫進 tech-kb",
+     "plugin": "knowledge",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-terminal",
+     "icon": "terminal",
+     "name": "開 Terminal",
+     "app": "terminal",
+     "group": "工具",
+     "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "u-1",
+     "name": "建置",
+     "text": "npm run build",
+     "desc": "",
+     "group": "我的",
+     "submit": true,
+     "user": true
+    },
+    {
+     "id": "u-2",
+     "name": "看票",
+     "text": "gh issue view <票號>",
+     "desc": "帶票號",
+     "group": "工作",
+     "submit": false,
+     "user": true
+    },
+    {
+     "id": "skill-demo",
+     "name": "demo",
+     "text": "/demo",
+     "group": "Skills",
+     "icon": "puzzle",
+     "desc": "示範 demo",
+     "submit": true,
+     "skill": true,
+     "file": "cc/skills/demo/SKILL.md"
+    }
+   ],
+   "pins": [
+    "b-clear",
+    "u-1",
+    "b-mode",
+    "b-wrap",
+    "skill-demo"
+   ],
+   "tui": {
+    "keys": {
+     "stash": "\u0013",
+     "sendNow": [
+      "\u0018",
+      "\u0013"
+     ],
+     "newline": "\u001b\r",
+     "cycleMode": "\u001b[Z",
+     "interrupt": "\u001b",
+     "killLineStart": "\u0015"
+    },
+    "input": {
+     "box": "rules"
+    },
+    "paste": {
+     "wrapInject": false,
+     "imagePath": true
+    },
+    "newSessionCommands": [
+     {
+      "cmd": "/clear",
+      "args": false
+     }
+    ],
+    "commands": {
+     "compact": "/compact",
+     "clear": "/clear",
+     "context": "/context",
+     "model": "/model",
+     "rename": "/rename",
+     "effort": "/effort",
+     "advisor": "/advisor",
+     "color": "/color"
+    }
+   }
+  },
+  "claude": {
+   "list": [
+    {
+     "id": "b-mode",
+     "icon": "refresh-cw",
+     "name": "切換模式",
+     "key": "cycleMode",
+     "group": "對話",
+     "desc": "Shift+Tab：切換權限模式（預設 → 自動接受 → plan），可連按",
+     "submit": false,
+     "builtin": true
+    },
+    {
+     "id": "b-compact",
+     "icon": "shrink",
+     "name": "壓縮對話",
+     "cmd": "compact",
+     "group": "對話",
+     "desc": "摘要先前內容以釋放 context",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-clear",
+     "icon": "eraser",
+     "name": "清空對話",
+     "cmd": "clear",
+     "group": "對話",
+     "desc": "開新局；舊對話會自動歸檔（可在設定關閉）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-context",
+     "icon": "chart-column",
+     "name": "內容用量",
+     "cmd": "context",
+     "group": "對話",
+     "desc": "查看 context 組成",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-model",
+     "icon": "cpu",
+     "name": "切換模型",
+     "cmd": "model",
+     "group": "對話",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-rename",
+     "icon": "pencil",
+     "name": "重新命名對話",
+     "cmd": "rename",
+     "group": "對話",
+     "desc": "重新命名目前對話（不帶名稱時自動產生）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-effort",
+     "icon": "sliders-horizontal",
+     "name": "思考強度",
+     "cmd": "effort",
+     "group": "對話",
+     "desc": "調整模型的推理強度（effort）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-advisor",
+     "icon": "user-star",
+     "name": "顧問模型",
+     "cmd": "advisor",
+     "group": "對話",
+     "desc": "設定或開關 advisor 顧問模型",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-resume-handoff",
+     "icon": "play",
+     "name": "依接續繼續",
+     "text": "請依上次「📌 接續」小報告的「下一步」繼續；先用一句話確認進度再動手。",
+     "group": "對話",
+     "desc": "帶入「接續」第 1 個未完成步驟與完成判準",
+     "fill": "handoff-step",
+     "plugin": "handoff",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-wrap",
+     "icon": "flag",
+     "name": "收尾",
+     "text": "收尾",
+     "group": "開發",
+     "desc": "dev-wrap-up：審查→總結→拆 commit",
+     "plugin": "devflow",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-review",
+     "icon": "scan-search",
+     "name": "審查目前變更",
+     "text": "/code-review",
+     "group": "開發",
+     "plugin": "devflow",
+     "agents": [
+      "claude"
+     ],
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-test",
+     "icon": "flask-conical",
+     "name": "跑測試並修正",
+     "text": "請執行這個專案的測試，若有失敗請修正後重新執行，直到通過或說明卡點。",
+     "group": "開發",
+     "plugin": "devflow",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-explain",
+     "icon": "lightbulb",
+     "name": "解釋這個專案",
+     "text": "請閱讀並解釋這個專案：整體架構、用途、主要檔案與如何執行。",
+     "group": "學習",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-kb-extract",
+     "icon": "library",
+     "name": "萃取技術知識",
+     "text": "請回顧這段對話，把值得長期沉澱、可跨專案重用的技術知識（踩過的坑、非顯而易見的作法、決策與理由、可複用的模式）寫進 ~/.claude/tech-kb/：檔名「<技術主題>_技術筆記.md」，去專案化、繁體中文，內容含適用情境、核心作法、坑與原因、範例；frontmatter 要有 keywords（5–10 個，含英文技術名詞）與一句話 summary。先看 tech-kb/INDEX.md，已有相近主題就合併進既有那篇，不要新建重複的。若這段對話沒有可沉澱的技術點，直接說明即可，不要硬寫。",
+     "group": "知識",
+     "desc": "把這段對話值得沉澱的技術點寫進 tech-kb",
+     "plugin": "knowledge",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-terminal",
+     "icon": "terminal",
+     "name": "開 Terminal",
+     "app": "terminal",
+     "group": "工具",
+     "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "u-1",
+     "name": "建置",
+     "text": "npm run build",
+     "desc": "",
+     "group": "我的",
+     "submit": true,
+     "user": true
+    },
+    {
+     "id": "u-2",
+     "name": "看票",
+     "text": "gh issue view <票號>",
+     "desc": "帶票號",
+     "group": "工作",
+     "submit": false,
+     "user": true
+    },
+    {
+     "id": "skill-demo",
+     "name": "demo",
+     "text": "/demo",
+     "group": "Skills",
+     "icon": "puzzle",
+     "desc": "示範 demo",
+     "submit": true,
+     "skill": true,
+     "file": "cc/skills/demo/SKILL.md"
+    }
+   ],
+   "pins": [
+    "b-clear",
+    "u-1",
+    "b-mode",
+    "b-wrap",
+    "skill-demo"
+   ],
+   "tui": {
+    "keys": {
+     "stash": "\u0013",
+     "sendNow": [
+      "\u0018",
+      "\u0013"
+     ],
+     "newline": "\u001b\r",
+     "cycleMode": "\u001b[Z",
+     "interrupt": "\u001b",
+     "killLineStart": "\u0015"
+    },
+    "input": {
+     "box": "rules"
+    },
+    "paste": {
+     "wrapInject": false,
+     "imagePath": true
+    },
+    "newSessionCommands": [
+     {
+      "cmd": "/clear",
+      "args": false
+     }
+    ],
+    "commands": {
+     "compact": "/compact",
+     "clear": "/clear",
+     "context": "/context",
+     "model": "/model",
+     "rename": "/rename",
+     "effort": "/effort",
+     "advisor": "/advisor",
+     "color": "/color"
+    }
+   }
+  }
+ },
+ "empty": {
+  "none": {
+   "list": [
+    {
+     "id": "b-mode",
+     "icon": "refresh-cw",
+     "name": "切換模式",
+     "key": "cycleMode",
+     "group": "對話",
+     "desc": "Shift+Tab：切換權限模式（預設 → 自動接受 → plan），可連按",
+     "submit": false,
+     "builtin": true
+    },
+    {
+     "id": "b-compact",
+     "icon": "shrink",
+     "name": "壓縮對話",
+     "cmd": "compact",
+     "group": "對話",
+     "desc": "摘要先前內容以釋放 context",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-clear",
+     "icon": "eraser",
+     "name": "清空對話",
+     "cmd": "clear",
+     "group": "對話",
+     "desc": "開新局；舊對話會自動歸檔（可在設定關閉）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-context",
+     "icon": "chart-column",
+     "name": "內容用量",
+     "cmd": "context",
+     "group": "對話",
+     "desc": "查看 context 組成",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-model",
+     "icon": "cpu",
+     "name": "切換模型",
+     "cmd": "model",
+     "group": "對話",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-rename",
+     "icon": "pencil",
+     "name": "重新命名對話",
+     "cmd": "rename",
+     "group": "對話",
+     "desc": "重新命名目前對話（不帶名稱時自動產生）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-effort",
+     "icon": "sliders-horizontal",
+     "name": "思考強度",
+     "cmd": "effort",
+     "group": "對話",
+     "desc": "調整模型的推理強度（effort）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-advisor",
+     "icon": "user-star",
+     "name": "顧問模型",
+     "cmd": "advisor",
+     "group": "對話",
+     "desc": "設定或開關 advisor 顧問模型",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-resume-handoff",
+     "icon": "play",
+     "name": "依接續繼續",
+     "text": "請依上次「📌 接續」小報告的「下一步」繼續；先用一句話確認進度再動手。",
+     "group": "對話",
+     "desc": "帶入「接續」第 1 個未完成步驟與完成判準",
+     "fill": "handoff-step",
+     "plugin": "handoff",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-wrap",
+     "icon": "flag",
+     "name": "收尾",
+     "text": "收尾",
+     "group": "開發",
+     "desc": "dev-wrap-up：審查→總結→拆 commit",
+     "plugin": "devflow",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-review",
+     "icon": "scan-search",
+     "name": "審查目前變更",
+     "text": "/code-review",
+     "group": "開發",
+     "plugin": "devflow",
+     "agents": [
+      "claude"
+     ],
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-test",
+     "icon": "flask-conical",
+     "name": "跑測試並修正",
+     "text": "請執行這個專案的測試，若有失敗請修正後重新執行，直到通過或說明卡點。",
+     "group": "開發",
+     "plugin": "devflow",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-explain",
+     "icon": "lightbulb",
+     "name": "解釋這個專案",
+     "text": "請閱讀並解釋這個專案：整體架構、用途、主要檔案與如何執行。",
+     "group": "學習",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-kb-extract",
+     "icon": "library",
+     "name": "萃取技術知識",
+     "text": "請回顧這段對話，把值得長期沉澱、可跨專案重用的技術知識（踩過的坑、非顯而易見的作法、決策與理由、可複用的模式）寫進 ~/.claude/tech-kb/：檔名「<技術主題>_技術筆記.md」，去專案化、繁體中文，內容含適用情境、核心作法、坑與原因、範例；frontmatter 要有 keywords（5–10 個，含英文技術名詞）與一句話 summary。先看 tech-kb/INDEX.md，已有相近主題就合併進既有那篇，不要新建重複的。若這段對話沒有可沉澱的技術點，直接說明即可，不要硬寫。",
+     "group": "知識",
+     "desc": "把這段對話值得沉澱的技術點寫進 tech-kb",
+     "plugin": "knowledge",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-terminal",
+     "icon": "terminal",
+     "name": "開 Terminal",
+     "app": "terminal",
+     "group": "工具",
+     "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "u-1",
+     "name": "建置",
+     "text": "npm run build",
+     "desc": "",
+     "group": "我的",
+     "submit": true,
+     "user": true
+    },
+    {
+     "id": "u-2",
+     "name": "看票",
+     "text": "gh issue view <票號>",
+     "desc": "帶票號",
+     "group": "工作",
+     "submit": false,
+     "user": true
+    },
+    {
+     "id": "skill-demo",
+     "name": "demo",
+     "text": "/demo",
+     "group": "Skills",
+     "icon": "puzzle",
+     "desc": "示範 demo",
+     "submit": true,
+     "skill": true,
+     "file": "cc/skills/demo/SKILL.md"
+    }
+   ],
+   "pins": [],
+   "tui": {
+    "keys": {
+     "stash": "\u0013",
+     "sendNow": [
+      "\u0018",
+      "\u0013"
+     ],
+     "newline": "\u001b\r",
+     "cycleMode": "\u001b[Z",
+     "interrupt": "\u001b",
+     "killLineStart": "\u0015"
+    },
+    "input": {
+     "box": "rules"
+    },
+    "paste": {
+     "wrapInject": false,
+     "imagePath": true
+    },
+    "newSessionCommands": [
+     {
+      "cmd": "/clear",
+      "args": false
+     }
+    ],
+    "commands": {
+     "compact": "/compact",
+     "clear": "/clear",
+     "context": "/context",
+     "model": "/model",
+     "rename": "/rename",
+     "effort": "/effort",
+     "advisor": "/advisor",
+     "color": "/color"
+    }
+   }
+  },
+  "claude": {
+   "list": [
+    {
+     "id": "b-mode",
+     "icon": "refresh-cw",
+     "name": "切換模式",
+     "key": "cycleMode",
+     "group": "對話",
+     "desc": "Shift+Tab：切換權限模式（預設 → 自動接受 → plan），可連按",
+     "submit": false,
+     "builtin": true
+    },
+    {
+     "id": "b-compact",
+     "icon": "shrink",
+     "name": "壓縮對話",
+     "cmd": "compact",
+     "group": "對話",
+     "desc": "摘要先前內容以釋放 context",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-clear",
+     "icon": "eraser",
+     "name": "清空對話",
+     "cmd": "clear",
+     "group": "對話",
+     "desc": "開新局；舊對話會自動歸檔（可在設定關閉）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-context",
+     "icon": "chart-column",
+     "name": "內容用量",
+     "cmd": "context",
+     "group": "對話",
+     "desc": "查看 context 組成",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-model",
+     "icon": "cpu",
+     "name": "切換模型",
+     "cmd": "model",
+     "group": "對話",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-rename",
+     "icon": "pencil",
+     "name": "重新命名對話",
+     "cmd": "rename",
+     "group": "對話",
+     "desc": "重新命名目前對話（不帶名稱時自動產生）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-effort",
+     "icon": "sliders-horizontal",
+     "name": "思考強度",
+     "cmd": "effort",
+     "group": "對話",
+     "desc": "調整模型的推理強度（effort）",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-advisor",
+     "icon": "user-star",
+     "name": "顧問模型",
+     "cmd": "advisor",
+     "group": "對話",
+     "desc": "設定或開關 advisor 顧問模型",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-resume-handoff",
+     "icon": "play",
+     "name": "依接續繼續",
+     "text": "請依上次「📌 接續」小報告的「下一步」繼續；先用一句話確認進度再動手。",
+     "group": "對話",
+     "desc": "帶入「接續」第 1 個未完成步驟與完成判準",
+     "fill": "handoff-step",
+     "plugin": "handoff",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-wrap",
+     "icon": "flag",
+     "name": "收尾",
+     "text": "收尾",
+     "group": "開發",
+     "desc": "dev-wrap-up：審查→總結→拆 commit",
+     "plugin": "devflow",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-review",
+     "icon": "scan-search",
+     "name": "審查目前變更",
+     "text": "/code-review",
+     "group": "開發",
+     "plugin": "devflow",
+     "agents": [
+      "claude"
+     ],
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-test",
+     "icon": "flask-conical",
+     "name": "跑測試並修正",
+     "text": "請執行這個專案的測試，若有失敗請修正後重新執行，直到通過或說明卡點。",
+     "group": "開發",
+     "plugin": "devflow",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-explain",
+     "icon": "lightbulb",
+     "name": "解釋這個專案",
+     "text": "請閱讀並解釋這個專案：整體架構、用途、主要檔案與如何執行。",
+     "group": "學習",
+     "desc": "",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-kb-extract",
+     "icon": "library",
+     "name": "萃取技術知識",
+     "text": "請回顧這段對話，把值得長期沉澱、可跨專案重用的技術知識（踩過的坑、非顯而易見的作法、決策與理由、可複用的模式）寫進 ~/.claude/tech-kb/：檔名「<技術主題>_技術筆記.md」，去專案化、繁體中文，內容含適用情境、核心作法、坑與原因、範例；frontmatter 要有 keywords（5–10 個，含英文技術名詞）與一句話 summary。先看 tech-kb/INDEX.md，已有相近主題就合併進既有那篇，不要新建重複的。若這段對話沒有可沉澱的技術點，直接說明即可，不要硬寫。",
+     "group": "知識",
+     "desc": "把這段對話值得沉澱的技術點寫進 tech-kb",
+     "plugin": "knowledge",
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-terminal",
+     "icon": "terminal",
+     "name": "開 Terminal",
+     "app": "terminal",
+     "group": "工具",
+     "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "u-1",
+     "name": "建置",
+     "text": "npm run build",
+     "desc": "",
+     "group": "我的",
+     "submit": true,
+     "user": true
+    },
+    {
+     "id": "u-2",
+     "name": "看票",
+     "text": "gh issue view <票號>",
+     "desc": "帶票號",
+     "group": "工作",
+     "submit": false,
+     "user": true
+    },
+    {
+     "id": "skill-demo",
+     "name": "demo",
+     "text": "/demo",
+     "group": "Skills",
+     "icon": "puzzle",
+     "desc": "示範 demo",
+     "submit": true,
+     "skill": true,
+     "file": "cc/skills/demo/SKILL.md"
+    }
+   ],
+   "pins": [],
+   "tui": {
+    "keys": {
+     "stash": "\u0013",
+     "sendNow": [
+      "\u0018",
+      "\u0013"
+     ],
+     "newline": "\u001b\r",
+     "cycleMode": "\u001b[Z",
+     "interrupt": "\u001b",
+     "killLineStart": "\u0015"
+    },
+    "input": {
+     "box": "rules"
+    },
+    "paste": {
+     "wrapInject": false,
+     "imagePath": true
+    },
+    "newSessionCommands": [
+     {
+      "cmd": "/clear",
+      "args": false
+     }
+    ],
+    "commands": {
+     "compact": "/compact",
+     "clear": "/clear",
+     "context": "/context",
+     "model": "/model",
+     "rename": "/rename",
+     "effort": "/effort",
+     "advisor": "/advisor",
+     "color": "/color"
+    }
+   }
+  }
+ }
+}

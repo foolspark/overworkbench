@@ -1,0 +1,83 @@
+[
+ {
+  "name": "bytes",
+  "steps": [
+   {
+    "js": "import('/js/tabs.js').then((m) => m.startConversation({ cwd: '/tmp' })).then(() => 1)",
+    "wait": 2500
+   },
+   {
+    "js": "import('/js/tabs.js').then((m) => { const t = m.activeTab(); return { id: !!t, alive: t && t.alive, agent: t && t.agent || null, tui: !!(t && t.tui) }; })"
+   },
+   {
+    "js": "(() => { const b = document.querySelector('#actionbar button[data-aid=\"b-compact\"]'); if (!b) return 'no b-compact button'; b.click(); return 'b-compact'; })()",
+    "wait": 500
+   },
+   {
+    "js": "(() => { const b = document.querySelector('#actionbar button[data-aid=\"b-mode\"]'); if (!b) return 'no b-mode button'; b.click(); return 'b-mode'; })()",
+    "wait": 500
+   },
+   {
+    "js": "Promise.all([import('/js/ui/palette.js'), import('/js/store.js')]).then(([p, s]) => { const ids = ['b-context','b-model','b-rename','b-effort','b-advisor']; let i = 0; return new Promise((r) => { const go = () => { if (i >= ids.length) return r(ids); const id = ids[i++]; p.runAction(s.S.actions.list.find((a) => a.id === id)); setTimeout(go, 400); }; go(); }); })",
+    "wait": 600
+   },
+   {
+    "js": "import('/js/tabs.js').then((m) => { m.inject('第一行\\n第二行'); return 1; })",
+    "wait": 600
+   },
+   {
+    "js": "import('/js/tabs.js').then((m) => { m.inject('只填入', { submit: false }); return 1; })",
+    "wait": 500
+   },
+   {
+    "js": "import('/js/tabs.js').then((m) => { const ta = m.activeTab().term.textarea; ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, shiftKey: true, bubbles: true, cancelable: true })); return 'shift-enter'; })",
+    "wait": 500
+   },
+   {
+    "js": "import('/js/tabs.js').then((m) => { const ta = m.activeTab().term.textarea; ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, ctrlKey: true, bubbles: true, cancelable: true })); return 'ctrl-enter'; })",
+    "wait": 500
+   },
+   {
+    "js": "import('/js/tabs.js').then((m) => { const ta = m.activeTab().term.textarea; ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', keyCode: 67, ctrlKey: true, bubbles: true, cancelable: true })); return 'ctrl-c'; })",
+    "wait": 500
+   },
+   {
+    "js": "import('/js/tabs.js').then((m) => { m.inject('沒有草稿'); return 1; })",
+    "wait": 500
+   },
+   {
+    "js": "import('/js/tabs.js').then((m) => new Promise((r) => { const c = document.createElement('canvas'); c.width = c.height = 2; c.toBlob((b) => m.pasteImages(m.activeTab(), [b]).then(() => r('pasted'), (e) => r('err ' + e.message)), 'image/png'); }))",
+    "wait": 800
+   },
+   {
+    "js": "(() => { const s = document.querySelector('#model-sel'); const o = [...s.options].map((x) => x.value); if (!o.length) return 'no models'; s.value = o[o.length - 1]; s.dispatchEvent(new Event('change')); return o; })()",
+    "wait": 500
+   },
+   {
+    "js": "(() => { const b = document.querySelector('#actionbar button[data-aid=\"b-clear\"]'); if (!b) return 'no b-clear button'; b.click(); return 'b-clear'; })()",
+    "wait": 800
+   },
+   {
+    "js": "[...document.querySelectorAll('#actionbar button')].map((b) => b.dataset.aid || b.textContent)"
+   }
+  ]
+ },
+ {
+  "name": "hide",
+  "steps": [
+   {
+    "js": "(async () => { const [m, st, a] = await Promise.all([import('/js/tabs.js'), import('/js/store.js'), import('/js/api.js')]); for (const c of st.S.convs.filter((x) => x.state === 'recent')) { const u = await a.api.get('/api/conversations/' + c.id + '/usage'); if (u.ok && u.tokens / u.contextWindow >= 0.65) { await m.openConversation(c); return { opened: c.id === m.activeTab()?.sessionId, pct: Math.round(u.tokens / u.contextWindow * 100) }; } } return 'no conversation with usage >= 65% (run --prepare)'; })()",
+    "wait": 3000
+   },
+   {
+    "js": "(async () => { const [p, a] = await Promise.all([import('/js/ui/palette.js'), import('/js/api.js')]); const out = {}; out.bar = [...document.querySelectorAll('#actionbar button')].map((b) => b.dataset.aid || 'more'); await p.openPalette('action', '', { lock: true }); await new Promise((r) => setTimeout(r, 300)); out.more = [...document.querySelectorAll('.layer .it .main')].map((e) => e.textContent); window.cc.closeAllLayers(); await p.openPalette('all', '壓縮'); await new Promise((r) => setTimeout(r, 300)); out.palette = [...document.querySelectorAll('.layer .it .main')].map((e) => e.textContent); window.cc.closeAllLayers(); out.inspector = [...document.querySelectorAll('#inspector .btns button')].map((e) => e.textContent); document.querySelector('#usage').click(); await new Promise((r) => setTimeout(r, 200)); out.usageMenu = [...document.querySelectorAll('.menu button')].map((e) => e.textContent); document.body.click(); return out; })()"
+   },
+   {
+    "js": "Promise.all([import('/js/tabs.js'), import('/js/api.js')]).then(([m, a]) => { const t = m.activeTab(); t.tui = { keys: { newline: '\\x1b\\r', cycleMode: '\\x1b[Z' }, paste: { wrapInject: false, imagePath: true }, newSessionCommands: [], commands: { clear: '/clear', model: '/model' } }; a.bus.emit('active'); return 'swapped to test profile without compact/context'; })"
+   },
+   {
+    "js": "(async () => { const [p, a] = await Promise.all([import('/js/ui/palette.js'), import('/js/api.js')]); const out = {}; out.bar = [...document.querySelectorAll('#actionbar button')].map((b) => b.dataset.aid || 'more'); await p.openPalette('action', '', { lock: true }); await new Promise((r) => setTimeout(r, 300)); out.more = [...document.querySelectorAll('.layer .it .main')].map((e) => e.textContent); window.cc.closeAllLayers(); await p.openPalette('all', '壓縮'); await new Promise((r) => setTimeout(r, 300)); out.palette = [...document.querySelectorAll('.layer .it .main')].map((e) => e.textContent); window.cc.closeAllLayers(); out.inspector = [...document.querySelectorAll('#inspector .btns button')].map((e) => e.textContent); document.querySelector('#usage').click(); await new Promise((r) => setTimeout(r, 200)); out.usageMenu = [...document.querySelectorAll('.menu button')].map((e) => e.textContent); document.body.click(); return out; })()"
+   }
+  ]
+ }
+]

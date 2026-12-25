@@ -1,0 +1,25 @@
+{
+  "id": "agents",
+  "purpose": "多代理：claude／codex／gemini 的 adapter registry、啟用規則與預設 agent、指令偵測、首次啟動偵測、閘控與徽章",
+  "entry": [
+    { "mount": "mountAgents", "at": "v2/server/index.js:470" },
+    { "what": "agent registry", "at": "v2/core/agents/index.js" },
+    { "what": "設定 → Agent 頁", "at": "v2/web/js/ui/agentpage.js" }
+  ],
+  "data": ["cc-client/v2-settings.json 的 agents 欄位", "cc-client/bin/（claude 轉接檔，只有執行檔路徑；CC-126）"],
+  "external": [
+    { "rw": "讀", "what": "執行各 agent 的指令查版本（只查已啟用的；全新安裝時偵測本機有哪些 agent）", "at": "v2/core/agents/detect.js" },
+    { "rw": "讀", "what": "讀各 agent 自己的家（claude 的 ~/.claude、codex、gemini 的存檔，非 claude 一律唯讀）", "at": "v2/core/agents/fsread.js" }
+  ],
+  "files": ["v2/server/routes/agents.js", "v2/core/agents/index.js", "v2/core/agents/gate.js", "v2/core/agents/launchable.js", "v2/core/agents/firstrun.js", "v2/core/agents/detect.js", "v2/core/agents/claude/childauth.js", "v2/core/agents/claude/childauth-run.mjs", "v2/web/js/agents-map.js", "v2/web/js/agentbadge.js"],
+  "tests": ["v2/test/agents.test.js", "v2/test/agent-gate.test.js", "v2/test/agent-settings.test.js", "v2/test/agent-default.test.js", "v2/test/first-run.test.js", "v2/test/claude-childauth.test.js"],
+  "docs": ["docs/AI/agents.md", "docs/AI/agents-enable.md", "docs/AI/agents-session.md", "docs/AI/agents-tui.md", "docs/AI/agents-page.md"],
+  "invariants": [
+    "工作台只經 core/agents/ 的 registry（agents.get(id)）認識 agent；paths.js 的常數只有 agents/claude/ 可以 import",
+    "非 claude 的存檔一律唯讀；沒啟用的 agent（含 claude）的指令與存檔一律不碰",
+    "缺 agent 欄位當 LEGACY_AGENT，它與 defaultAgentOf 不可互換",
+    "金鑰只存系統憑證庫，只在啟動 agent 時經 authEnv 注入",
+    "全新安裝時首次偵測一定要在任何監看、掃描、偵測之前寫進設定（D30）"
+  ],
+  "mergeCandidates": "無"
+}

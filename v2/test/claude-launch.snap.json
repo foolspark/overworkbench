@@ -1,0 +1,662 @@
+{
+  "new/settings-default": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "--session-id",
+      "<NEW_SID>",
+      "--model",
+      "opus",
+      "--effort",
+      "medium",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": null
+          }
+        }
+      }
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<NEW_SID>",
+      "cwd": "<TMP>/work/proj",
+      "title": "新對話",
+      "model": "opus",
+      "alive": true
+    }
+  },
+  "new/explicit-model-effort-prefill": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "--session-id",
+      "<NEW_SID>",
+      "--model",
+      "sonnet",
+      "--effort",
+      "high",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": null
+          }
+        }
+      },
+      "請看 README"
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<NEW_SID>",
+      "cwd": "<TMP>/work/proj",
+      "title": "新對話",
+      "model": "sonnet",
+      "alive": true
+    }
+  },
+  "new/model-effort-default": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "--session-id",
+      "<NEW_SID>",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": null
+          }
+        }
+      }
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<NEW_SID>",
+      "cwd": "<TMP>/work/proj",
+      "title": "新對話",
+      "model": null,
+      "alive": true
+    }
+  },
+  "new/settings-haiku-low": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "--session-id",
+      "<NEW_SID>",
+      "--model",
+      "haiku",
+      "--effort",
+      "low",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": null
+          }
+        }
+      }
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<NEW_SID>",
+      "cwd": "<TMP>/work/proj",
+      "title": "新對話",
+      "model": "haiku",
+      "alive": true
+    }
+  },
+  "new/settings-default-default": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "--session-id",
+      "<NEW_SID>",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": null
+          }
+        }
+      }
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<NEW_SID>",
+      "cwd": "<TMP>/work/proj",
+      "title": "新對話",
+      "model": null,
+      "alive": true
+    }
+  },
+  "resume/prefill-ignores-model": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "-r",
+      "<SID>",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": null
+          }
+        }
+      },
+      "繼續"
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<SID>",
+      "cwd": "<TMP>/work/proj",
+      "title": "啟動快照",
+      "model": null,
+      "alive": true
+    }
+  },
+  "resume/continued-in-chain": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "-r",
+      "<SID_B>",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": null
+          }
+        }
+      }
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<SID_B>",
+      "cwd": "<TMP>/work/proj",
+      "title": "啟動快照",
+      "model": null,
+      "alive": true
+    }
+  },
+  "new/missing-cwd-falls-back-home": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "--session-id",
+      "<NEW_SID>",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": null
+          }
+        }
+      }
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<HOME>"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<NEW_SID>",
+      "cwd": "<HOME>",
+      "title": "新對話",
+      "model": null,
+      "alive": true
+    }
+  },
+  "new/project-statusline": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "--session-id",
+      "<NEW_SID>",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": "echo project-line"
+          },
+          "padding": 2
+        }
+      }
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj-statusline"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<NEW_SID>",
+      "cwd": "<TMP>/work/proj-statusline",
+      "title": "新對話",
+      "model": null,
+      "alive": true
+    }
+  },
+  "new/user-statusline": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "--session-id",
+      "<NEW_SID>",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": "echo user-line"
+          }
+        }
+      }
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<NEW_SID>",
+      "cwd": "<TMP>/work/proj",
+      "title": "新對話",
+      "model": null,
+      "alive": true
+    }
+  },
+  "resume/user-statusline": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "-r",
+      "<SID>",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": "echo user-line"
+          }
+        }
+      }
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<SID>",
+      "cwd": "<TMP>/work/proj",
+      "title": "啟動快照",
+      "model": null,
+      "alive": true
+    }
+  },
+  "new/grill-env": {
+    "bin": "<TMP>/bin/claude",
+    "args": [
+      "--session-id",
+      "<NEW_SID>",
+      "--settings",
+      {
+        "statusLine": {
+          "type": "command",
+          "command": {
+            "relay": "<APP>/v2/core/statusline-relay.cjs",
+            "dir": "<CC_HOME>/cc-client/ctx",
+            "orig": "echo user-line"
+          }
+        }
+      }
+    ],
+    "opts": {
+      "name": "xterm-256color",
+      "cols": 100,
+      "rows": 30,
+      "cwd": "<TMP>/work/proj"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {
+        "CC_WB_ASK": "<CC_HOME>/cc-client/asks/<NEW_SID>.json",
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "233000"
+      }
+    },
+    "term": {
+      "sessionId": "<NEW_SID>",
+      "cwd": "<TMP>/work/proj",
+      "title": "新對話",
+      "model": null,
+      "alive": true
+    }
+  },
+  "external/resume": {
+    "cmd": "wt.exe",
+    "args": [
+      "-d",
+      "<TMP>/work/proj",
+      "<TMP>/bin/claude",
+      "-r",
+      "<SID>"
+    ],
+    "opts": {
+      "detached": true,
+      "stdio": "ignore"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {}
+    }
+  },
+  "external/new-cwd": {
+    "cmd": "wt.exe",
+    "args": [
+      "-d",
+      "<TMP>/work/proj",
+      "<TMP>/bin/claude"
+    ],
+    "opts": {
+      "detached": true,
+      "stdio": "ignore"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {}
+    }
+  },
+  "external/new-no-cwd": {
+    "cmd": "wt.exe",
+    "args": [
+      "-d",
+      ".",
+      "<TMP>/bin/claude"
+    ],
+    "opts": {
+      "detached": true,
+      "stdio": "ignore"
+    },
+    "env": {
+      "removed": [
+        "CLAUDECODE",
+        "CLAUDE_CODE_CHILD_SESSION",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_EXECPATH",
+        "CLAUDE_CODE_MESSAGING_SOCKET",
+        "CLAUDE_CODE_MESSAGING_TOKEN",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_PID"
+      ],
+      "added": {}
+    }
+  }
+}

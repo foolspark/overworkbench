@@ -1,0 +1,18 @@
+{
+  "id": "agent-account",
+  "purpose": "codex／gemini 的帳號區：/api/agents/:id/account…，經 adapter 的 account 查登入狀態、登入、登出（gemini 只讀推斷），搬進工作台與外部終端",
+  "entry": [
+    { "mount": "mountAgentAccount", "at": "v2/server/index.js:457" }
+  ],
+  "data": "無（狀態來自各 agent 的 CLI）",
+  "external": [
+    { "rw": "讀寫", "what": "執行 codex login status／login／logout；開外部終端（Windows wt、macOS Terminal.app）", "at": "v2/core/agents/acctkit.js" }
+  ],
+  "files": ["v2/server/routes/agentaccount.js", "v2/core/agents/acctkit.js", "v2/core/agents/codex/account.js", "v2/core/agents/gemini/account.js", "v2/core/reveal.js", "v2/web/js/ui/agentaccount.js"],
+  "tests": ["v2/test/agent-account-cli.test.js", "v2/test/agent-auth-cli.test.js"],
+  "docs": ["docs/AI/agents-account.md"],
+  "invariants": ["macOS 外部終端在測試環境 fail-closed；Windows 的 wt.exe 驗證一律注入 spawn"],
+  "mergeCandidates": [
+    { "with": "account", "note": "與 claude 的帳號區路由分兩套；交給後續 R4 的 spec 逐項核准（D6）" }
+  ]
+}

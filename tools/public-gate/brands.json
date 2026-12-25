@@ -1,0 +1,27 @@
+{
+  "purpose": "品牌和組織字典（D17、D38）：brand 規則只比對這裡收的詞；命中但不在 allowlist.json 的 brands 就擋。比對不分大小寫、要求單字邊界，網址片段不比對（D29）。",
+  "brands": [
+    { "name": "Claude", "aliases": [], "category": "integration" },
+    { "name": "Codex", "aliases": [], "category": "integration" },
+    { "name": "Gemini", "aliases": [], "category": "integration" },
+    { "name": "Google", "aliases": [], "category": "integration" },
+    { "name": "Microsoft", "aliases": [], "category": "platform" },
+    { "name": "Apple", "aliases": [], "category": "platform" },
+    { "name": "OpenAI", "aliases": [], "category": "integration" },
+    { "name": "ChatGPT", "aliases": [], "category": "integration" },
+    { "name": "GitHub", "aliases": [], "category": "platform" },
+    { "name": "Electron", "aliases": [], "category": "platform" },
+    { "name": "npm", "aliases": [], "category": "platform" },
+    { "name": "Portaly", "aliases": [], "category": "payment" },
+    { "name": "LINE Pay", "aliases": [], "category": "payment" },
+    { "name": "foolspark", "aliases": [], "category": "identity" },
+    { "name": "overworkbench", "aliases": [], "category": "identity" },
+    { "name": "PayPal", "aliases": [], "category": "payment" },
+    { "name": "Ko-fi", "aliases": [], "category": "donation" },
+    { "name": "Patreon", "aliases": [], "category": "donation" },
+    { "name": "Open Collective", "aliases": [], "category": "donation" },
+    { "name": "Buy Me a Coffee", "aliases": [], "category": "donation" },
+    { "name": "Stripe", "aliases": [], "category": "payment" },
+    { "name": "ECPay", "aliases": ["綠界"], "category": "payment" }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "terminal",
+  "purpose": "乾淨的 Terminal 分頁（kind:'shell'）：不跑 agent 的 shell 分頁，入口在新對話框、專案右鍵與命令面板",
+  "entry": [
+    { "what": "WS start { kind:'shell' }", "at": "v2/server/index.js" },
+    { "what": "TermManager.startShell", "at": "v2/core/pty.js" },
+    { "what": "前端 openTerminal／isShell", "at": "v2/web/js/tabs.js:28" }
+  ],
+  "data": "無",
+  "external": "無",
+  "files": ["v2/core/shell.js", "v2/core/pty.js", "v2/web/js/tabs.js"],
+  "tests": ["v2/test/shell.test.js"],
+  "docs": ["docs/AI/terminal.md"],
+  "invariants": [
+    "前端一律用 tabs.js 的 isShell(t) 判斷（t.agent 為 null 在舊記錄是 LEGACY_AGENT）",
+    "Terminal 分頁只列 App 型動作，文字動作不可打進 shell",
+    "不恢復、不拖出"
+  ],
+  "mergeCandidates": "無"
+}

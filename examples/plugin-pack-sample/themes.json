@@ -1,0 +1,3 @@
+[
+  { "id": "sunset", "name": "夕陽", "base": "dark", "c": { "bg": "#201712", "bg2": "#2a1e17", "panel": "#33251c", "accent": "#ff8a4c", "on-accent": "#201712" } }
+]

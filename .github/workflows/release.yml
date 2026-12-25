@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "版號 $version 不是 x.y.z，不發布"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null 2>&1; then
+            echo "tag v$version 已存在，不發布"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            asset: overworkbench-${{ needs.check.outputs.version }}-win-x64.zip
+          - os: macos-latest
+            asset: overworkbench-${{ needs.check.outputs.version }}-mac-arm64.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      # Windows runner 預設 autocrlf=true，原始碼會變 CRLF、template literal 帶進 \r，和 git show 讀的基準對不上；本機工作目錄是 LF
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 有些測試要讀切片當時的 commit（git show <sha>:…），淺層 clone 讀不到
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 測試（失敗就不打包、不發布）
+        run: npm test
+      - run: node tools/pack.mjs
+
+      - name: 自檢（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ccHome = Join-Path $env:RUNNER_TEMP 'cc-home'
+          New-Item -ItemType Directory -Force $ccHome | Out-Null
+          node v2/test/fixtures.js $ccHome
+          if ($LASTEXITCODE -ne 0) { throw 'fixtures 失敗' }
+          $env:CC_HOME = $ccHome
+          $env:CC_BOOT_TEST = '1'
+          $exe = Join-Path $PWD 'dist/win-unpacked/overworkbench.exe'
+          $p = Start-Process -FilePath $exe -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw '自檢逾時' }
+          $out = Join-Path $PWD 'dist/win-unpacked/resources/app/electron-boot-ok.txt'
+          if (-not (Test-Path $out)) { throw '沒有產出 electron-boot-ok.txt' }
+          $text = Get-Content $out -Raw
+          Write-Host $text
+          if ($text -notmatch 'pty=true') { throw '自檢失敗：pty 不是 true' }
+          if ($text -notmatch '(?m)^errors=0\s*$') { throw '自檢失敗：errors 不是 0' }
+          Remove-Item $out -Force
+
+      - name: 打成 zip（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = '${{ matrix.asset }}'.Replace('.zip', '')
+          Rename-Item -Path 'dist/win-unpacked' -NewName $name
+          Compress-Archive -Path "dist/$name" -DestinationPath 'dist/${{ matrix.asset }}'
+
+      - name: 打成 zip（macOS）
+        if: runner.os == 'macOS'
+        run: ditto -c -k --sequesterRsrc --keepParent "dist/mac-arm64/overworkbench.app" "dist/${{ matrix.asset }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: 建立 tag 與 Release
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，略過"
+            exit 0
+          fi
+          ls -l assets
+          gh release create "$TAG" assets/*.zip --target "$GITHUB_SHA" --title "$TAG" --generate-notes

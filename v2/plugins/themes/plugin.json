@@ -1,0 +1,13 @@
+{
+  "id": "themes",
+  "name": "配色模板",
+  "icon": "palette",
+  "version": "1.0.2",
+  "agents": [],
+  "desc": "20 套內建配色模板、自訂模板（邊改邊預覽）、匯入匯出與 AI 配色。沒啟用時只有核心的深色／淺色兩套。",
+  "features": ["外觀頁的全部內建模板", "自訂模板：新增、編輯、複製、匯入匯出", "AI 配色（上網查色票、自動修正對比）"],
+  "contributes": {
+    "settings": ["themes"],
+    "api": ["^/api/themes/ai$"]
+  }
+}

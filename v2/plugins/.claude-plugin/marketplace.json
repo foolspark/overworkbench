@@ -1,0 +1,35 @@
+{
+  "name": "overworkbench",
+  "owner": { "name": "foolspark" },
+  "description": "overworkbench 的 Claude 端插件：hooks、skills 與回覆規則。App 端功能隨 repo 內建，由「設定 → 插件」開關。",
+  "plugins": [
+    {
+      "name": "cc-handoff",
+      "source": "./handoff/claude",
+      "description": "📌 接續小報告與跨對話待辦（ISSUES.md）：注入回覆規則、開對話時注入未完成待辦、結尾檢查並存下接續給工作台顯示。",
+      "category": "productivity",
+      "keywords": ["handoff", "issues", "todo", "overworkbench"]
+    },
+    {
+      "name": "cc-knowledge",
+      "source": "./knowledge/claude",
+      "description": "📚 tech-kb 技術筆記回流：提問命中索引時提示相關筆記，並提供 tech-kb skill。",
+      "category": "productivity",
+      "keywords": ["tech-kb", "knowledge", "overworkbench"]
+    },
+    {
+      "name": "cc-devflow",
+      "source": "./devflow/claude",
+      "description": "🛠 開發收尾流程 skills：dev-wrap-up、dev-summary、commit-split、commit-reorganize、audit-refactor、skill-harvest。",
+      "category": "development",
+      "keywords": ["dev-workflow", "commit", "overworkbench"]
+    },
+    {
+      "name": "cc-grill",
+      "source": "./grill/claude",
+      "description": "❓ 一次問完：逐輪出題，在工作台開面板逐題作答（不在工作台時改用 AskUserQuestion）。",
+      "category": "productivity",
+      "keywords": ["grilling", "questions", "overworkbench"]
+    }
+  ]
+}

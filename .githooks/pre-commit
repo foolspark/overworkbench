@@ -1,0 +1,12 @@
+#!/bin/sh
+# T-017 公開閘門：掃 staged 內容，通過後轉發到安裝前原本生效的 pre-commit（local 備份、global、預設 .git/hooks）。
+# 由 npm run hooks:install 手動安裝（core.hooksPath=.githooks），npm run hooks:uninstall 還原。
+# CC_T014_HOOK_ACTIVE 防遞迴：轉發鏈若又繞回這支，直接放行，不再掃第二次。
+if [ -n "$CC_T014_HOOK_ACTIVE" ]; then exit 0; fi
+CC_T014_HOOK_ACTIVE=1
+export CC_T014_HOOK_ACTIVE
+top=$(git rev-parse --show-toplevel) || exit 1
+node "$top/tools/hooks.mjs" scan-staged || exit 1
+prev=$(node "$top/tools/hooks.mjs" prev-hook pre-commit) || exit 1
+if [ -n "$prev" ] && [ -x "$prev" ]; then exec "$prev" "$@"; fi
+exit 0

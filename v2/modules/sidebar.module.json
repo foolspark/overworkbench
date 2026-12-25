@@ -1,0 +1,17 @@
+{
+  "id": "sidebar",
+  "purpose": "側欄與資訊欄：第二行狀態訊號（CC-92）、最愛與專案內釘選、專案排序、「有新回應」藍點、色條、claude 對話的快取過期倒數與「已壓縮」標示（T-025）、打開快取已過期又大的對話時建議先壓縮或開新對話的小卡（CC-72）、資訊欄的重抓時機、點專案路徑與分支的去向",
+  "entry": [
+    { "what": "renderSidebar／wireSidebar", "at": "v2/web/js/ui/sidebar.js" },
+    { "what": "renderInspector／wireInspector（#inspector）", "at": "v2/web/index.html:54" }
+  ],
+  "data": ["cc-client/v2-state.json 的 pinned 與 pinnedConvs"],
+  "external": [
+    { "rw": "開", "what": "/api/reveal-dir 在檔案總管開專案資料夾（只限本機）", "at": "v2/core/reveal.js" }
+  ],
+  "files": ["v2/web/js/ui/sidebar.js", "v2/web/js/ui/inspector.js", "v2/web/js/listfx-map.js", "v2/web/js/recent-map.js", "v2/web/js/cachettl-map.js", "v2/web/js/cachehint-map.js", "v2/web/js/sidebar-map.js", "v2/web/js/ui/cachehint.js", "v2/core/agents/claude/jsonl.js"],
+  "tests": ["v2/test/listfx.test.js", "v2/test/cachettl.test.js", "v2/test/cachehint-map.test.js", "v2/test/sidebar-map.test.js"],
+  "docs": ["docs/AI/sidebar.md"],
+  "invariants": ["遠端裝置不能叫主機開東西（local:false、403）", "側欄第二行只放狀態訊號（時間、快取、狀態 chip：等 Claude／等外部／待回覆／可收尾、本輪未更新；不標「等你」；狀態 chip 只在這個對話動過的 issue 還有未結案時才出），不放下一步文字與最後一句話；空白頁「接著上次的進度」仍顯示下一步（CC-92）", "前端只在內容變了才發 convs", "快取標示是估計：只對 claude、起點是最後一筆有用量的 assistant（略過壓縮後零用量的重寫），存活 1 小時；滑過說明必須註明推估與「可能只剩 5 分鐘（推測）」；不為它整檔讀 jsonl（T-025）", "快取過期小卡只在 claude、expired、上下文 ≥ 10 萬（未知或 pending 不算）時出現，同一對話一次執行只提示一次；/compact 只在分頁閒置（不在吐字）時送，不替使用者自動送（CC-72）"],
+  "mergeCandidates": "無"
+}

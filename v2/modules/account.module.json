@@ -1,0 +1,18 @@
+{
+  "id": "account",
+  "purpose": "Claude 帳號區：/api/account 存 token 或 API key、測試連線、登出，登入方式 authMethod",
+  "entry": [
+    { "mount": "mountAccount", "at": "v2/server/index.js:456" }
+  ],
+  "data": ["系統憑證庫（金鑰）", "cc-client/v2-settings.json 的 agents.claude.creds（只存末 4 碼＋日期）"],
+  "external": [
+    { "rw": "讀寫", "what": "讀寫作業系統憑證庫（macOS security、Windows PasswordVault、Linux secret-tool），CC_HOME／CC_BOOT_TEST 下 fail-closed", "at": "v2/core/keystore.js" }
+  ],
+  "files": ["v2/server/routes/account.js", "v2/core/account.js", "v2/core/keystore.js", "v2/core/agents/auth.js"],
+  "tests": ["v2/test/agent-account.test.js", "v2/test/keystore.test.js", "v2/test/agent-auth.test.js"],
+  "docs": ["docs/AI/agents-account.md", "docs/AI/agents-auth.md"],
+  "invariants": ["金鑰值不上命令列、錯誤不帶 stderr", "金鑰只存系統憑證庫，只在啟動 agent 時經 authEnv 注入"],
+  "mergeCandidates": [
+    { "with": "agent-account", "note": "claude 與 codex／gemini 的帳號區路由分兩套；合併與否交給後續 R4 的 spec 逐項核准（D6）" }
+  ]
+}

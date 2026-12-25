@@ -1,0 +1,16 @@
+# 插件的回覆規則等 md 由 hook 原樣輸出，固定 LF（autocrlf=true 的 clone 也一樣）
+v2/plugins/**/*.md text eol=lf
+# .githooks 由 Git for Windows 的 sh 執行，固定 LF（autocrlf=true 的 clone 也一樣，否則 shebang 帶 \r 會跑不起來）
+.githooks/* text eol=lf
+# Windows 批次檔固定 CRLF：cmd.exe 讀 LF 的 .cmd 會有標籤錯亂；GitHub「Download ZIP」也照這條輸出
+*.cmd text eol=crlf
+# macOS／Linux 的 shell 腳本固定 LF，否則 shebang 帶 \r 跑不起來
+*.command text eol=lf
+*.sh text eol=lf
+# 二進位檔不做換行轉換
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
+# 測試的逐字基準檔固定 LF（autocrlf=true 的 clone 也一樣，否則和 LF 的輸出比對會失敗）
+v2/test/fixtures/*.txt text eol=lf

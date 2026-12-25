@@ -1,0 +1,143 @@
+// npm test 的執行器：自動收集 v2/test/*.test.js（不再在 package.json 逐檔列名），可只跑一部分，平行數看可用記憶體。
+//   npm test                        全部（push 前的最後一關；發布流程也跑）
+//   npm test -- spec agents         只跑這些模組宣告的 tests（id 見 docs/AI/features.md）；也可直接給 v2/test/x.test.js
+//   npm test -- --changed[=<ref>]   只跑和改動有關的測試（預設對 HEAD＝未 commit 的改動＋未追蹤檔；--changed=origin/main 連未 push 的 commit）
+//   npm test -- --list              只印出會跑哪些檔，不執行
+//   --concurrency=N 或環境變數 CC_TEST_CONCURRENCY 指定平行數；其他參數（如 --test-name-pattern=...）原樣交給 node --test
+// 改動對測試：模組宣告 files → tests、測試直接 import 的檔（經 v2/test 輔助檔也算）、測試內文提到改動檔的檔名；改到共用設定（ALL_TRIGGERS）就全跑。
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { loadDecls } from './features.mjs';
+
+export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const TEST_DIR = 'v2/test';
+// 刻意不跑的測試檔：['某檔.test.js', '原因']
+export const EXCLUDED = new Map([]);
+// 改到這些檔就全跑（package.json 不算：每次升版都會改到）
+export const ALL_TRIGGERS = new Set(['tools/test.mjs']);
+export const MAX_CONCURRENCY = 4; // 8 最快，但 6 仍會讓開發機負載過高（docs/AI/workflow.md）
+export const PER_WORKER = 800 * 1024 * 1024; // 每個平行的測試檔（含它起的 server／子行程）粗估
+export const RESERVE = 1024 * 1024 * 1024; // 留給系統與其他程式
+
+/** 全部要跑的測試檔（repo 相對路徑，照檔名排序） */
+export function allTests(root = REPO) {
+  return fs.readdirSync(path.join(root, TEST_DIR)).filter((f) => f.endsWith('.test.js') && !EXCLUDED.has(f)).sort()
+    .map((f) => `${TEST_DIR}/${f}`);
+}
+
+/** 平行數：可用記憶體扣掉保留量後能撐幾份，限制在 1～MAX_CONCURRENCY、不超過 CPU 數 */
+export function autoConcurrency(free = os.freemem(), cpus = os.availableParallelism?.() ?? os.cpus().length) {
+  return Math.max(1, Math.min(MAX_CONCURRENCY, cpus, Math.floor((free - RESERVE) / PER_WORKER)));
+}
+
+const IMPORT_RE = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)['"](\.{1,2}\/[^'"]+)['"]/gm;
+const rel = (root, f) => path.relative(root, f).split(path.sep).join('/');
+
+/** 一支測試直接碰到的 repo 檔：自己＋相對 import；只在 v2/test 內的輔助檔繼續往下追（不追進 server，否則起 server 的測試會牽動全部） */
+function importClosure(root, file, cache) {
+  const seen = new Set();
+  const stack = [file];
+  while (stack.length) {
+    const f = stack.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    let deps = cache.get(f);
+    if (!deps) {
+      deps = [];
+      let text = '';
+      try { text = fs.readFileSync(path.join(root, f), 'utf8'); } catch { /* 檔不存在就當沒有相依 */ }
+      for (const m of text.matchAll(IMPORT_RE)) {
+        const p = rel(root, path.resolve(path.join(root, path.dirname(f)), m[1]));
+        if (/\.(m|c)?js$/.test(p) && !p.startsWith('..') && !p.includes('node_modules/')) deps.push(p);
+      }
+      cache.set(f, deps);
+    }
+    if (f.startsWith(`${TEST_DIR}/`)) stack.push(...deps);
+  }
+  return seen;
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * 依模組 id／測試檔／改動檔挑測試。回 { files, all, unmapped }：all＝要全跑；unmapped＝對不到任何測試的程式檔。
+ * mods：模組 id 或 v2/test 路徑；changed：repo 相對路徑（null＝不看改動）
+ */
+export function selectTests({ mods = [], changed = null, root = REPO, decls = loadDecls(root) } = {}) {
+  const tests = allTests(root);
+  const pick = new Set();
+  const unknown = [];
+  for (const m of mods) {
+    const t = m.replace(/\\/g, '/');
+    if (tests.includes(t)) { pick.add(t); continue; }
+    const d = decls.find((x) => x.id === m);
+    if (!d) { unknown.push(m); continue; }
+    for (const x of Array.isArray(d.tests) ? d.tests : []) if (tests.includes(x)) pick.add(x);
+  }
+  if (unknown.length) throw new Error(`認不得的模組或測試檔：${unknown.join(', ')}（模組 id 見 docs/AI/features.md）`);
+  const unmapped = [];
+  if (changed) {
+    const files = changed.map((f) => f.replace(/\\/g, '/'));
+    if (files.some((f) => ALL_TRIGGERS.has(f))) return { files: tests, all: true, unmapped };
+    const cache = new Map();
+    const closures = new Map(tests.map((t) => [t, importClosure(root, t, cache)]));
+    const texts = new Map(tests.map((t) => [t, fs.readFileSync(path.join(root, t), 'utf8')]));
+    for (const f of files) {
+      const hit = new Set();
+      if (tests.includes(f)) hit.add(f);
+      for (const d of decls) if (Array.isArray(d.files) && d.files.includes(f)) for (const x of d.tests || []) if (tests.includes(x)) hit.add(x);
+      const base = new RegExp(`(^|[^\\w.-])${escapeRe(path.posix.basename(f))}(?![\\w-])`);
+      for (const t of tests) if (closures.get(t).has(f) || base.test(texts.get(t))) hit.add(t);
+      if (!hit.size && /^(v2|electron|bin|tools)\/.*\.(m|c)?js$/.test(f)) unmapped.push(f);
+      for (const t of hit) pick.add(t);
+    }
+  }
+  return { files: tests.filter((t) => pick.has(t)), all: false, unmapped };
+}
+
+/** git 上有改動的檔：對 ref 的差異（含暫存與工作樹）＋未追蹤檔 */
+export function changedFiles(ref = 'HEAD', root = REPO) {
+  const git = (args) => execFileSync('git', ['-c', 'core.quotepath=off', ...args], { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+  return [...new Set([...git(['diff', '--name-only', ref]), ...git(['ls-files', '--others', '--exclude-standard'])])];
+}
+
+/** 解析參數：回 { mods, changedRef, list, concurrency, pass } */
+export function parseArgs(argv) {
+  const out = { mods: [], changedRef: null, list: false, concurrency: null, pass: [] };
+  for (const a of argv) {
+    if (a === '--changed') out.changedRef = 'HEAD';
+    else if (a.startsWith('--changed=')) out.changedRef = a.slice('--changed='.length) || 'HEAD';
+    else if (a === '--list') out.list = true;
+    else if (a.startsWith('--concurrency=')) out.concurrency = Number(a.slice('--concurrency='.length));
+    else if (a.startsWith('-')) out.pass.push(a);
+    else out.mods.push(a);
+  }
+  return out;
+}
+
+function main(argv) {
+  const opt = parseArgs(argv);
+  const subset = opt.mods.length > 0 || opt.changedRef !== null;
+  let files, unmapped = [];
+  try {
+    if (subset) ({ files, unmapped } = selectTests({ mods: opt.mods, changed: opt.changedRef ? changedFiles(opt.changedRef) : null }));
+    else files = allTests();
+  } catch (e) { console.error(e.message); return Promise.resolve(2); }
+  for (const f of unmapped) console.error(`注意：${f} 對不到任何測試（沒有宣告、沒被 import、測試內文沒提到）`);
+  if (opt.list) { console.log(files.join('\n')); return Promise.resolve(0); }
+  if (!files.length) { console.log('沒有要跑的測試'); return Promise.resolve(0); }
+  const n = opt.concurrency || Number(process.env.CC_TEST_CONCURRENCY) || autoConcurrency();
+  const total = allTests().length;
+  console.log(`# 跑 ${files.length}/${total} 支測試檔，平行 ${n}${subset ? '（部分；push 前仍要跑一次完整 npm test）' : ''}`);
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ['--test', `--test-concurrency=${n}`, ...opt.pass, ...files], { cwd: REPO, stdio: 'inherit' });
+    child.on('exit', (code, signal) => resolve(code ?? (signal ? 1 : 0)));
+  });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
+}

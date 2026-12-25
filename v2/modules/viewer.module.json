@@ -1,0 +1,15 @@
+{
+  "id": "viewer",
+  "purpose": "檔案檢視頁 /view/：手機或遠端裝置用瀏覽器看對話產出的 html／md／圖片／pdf，簽章網址、能看的範圍、CSP sandbox 隔離",
+  "entry": [
+    { "mount": "mountView", "at": "v2/server/index.js:462" },
+    { "what": "遠端入口只憑簽章放行的 viewApp", "at": "v2/server/index.js" }
+  ],
+  "data": "無（簽章金鑰只在記憶體，撤銷裝置時換掉）",
+  "external": "無",
+  "files": ["v2/server/routes/view.js", "v2/core/viewer.js:24", "electron/remote-nav.js"],
+  "tests": ["v2/test/viewer.test.js"],
+  "docs": ["docs/AI/viewer.md"],
+  "invariants": ["html／svg 一律 CSP: sandbox allow-scripts，不給 allow-same-origin", "/view 底下一律自己結束回應，掛在 express.static 之前"],
+  "mergeCandidates": "無"
+}

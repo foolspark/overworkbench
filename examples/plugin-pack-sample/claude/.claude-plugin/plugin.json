@@ -1,0 +1,5 @@
+{
+  "name": "sample-pack",
+  "version": "1.0.0",
+  "description": "範例插件包的 Claude 端：一個 skill（say-hi）與一條 SessionStart hook。"
+}

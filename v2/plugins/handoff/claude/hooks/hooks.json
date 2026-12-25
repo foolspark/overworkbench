@@ -1,0 +1,21 @@
+{
+  "description": "接續規則與待辦注入（SessionStart）、接續小報告守門與存檔（Stop）",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/handoff-rule.cjs\"", "timeout": 5 },
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/issues-hint.cjs\"", "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/handoff-guard.cjs\"", "timeout": 10 },
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/spec-report-guard.cjs\"", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

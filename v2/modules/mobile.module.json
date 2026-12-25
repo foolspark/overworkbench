@@ -1,0 +1,20 @@
+{
+  "id": "mobile",
+  "purpose": "手機版面與觸控輸入：窄視窗單欄版面（抽屜、全螢幕圖層、底部面板）、特殊鍵列、螢幕鍵盤避讓、觸控捲動、長按選單、選取文字檢視、上傳鍵",
+  "entry": [
+    { "what": "MOBILE_MQ 與 wireMobile", "at": "v2/web/js/mobile.js:10" },
+    { "what": "手機特殊鍵列 wireSoftKeys", "at": "v2/web/js/softkeys.js" }
+  ],
+  "data": "無",
+  "external": "無",
+  "files": ["v2/web/js/mobile.js", "v2/web/js/softkeys.js", "v2/web/js/softkeys-map.js", "v2/web/js/longpress.js", "v2/web/js/termtext.js", "v2/web/style.css", "v2/core/upload.js"],
+  "tests": ["v2/test/mobile-layout.test.js", "v2/test/softkeys.test.js", "v2/test/longpress.test.js", "v2/test/termtext.test.js"],
+  "docs": ["docs/AI/mobile.md"],
+  "invariants": [
+    "版面看寬度、觸控看指標，兩個條件不混用",
+    "MOBILE_MQ、style.css 尾端的 @media、.m-only 的反向規則三處一起改；手機規則只加在 style.css 尾端",
+    "特殊鍵列一律走 feed()，不帶剪貼簿旗標（escape 序列進了貼上去重會吃掉連按的第二下）；例外是貼上鍵走 pasteInto（#50）；非連發鍵放開才送",
+    "鍵列的上傳鍵開不設 accept 的多選檔案框：圖片走圖片管線，其他走 /api/upload-file（存 cc-client/uploads/、上限 100MB 前後端各擋一次），路徑以 bracketed paste 貼進去"
+  ],
+  "mergeCandidates": "無"
+}

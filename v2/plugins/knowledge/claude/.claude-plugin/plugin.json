@@ -1,0 +1,8 @@
+{
+  "name": "cc-knowledge",
+  "version": "1.0.0",
+  "description": "📚 tech-kb 技術筆記回流：提問命中索引時提示相關筆記，並提供 tech-kb skill。Claude 工作台「知識庫」插件的 Claude 端。",
+  "author": { "name": "foolspark" },
+  "repository": "https://github.com/foolspark/overworkbench",
+  "keywords": ["tech-kb", "knowledge", "overworkbench"]
+}

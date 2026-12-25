@@ -1,0 +1,16 @@
+{
+  "id": "feedback",
+  "name": "意見回報",
+  "icon": "bug",
+  "version": "1.0.2",
+  "agents": [],
+  "desc": "回報錯誤或提供意見：用白話寫，AI 整理成固定格式並附上環境資訊（路徑裡的使用者名稱會遮掉），再開好預填內容的 GitHub Issue 頁，由你自己按送出。本機另留一份副本。",
+  "features": ["頂列回報按鈕、設定 → 關於、Ctrl+K 指令", "AI 整理成問題／意見格式，送出前可預覽修改", "副本存在 ~/.claude/cc-client/feedback/"],
+  "defaultOn": true,
+  "contributes": {
+    "menu": ["fb-btn", "more-feedback"],
+    "command": ["feedback"],
+    "settings": ["about-feedback"],
+    "api": ["^/api/feedback(/|$)"]
+  }
+}

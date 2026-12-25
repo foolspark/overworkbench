@@ -1,0 +1,20 @@
+{
+  "id": "quota",
+  "name": "用量額度",
+  "icon": "gauge",
+  "version": "0.2.1",
+  "agents": ["claude", "codex"],
+  "desc": "在資訊欄顯示 Claude 訂閱方案的額度：每個額度的已用百分比與重置時間（與 claude 的 /usage、claude.ai 的「Usage」畫面同一份資料）。預設關閉，要自己打開；打開就代表同意：工作台會讀取這台電腦上 Claude Code 的登入 token，只送到 api.anthropic.com 查詢額度。",
+  "features": [
+    "讀取本機 Claude Code 的登入 token（macOS 是鑰匙圈，Windows 是 .claude 資料夾裡的登入檔），只送到 api.anthropic.com，與 claude 的 /usage 是同一個查詢",
+    "token 只留在記憶體：不寫檔、不進紀錄、不傳到畫面",
+    "macOS 第一次讀取可能跳出鑰匙圈的「允許存取」視窗；讀取失敗或被拒後不會自動重試，要按卡片上的重新整理才再讀",
+    "Codex 分頁：讀本機 codex 對話紀錄裡最後一次回報的額度（5 小時與每週），不讀憑證、不連網；數字是 codex 最後一次回應當時的，沒有新對話就不會更新",
+    "只在資訊欄打開時查詢，結果快取 60 秒；這個查詢沒有官方文件，欄位變了就只顯示看得懂的部分"
+  ],
+  "explicit": true,
+  "contributes": {
+    "inspector": ["quota"],
+    "api": ["^/api/quota(/|$)"]
+  }
+}

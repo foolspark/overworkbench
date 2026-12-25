@@ -1,0 +1,563 @@
+{
+ "1": {
+  "title": "匯出報表整年資料與逾時",
+  "restate": "匯出報表太慢、偶爾失敗，希望能一次匯出整年資料",
+  "type": "混合",
+  "sizeGuess": "M",
+  "requirements": [
+   {
+    "id": "R1",
+    "text": "匯出偶爾失敗",
+    "type": "bug"
+   },
+   {
+    "id": "R2",
+    "text": "匯出太慢",
+    "type": "效能"
+   },
+   {
+    "id": "R3",
+    "text": "一次匯出整年資料",
+    "type": "新功能"
+   }
+  ],
+  "unclear": [
+   "「很慢」的目標是多久",
+   "整年要即時下載還是背景處理"
+  ],
+  "scanHints": [
+   "export",
+   "report",
+   "timeout"
+  ]
+ },
+ "2": {
+  "impacts": [
+   {
+    "req": "R1",
+    "area": "模組",
+    "where": "src/report/export.ts:42",
+    "finding": "一次把資料全部載入記憶體",
+    "contact": "單月匯出流程",
+    "risk": "中",
+    "confidence": "高"
+   },
+   {
+    "req": "R1",
+    "area": "設定",
+    "where": "推測",
+    "finding": "閘道 30 秒逾時",
+    "contact": "",
+    "risk": "中",
+    "confidence": "中"
+   }
+  ],
+  "tests": [
+   {
+    "where": "src/report/export.test.ts",
+    "covers": "單月匯出欄位"
+   }
+  ],
+  "recentChanges": [
+   {
+    "commit": "abc1234",
+    "when": "2026-10-30",
+    "files": "src/report/export.ts",
+    "note": "上次調整過欄位順序"
+   }
+  ],
+  "facts": [
+   {
+    "q": "匯出功能在哪個檔案？",
+    "answer": "src/report/export.ts 的 exportReport()",
+    "evidence": "src/report/export.ts:12"
+   }
+  ],
+  "docsMismatch": [],
+  "questions": [
+   {
+    "id": "Q1",
+    "kind": "確認",
+    "askWho": "技術",
+    "question": "失敗是不是集中在資料量大的時候？我推測是 30 秒逾時",
+    "background": "推測，信心中：沒看到錯誤 log",
+    "blocks": [
+     "R1"
+    ],
+    "reversible": true,
+    "options": [
+     {
+      "key": "A",
+      "text": "對，照逾時處理",
+      "recommended": true
+     },
+     {
+      "key": "B",
+      "text": "不對，我提供近一週錯誤 log",
+      "recommended": false
+     }
+    ],
+    "cost": "猜錯會修錯地方",
+    "default": ""
+   },
+   {
+    "id": "Q2",
+    "kind": "判斷",
+    "askWho": "企劃",
+    "question": "整年匯出要即時下載，還是背景處理完再通知？",
+    "background": "即時下載要大改架構（src/report/export.ts:42）",
+    "blocks": [
+     "R3"
+    ],
+    "reversible": false,
+    "options": [
+     {
+      "key": "A",
+      "text": "即時下載（要大改架構，規模 L）",
+      "recommended": false
+     },
+     {
+      "key": "B",
+      "text": "背景處理＋通知（規模 M、不動舊 API）",
+      "recommended": true
+     },
+     {
+      "key": "C",
+      "text": "先限制最多三個月",
+      "recommended": false
+     }
+    ],
+    "cost": "選 A 之後很難回頭",
+    "default": ""
+   },
+   {
+    "id": "Q3",
+    "kind": "判斷",
+    "askWho": "企劃",
+    "question": "要不要順便把格式改成 xlsx？",
+    "background": "目前是 csv",
+    "blocks": [],
+    "reversible": true,
+    "options": [
+     {
+      "key": "A",
+      "text": "不做，列入「不做什麼」",
+      "recommended": true
+     },
+     {
+      "key": "B",
+      "text": "這次一起做",
+      "recommended": false
+     }
+    ],
+    "cost": "多做會拉長時程",
+    "default": "不做，列入「不做什麼」"
+   }
+  ],
+  "reversible": {
+   "answer": "部分",
+   "why": "逾時與串流可以回頭；整年匯出的架構選擇不容易回頭"
+  },
+  "needsDecision": {
+   "answer": true,
+   "why": "整年匯出的方式要企劃決定"
+  },
+  "clarity": "模糊",
+  "costOfError": "貴",
+  "size": "M",
+  "sizeWhy": "跨匯出與背景工作兩個模組"
+ },
+ "3": {
+  "questions": [
+   {
+    "id": "Q1",
+    "kind": "判斷",
+    "askWho": "企劃",
+    "question": "新的逾時上限也要套用到整年匯出嗎？",
+    "background": "整年匯出走背景處理（spec 的 S3）",
+    "blocks": [
+     "R1"
+    ],
+    "reversible": true,
+    "options": [
+     {
+      "key": "A",
+      "text": "只套用單月匯出",
+      "recommended": true
+     },
+     {
+      "key": "B",
+      "text": "整年也一起套用",
+      "recommended": false
+     }
+    ],
+    "cost": "套錯範圍要再調一次",
+    "default": ""
+   },
+   {
+    "id": "Q2",
+    "kind": "確認",
+    "askWho": "技術",
+    "question": "錯誤訊息裡寫的秒數要一起改嗎？我推測要",
+    "background": "推測，信心中",
+    "blocks": [],
+    "reversible": true,
+    "options": [
+     {
+      "key": "A",
+      "text": "對，一起改",
+      "recommended": true
+     },
+     {
+      "key": "B",
+      "text": "不對，訊息不提秒數",
+      "recommended": false
+     }
+    ],
+    "cost": "訊息和實際不符",
+    "default": "對，一起改"
+   }
+  ]
+ },
+ "4": {
+  "title": "匯出報表整年資料與逾時",
+  "summary": "匯出改成分批查詢＋串流輸出，解決逾時與速度；整年資料走背景處理、完成後寄信通知。單月匯出維持直接下載，不動舊 API。",
+  "requirements": [
+   {
+    "id": "R1",
+    "text": "匯出偶爾失敗"
+   },
+   {
+    "id": "R2",
+    "text": "匯出太慢"
+   },
+   {
+    "id": "R3",
+    "text": "一次匯出整年資料"
+   }
+  ],
+  "acceptance": [
+   {
+    "id": "AC1.1",
+    "req": "R1",
+    "kind": "正向",
+    "given": "單月 5 萬筆",
+    "when": "按下匯出",
+    "then": "不會因閘道 30 秒逾時而失敗",
+    "test": "AC1.1 單月五萬筆匯出不逾時"
+   },
+   {
+    "id": "AC1.2",
+    "req": "R1",
+    "kind": "失敗",
+    "given": "資料庫查詢失敗",
+    "when": "按下匯出",
+    "then": "顯示錯誤訊息，不產出殘缺檔案",
+    "test": "AC1.2 查詢失敗不產出殘缺檔"
+   },
+   {
+    "id": "AC2.1",
+    "req": "R2",
+    "kind": "正向",
+    "given": "單月 5 萬筆",
+    "when": "按下匯出",
+    "then": "10 秒內開始下載",
+    "test": "AC2.1 單月五萬筆十秒內開始下載"
+   },
+   {
+    "id": "AC2.2",
+    "req": "R2",
+    "kind": "邊界",
+    "given": "0 筆",
+    "when": "按下匯出",
+    "then": "產出只有表頭的檔案",
+    "test": "AC2.2 零筆只有表頭"
+   },
+   {
+    "id": "AC3.1",
+    "req": "R3",
+    "kind": "正向",
+    "given": "選擇整年",
+    "when": "按下匯出",
+    "then": "畫面顯示「處理中，完成後寄信通知」",
+    "test": "AC3.1 整年匯出排入背景"
+   },
+   {
+    "id": "AC3.2",
+    "req": "R3",
+    "kind": "邊界",
+    "given": "背景匯出完成",
+    "when": "檔案產出",
+    "then": "通知信寄出且附下載連結",
+    "test": "AC3.2 完成後寄信"
+   }
+  ],
+  "outOfScope": [
+   {
+    "text": "改成 xlsx 格式",
+    "why": "Q3 決定不做，之後要加也不影響現有功能"
+   }
+  ],
+  "baseline": [
+   {
+    "id": "B1",
+    "text": "既有單月匯出的欄位與順序不變",
+    "where": "src/report/export.ts:42",
+    "verify": "新增特性測試：比對改動前後的表頭與前 10 列"
+   }
+  ],
+  "impactMap": [
+   {
+    "req": "R1",
+    "where": "src/report/export.ts:42",
+    "contact": "單月匯出流程",
+    "risk": "中",
+    "evidence": "src/report/export.ts:42（已讀程式）"
+   },
+   {
+    "req": "R3",
+    "where": "src/jobs/queue.ts:10",
+    "contact": "",
+    "risk": "低",
+    "evidence": "推測（信心中）"
+   }
+  ],
+  "slices": [
+   {
+    "id": "S1",
+    "title": "修正逾時",
+    "acs": [
+     "AC1.1",
+     "AC1.2"
+    ],
+    "blockedBy": [],
+    "isolation": ""
+   },
+   {
+    "id": "S2",
+    "title": "改成串流輸出",
+    "acs": [
+     "AC2.1",
+     "AC2.2"
+    ],
+    "blockedBy": [
+     "S1"
+    ],
+    "isolation": ""
+   },
+   {
+    "id": "S3",
+    "title": "背景處理＋通知",
+    "acs": [
+     "AC3.1",
+     "AC3.2"
+    ],
+    "blockedBy": [
+     "S2"
+    ],
+    "isolation": "新行為走新路徑，單月仍走舊 API"
+   }
+  ],
+  "assumptions": [
+   {
+    "text": "整年資料量約為單月的 12 倍",
+    "confidence": "中"
+   }
+  ],
+  "commitExample": "feat: 匯出改成串流輸出 [T-101 AC2.1]"
+ },
+ "5": {
+  "checklist": [
+   {
+    "item": "驗收條件：想像一個做對、一個漏做的實作（例如漏了邊界或失敗案例），照每條 AC 的 Given／When／Then 判定得出哪個做對、哪個漏做嗎？分不出兩者就是缺口（S 規模或原型先行可以只有正向）",
+    "pass": true,
+    "note": ""
+   },
+   {
+    "item": "不做什麼：想像一個做對、一個漏做的實作（漏做＝順手做了該排除的事，或漏了該做的），「不做什麼」和它的理由分得出兩者嗎？分不出就是缺口",
+    "pass": true,
+    "note": ""
+   },
+   {
+    "item": "舊行為基準線：想像一個做對、一個漏做的實作（漏做＝改壞了某個舊行為），基準線和它的驗證方式抓得到漏做的那個嗎？抓不到就是缺口",
+    "pass": true,
+    "note": ""
+   },
+   {
+    "item": "高風險隔離：想像一個做對、一個漏做的實作（漏做＝高風險的改動直接改舊路徑、出事回不去），spec 寫的隔離手段（新路徑、開關、可以回退）分得出兩者嗎？分不出就是缺口",
+    "pass": true,
+    "note": ""
+   },
+   {
+    "item": "要人決定的事：想像一個做對、一個漏做的實作（漏做＝開發時自己猜了一個答案），決策紀錄分得出兩者嗎？會擋住進度卻沒有答案，就是缺口",
+    "pass": true,
+    "note": ""
+   },
+   {
+    "item": "推測：想像一個做對、一個漏做的實作（漏做＝把低信心的推測當成事實照做），信心標記和確認紀錄分得出兩者嗎？分不出就是缺口",
+    "pass": true,
+    "note": ""
+   },
+   {
+    "item": "畫面：想像一個做對、一個漏做的實作（漏做＝外觀、位置、文字、誰看得到／能操作有一項照自己的意思做），spec 分得出兩者嗎？分不出就是缺口",
+    "pass": true,
+    "note": ""
+   },
+   {
+    "item": "實測前置與退路：想像一個做對、一個漏做的實作（漏做＝要真 claude、真外部服務或要登入的 AC，開發時環境做不了就卡住或自己跳過），spec 有寫前置條件和做不了時的退路（暫代證據＋轉人工實測），分得出兩者嗎？分不出就是缺口",
+    "pass": true,
+    "note": ""
+   }
+  ],
+  "gaps": [],
+  "fixes": [],
+  "canStart": true
+ },
+ "6": {
+  "title": "匯出報表整年資料與逾時",
+  "summary": "匯出改成分批查詢＋串流輸出，解決逾時與速度；整年資料走背景處理、完成後寄信通知。單月匯出維持直接下載，不動舊 API。",
+  "requirements": [
+   {
+    "id": "R1",
+    "text": "匯出偶爾失敗"
+   },
+   {
+    "id": "R2",
+    "text": "匯出太慢"
+   },
+   {
+    "id": "R3",
+    "text": "一次匯出整年資料"
+   }
+  ],
+  "acceptance": [
+   {
+    "id": "AC1.1",
+    "req": "R1",
+    "kind": "正向",
+    "given": "單月 5 萬筆",
+    "when": "按下匯出",
+    "then": "不會因閘道 30 秒逾時而失敗",
+    "test": "AC1.1 單月五萬筆匯出不逾時"
+   },
+   {
+    "id": "AC1.2",
+    "req": "R1",
+    "kind": "失敗",
+    "given": "資料庫查詢失敗",
+    "when": "按下匯出",
+    "then": "顯示錯誤訊息，不產出殘缺檔案",
+    "test": "AC1.2 查詢失敗不產出殘缺檔"
+   },
+   {
+    "id": "AC2.1",
+    "req": "R2",
+    "kind": "正向",
+    "given": "單月 5 萬筆",
+    "when": "按下匯出",
+    "then": "10 秒內開始下載",
+    "test": "AC2.1 單月五萬筆十秒內開始下載"
+   },
+   {
+    "id": "AC2.2",
+    "req": "R2",
+    "kind": "邊界",
+    "given": "0 筆",
+    "when": "按下匯出",
+    "then": "產出只有表頭的檔案",
+    "test": "AC2.2 零筆只有表頭"
+   },
+   {
+    "id": "AC3.1",
+    "req": "R3",
+    "kind": "正向",
+    "given": "選擇整年",
+    "when": "按下匯出",
+    "then": "畫面顯示「處理中，完成後寄信通知」",
+    "test": "AC3.1 整年匯出排入背景"
+   },
+   {
+    "id": "AC3.2",
+    "req": "R3",
+    "kind": "邊界",
+    "given": "背景匯出完成",
+    "when": "檔案產出",
+    "then": "通知信寄給按下匯出的人，附下載連結",
+    "test": "AC3.2 完成後寄信"
+   }
+  ],
+  "outOfScope": [
+   {
+    "text": "改成 xlsx 格式",
+    "why": "Q3 決定不做，之後要加也不影響現有功能"
+   }
+  ],
+  "baseline": [
+   {
+    "id": "B1",
+    "text": "既有單月匯出的欄位與順序不變",
+    "where": "src/report/export.ts:42",
+    "verify": "新增特性測試：比對改動前後的表頭與前 10 列"
+   }
+  ],
+  "impactMap": [
+   {
+    "req": "R1",
+    "where": "src/report/export.ts:42",
+    "contact": "單月匯出流程",
+    "risk": "中",
+    "evidence": "src/report/export.ts:42（已讀程式）"
+   },
+   {
+    "req": "R3",
+    "where": "src/jobs/queue.ts:10",
+    "contact": "",
+    "risk": "低",
+    "evidence": "推測（信心中）"
+   }
+  ],
+  "slices": [
+   {
+    "id": "S1",
+    "title": "修正逾時",
+    "acs": [
+     "AC1.1",
+     "AC1.2"
+    ],
+    "blockedBy": [],
+    "isolation": ""
+   },
+   {
+    "id": "S2",
+    "title": "改成串流輸出",
+    "acs": [
+     "AC2.1",
+     "AC2.2"
+    ],
+    "blockedBy": [
+     "S1"
+    ],
+    "isolation": ""
+   },
+   {
+    "id": "S3",
+    "title": "背景處理＋通知",
+    "acs": [
+     "AC3.1",
+     "AC3.2"
+    ],
+    "blockedBy": [
+     "S2"
+    ],
+    "isolation": "新行為走新路徑，單月仍走舊 API"
+   }
+  ],
+  "assumptions": [
+   {
+    "text": "整年資料量約為單月的 12 倍",
+    "confidence": "中"
+   }
+  ],
+  "commitExample": "feat: 匯出改成串流輸出 [T-101 AC2.1]"
+ }
+}

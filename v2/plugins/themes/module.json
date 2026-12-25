@@ -1,0 +1,15 @@
+{
+  "id": "themes",
+  "purpose": "配色模板：20 套內建配色、自訂模板（邊改邊預覽）、匯入匯出與 AI 配色；沒啟用時只有核心的深色／淺色兩套",
+  "entry": [
+    { "what": "設定 → 外觀的模板區", "at": "v2/web/js/ui/settings.js" },
+    { "what": "POST /api/themes/ai（掛在 mountMisc 底下，由插件閘門管）", "at": "v2/server/routes/misc.js:132" }
+  ],
+  "data": ["cc-client/v2-settings.json 的自訂模板"],
+  "external": "無",
+  "files": ["v2/core/themes.js", "v2/core/aitheme.js", "v2/web/js/theme.js", "v2/plugins/themes/plugin.json"],
+  "tests": ["v2/test/core.test.js", "v2/test/api.test.js"],
+  "docs": "無",
+  "invariants": ["內建模板只定義在 core/themes.js（20 個 CSS 變數），隨 GET /api/settings 給前端", "終端讀 --term-bg／--fg，套色後要 applyTermSettings()"],
+  "mergeCandidates": "無"
+}

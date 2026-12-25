@@ -1,0 +1,24 @@
+{
+  "id": "plugins",
+  "purpose": "插件機制：本機 marketplace overworkbench、registry 與 contributes、閘控 apiGate／plug.on、pluginBase、manifest 鎖檔、Claude 端安裝與開關、hook 版號與 CHANGELOG",
+  "entry": [
+    { "mount": "mountPlugins", "at": "v2/server/index.js:463" },
+    { "what": "apiGate（插件沒啟用時 API 回未啟用）", "at": "v2/server/index.js" },
+    { "what": "設定 → 插件頁", "at": "v2/web/js/ui/settings.js" }
+  ],
+  "data": ["cc-client/v2-settings.json 的 plugins 與 pluginBase", "v2/plugins/manifest-lock.json"],
+  "external": [
+    { "rw": "寫", "what": "代跑 claude plugin marketplace add 與 plugin install（寫進 Claude 的 user／project／local scope）", "at": "v2/core/plugins.js:380-391" }
+  ],
+  "files": ["v2/core/plugins.js", "v2/server/routes/plugins.js", "v2/web/js/registry-map.js", "v2/test/plugin-lock.js"],
+  "tests": ["v2/test/plugins.test.js", "v2/test/registry.test.js", "v2/test/plugin-changelog.test.js", "v2/test/plugin-agents.test.js"],
+  "docs": ["docs/AI/plugins.md"],
+  "invariants": [
+    "改完 hook 要升 claude/.claude-plugin/plugin.json 版號並補 CHANGELOG.md",
+    "待辦行格式與 ISSUE_RE／ASK_HEAD_RE 前後端同步",
+    "spec 提示詞開頭的「［步驟 N／」是假 claude 辨識步驟用的",
+    "改了 plugin.json 要升 App 端版號、補 CHANGELOG、重產 manifest-lock.json（模組宣告放在獨立的 module.json，不進 plugin.json）",
+    "遠端裝置打插件 API 一律 403"
+  ],
+  "mergeCandidates": "無"
+}

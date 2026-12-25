@@ -1,0 +1,17 @@
+{
+  "id": "brief",
+  "purpose": "需求三段的 brief 與決策排序：vibe → grill 面板版 → spec 共用的 brief 結構、出題作答與決策、更正目標、三段之間的預填與升級按鈕",
+  "entry": [
+    { "what": "共用 brief 結構與 BRIEF_ROUND", "at": "v2/core/brief.js" },
+    { "what": "升級按鈕的判斷", "at": "v2/web/js/upgrade-map.js" }
+  ],
+  "data": ["vibe／grill／spec 各自的紀錄裡的 brief 欄位"],
+  "external": "無",
+  "files": ["v2/core/brief.js", "v2/core/spec/pipeline.js", "v2/core/grill-run.js", "v2/core/vibe.js", "v2/web/js/upgrade-map.js", "v2/web/js/ui/qcard.js"],
+  "tests": ["v2/test/brief.test.js", "v2/test/upgrade.test.js", "v2/test/spec-brief.test.js"],
+  "docs": ["docs/AI/brief.md"],
+  "invariants": "無（舊 CLAUDE.md 未列）",
+  "mergeCandidates": [
+    { "with": "vibe", "note": "brief 是需求三段合併的共同底層；入口合併交給後續 R4 的 spec（D6）" }
+  ]
+}
