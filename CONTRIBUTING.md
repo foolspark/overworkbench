@@ -1,6 +1,6 @@
 # 參與開發
 
-歡迎送 issue 和 PR。功能與操作看 `README.md`；架構、模組邊界與不能破的規則看 `CLAUDE.md` 和 `docs/AI/`（用 AI 協作時它們會自動載入）。
+歡迎送 issue 和 PR。流程圖解看 `docs/dev-flow.html`（用瀏覽器開）。功能與操作看 `README.md`；架構、模組邊界與不能破的規則看 `CLAUDE.md` 和 `docs/AI/`（用 AI 協作時它們會自動載入）。
 
 ## 開發環境
 

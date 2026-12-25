@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>overworkbench 開發流程</title>
+<!-- 開發流程的視覺化說明；文字規則以 CONTRIBUTING.md 與 CLAUDE.md「版號與發布」為準，兩邊有出入時改這份。單檔、不引用外部資源 -->
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --fg: #1f2328; --muted: #656d76; --line: #d0d7de;
+    --blue: #2f6fdd; --blue-bg: #e8f0fd; --green: #1a7f37; --green-bg: #e6f4ea;
+    --amber: #9a6700; --amber-bg: #fff4d6; --red: #cf222e; --red-bg: #fde8e8; --violet: #7a4fd0; --violet-bg: #f0eafd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --card: #171a21; --fg: #e6edf3; --muted: #8d96a0; --line: #30363d;
+      --blue: #6ea2ff; --blue-bg: #16243d; --green: #4cc26a; --green-bg: #122a1a;
+      --amber: #e3b341; --amber-bg: #2b2210; --red: #ff6b6b; --red-bg: #321416; --violet: #b195ff; --violet-bg: #231b38;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.65 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 0 0 8px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; }
+  code { font: 13px/1.4 ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--blue-bg); padding: 1px 5px; border-radius: 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .tldr { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top: 8px; }
+  .tldr div { border-left: 4px solid var(--blue); padding: 8px 12px; background: var(--card); border-radius: 0 8px 8px 0; }
+  .tldr b { display: block; }
+  .tldr span { color: var(--muted); font-size: 14px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { fill: var(--fg); font-family: inherit; }
+  svg .muted { fill: var(--muted); }
+  .lane { fill: var(--card); stroke: var(--line); }
+  .box { stroke-width: 1.5; rx: 8; }
+  .b-blue { fill: var(--blue-bg); stroke: var(--blue); }
+  .b-green { fill: var(--green-bg); stroke: var(--green); }
+  .b-amber { fill: var(--amber-bg); stroke: var(--amber); }
+  .b-red { fill: var(--red-bg); stroke: var(--red); }
+  .b-violet { fill: var(--violet-bg); stroke: var(--violet); }
+  .arrow { stroke: var(--muted); stroke-width: 1.6; fill: none; marker-end: url(#ah); }
+  .arrow.red { stroke: var(--red); marker-end: url(#ahr); stroke-dasharray: 5 4; }
+  #ah path { fill: var(--muted); }
+  #ahr path { fill: var(--red); }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  ol.steps li { counter-increment: s; position: relative; padding: 0 0 12px 38px; }
+  ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 600; font-size: 13px; display: grid; place-items: center; }
+  ol.steps.green li::before { background: var(--green); }
+  .who { display: inline-block; font-size: 12px; padding: 0 7px; border-radius: 10px; margin-right: 4px; border: 1px solid currentColor; }
+  .who.dev { color: var(--blue); } .who.ci { color: var(--amber); } .who.mt { color: var(--violet); } .who.gh { color: var(--green); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--bg); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .ok { color: var(--green); font-weight: 600; } .ng { color: var(--red); font-weight: 600; }
+  .note { border-left: 4px solid var(--amber); background: var(--amber-bg); padding: 10px 14px; border-radius: 0 8px 8px 0; margin-top: 14px; }
+  .scroll { overflow-x: auto; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>overworkbench 開發流程</h1>
+  <p class="lead">main 只收 PR，版號只由 release PR 改，合併進 main 後自動發版。文字規則見 <code>CONTRIBUTING.md</code>。</p>
+
+  <div class="tldr">
+    <div><b>main 受保護</b><span>只能經 PR 合併，CI 綠燈加維護者審過</span></div>
+    <div><b>功能 PR 不升版</b><span>動了 <code>version</code> 會被 version-guard 擋</span></div>
+    <div><b>發版走 release PR</b><span><code>npm run release -- minor</code> 開好分支</span></div>
+    <div><b>出錯往前修</b><span>不刪 tag、不改附檔，修好發下一個 patch</span></div>
+  </div>
+
+  <h2>全貌</h2>
+  <div class="card scroll">
+    <svg viewBox="0 0 1000 470" role="img" aria-label="從功能分支到自動發版的流程圖">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <!-- 泳道 -->
+      <rect class="lane" x="0" y="0" width="1000" height="110" rx="8"/>
+      <rect class="lane" x="0" y="120" width="1000" height="110" rx="8"/>
+      <rect class="lane" x="0" y="240" width="1000" height="110" rx="8"/>
+      <rect class="lane" x="0" y="360" width="1000" height="110" rx="8"/>
+      <text x="16" y="28" font-weight="600">協作者</text>
+      <text x="16" y="148" font-weight="600">CI（ci.yml）</text>
+      <text x="16" y="268" font-weight="600">維護者</text>
+      <text x="16" y="388" font-weight="600">自動發版（release.yml）</text>
+
+      <!-- 協作者 -->
+      <rect class="box b-blue" x="130" y="40" width="150" height="52"/>
+      <text x="205" y="62" text-anchor="middle">從 main 開分支</text>
+      <text x="205" y="81" text-anchor="middle" class="muted" font-size="12">feat/… fix/… docs/…</text>
+      <rect class="box b-blue" x="320" y="40" width="150" height="52"/>
+      <text x="395" y="62" text-anchor="middle">開發＋npm test</text>
+      <text x="395" y="81" text-anchor="middle" class="muted" font-size="12">不改 version</text>
+      <rect class="box b-blue" x="510" y="40" width="150" height="52"/>
+      <text x="585" y="62" text-anchor="middle">開 PR</text>
+      <text x="585" y="81" text-anchor="middle" class="muted" font-size="12">貼標籤、填自檢</text>
+
+      <!-- CI -->
+      <rect class="box b-amber" x="510" y="158" width="150" height="56"/>
+      <text x="585" y="181" text-anchor="middle">test（Windows）</text>
+      <text x="585" y="200" text-anchor="middle">version-guard</text>
+      <rect class="box b-red" x="320" y="158" width="150" height="56"/>
+      <text x="395" y="181" text-anchor="middle">紅燈</text>
+      <text x="395" y="200" text-anchor="middle" class="muted" font-size="12">修好再推同一分支</text>
+
+      <!-- 維護者 -->
+      <rect class="box b-violet" x="510" y="276" width="150" height="56"/>
+      <text x="585" y="299" text-anchor="middle">審查＋squash 合併</text>
+      <text x="585" y="318" text-anchor="middle" class="muted" font-size="12">累積數個 PR</text>
+      <rect class="box b-violet" x="700" y="276" width="150" height="56"/>
+      <text x="775" y="299" text-anchor="middle">npm run release</text>
+      <text x="775" y="318" text-anchor="middle" class="muted" font-size="12">開 release/x.y.z PR</text>
+
+      <!-- 自動發版 -->
+      <rect class="box b-green" x="700" y="396" width="150" height="56"/>
+      <text x="775" y="419" text-anchor="middle">版號變了且無 tag</text>
+      <text x="775" y="438" text-anchor="middle" class="muted" font-size="12">測試→打包→自檢</text>
+      <rect class="box b-green" x="870" y="396" width="118" height="56"/>
+      <text x="929" y="419" text-anchor="middle">建立 Release</text>
+      <text x="929" y="438" text-anchor="middle" class="muted" font-size="12">win＋mac zip</text>
+
+      <!-- 箭頭 -->
+      <path class="arrow" d="M280,66 H316"/>
+      <path class="arrow" d="M470,66 H506"/>
+      <path class="arrow" d="M585,92 V154"/>
+      <path class="arrow red" d="M510,186 H474"/>
+      <path class="arrow red" d="M395,158 V96"/>
+      <path class="arrow" d="M585,214 V272"/>
+      <path class="arrow" d="M660,304 H696"/>
+      <path class="arrow" d="M850,304 H890 V182 H664" />
+      <text x="900" y="250" class="muted" font-size="12">release PR</text>
+      <text x="900" y="266" class="muted" font-size="12">也跑 CI</text>
+      <path class="arrow" d="M775,332 V392"/>
+      <text x="785" y="368" class="muted" font-size="12">合併進 main</text>
+      <path class="arrow" d="M850,424 H866"/>
+    </svg>
+  </div>
+
+  <h2>兩種 PR</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>功能 PR（所有人）</h3>
+      <ol class="steps">
+        <li>先開 issue 或在既有 issue 留言認領，避免撞工</li>
+        <li>從最新 <code>main</code> 開 <code>feat/…</code>、<code>fix/…</code>、<code>docs/…</code> 分支</li>
+        <li>一個 PR 只做一件事；PR 標題寫成 <code>fix(terminal): 說明</code>，squash 後就是 main 上的 commit 訊息</li>
+        <li>本機跑 <code>npm test</code>（至少 <code>npm test -- --changed</code>）</li>
+        <li>開 PR、貼標籤 <code>enhancement</code>／<code>bug</code>／<code>documentation</code>，填完自檢清單</li>
+        <li>CI 綠燈、維護者審過 → squash 合併</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>release PR（維護者）</h3>
+      <ol class="steps green">
+        <li>確認工作目錄乾淨，執行 <code>npm run release -- patch</code> 或 <code>minor</code></li>
+        <li>腳本從最新 <code>origin/main</code> 開 <code>release/x.y.z</code>，列出這一版包含的 commit</li>
+        <li>只改版號三處並 commit：<code>package.json</code> 的 version、lock 檔最上層與 <code>packages[""]</code></li>
+        <li>照印出的指令 push 並開 PR（或執行時加 <code>--push</code>）</li>
+        <li>CI 綠燈後合併 → <code>release.yml</code> 約 14 分鐘發出 Release</li>
+      </ol>
+    </div>
+  </div>
+
+  <h2>version-guard 判定</h2>
+  <p class="lead">只在 PR 上跑。比對合併 commit 和 base（<code>HEAD^1</code>）的 <code>package.json</code> 版號。</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>PR 分支</th><th>情境</th><th>結果</th><th>訊息／處理</th></tr></thead>
+      <tbody>
+        <tr><td>非 <code>release/*</code></td><td>沒動版號</td><td class="ok">通過</td><td>一般情況</td></tr>
+        <tr><td>非 <code>release/*</code></td><td>動了版號</td><td class="ng">擋下</td><td>把 version 改回去；要發版另開 release PR</td></tr>
+        <tr><td><code>release/0.20.0</code></td><td>版號 0.19.1 → 0.20.0，只改版號檔</td><td class="ok">通過</td><td>合併後自動發版</td></tr>
+        <tr><td><code>release/0.21.0</code></td><td>版號改成 0.20.0</td><td class="ng">擋下</td><td>版號要等於分支名</td></tr>
+        <tr><td><code>release/0.20.0</code></td><td>夾帶其他檔案</td><td class="ng">擋下</td><td>release PR 只准改 <code>package.json</code>、<code>package-lock.json</code></td></tr>
+        <tr><td><code>release/0.19.1</code></td><td>版號沒變</td><td class="ng">擋下</td><td>沒有升版就不是 release PR</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>升哪一碼</h2>
+  <div class="grid">
+    <div class="card"><h3><code>patch</code>　0.19.1 → 0.19.2</h3>這一版只有修正、效能、文件或內部調整</div>
+    <div class="card"><h3><code>minor</code>　0.19.1 → 0.20.0</h3>這一版含任何新功能（標籤 <code>enhancement</code>），或完成一份 spec</div>
+    <div class="card"><h3><code>major</code>　0.19.1 → 1.0.0</h3>有不相容的改動（設定格式、資料位置）；目前還在 0.x，先不用</div>
+  </div>
+
+  <h2>出狀況時</h2>
+  <div class="grid">
+    <div class="card"><h3>緊急修正</h3>照樣開 <code>fix/…</code> PR → 合併 → 立刻開 patch 的 release PR。不另留 hotfix 分支。</div>
+    <div class="card"><h3>發出去的版本有問題</h3>不刪 tag、不改附檔。revert 或修好之後發下一個 patch，舊版留著讓人可以比對。</div>
+    <div class="card"><h3>發版流程紅燈</h3><code>release.yml</code> 測試或打包失敗就不會建立 Release，tag 也不存在。修好之後再發一個新的 release PR 補發。</div>
+    <div class="card"><h3>兩個 PR 衝突</h3>後合併的那個從最新 main rebase 或 merge 後再推。因為版號不在功能 PR 裡，不會再為了版號衝突。</div>
+  </div>
+
+  <h2>誰負責什麼</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>角色</th><th>做的事</th><th>不做的事</th></tr></thead>
+      <tbody>
+        <tr><td><span class="who dev">協作者</span></td><td>認領 issue、開分支、寫測試、開 PR、回應審查</td><td>改版號、直推 main</td></tr>
+        <tr><td><span class="who ci">CI</span></td><td>每個 PR 與 main 推送跑完整測試；PR 上跑 version-guard</td><td>不拿 secrets（用 <code>pull_request</code>，fork 的 PR 拿不到寫入權限）</td></tr>
+        <tr><td><span class="who mt">維護者</span></td><td>審查與合併、決定發版時機、開 release PR、設定 Ruleset</td><td>force push main、刪已發布的 tag</td></tr>
+        <tr><td><span class="who gh">release.yml</span></td><td>版號變了而且 tag 不存在才發：測試 → Windows／macOS 打包 → 自檢 → 建立 tag 與 Release（說明依標籤分組）</td><td>版號沒變的推送一律略過</td></tr>
+        <tr><td><span class="who mt">AI 協作</span></td><td>照 <code>CLAUDE.md</code> 開發、跑測試、在分支上 commit</td><td>push、開 PR、發版這類對外動作，一律由人執行</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note"><b>main 的 Ruleset（維護者在 GitHub 設定）</b>：必須經 PR 合併（直接 push 到 main 會被 GitHub 拒絕）；必須通過的檢查勾 <code>test</code> 和 <code>version-guard</code>；只允許 squash；禁止 force push 與刪除。GitHub 只擋得到推送，本機在 main 上 commit 擋不到，推上去時才會被拒；推錯時把 commit 搬到新分支再開 PR 即可：<code>git switch -c fix/xxx</code>、<code>git branch -f main origin/main</code>。</div>
+
+  <footer>規則來源：<code>CONTRIBUTING.md</code>、<code>CLAUDE.md</code>「版號與發布」、<code>.github/workflows/ci.yml</code>、<code>.github/workflows/release.yml</code>、<code>tools/release.mjs</code>。</footer>
+</main>
+</body>
+</html>
