@@ -1,0 +1,13 @@
+# gh release create --generate-notes 的分組：依 PR 標籤（GitHub 新 repo 內建的 enhancement／bug／documentation）
+changelog:
+  exclude:
+    labels: [ignore-for-release]
+  categories:
+    - title: 新功能
+      labels: [enhancement]
+    - title: 修正
+      labels: [bug]
+    - title: 文件
+      labels: [documentation]
+    - title: 其他
+      labels: ['*']

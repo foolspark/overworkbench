@@ -1,8 +1,10 @@
 name: CI
 
-# 每次 push 與 PR 都跑完整測試；發布流程（release.yml）只在版號變動時才跑測試，這支補上平常的提交
+# PR 與 main 的每次推送都跑完整測試（分支推送不重複跑，靠 PR 觸發）；發布流程（release.yml）只在版號變動時才跑測試，這支補上平常的提交
+# 用 pull_request 而不是 pull_request_target：fork 來的 PR 拿不到 secrets 與寫入權限
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -28,3 +30,33 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+  # 版號只能由 release PR 改（tools/release.mjs 開的 release/x.y.z 分支）：功能 PR 動了 package.json 的 version 就紅燈，
+  # release PR 只准改 package.json 與 package-lock.json，且版號要等於分支名。PR 的 checkout 是合併 commit，HEAD^1 就是 base
+  version-guard:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: 版號只能由 release PR 改
+        shell: bash
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          ver() { node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version"; }
+          base=$(git show HEAD^1:package.json | ver)
+          head=$(ver < package.json)
+          if [[ "$HEAD_REF" == release/* ]]; then
+            want="${HEAD_REF#release/}"
+            [[ "$head" == "$want" ]] || { echo "::error::release PR 的版號 $head 和分支名 $want 不一致"; exit 1; }
+            [[ "$head" != "$base" ]] || { echo "::error::release PR 沒有升版（仍是 $base）"; exit 1; }
+            other=$(git diff --name-only HEAD^1 HEAD | grep -vxE 'package\.json|package-lock\.json' || true)
+            [[ -z "$other" ]] || { echo "::error::release PR 只能改版號，多改了：$other"; exit 1; }
+            echo "release PR：$base → $head"
+          else
+            [[ "$head" == "$base" ]] || { echo "::error::功能 PR 不要改 package.json 的 version（$base → $head）；發版用 node tools/release.mjs 另開 release PR"; exit 1; }
+            echo "版號未變動（$head）"
+          fi

@@ -54,9 +54,12 @@
 
 ## 版號與發布
 
-- **commit 粒度**：一個主題（一個切片、一個修正、一輪回饋）一筆 commit，不照檔案拆；報告、證據的補修併進它所屬的那一筆。
-- **一次 push 只升一次版**：commit 前先跑 `git log origin/main..HEAD -- package.json`，未 push 的 commit 已升過就不再升。小改動升 patch；完成一份 spec 或發 PR 升 minor、patch 歸零（已升過 patch 就把同一個未 push 的版號改成 minor）。只改 `package.json` 的 `version` 與 `package-lock.json` 最上層 `version`、`packages[""].version`。
-- **版號一變推上 main 就自動發 Release**（`.github/workflows/release.yml`，一次約 14 分鐘計費額度）。
+多人協作的完整流程見 `CONTRIBUTING.md`。
+
+- **main 只收 PR**：從最新 main 開 `feat/…`、`fix/…` 分支，一個 PR 一個主題，squash 合併，PR 標題就是 main 上的 commit 訊息。分支裡的 commit 仍以一個主題（一個切片、一個修正、一輪回饋）一筆為準，報告、證據的補修併進它所屬的那一筆。
+- **功能 PR 不升版**：不改 `package.json` 的 `version`（spec 完成也一樣），`ci.yml` 的 version-guard 會擋。內建插件的 `plugin.json` 版號照模組宣告的規則升，不受這條限制。
+- **發版走 release PR**：維護者執行 `npm run release -- <patch|minor>`（`tools/release.mjs`）開 `release/x.y.z` 分支，只改 `package.json` 的 `version` 與 `package-lock.json` 最上層 `version`、`packages[""].version`；只有修正升 patch，含新功能升 minor。push 與開 PR 由人執行。
+- **版號一變合進 main 就自動發 Release**（`.github/workflows/release.yml`，一次約 14 分鐘；repo 私有時吃計費額度）。發出去的版本不刪 tag、不改附檔，有問題就修好再發下一個 patch。
 
 ## Agent skills
 

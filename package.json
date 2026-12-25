@@ -30,6 +30,7 @@
     "electron:dev": "node bin/cc.js electron --dev",
     "test": "node tools/test.mjs",
     "pack": "node tools/pack.mjs",
+    "release": "node tools/release.mjs",
     "hooks:install": "node tools/hooks.mjs install",
     "hooks:uninstall": "node tools/hooks.mjs uninstall"
   },
