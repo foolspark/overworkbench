@@ -82,3 +82,10 @@ test('用假 agent 或建 git commit 的測試先載入 fake-env.js（不讀真�
   assert.deepEqual(fakeEnvErrors([{ name: 'late.test.js', src: late }, { name: 'none.test.js', src: none }, { name: 'ok.test.js', src: ok }]),
     ["late.test.js：第一個 import 不是 './fake-env.js'", "none.test.js：第一個 import 不是 './fake-env.js'"]);
 });
+
+test('載入 fake-env.js 後，同行程起的 server 閒置連線 60 秒才關（同步 git 卡住 event loop 也不會 fetch failed，CC-138）', async () => {
+  await import('./fake-env.js');
+  const http = (await import('node:http')).default;
+  const s = http.createServer(() => {});
+  assert.equal(s.keepAliveTimeout, 60_000);
+});
