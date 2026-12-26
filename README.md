@@ -148,6 +148,7 @@ tools/install.ps1 安裝檔本體（由 安裝.cmd 呼叫）
 - 前端 `v2/web/*` 改完按 Ctrl+R 即生效；`v2/server`、`v2/core` 要完全關閉再重開。`npm run electron:dev` 會在前端存檔時自動重載。
 - 測試：`npm test`（使用拋棄式 `CC_HOME`，不碰真實資料）；開發中可只跑和改動有關的：`npm test -- --changed`，或指定模組：`npm test -- spec agents`。
 - 給 AI 協作的開發指引見 `CLAUDE.md`。
+- 想參與開發：流程（開分支、發 PR、版號與發布）見 `CONTRIBUTING.md`，圖解見 `docs/dev-flow.html`。
 
 ## 授權
 
