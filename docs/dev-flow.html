@@ -206,14 +206,14 @@
       <tbody>
         <tr><td><span class="who dev">協作者</span></td><td>認領 issue、開分支、寫測試、開 PR、回應審查</td><td>改版號、直推 main</td></tr>
         <tr><td><span class="who ci">CI</span></td><td>每個 PR 與 main 推送跑完整測試；PR 上跑 version-guard</td><td>不拿 secrets（用 <code>pull_request</code>，fork 的 PR 拿不到寫入權限）</td></tr>
-        <tr><td><span class="who mt">維護者</span></td><td>審查與合併、決定發版時機、開 release PR、設定 Ruleset</td><td>force push main、刪已發布的 tag</td></tr>
+        <tr><td><span class="who mt">維護者</span></td><td>審查與合併、決定發版時機、開 release PR、設定 Ruleset</td><td>force push main、刪已發布的 tag；直推 main 只限緊急</td></tr>
         <tr><td><span class="who gh">release.yml</span></td><td>版號變了而且 tag 不存在才發：測試 → Windows／macOS 打包 → 自檢 → 建立 tag 與 Release（說明依標籤分組）</td><td>版號沒變的推送一律略過</td></tr>
         <tr><td><span class="who mt">AI 協作</span></td><td>照 <code>CLAUDE.md</code> 開發、跑測試、在分支上 commit</td><td>push、開 PR、發版這類對外動作，一律由人執行</td></tr>
       </tbody>
     </table>
   </div>
 
-  <div class="note"><b>main 的 Ruleset（維護者在 GitHub 設定）</b>：必須經 PR 合併（直接 push 到 main 會被 GitHub 拒絕）；必須通過的檢查勾 <code>test</code> 和 <code>version-guard</code>；只允許 squash；禁止 force push 與刪除。GitHub 只擋得到推送，本機在 main 上 commit 擋不到，推上去時才會被拒；推錯時把 commit 搬到新分支再開 PR 即可：<code>git switch -c fix/xxx</code>、<code>git branch -f main origin/main</code>。</div>
+  <div class="note"><b>main 的 Ruleset（維護者在 GitHub 設定）</b>：必須經 PR 合併（直接 push 到 main 會被 GitHub 拒絕）；必須通過的檢查勾 <code>test</code> 和 <code>version-guard</code>；只允許 squash；禁止 force push 與刪除；repo 管理員在 bypass 名單，緊急時可直推。GitHub 只擋得到推送，本機在 main 上 commit 擋不到，推上去時才會被拒；推錯時把 commit 搬到新分支再開 PR 即可：<code>git switch -c fix/xxx</code>、<code>git branch -f main origin/main</code>。</div>
 
   <footer>規則來源：<code>CONTRIBUTING.md</code>、<code>CLAUDE.md</code>「版號與發布」、<code>.github/workflows/ci.yml</code>、<code>.github/workflows/release.yml</code>、<code>tools/release.mjs</code>。</footer>
 </main>
