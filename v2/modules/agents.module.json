@@ -2,7 +2,7 @@
   "id": "agents",
   "purpose": "多代理：claude／codex／gemini 的 adapter registry、啟用規則與預設 agent、指令偵測、首次啟動偵測、閘控與徽章",
   "entry": [
-    { "mount": "mountAgents", "at": "v2/server/index.js:523" },
+    { "mount": "mountAgents", "at": "v2/server/index.js:563" },
     { "what": "agent registry", "at": "v2/core/agents/index.js" },
     { "what": "設定 → Agent 頁", "at": "v2/web/js/ui/agentpage.js" }
   ],

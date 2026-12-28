@@ -12,7 +12,7 @@ import { WebSocketServer } from 'ws';
 import { SETTINGS_FILE } from '../core/paths.js';
 import { apiGate, registry } from '../core/plugins.js';
 import { TermManager, loadPtySpawn, termInfo, BUSY_WITHIN_MS } from '../core/pty.js';
-import { resolvePtyMode, startPtyHost } from '../ptyhost/client.js';
+import { resolvePtyMode, startPtyHost, createDeferredPty } from '../ptyhost/client.js';
 import { adoptHost } from '../ptyhost/adopt.js';
 import { OWNER_GRACE_MS, createShare, join, leave, settle, claim, mayResize, viewFor, isUserInput } from '../core/termshare.js';
 import { JobManager } from '../core/jobs.js';
@@ -84,7 +84,7 @@ function isLocal(req) {
 // remote：遠端存取插件的可注入項（測試用）：{ exec, verifyDevice, publicPort, now, serveTimeout }；ptySpawn：測試用的假 PTY；ownerGrace：共用終端的 owner 離開後的寬限期（測試用）
 // loadPty／migrate／scanConvs：啟動步驟的可注入項（測試用，T-013），預設就是原本的 loadPtySpawn／migrateV1／scanAll；有傳 ptySpawn 時不呼叫 loadPty
 // webDir：前端靜態檔的資料夾（測試用，T-013 AC9.7），預設 v2/web
-export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, ptyHost = startPtyHost, ptyAdopt = adoptHost, adoptHostId = null, releaseExit = () => process.exit(0), migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
+export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, ptyHost = startPtyHost, ptyRestart = ptyHost, ptyAdopt = adoptHost, adoptHostId = null, releaseExit = () => process.exit(0), migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
   // 啟動分段計時（T-013 AC9.1）：回傳的 bootTimings 是各段毫秒數，total＝start() 開始到 resolve
   const bootT0 = performance.now(), bootTimings = {};
   const timed = async (k, fn) => { const t = performance.now(); try { return await fn(); } finally { bootTimings[k] = Math.round((performance.now() - t) * 10) / 10; } };
@@ -243,8 +243,47 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
     for (const l of lives.values()) for (const [key, x] of l.keys) if (x === id) { l.keys.delete(key); l.watch.untrack(key); }
     pushLive(id, null);
   };
+  // 主機崩潰處理（T-035 R14、D16）：通道非預期 close → 名下終端標成已結束並寫 [cc] 說明，不自動 resume；
+  // 下次新開對話時重起主機（一生最多一次），重起失敗退回行程內 PTY（ptyReason='host-crashed'）。spawnFn 仍同步回傳：
+  // 主機不可用的空窗期回延遲代理，write／resize 先排隊，等重起（或退回行程內）後依序送出。t.pty 全程是同一個物件（B1）
+  const hostMode = !!hostClient;
+  let hostState = hostMode ? 'up' : 'other', restarts = 0, recoverP = null, inprocFn = null;
+  const CRASH_NOTE = '\r\n[cc] PTY 主機已結束，請從側欄重開這個對話。\r\n';
+  const hostOpsProxy = hostMode ? { killAllAndExit: (...a) => hostClient ? hostClient.killAllAndExit(...a) : Promise.resolve(true), killAllAndWait: (...a) => hostClient ? hostClient.killAllAndWait(...a) : Promise.resolve({ pending: 0 }) } : null;
+  const hookCrash = (client) => client.onCrash(({ ids }) => {
+    if (closing || client !== hostClient) return; // 自己 shutdown 之後的 close 不算崩潰
+    hostState = 'down'; recoverP = null;
+    console.warn('[cc] PTY 主機已結束（通道非預期中斷）');
+    for (const id of ids) {
+      const t = terms.get(id); if (!t) continue;
+      t.alive = false; // 通常 exit 已經把它標好；這裡確保一定是已結束
+      try { t.screen.write(CRASH_NOTE); } catch { /* */ }
+      terms.onEvent(t, { t: 'out', d: CRASH_NOTE });
+    }
+  });
+  const recover = async () => {
+    if (restarts < 1) {
+      restarts++;
+      const h = await ptyRestart({ serverKind: process.versions.electron ? 'electron' : 'cc-web' }).catch((e) => ({ ok: false, reason: String((e && e.message) || e) }));
+      if (h && h.ok) { hostClient = h.client; hookCrash(hostClient); hostClient.onRelease(onHostRelease); hostState = 'up'; recoverP = null; return (...a) => hostClient.spawnFn(...a); }
+      console.warn(`[cc2] PTY 主機重起失敗（${h && h.reason}），改用行程內 PTY`);
+    }
+    hostClient = null; terms.hostOps = null; hostState = 'inproc';
+    ptyInfo.mode = 'inproc'; ptyInfo.reason = 'host-crashed';
+    inprocFn = await Promise.resolve().then(() => loadPty()).catch(() => null);
+    if (!inprocFn) { ptyInfo.mode = 'none'; ptyInfo.reason = 'node-pty-unavailable'; }
+    return inprocFn;
+  };
+  const hostSpawn = (bin, args, opts) => {
+    if (hostState === 'up') return hostClient.spawnFn(bin, args, opts);
+    if (hostState === 'inproc' && inprocFn) return inprocFn(bin, args, opts);
+    const d = createDeferredPty();
+    if (recoverP || hostState === 'down') (recoverP ||= recover()).then((fn) => (fn ? d.bind(fn(bin, args, opts)) : d.fail('host-crashed')), () => d.fail('host-crashed'));
+    else d.fail('host-crashed'); // 行程內 node-pty 也載不到（mode 'none'）
+    return d;
+  };
   const terms = new TermManager({
-    spawnFn, hostOps: hostClient,
+    spawnFn: hostMode ? hostSpawn : spawnFn, hostOps: hostOpsProxy,
     onKill: (id) => { dropShare(id); liveDrop(id); },
     onEvent: (t, ev) => {
       if (ev.t === 'pid') { if (lives.get(t.agent)?.by === 'pid') liveTrack(t);if (t.kind === 'shell') broadcast({ t: 'term', term: termInfo(t) }); return; } // 內部事件，不轉給前端
@@ -264,6 +303,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
       if (ev.t === 'exit') broadcast({ t: 'term', term: termInfo(t) });
     },
   });
+  if (hostClient) hookCrash(hostClient);
   if (adoption) for (const t of terms.adopt(adoption.terms)) liveTrack(t); // 領養來的終端：補掛即時狀態追蹤，不經 onEvent 廣播 start（前端以 hello 的 terms 為準）
   if (!terms.available) console.warn('[cc2] @lydell/node-pty 不可用：退化為外部終端模式');
   const jobs = new JobManager({ onEvent: (job) => broadcast({ t: 'job', job }) });
@@ -672,7 +712,8 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   })());
   process.once('exit', () => { if (!hostClient) terms.killAll(); }); // 主機模式：崩潰或重啟只放手，不送任何東西給主機（R9）
   // cc web --restart（R11）：主機轉來 release，照 shutdown({release:true}) 放手後結束行程（舊 token 隨之失效）
-  if (hostClient) hostClient.onRelease(() => { Promise.resolve().then(() => shutdown({ release: true })).catch(() => {}).finally(() => releaseExit()); });
+  function onHostRelease() { Promise.resolve().then(() => shutdown({ release: true })).catch(() => {}).finally(() => releaseExit()); }
+  if (hostClient) hostClient.onRelease(onHostRelease);
   if (open) openBrowser(url);
   // busyTerms()：進行中的本機終端（同步，electron/main.js 在 before-quit／視窗 close 當下判斷要不要攔，#68）；
   // titled(list)：補上對話標題（終端的 title 在 /clear、continued-in 重綁後是空的）
@@ -685,7 +726,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   // terms()／killTerm(id)（同步）：關掉額外視窗時結束它沒有對話紀錄的分頁（electron/main.js，#135）；killTerm 與 WS kill 同一條路
   const killTerm = (id) => { terms.kill(id); broadcast({ t: 'term-closed', id }); };
   bootTimings.total = Math.round((performance.now() - bootT0) * 10) / 10;
-  return { url, hasPty: terms.available, server, shutdown, token, remote: remoteCtl, busyTerms, titled, terms: () => terms.list(), killTerm, bootTimings };
+  return { url, hasPty: terms.available, server, shutdown, token, remote: remoteCtl, busyTerms, titled, terms: () => terms.list(), termMgr: terms, killTerm, bootTimings }; // termMgr：TermManager 本體（測試直接呼叫 startShell／讀 t.pty 用，T-035 R14）
 }
 
 export const RESUME_EMPTY = '這筆對話還沒有可接續的內容（agent 只接續有對話內容的 session），無法開啟；沒有內容的 session 結束後會被 agent 自己刪掉';

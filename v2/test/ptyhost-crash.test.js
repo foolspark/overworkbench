@@ -1,0 +1,172 @@
+// T-035 S9：主機中途崩潰（R14、D16）。拋棄式 CC_HOME、記憶體內假通道（不起真的主機）、假行程內 PTY；CC_PTY_HOST=1 但主機都是注入的假的。
+import './fake-env.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import WebSocket from 'ws';
+
+const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-v2-ptycrash-'));
+process.env.CC_HOME = HOME;
+process.env.CC_NO_FIRST_RUN = '1';
+process.env.CC_NO_UPDATE_CHECK = '1';
+process.env.CC_NO_SHELL_PATH = '1';
+const { start } = await import('../server/index.js');
+const { createHostClient, createDeferredPty } = await import('../ptyhost/client.js');
+const { encodeOut } = await import('../ptyhost/protocol.js');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms = 5000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('until 逾時'); await sleep(10); } };
+const SHELL = () => ({ bin: 'sh', args: [], env: {} });
+
+// 記憶體內假主機：收到的訊息記在 sent；kill() 模擬主機行程被殺（通道非預期 close）
+function fakeHost(pidBase) {
+  let onLine = () => {}, onClose = () => {}, closed = false;
+  const sent = [];
+  const channel = {
+    write: (line) => {
+      const m = JSON.parse(line); sent.push(m);
+      if (m.t === 'spawn') queueMicrotask(() => onLine(JSON.stringify({ t: 'pid', id: m.id, pid: pidBase + sent.filter((x) => x.t === 'spawn').length })));
+    },
+    onLine: (cb) => { onLine = cb; }, onClose: (cb) => { onClose = cb; },
+    close: () => { if (!closed) { closed = true; onClose(); } },
+  };
+  const client = createHostClient({ channel });
+  return { client, sent, kill: () => channel.close(), emit: (line) => onLine(line), types: () => sent.map((m) => m.t) };
+}
+
+async function withServer(opts, fn) {
+  process.env.CC_PTY_HOST = '1';
+  const srv = await start({ port: 0, ptyAdopt: async () => ({ ok: false, reason: 'none' }), ...opts });
+  const sockets = [];
+  const connect = async () => {
+    const events = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${new URL(srv.url).port}/ws?token=${srv.token}`);
+    ws.on('message', (raw) => events.push(JSON.parse(raw.toString())));
+    sockets.push(ws);
+    await until(() => events.some((m) => m.t === 'hello'));
+    return { ws, events };
+  };
+  const health = async () => (await fetch(new URL('/api/health', srv.url), { headers: { 'x-cc-token': srv.token } })).json();
+  try { await fn({ srv, connect, health }); }
+  finally {
+    delete process.env.CC_PTY_HOST;
+    for (const w of sockets) { try { w.close(); } catch { /* */ } }
+    await srv.shutdown({ waitPty: true }).catch(() => {});
+  }
+}
+
+test('AC14.2 主機重起失敗時代理改接行程內且只重起一次', async () => {
+  const hostA = fakeHost(1000);
+  let restarts = 0; const inprocCalls = []; const ptys = [];
+  const loadPty = async () => (bin, args, opts) => {
+    const rec = { bin, args, opts, ops: [], pid: 0, dataCbs: [] };
+    const p = { get pid() { return rec.pid; }, onData: (cb) => rec.dataCbs.push(cb), onExit() {}, write: (d) => rec.ops.push(['write', d]), resize: (c, r) => rec.ops.push(['resize', c, r]), kill() {} };
+    inprocCalls.push([bin, args, opts]); ptys.push(rec);
+    return p;
+  };
+  await withServer({
+    ptyHost: async () => ({ ok: true, client: hostA.client }),
+    ptyRestart: async () => { restarts++; return { ok: false, reason: 'fork-fail' }; },
+    loadPty,
+  }, async ({ srv, health }) => {
+    assert.equal((await health()).ptyMode, 'host');
+    hostA.kill(); // 主機崩潰
+    assert.equal(restarts, 0, '崩潰當下不重起，等下次新開對話');
+    const t = srv.termMgr.startShell({ cwd: HOME }, SHELL);
+    const pty0 = t.pty;
+    t.pty.write('x'); t.pty.resize(100, 30); // 同步呼叫，這時主機重起還沒結束
+    await until(() => ptys.length === 1);
+    assert.equal(t.pty, pty0, 't.pty 是同一個物件');
+    assert.deepEqual(ptys[0].ops, [['write', 'x'], ['resize', 100, 30]], '排隊的輸入依序送進行程內 PTY');
+    const orig = hostA.sent.find((m) => m.t === 'spawn'); void orig;
+    assert.equal(inprocCalls[0][0], 'sh'); assert.deepEqual(inprocCalls[0][1], []);
+    assert.equal(inprocCalls[0][2].cwd, HOME); assert.equal(inprocCalls[0][2].cols, 100); assert.equal(inprocCalls[0][2].id, t.id);
+    // pid 晚到：第一次輸出時由 TermManager 補上
+    assert.equal(t.pid, undefined);
+    ptys[0].pid = 4321; ptys[0].dataCbs.forEach((f) => f('hi'));
+    assert.equal(t.pid, 4321);
+    const h = await health();
+    assert.equal(h.ptyMode, 'inproc'); assert.equal(h.ptyReason, 'host-crashed');
+    // 第二個對話：直接走行程內，不再重起
+    const t2 = srv.termMgr.startShell({ cwd: HOME }, SHELL);
+    t2.pty.write('y');
+    assert.equal(ptys.length, 2);
+    assert.deepEqual(ptys[1].ops, [['write', 'y']]);
+    assert.equal(restarts, 1, '重起函式總共只被呼叫 1 次');
+  });
+});
+
+test('AC14.3 主機崩潰時寫 [cc] 說明，新開對話重起主機並送出排隊的輸入', async () => {
+  const hostA = fakeHost(1000), hostB = fakeHost(2000);
+  let restarts = 0, loads = 0;
+  await withServer({
+    ptyHost: async () => ({ ok: true, client: hostA.client }),
+    ptyRestart: async () => { restarts++; return { ok: true, client: hostB.client }; },
+    loadPty: async () => { loads++; return null; },
+  }, async ({ srv, connect, health }) => {
+    const { ws, events } = await connect();
+    const a = srv.termMgr.startShell({ cwd: HOME }, SHELL), b = srv.termMgr.startShell({ cwd: HOME }, SHELL);
+    for (const t of [a, b]) ws.send(JSON.stringify({ t: 'attach', id: t.id }));
+    await sleep(100);
+    const before = events.length;
+    hostA.kill(); // 主機行程被殺
+    await until(() => events.filter((m) => m.t === 'out' && m.d.includes('[cc] PTY 主機已結束')).length === 2);
+    const after = events.slice(before);
+    for (const t of [a, b]) {
+      assert.equal(t.alive, false);
+      assert.ok(after.some((m) => m.t === 'exit' && m.id === t.id), '廣播 exit');
+      assert.equal(after.filter((m) => m.t === 'out' && m.id === t.id && m.d.includes('[cc] PTY 主機已結束')).length, 1);
+    }
+    assert.equal(restarts, 0); assert.equal(loads, 0);
+    assert.deepEqual(hostB.types(), [], '崩潰當下新主機沒有收到任何東西（沒有 resume／spawn）');
+    // 新開對話：重起主機，排隊的輸入依序送出
+    const c = srv.termMgr.startShell({ cwd: HOME }, SHELL);
+    const pty0 = c.pty;
+    c.pty.write('x'); c.pty.resize(100, 30);
+    ws.send(JSON.stringify({ t: 'attach', id: c.id }));
+    await until(() => hostB.types().length === 3);
+    assert.equal(c.pty, pty0, 't.pty 是同一個物件');
+    assert.deepEqual(hostB.types(), ['spawn', 'write', 'resize']);
+    assert.equal(hostB.sent[1].data, 'x'); assert.equal(hostB.sent[2].cols, 100); assert.equal(hostB.sent[2].rows, 30);
+    assert.equal(restarts, 1);
+    await until(() => c.pty.pid === 2001);
+    const n0 = events.length;
+    hostB.emit(encodeOut(c.id, 1, 'hi'));
+    await until(() => events.slice(n0).some((m) => m.t === 'out' && m.id === c.id && m.d === 'hi'));
+    assert.equal(a.alive, false); assert.equal(b.alive, false);
+    assert.equal((await health()).ptyMode, 'host');
+    assert.equal(loads, 0);
+  });
+});
+
+test('AC14.3 release 之後的 close 與收尾的 close 不算崩潰', async () => {
+  // 1) released（伺服器自己放手）：不通知
+  const h1 = fakeHost(10); const calls1 = [];
+  h1.client.onCrash((e) => calls1.push(e));
+  h1.client.released = true; h1.kill();
+  assert.deepEqual(calls1, []);
+  // 2) 收到 killed 之後的 close：不通知
+  const h2 = fakeHost(20); const calls2 = [];
+  h2.client.onCrash((e) => calls2.push(e));
+  h2.emit(JSON.stringify({ t: 'killed', pending: 0 })); h2.kill();
+  assert.deepEqual(calls2, []);
+  // 3) 非預期 close：通知，帶崩潰時還活著的終端 id
+  const h3 = fakeHost(30); const calls3 = [];
+  h3.client.onCrash((e) => calls3.push(e));
+  h3.client.spawnFn('sh', [], { id: 'T1' }); h3.kill();
+  assert.deepEqual(calls3, [{ ids: ['T1'] }]);
+});
+
+test('延遲代理依序送出排隊的操作，失敗時以錯誤結束', () => {
+  const d = createDeferredPty(); const log = [];
+  const exits = []; d.onExit((e) => exits.push(e));
+  d.write('a'); d.resize(1, 2); d.kill();
+  d.bind({ pid: 9, onData() {}, onExit() {}, write: (x) => log.push(['w', x]), resize: (c, r) => log.push(['r', c, r]), kill: () => log.push(['k']) });
+  assert.deepEqual(log, [['w', 'a'], ['r', 1, 2], ['k']]);
+  assert.equal(d.pid, 9);
+  const f = createDeferredPty(); const fe = []; f.onExit((e) => fe.push(e)); f.write('z'); f.fail('host-crashed');
+  assert.deepEqual(fe, [{ exitCode: null, error: 'host-crashed' }]);
+  assert.equal(f.alive, false);
+});

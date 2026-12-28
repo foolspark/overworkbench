@@ -87,6 +87,8 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
   const proxies = new Map();
   let lost = false;
   const releaseCbs = []; // onRelease 的回呼
+  const crashCbs = []; // onCrash 的回呼（R14）
+  let gotKilled = false; // 收到 killed／kill-all-ack：之後的 close 是預期內的收尾，不算崩潰
   const listWaiters = []; // list() 在等的 resolver（先進先出）
   const ackWaiters = [], killedWaiters = []; // kill-all-ack／killed 在等的 resolver（R9）
   const send = (m) => { try { channel.write(typeof m === 'string' ? m : encode(m)); } catch { /* 通道已斷 */ } };
@@ -108,8 +110,8 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
       return;
     }
     if (m.t === 'release') { for (const f of releaseCbs.slice()) { try { f(); } catch { /* */ } } return; } // R11：cc web --restart 經主機要求放手
-    if (m.t === 'kill-all-ack') { for (const f of ackWaiters.splice(0)) f(); return; }
-    if (m.t === 'killed') { for (const f of killedWaiters.splice(0)) f(Number(m.pending) || 0); return; }
+    if (m.t === 'kill-all-ack') { gotKilled = true; for (const f of ackWaiters.splice(0)) f(); return; }
+    if (m.t === 'killed') { gotKilled = true; for (const f of killedWaiters.splice(0)) f(Number(m.pending) || 0); return; }
     const p = m.id !== undefined ? proxies.get(String(m.id)) : null;
     if (!p) return;
     switch (m.t) {
@@ -137,11 +139,14 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
   let markClosed; const closed = new Promise((r) => { markClosed = r; });
   channel.onClose(() => {
     lost = true; markClosed();
+    const lostIds = [...proxies.values()].filter((p) => p.alive).map((p) => p.id); // 崩潰時還活著的終端（R14）
     for (const f of ackWaiters.splice(0)) f();
     for (const f of killedWaiters.splice(0)) f(undefined); // 沒收到 killed 通道就斷了：呼叫端以送出當下的終端數當 pending
     for (const w of listWaiters.splice(0)) w([]);
     for (const p of proxies.values()) for (const w of p._snapWaiters.splice(0)) w({ text: p._snap, seq: p.seq });
     for (const p of proxies.values()) finish(p, { exitCode: null, error: 'host-lost' });
+    // 崩潰（R14）：通道非預期 close——沒收到 killed／kill-all-ack，也不是 released（伺服器自己 shutdown({release:true}) 放手）；終端先標成結束再通知
+    if (!gotKilled && !api.released) for (const f of crashCbs.slice()) { try { f({ ids: lostIds }); } catch { /* */ } }
   });
 
   const makeProxy = (id) => {
@@ -219,7 +224,41 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     return Promise.race([done, new Promise((r) => { timer = setTimeout(() => r({ pending: n }), waitMs); })]).finally(() => clearTimeout(timer));
   };
   const onRelease = (cb) => { releaseCbs.push(cb); };
-  return { spawnFn, adopt, adoptTerm, list, proxies, send, killAllAndExit, killAllAndWait, onRelease, closed, close: () => channel.close(), get lost() { return lost; } };
+  const onCrash = (cb) => { crashCbs.push(cb); };
+  const api = { released: false, onCrash, spawnFn, adopt, adoptTerm, list, proxies, send, killAllAndExit, killAllAndWait, onRelease, closed, close: () => channel.close(), get lost() { return lost; } };
+  return api;
+}
+
+/**
+ * 延遲代理（R14）：spawnFn 要同步回傳，但主機重起是非同步的。代理先把 write／resize／meta／kill 依序排隊，
+ * bind(realPty) 後依序送出；fail(error) 則以 error 結束。onData／onExit 的回呼在 bind 時接上真正的 PTY。pid 晚到：讀取時轉給真正的 PTY。
+ */
+export function createDeferredPty() {
+  let real = null, failed = null, exitEv = null;
+  const ops = [], dataCbs = [], exitCbs = [];
+  const run = (name, args) => { if (real) { try { if (typeof real[name] === 'function') real[name](...args); } catch { /* */ } } else if (!failed) ops.push([name, args]); };
+  const d = {
+    get pid() { return real ? real.pid : undefined; },
+    get alive() { return real ? real.alive !== false : !failed; },
+    get seq() { return real?.seq; },
+    onData: (cb) => { if (real) real.onData(cb); else dataCbs.push(cb); },
+    onExit: (cb) => { if (real) real.onExit(cb); else if (exitEv) { try { cb(exitEv); } catch { /* */ } } else exitCbs.push(cb); },
+    write: (x) => run('write', [x]), resize: (c, r) => run('resize', [c, r]), meta: (p) => run('meta', [p]), kill: (s) => run('kill', s ? [s] : []),
+    bind(p) {
+      if (real || failed) return;
+      real = p;
+      for (const cb of dataCbs.splice(0)) p.onData(cb);
+      for (const cb of exitCbs.splice(0)) p.onExit(cb);
+      for (const [name, args] of ops.splice(0)) run(name, args);
+    },
+    fail(error) {
+      if (real || failed) return;
+      failed = error; exitEv = { exitCode: null, error }; ops.length = 0;
+      for (const cb of exitCbs.splice(0)) { try { cb(exitEv); } catch { /* */ } }
+    },
+  };
+  d.screen = { write() {}, resize() {}, dispose() {}, snapshot: () => '' };
+  return d;
 }
 
 /**
