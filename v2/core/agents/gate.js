@@ -38,7 +38,7 @@ export function declGate(decl, agent, se, name) {
 export const needsEnabled = (name, ids) => ({ ok: false, unsupported: true, error: `「${name}」需要先在「設定 → Agent」啟用：${ids.join('／')}` });
 
 // 不屬於任何插件的 c 類入口（#86，spec R5）：與 manifest 同一個 agents 欄位。前端從 GET /api/agents 的 features 拿到同一份（store.js 的 featureOn）。
-// account＝設定 → 帳號（claude 的 /login 與長效 token，/api/account/*）；marketplace＝設定 → 插件裡的 Claude 端安裝／移除／更新與「其他 Claude Code 插件」
+// account＝設定 → 帳號（claude 的 /login 與長效 token，/api/agents/claude/account/*；舊 /api/account/* 是別名）；marketplace＝設定 → 插件裡的 Claude 端安裝／移除／更新與「其他 Claude Code 插件」
 // （代跑 claude plugin …，/api/plugins/claude、/api/plugins/external）。插件本身的 App 端開關不在此列（#80：不看分頁 agent）。
 export const FEATURES = Object.freeze({
   account: Object.freeze({ name: '帳號', agents: Object.freeze(['claude']) }),

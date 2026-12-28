@@ -1,7 +1,7 @@
 # 多代理：登入方式與系統憑證庫 — AI Context
 
 > 讀者：AI agent。目的：不重讀全部原始碼即可安全修改此模組。上限 150 行。
-> 三家共用的底層：系統憑證庫（#114，S20）＋選定的登入方式怎麼注入每個啟動點（#121，S21；codex／gemini 的宣告 #122）。帳號區的後端（Claude 的 `/api/account`、codex／gemini 的 `/api/agents/:id/account`）、搬進工作台、外部終端在 [agents-account.md](agents-account.md)；帳號區的畫面在 [agents-page.md](agents-page.md)「帳號區」。
+> 三家共用的底層：系統憑證庫（#114，S20）＋選定的登入方式怎麼注入每個啟動點（#121，S21；codex／gemini 的宣告 #122）。帳號區的後端（三家合一的 `/api/agents/:id/account`，舊 `/api/account` 是 claude 的別名）、搬進工作台、外部終端在 [agents-account.md](agents-account.md)；帳號區的畫面在 [agents-page.md](agents-page.md)「帳號區」。
 
 ## 範圍
 
@@ -49,7 +49,7 @@
 - `get` 只在結束碼 0 且 stdout 過白名單時回值；逾時的半截輸出不當值。
 - 設定檔只存 `agents[id].creds[kind] = { tail, savedAt }`（末 4 碼＋ISO 日期）。`normalizeCreds` 嚴格（kind 只收 token／key、`tail` 恰 4 個白名單字元、`savedAt` 可解析且 ≤ 40 字），**空的時候不產生 `creds` 鍵**（舊設定零差異）。
 - `creds` 只由 keystore.js 寫：`applySettingsPatch` 丟掉 patch 裡的 `creds`（`POST /api/settings` 與遠端裝置不能偽造或清掉紀錄）。
-- 讀憑證庫（`get`）只由 `authEnv` 呼叫（啟動 agent、測試連線），每次都讀、不快取；開 Agent 頁、`GET /api/account`、外部終端（選定 token／key 直接擋）都不讀。
+- 讀憑證庫（`get`）只由 `authEnv` 呼叫（啟動 agent、測試連線），每次都讀、不快取；開 Agent 頁、`GET /api/agents/:id/account`、外部終端（選定 token／key 直接擋）都不讀。
 
 ## 假憑證庫（`v2/test/fake-keystore.cjs`）
 
@@ -72,7 +72,7 @@
   - WS `start`（新對話、resume）：`server/index.js` 的 `withAuth` 在 `launchable` 之後組計畫；空計畫不加任何鍵；有計畫＝`cfg.auth` → `TermManager.start` 的 `applyAuthEnv({ ...env, ...extra }, opts.auth)`；錯誤＝`unavailable`＋`authBlocked`（不 spawn 的分頁，termInfo 只在這種分頁多 `authBlocked:true`，前端 `tabs.js` 加一條「到「設定 → Agent」」）。
   - `/api/external`：選定的那段要帶金鑰（token／key，`methodNeedsSecret`）＝不讀憑證庫就擋，回 `EXTERNAL_BLOCKED_TEXT`；account＝`openTerminal(…, { unset: vars })`；未指定＝argv 與改動前逐字相同（各平台的指令見 agents-account.md「外部終端」）。
   - `runBackground`：用 `pickRunner` 退路之後真正執行的 `p.agent`；未指定＝不加 `env`（runner 的 spawn 選項與改動前相同）；有計畫＝先 `ensureShellPath()` 再 `o.env = applyAuthEnv(process.env, plan)`，三個 runner 只在有 `env` 時才放進 `spawnOpts`；回覆文字、結構化結果（`data`）、進度事件（`onEvent`）與錯誤訊息經 `maskSecrets`／`maskDeep`（PTY 的輸出不遮：那是使用者自己的終端）；未就緒＝拋同一句（job `error`）。
-  - 測試連線（Claude `/api/account/test`、codex／gemini `/api/agents/:id/account/test`）也套同一份計畫；帳號狀態、登入、登出一律拿掉憑證變數。路由細節見 agents-account.md。
+  - 測試連線（`/api/agents/:id/account/test`）也套同一份計畫；帳號狀態、登入、登出一律拿掉憑證變數。路由細節見 agents-account.md。
   - **對話裡再跑 claude**（CC-126，`agents/claude/childauth.js`）：Claude Code 會把 `CLAUDE_CODE_OAUTH_TOKEN` 從它開的所有子行程（Bash／PowerShell 工具、hook）環境刪掉，子行程的 `claude` 只剩 `/login` 那份，過期就要求 `claude auth login`。claude 選定 token／key 時，`withAuth` 多帶 `cfg.childAuth`（adapter `childAuth.order(se)`：選定的先、另一種有存紀錄的接後），`TermManager.start` 再經 `childAuth.env` 讓 PTY 環境多兩樣**非金鑰**的東西：PATH 最前面的轉接資料夾 `cc-client/bin`（`claude`＋Windows 的 `claude.cmd`，內容只有執行檔路徑，指向 `childauth-run.mjs`）與 `CC_WB_CLAUDE_AUTH`（嘗試順序）。轉接程式照順序讀憑證庫、第一個讀到的只放進真的 claude 的環境；子行程環境本來就有憑證變數＝不動；都讀不到＝原樣執行（退回 `/login`）。未指定＝不裝轉接（零差異）；選 account＝不裝，但 `withAuth` 照樣帶空順序，讓 `childAuth.env` 拿掉繼承來的 `CC_WB_CLAUDE_AUTH`（工作台分頁裡再開的工作台，CC-128）。測試：`claude-childauth.test.js`。已知限制：經 `claude.cmd`（cmd.exe／PowerShell）傳的參數照 cmd 規則解析（`%VAR%` 會展開、參數裡不能有換行），長提示請走 stdin。
 - 不接（不屬於 R17 的啟動點）：`fetchModels`（`claude` 的模型清單）、`claude plugin …`、`claude --version`——照舊繼承環境。
 - **codex／gemini**：`auth` 宣告在各自的 `index.js`（vars、methods、imports；與 spec R17 的表同一份，`agent-auth.test.js` 守）。啟動點本來就三家共用；codex 的 key 兩個變數（`OPENAI_API_KEY`、`CODEX_API_KEY`）帶同一把（Q13c 證實後縮成一個）。

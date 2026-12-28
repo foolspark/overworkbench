@@ -13,7 +13,7 @@ const decls = loadDecls();
 const byId = (id) => decls.find((d) => d.id === id);
 const md = () => fs.readFileSync(path.join(REPO, FEATURES_MD), 'utf8').replace(/\r\n/g, '\n');
 const PLUGIN_MOUNTS = { mountKnowledge: 'knowledge', mountIssues: 'handoff', mountHandoffFull: 'handoff', mountNotes: 'notes', mountFeedback: 'feedback', mountSpec: 'spec', mountGrill: 'grill', mountRemote: 'remote', mountQuota: 'quota' };
-const CORE_MOUNTS = ['mountConversations', 'mountMisc', 'mountAccount', 'mountAgentAccount', 'mountGit', 'mountView', 'mountPlugins', 'mountUpdate', 'mountAgents'];
+const CORE_MOUNTS = ['mountConversations', 'mountMisc', 'mountAccount', 'mountGit', 'mountView', 'mountPlugins', 'mountUpdate', 'mountAgents'];
 const CORE6 = ['terminal', 'pty', 'agents', 'windows', 'mobile', 'packs'];
 const mountsOf = (d) => (Array.isArray(d.entry) ? d.entry : []).filter((e) => e && e.mount).map((e) => e.mount);
 
@@ -23,7 +23,7 @@ test('AC1.1 功能清單涵蓋全部內建插件、路由群組與核心功能',
   const pluginDecls = decls.filter((d) => d._kind === 'plugin').map((d) => d.id).sort();
   assert.deepEqual(pluginDecls, [...plugins].sort(), '插件層剛好列出這 12 包');
   const mounts = serverMounts();
-  assert.equal(mounts.length, 18, 'index.js 掛了 18 組 mount*（T-026 加 mountHandoffFull）');
+  assert.equal(mounts.length, 17, 'index.js 掛了 17 組 mount*（T-026 加 mountHandoffFull、T-036 S9 帳號路由合併成 mountAccount）');
   assert.deepEqual(coverageErrors({ plugins, mounts, decls }), [], '每組路由只出現在一份宣告裡、每包插件都有宣告');
   for (const [m, id] of Object.entries(PLUGIN_MOUNTS)) {
     const owner = decls.find((d) => mountsOf(d).includes(m));
@@ -254,4 +254,22 @@ test('AC6.2 歸屬文字退回舊說法時 features-map 轉紅', () => {
     fs.writeFileSync(copy, gitRaw);
     assert.deepEqual(ownershipErrors(fs.readFileSync(copy, 'utf8'), dev.purpose), []);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('AC9.1 帳號宣告合一且 mount 數為 17', () => {
+  assert.ok(!fs.existsSync(path.join(REPO, 'v2', 'modules', 'agent-account.module.json')), 'agent-account 宣告已刪');
+  assert.ok(!fs.existsSync(path.join(REPO, 'v2', 'server', 'routes', 'agentaccount.js')), 'routes/agentaccount.js 已刪');
+  const acct = byId('account');
+  assert.ok(acct && !decls.some((d) => d.id === 'agent-account'), '只剩 account 一份');
+  assert.ok(!JSON.stringify(acct.mergeCandidates).includes('agent-account'), 'account 不再有 agent-account 的合併候選');
+  for (const t of ['v2/test/agent-account.test.js', 'v2/test/agent-account-cli.test.js']) assert.ok(acct.tests.includes(t), `tests 列 ${t}`);
+  const idx = fs.readFileSync(path.join(REPO, 'v2', 'server', 'index.js'), 'utf8');
+  const mounts = [...idx.matchAll(/^\s*(mount[A-Z]\w*)\(/gm)].map((m) => m[1]);
+  assert.equal(mounts.length, 17);
+  assert.ok(!mounts.includes('mountAgentAccount') && mounts.includes('mountAccount'));
+  assert.deepEqual(serverMounts().sort(), [...mounts].sort());
+  assert.ok(!CORE_MOUNTS.includes('mountAgentAccount') && !CORE6.includes('agent-account'));
+  const claudeMd = fs.readFileSync(path.join(REPO, 'CLAUDE.md'), 'utf8');
+  const line = claudeMd.split('\n').find((l) => l.startsWith('- 索引——插件：'));
+  assert.ok(line && line.includes('account') && !line.includes('agent-account'), 'CLAUDE.md 的模組索引沒有 agent-account');
 });

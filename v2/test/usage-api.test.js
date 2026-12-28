@@ -147,5 +147,5 @@ test('AC14.1 misc 宣告納入使用計數且 features.md 同步', async () => {
   const md = fs.readFileSync(path.join(F.REPO, F.FEATURES_MD), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(F.renderFeatures(decls), md, 'features.md 與重產結果逐字相同');
   assert.equal(F.syncError(decls, md), null);
-  assert.equal(F.serverMounts().length, 18, 'mount* 仍是 18 組');
+  assert.equal(F.serverMounts().length, 17, 'mount* 是 17 組（T-036 S9 帳號路由合併成 mountAccount）');
 });

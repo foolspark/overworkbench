@@ -246,8 +246,8 @@ test('AC11.8：ⓘ 的實作——aria-describedby 連到提示、Esc 在 window
 test('AC11.5：Agent 頁每一列的請求以那一列的 agent 為準（帳號區帶 x-cc-agent: <那一列>；端點只在 endpointsOf 一處，#122）', () => {
   const acc = read('js/ui/agentaccount.js');
   assert.match(acc, /slowGet\(endpointsOf\(id\)\.status, \{ fresh, agent: id \}\)/);
-  // Claude 的端點與改動前相同；codex／gemini 走 /api/agents/<id>/account
-  for (const p of ["status: '/api/account'", "token: '/api/account/token'", "key: '/api/account/key'", "test: '/api/account/test'", "login: '/api/account/open'", "remove: '/api/account/cred-remove'", "logout: '/api/account/logout'", "import: '/api/account/import'", "envDelete: '/api/account/env-delete'"]) assert.ok(acc.includes(p), p);
+  // T-036 S9（R8）：Claude 的端點改指 /api/agents/claude/account*（刻意推翻 AC11.5「Claude 端點與改動前相同」）；codex／gemini 走 /api/agents/<id>/account
+  for (const p of ["status: '/api/agents/claude/account'", "token: '/api/agents/claude/account/token'", "key: '/api/agents/claude/account/key'", "test: '/api/agents/claude/account/test'", "login: '/api/agents/claude/account/open'", "remove: '/api/agents/claude/account/cred-remove'", "logout: '/api/agents/claude/account/logout'", "import: '/api/agents/claude/account/import'", "envDelete: '/api/agents/claude/account/env-delete'"]) assert.ok(acc.includes(p), p);
   assert.match(acc, /const b = `\/api\/agents\/\$\{encodeURIComponent\(id\)\}\/account`/);
   assert.match(acc, /const AG = \(id\) => \(\{ agent: id \}\);/);
   assert.ok(!acc.includes("api.post('/api/"), '端點不寫死在呼叫處');

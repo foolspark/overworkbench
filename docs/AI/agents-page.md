@@ -18,7 +18,7 @@
 ## 一列一個 agent（`rowsOf`）
 
 - 輸入 `info`（`/api/agents`）、`S.settings`、`status`（頁面模組層的 `{ <id>: { detect, account, checking } }`，跨重畫保留＝先畫上次結果）。
-- 狀態詞（附錄 C）：沒啟用＋已安裝＝空白（`off`）；沒裝＝「未安裝」；啟用中：沒裝／版本太舊／無法執行＝warn 且 `needs`；claude＝`claudeLoginOf(/api/account)`（「已登入（/login）」「已登入（OAuth token）」「使用 API key」「未登入 · 按這裡登入」）；codex／gemini（有 `auth`）＝偵測回來之後 `cliLoginOf(/api/agents/<id>/account)`（#122）；偵測還沒回＝「檢查中…」。
+- 狀態詞（附錄 C）：沒啟用＋已安裝＝空白（`off`）；沒裝＝「未安裝」；啟用中：沒裝／版本太舊／無法執行＝warn 且 `needs`；claude＝`claudeLoginOf(/api/agents/claude/account)`（「已登入（/login）」「已登入（OAuth token）」「使用 API key」「未登入 · 按這裡登入」）；codex／gemini（有 `auth`）＝偵測回來之後 `cliLoginOf(/api/agents/<id>/account)`（#122）；偵測還沒回＝「檢查中…」。
 - 開關：最後一個啟用的停用＋info「至少要啟用一個 agent」（`isLastEnabled`，伺服器也拒絕，D18）；沒啟用而且沒裝的停用；Claude 開關可按時 info 放舊的說明（`CLAUDE_TOGGLE_HINT`）。打開開關＝存 `enabled` → `POST /api/agents/detect` → 整頁 soft 重畫（其他列的開關、新對話預設、背景工作段都跟著啟用集合變）；那一列只在這次展開（模組層 `openNext`，**不寫** `cc2.agentCards`——打開開關不算手動展開，下次照 `needs`）。
 - 可展開：啟用中，或沒裝（看安裝指令）。已安裝沒啟用＝不可展開（只 `locate()`）。徽章直接讀 `info.list[].badge`（`.abadge` 的 `--agent-color`；不經 `badgeFor`，那個在只啟用一個時回 null）。
 
@@ -65,7 +65,7 @@
 
 ## 設定頁背後的慢查詢（`core/cliquery.js`、`ui/slowget.js`，#94）
 
-- `GET /api/models`（`fetchModels`）、`/api/plugins`＋`/api/plugins/external`（`claude plugin list`）、`GET /api/account`（`claude auth status` ×2）、`GET /api/agents/codex/account`（`codex login status`）會等 CLI 結束。前端走 HTTP/1.1，同一台主機最多 6 條連線，CLI 卡住時這些請求一佔滿，其他 `/api` 就排隊（改動前自檢量到 `/api/actions` 排隊 4～6 秒）。
+- `GET /api/models`（`fetchModels`）、`/api/plugins`＋`/api/plugins/external`（`claude plugin list`）、`GET /api/agents/claude/account`（`claude auth status` ×2）、`GET /api/agents/codex/account`（`codex login status`）會等 CLI 結束。前端走 HTTP/1.1，同一台主機最多 6 條連線，CLI 卡住時這些請求一佔滿，其他 `/api` 就排隊（改動前自檢量到 `/api/actions` 排隊 4～6 秒）。
 - `cliquery.js`：`spawnTracked`／`runTracked`／`runTree` 讓子行程自成 process group，逾時、取消、伺服器 `shutdown`／行程 `exit` 時 `killTree` 整組 SIGKILL（Windows `taskkill /T`），不等 close 就回；`killAll` 只碰還沒 close 的（防 pid 重用）。使用者：上面的唯讀查詢、claude／codex 登出與測試連線、`keystore.js`、runner 的 `runChild`（`spawnTracked`）、`remote.js` 的 tailscale（`runTree`＋`track:false`，不進 `killAll`；見 `remote.md`）。安裝插件、更新、token 實測、登錄檔照舊 `account.run`。`verbatim` 選項給 Windows `.cmd`（沒給＝spawn 選項與改動前相同）。
 - `createFlights()`：同 key 進行中共用一份；已取消的 signal 直接 reject、不開新的。帶 `signal` 的呼叫者全取消才中止底下那份；**不帶 signal 的（安裝／移除 job）會釘住**，HTTP 那端取消不會殺掉它在等的查詢。失敗、逾時、取消的立即移出，不快取。
 - 快取：`plugin list` 成功結果從完成起留 10 秒（key＝執行目錄，project scope 各一份），`claudeOp`／`externalOp` 結束時 `dropLists()`；模型清單留到 claude 執行檔的指紋（realpath＋mtime＋size，`createModelCache`）變了或 `refresh` 才重問——claude 會在工作台開著時自動更新；指紋在 spawn 前取，讀不到指紋當沒變，自動重問失敗回舊清單；`auth status` 只共用不快取（key＝憑證值的雜湊）；`codex login status` 以 `[bin, CODEX_HOME]` 共用、不快取。

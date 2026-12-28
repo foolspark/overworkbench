@@ -1,7 +1,7 @@
 // agentaccount.js — Agent 頁每一列展開後最上面的「帳號區」（spec T-002 R16、R17、R18、D32、D33；版面依 docs/specs/T-002/agent-settings-mock.html）。
 // 「登入方式」分段（三家共用、資料驅動：分段來自 /api/agents 的 list[i].auth.methods）＋選中那段的內容（帳號登入／長效 token／API key）
 // ＋只在有問題時才出現的警告＋外部設定（環境變數：搬進工作台、刪除環境變數）＋「測試連線」。判斷全在純邏輯 agentauth-map.js。
-// 帳號狀態：Claude＝/api/account（routes/account.js）；codex／gemini＝/api/agents/<id>/account（routes/agentaccount.js，#122）——端點只在 endpointsOf 一處，
+// 帳號狀態：三家都是 /api/agents/<id>/account（routes/account.js，T-036 S9 合一）——端點只在 endpointsOf 一處，
 // 回應經 STATUS[id] 換成同一個 st 形狀。agentpage.js 只用：accountArea(id, ctx)、authAdvancedRow(id, ctx)、fetchAccount(id)、accountFresh(id)、
 // lastAccount(id)、agentLogin(id)、hasAccount(id)（Claude 的舊名 fetchClaudeAccount／claudeAccountFresh／lastClaudeAccount／claudeLogin 照留）。
 // 每個請求都帶 x-cc-agent: <那一列的 agent>（AG(id)）：以這一列為準，不看目前分頁（AC11.5）。金鑰原文只在貼上時經過前端，送出後就清掉輸入框。
@@ -14,8 +14,8 @@ import { infoTip } from './infotip.js';
 import { irow, warnBox, save } from './setform.js';
 import { authViewOf, pasteError, SWITCH_NOTE } from '../agentauth-map.js';
 
-// 端點表（AC11.5）：Claude 沿用舊帳號頁的 /api/account/*；codex／gemini 是 /api/agents/<id>/account/*（#122）
-const CLAUDE_EP = Object.freeze({ status: '/api/account', token: '/api/account/token', key: '/api/account/key', remove: '/api/account/cred-remove', test: '/api/account/test', login: '/api/account/open', logout: '/api/account/logout', import: '/api/account/import', envDelete: '/api/account/env-delete' });
+// 端點表（AC11.5）：三家都是 /api/agents/<id>/account/*（T-036 S9：Claude 也走這個前綴，舊 /api/account/* 只是伺服器端保留一輪的別名）；token、open 是 Claude 專屬、login 是 codex／gemini 專屬
+const CLAUDE_EP = Object.freeze({ status: '/api/agents/claude/account', token: '/api/agents/claude/account/token', key: '/api/agents/claude/account/key', remove: '/api/agents/claude/account/cred-remove', test: '/api/agents/claude/account/test', login: '/api/agents/claude/account/open', logout: '/api/agents/claude/account/logout', import: '/api/agents/claude/account/import', envDelete: '/api/agents/claude/account/env-delete' });
 const cliEp = (id) => { const b = `/api/agents/${encodeURIComponent(id)}/account`; return Object.freeze({ status: b, key: b + '/key', remove: b + '/cred-remove', test: b + '/test', login: b + '/login', logout: b + '/logout', import: b + '/import', envDelete: b + '/env-delete' }); };
 export const endpointsOf = (id) => (id === 'claude' ? CLAUDE_EP : cliEp(id));
 const AG = (id) => ({ agent: id }); // x-cc-agent：這一列的 agent

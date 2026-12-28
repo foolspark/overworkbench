@@ -116,7 +116,7 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, ptyIn
   app.post('/api/jobs/:id/cancel', (req, res) => res.json({ ok: jobs.cancel(req.params.id) }));
 
   // 與 CLI /model 同源；失敗時前端用內建後備
-  // 會跑 claude 的查詢（這裡、/api/account、/api/plugins*）：瀏覽器先關掉請求就不再等，沒有別人在等時收掉子行程
+  // 會跑 claude 的查詢（這裡、/api/agents/:id/account、/api/plugins*）：瀏覽器先關掉請求就不再等，沒有別人在等時收掉子行程
   // claude 沒啟用＝不跑（R13）。只看 claude 是否啟用、不看 x-cc-agent：claude 開著時從 codex 分頁打開新對話框選 claude，照樣要拿得到模型清單
   app.get('/api/models', async (req, res) => {
     if (!isEnabled(await settings.get(), 'claude')) return res.json(needsEnabled('模型清單', ['claude']));
@@ -188,7 +188,7 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, ptyIn
     res.json({ ok: await openTerminal(cwd, () => r.agent.launch({ mode: 'new', cwd, target: 'external', ...r.extra }), r.term) }); // macOS 回 Promise（Terminal.app，#122）
   });
 
-  // 帳號（Claude 的帳號區）：routes/account.js（T-002 #121）
+  // 帳號（Claude 的帳號區）：routes/account.js（T-002 #121、T-036 S9 三家合一）
 
   const git = (args) => new Promise((resolve) => execFile('git', args, { cwd: appRoot, windowsHide: true, timeout: 30000 }, (e, out) => resolve(e ? null : String(out).trim())));
   // 健康與版本（T-035 R13）：頂層帶 pty／ptyMode／ptyReason，和 hello、/api/conversations 一致；仍要 token（照 /api 的閘門）

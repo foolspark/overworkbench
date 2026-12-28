@@ -52,7 +52,6 @@ import mountQuota from './routes/quota.js';
 import { createQuota } from '../core/quota.js';
 import mountAgents from './routes/agents.js';
 import mountAccount from './routes/account.js';
-import mountAgentAccount from './routes/agentaccount.js';
 import { killAll as killCliQueries } from '../core/cliquery.js';
 import { listenLocal } from './badport.js';
 import { appLog } from '../core/applog.js';
@@ -413,8 +412,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   mountConversations(app, ctx);
   mountKnowledge(app, ctx);
   mountMisc(app, ctx);
-  mountAccount(app, ctx);
-  mountAgentAccount(app, ctx); // codex／gemini 的帳號區（/api/agents/:id/account…，#122）
+  mountAccount(app, ctx); // 三家帳號區合一（/api/agents/:id/account…；舊 /api/account… 是 claude 的別名，T-036 S9）
   mountIssues(app, ctx);
   mountHandoffFull(app, ctx); // 詳細接續（T-026）：/api/handoff/:id…
   mountGit(app, ctx);

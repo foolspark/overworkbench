@@ -40,8 +40,8 @@ test('AC1.1 send／broadcast／toAttached 只對該送的連線送，壞連線�
   hub.wss.close();
 });
 
-// 基準 e6bc557 的 mount* 出現順序（18 組；S9 合併帳號路由時在同一個 commit 刪掉 mountAgentAccount）
-const BASE_MOUNTS = ['mountConversations', 'mountKnowledge', 'mountMisc', 'mountAccount', 'mountAgentAccount', 'mountIssues', 'mountHandoffFull', 'mountGit', 'mountNotes', 'mountView', 'mountPlugins', 'mountFeedback', 'mountSpec', 'mountGrill', 'mountRemote', 'mountUpdate', 'mountQuota', 'mountAgents'];
+// 基準 e6bc557 的 mount* 出現順序，扣掉 S9 合併掉的 mountAgentAccount（17 組）
+const BASE_MOUNTS = ['mountConversations', 'mountKnowledge', 'mountMisc', 'mountAccount', 'mountIssues', 'mountHandoffFull', 'mountGit', 'mountNotes', 'mountView', 'mountPlugins', 'mountFeedback', 'mountSpec', 'mountGrill', 'mountRemote', 'mountUpdate', 'mountQuota', 'mountAgents'];
 
 test('AC3.1 start 回傳 12 鍵、bootTimings 8 鍵不變，組裝入口不 import electron 且不超過 520 行', () => {
   const idx = read('../server/index.js');

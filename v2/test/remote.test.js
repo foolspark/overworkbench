@@ -638,6 +638,33 @@ test('安全底線 3：遠端裝置不能叫主機開 Release 頁或下載安裝
   assert.equal(JSON.parse((await req(L, '/api/update', { host: '127.0.0.1:' + L, 'x-cc-token': srv.token })).body).local, true);
 });
 
+test('AC8.2 別名遇到別家 header 回 unsupported、遠端寫入回 403、claude 停用時新舊路徑回應相同', async () => {
+  const { settings } = await import('../core/settings.js');
+  const { featureGate } = await import('../core/agents/gate.js');
+  const setClaude = (on) => settings.update((d) => { d.agents.claude = { ...d.agents.claude, enabled: on }; });
+  const gateOut = async () => { let out = null; await featureGate('account', () => settings.get())({ get: () => undefined, headers: {} }, { json: (b) => { out = b; } }, () => { out = 'next'; }); return out; };
+  const L = localPort(), TR = { ...phone.headers, 'x-cc-token': srv.token, 'content-type': 'application/json' };
+  const SUBS = ['token', 'key', 'cred-remove', 'import', 'env-delete', 'test', 'open', 'logout'];
+  const local = async (p, agent) => { const r = await req(L, p, { ...LH(), ...(agent ? { 'x-cc-agent': agent } : {}) }); return { status: r.status, body: JSON.parse(r.body) }; };
+  try {
+    for (const on of [true, false]) {
+      await setClaude(on);
+      assert.equal((await local('/api/account', 'codex')).body.unsupported, true, `claude ${on ? '啟用' : '停用'}：帶 codex header 的別名回 unsupported`);
+      assert.equal((await local('/api/agents/claude/account', 'codex')).body.unsupported, true);
+      for (const base of ['/api/account', '/api/agents/claude/account']) for (const s of SUBS) {
+        const r = await req(srv.remote.port, `${base}/${s}`, TR, 'POST', '{}');
+        assert.equal(r.status, 403, `${base}/${s}（claude ${on ? '啟用' : '停用'}）`);
+      }
+    }
+    // 現在是停用：新舊路徑本機 GET 完全相同，而且就是 featureGate('account') 的輸出
+    const want = await gateOut();
+    assert.equal(want.unsupported, true);
+    const a = await local('/api/account'), b = await local('/api/agents/claude/account');
+    assert.deepEqual(a, b);
+    assert.deepEqual(a, { status: 200, body: want });
+  } finally { await setClaude(true); }
+});
+
 test('AC4.4 遠端（即使已配對）不能產生配對碼、列出或撤銷裝置；也不能開關遠端存取。其餘照舊可用', async () => {
   let P = srv.remote.port; const T = { ...phone.headers, 'x-cc-token': srv.token, 'content-type': 'application/json' };
   const rs = (p, method, body) => req(P, p, T, method, body);

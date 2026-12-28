@@ -1,4 +1,4 @@
-// T-002 #122（S18）：codex／gemini 的帳號區後端（core/agents/{codex,gemini}/account.js、routes/agentaccount.js）。
+// T-002 #122（S18）：codex／gemini 的帳號區後端（core/agents/{codex,gemini}/account.js、routes/account.js 的 codex／gemini 分支，T-036 S9 起與 claude 合成同一個 mount）。
 // 路由掛在拋棄式 express 上；codex／gemini 是假的（fake-codex.cjs／fake-gemini.cjs，記收到的憑證變數）、系統憑證庫是假的（CC_KEYSTORE_BIN）、
 // 外部終端一律注入假 spawn 斷言 argv（不開真的 Terminal.app／wt）。拋棄式 CC_HOME／CODEX_HOME／GEMINI_CLI_HOME。
 // 涵蓋：AC12.4（codex 狀態、逾時整組終止、single-flight）、AC12.5（codex API key 存憑證庫、不跑 codex login、遠端 403）、
@@ -47,12 +47,34 @@ const { settings } = await import('../core/settings.js');
 const codexAcct = await import('../core/agents/codex/account.js');
 const geminiAcct = await import('../core/agents/gemini/account.js');
 const { cliEnv, cliCommand } = await import('../core/agents/acctkit.js');
-const mount = (await import('../server/routes/agentaccount.js')).default;
+const agentsReg = await import('../core/agents/index.js');
+const mount = (await import('../server/routes/account.js')).default; // T-036 S9：claude 與 codex／gemini 合成同一個 mount
 
 const seen = [];
+// claude 分支用的假 account／keystore（記錄每個函式的呼叫次數）：本檔的 claude 只在閘門與遠端 403 的斷言裡出現，不跑真的 claude
+const fakeCalls = { account: {}, keystore: {} };
+const tick = (g, k) => { fakeCalls[g][k] = (fakeCalls[g][k] || 0) + 1; };
+const fakeAccountDeps = () => ({
+  account: {
+    readEnvScopes: async () => { tick('account', 'readEnvScopes'); return { User: {}, Machine: {} }; },
+    setUserEnv: async () => { tick('account', 'setUserEnv'); },
+    testRequest: async () => { tick('account', 'testRequest'); return { ok: true, reply: 'OK' }; },
+    authStatus: async () => { tick('account', 'authStatus'); return { loggedIn: true, authMethod: 'claude.ai' }; },
+    openExternal: async () => { tick('account', 'openExternal'); return true; },
+    logout: async () => { tick('account', 'logout'); return { ok: true }; },
+    countClaudeProcs: async () => { tick('account', 'countClaudeProcs'); return null; },
+  },
+  keystore: {
+    status: () => ({ available: true }),
+    get: async () => { tick('keystore', 'get'); return null; },
+    set: async () => { tick('keystore', 'set'); },
+    del: async () => { tick('keystore', 'del'); },
+  },
+  prefs: path.join(CCH, 'cc-client', 'prefs.json'), platform: 'darwin',
+});
 async function serve({ remote = false, ...deps } = {}) {
   const app = express(); app.use(express.json());
-  mount(app, { isRemote: () => remote, agentAccountDeps: deps });
+  mount(app, { isRemote: () => remote, agentAccountDeps: deps, accountDeps: fakeAccountDeps() });
   const srv = await listenLocal(http.createServer(app), 0); // CC-87：避開 bad port
   const base = `http://127.0.0.1:${srv.address().port}`;
   const call = async (p, body, agent) => {
@@ -279,12 +301,58 @@ test('閘門：沒啟用＝不跑它的指令；claude 不走這組路由；head
     assert.equal(r.body.unsupported, true); assert.match(r.body.error, /Codex CLI 還沒啟用/);
     assert.equal((await s.call('/api/agents/codex/account/test', {})).body.unsupported, true);
     assert.equal(lines(CXLOG).length, 0, '沒啟用的 codex 一次都沒執行');
-    // T-036 S8：claude adapter 補了 account 成員，這條路由不再因為「沒有 account」擋它；claude 的閘門與資料來源由 S9 合一後在 agent-account.test.js 守。這裡只守 header 不符
+    // T-036 S9：claude 走正常路徑（用注入的假 accountDeps），不再是 unsupported；沒有 auth 的假 agent 另在 AC7.3 守
+    assert.equal((await s.call('/api/agents/claude/account')).body.ok, true);
     assert.equal((await s.call('/api/agents/claude/account', undefined, 'codex')).body.unsupported, true);
     assert.equal((await s.call('/api/agents/gemini/account', undefined, 'codex')).body.unsupported, true);
     const g = await rs.call('/api/agents/gemini/account');
     assert.equal(g.status, 200); assert.equal(g.body.ok, true);
   } finally { await enable(['codex', 'gemini']); await s.close(); await rs.close(); }
+});
+
+const SUBS = ['token', 'key', 'cred-remove', 'test', 'open', 'login', 'logout', 'import', 'env-delete']; // R7 子路徑矩陣的聯集（claude 的 8 條＋CLI 專屬的 login）
+const LOCAL_ONLY = { ok: false, error: '只能在這台電腦上操作' };
+const setClaude = (on) => settings.update((d) => { d.agents.claude = { ...d.agents.claude, enabled: on }; });
+
+test('AC7.2 三家遠端非 GET 一律 403、claude 停用也是 403', async () => {
+  const rs = await serve({ remote: true });
+  try {
+    for (const claudeOn of [true, false]) {
+      await setClaude(claudeOn);
+      for (const id of ['claude', 'codex', 'gemini']) {
+        for (const k of ['account', 'keystore']) fakeCalls[k] = {};
+        fs.rmSync(CXLOG, { force: true }); fs.rmSync(GMLOG, { force: true });
+        for (const sub of SUBS) {
+          const r = await rs.call(`/api/agents/${id}/account/${sub}`, {});
+          assert.equal(r.status, 403, `${id}（claude ${claudeOn ? '啟用' : '停用'}）${sub}`);
+          assert.deepEqual(r.body, LOCAL_ONLY, `${id} ${sub}`);
+        }
+        assert.equal(lines(CXLOG).length + lines(GMLOG).length, 0, `${id}：POST 一次 spawn 都沒有`);
+        for (const k of ['setUserEnv', 'testRequest', 'openExternal', 'logout']) assert.equal(fakeCalls.account[k] || 0, 0, `${id}：假 account.${k} 沒被叫`);
+        for (const k of ['set', 'del', 'get']) assert.equal(fakeCalls.keystore[k] || 0, 0, `${id}：假 keystore.${k} 沒被叫`);
+        if (id !== 'claude' || claudeOn) {
+          const g = await rs.call(`/api/agents/${id}/account`);
+          assert.equal(g.status, 200, `${id} GET`); assert.equal(g.body.ok, true, `${id} GET ok`);
+        }
+      }
+    }
+  } finally { await setClaude(true); await rs.close(); }
+});
+
+test('AC7.3 統一閘門：沒啟用、header 不符、沒有 auth 都回 unsupported', async () => {
+  const s = await serve();
+  await enable(['gemini']);
+  const off = agentsReg.register({ id: 'noauth-probe', label: 'Probe', caps: {}, launch() { return {}; }, account: { status: async () => ({}), login: { args: [] } } });
+  try {
+    fs.rmSync(CXLOG, { force: true });
+    const a = await s.call('/api/agents/codex/account');
+    assert.equal(a.body.unsupported, true); assert.match(a.body.error, /Codex CLI 還沒啟用/);
+    assert.equal((await s.call('/api/agents/gemini/account', undefined, 'codex')).body.unsupported, true, 'header 不符');
+    assert.equal((await s.call('/api/agents/noauth-probe/account')).body.unsupported, true, '沒有 auth 的 agent');
+    assert.equal((await s.call('/api/agents/nope/account')).body.unsupported, true, '不認得的 agent');
+    assert.equal(lines(CXLOG).length, 0, '沒啟用的 codex 一次都沒執行');
+    assert.equal((await s.call('/api/agents/claude/account')).body.ok, true, 'claude 走正常路徑');
+  } finally { off(); await enable(['codex', 'gemini']); await s.close(); }
 });
 
 // ── 畫面純邏輯（web/js/agentauth-map.js、agentpage-map.js；不碰 DOM）──

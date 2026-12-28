@@ -1,18 +1,17 @@
 {
   "id": "account",
-  "purpose": "Claude 帳號區：/api/account 存 token 或 API key、測試連線、登出，登入方式 authMethod",
+  "purpose": "三家 agent 的帳號區（單一 mount）：/api/agents/:id/account… 查登入狀態、存 token 或 API key、測試連線、登入、登出、搬進工作台與外部終端，登入方式 authMethod；舊 /api/account… 保留一輪，當作 claude 的同 handler 別名",
   "entry": [
-    { "mount": "mountAccount", "at": "v2/server/index.js:416" }
+    { "mount": "mountAccount", "at": "v2/server/index.js:415" }
   ],
-  "data": ["系統憑證庫（金鑰）", "cc-client/v2-settings.json 的 agents.claude.creds（只存末 4 碼＋日期）"],
+  "data": ["系統憑證庫（金鑰）", "cc-client/v2-settings.json 的 agents.<id>.creds（只存末 4 碼＋日期）"],
   "external": [
-    { "rw": "讀寫", "what": "讀寫作業系統憑證庫（macOS security、Windows PasswordVault、Linux secret-tool），CC_HOME／CC_BOOT_TEST 下 fail-closed", "at": "v2/core/keystore.js" }
+    { "rw": "讀寫", "what": "讀寫作業系統憑證庫（macOS security、Windows PasswordVault、Linux secret-tool），CC_HOME／CC_BOOT_TEST 下 fail-closed", "at": "v2/core/keystore.js" },
+    { "rw": "讀寫", "what": "執行 codex login status／login／logout；開外部終端（Windows wt、macOS Terminal.app）", "at": "v2/core/agents/acctkit.js" }
   ],
-  "files": ["v2/server/routes/account.js", "v2/core/account.js", "v2/core/keystore.js", "v2/core/agents/auth.js"],
-  "tests": ["v2/test/agent-account.test.js", "v2/test/keystore.test.js", "v2/test/agent-auth.test.js"],
+  "files": ["v2/server/routes/account.js", "v2/core/account.js", "v2/core/keystore.js", "v2/core/agents/auth.js", "v2/core/agents/acctkit.js", "v2/core/agents/claude/account.js", "v2/core/agents/codex/account.js", "v2/core/agents/gemini/account.js", "v2/core/reveal.js", "v2/web/js/ui/agentaccount.js"],
+  "tests": ["v2/test/agent-account.test.js", "v2/test/agent-account-cli.test.js", "v2/test/agent-auth-cli.test.js", "v2/test/keystore.test.js", "v2/test/agent-auth.test.js"],
   "docs": ["docs/AI/agents-account.md", "docs/AI/agents-auth.md"],
-  "invariants": ["金鑰值不上命令列、錯誤不帶 stderr", "金鑰只存系統憑證庫，只在啟動 agent 時經 authEnv 注入"],
-  "mergeCandidates": [
-    { "with": "agent-account", "note": "claude 與 codex／gemini 的帳號區路由分兩套；合併與否交給後續 R4 的 spec 逐項核准（D6）" }
-  ]
+  "invariants": ["金鑰值不上命令列、錯誤不帶 stderr", "金鑰只存系統憑證庫，只在啟動 agent 時經 authEnv 注入", "閘門順序固定：遠端非 GET 403 → 不認得或沒有 account／auth → header 不符 → 沒啟用（claude 的後兩關交給 featureGate('account')）", "macOS 外部終端在測試環境 fail-closed；Windows 的 wt.exe 驗證一律注入 spawn"],
+  "mergeCandidates": "無"
 }

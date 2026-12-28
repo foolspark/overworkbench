@@ -49,13 +49,14 @@ const PREFS = path.join(CCH, 'cc-client', 'prefs.json');
 const VARS = account.AUTH_VARS;
 
 // 每個情境一個拋棄式 app：deps 可換（平台、登錄檔、使用者環境變數、外部終端、實測）
-async function serve({ remote = false, ...deps } = {}) {
+async function serve({ remote = false, agentAccountDeps = {}, ...deps } = {}) {
   const app = express(); app.use(express.json());
-  mount(app, { isRemote: () => remote, accountDeps: { prefs: PREFS, ...deps } });
+  mount(app, { isRemote: () => remote, accountDeps: { prefs: PREFS, ...deps }, agentAccountDeps });
   const srv = await listenLocal(http.createServer(app), 0); // CC-87：避開 bad port
   const base = `http://127.0.0.1:${srv.address().port}`;
-  const call = async (p, body) => {
-    const r = await fetch(base + p, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const call = async (p, body, agent) => {
+    const headers = { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(agent ? { 'x-cc-agent': agent } : {}) };
+    const r = await fetch(base + p, body === undefined ? { headers } : { method: 'POST', headers, body: JSON.stringify(body) });
     return { status: r.status, body: await r.json() };
   };
   open.add(srv);
@@ -70,7 +71,9 @@ const gets = () => { try { return fs.readFileSync(path.join(KSDIR, 'calls.log'),
 
 after(() => { try { fs.rmSync(ROOT, { recursive: true, force: true }); } catch { /* */ } });
 
-test('AC13.7 選定 key、環境有三個變數：查狀態、登出的子行程 env 不含 auth.vars 與憑證庫的值；登入、申請的外部終端指令帶清變數前綴', async () => {
+// T-036 S9：每個案例在舊路徑（/api/account，別名）與新路徑（/api/agents/claude/account）各跑一輪
+for (const PFX of ['/api/account', '/api/agents/claude/account']) {
+test(PFX + ' AC13.7 選定 key、環境有三個變數：查狀態、登出的子行程 env 不含 auth.vars 與憑證庫的值；登入、申請的外部終端指令帶清變數前綴', async () => {
   await keystore.saveCred({ store: settings, agent: 'claude', kind: 'key', value: K });
   await setMethod('key');
   const runs = [];
@@ -79,13 +82,13 @@ test('AC13.7 選定 key、環境有三個變數：查狀態、登出的子行程
     const s = await serve({ platform: 'darwin', openOpts: { run, platform }, account: { countClaudeProcs: async () => null } });
     try {
     const n = claudeLog().length;
-    const a = await s.call('/api/account');
+    const a = await s.call(PFX);
     assert.equal(a.body.ok, true);
     for (const l of claudeLog().slice(n)) { assert.deepEqual(l.env, {}, '查狀態：' + l.args.join(' ')); assert.ok(!JSON.stringify(l).includes(K)); }
     assert.equal(a.body.effective.source, 'keystore', '選定 key：新對話使用看紀錄，不拿金鑰跑 auth status');
     const r0 = runs.length;
-    assert.equal((await s.call('/api/account/open', { kind: 'login' })).body.ok, true);
-    assert.equal((await s.call('/api/account/open', { kind: 'setup-token' })).body.ok, true);
+    assert.equal((await s.call(PFX + '/open', { kind: 'login' })).body.ok, true);
+    assert.equal((await s.call(PFX + '/open', { kind: 'setup-token' })).body.ok, true);
     const [login, setup] = runs.slice(r0);
     if (platform === 'win32') {
       assert.equal(login.cmd, 'wt.exe');
@@ -103,7 +106,7 @@ test('AC13.7 選定 key、環境有三個變數：查狀態、登出的子行程
     // 登出要真的跑假 claude（shebang 腳本），Windows 執行不了：這段只在 macOS／Linux 驗
     if (process.platform !== 'win32') {
       const m = claudeLog().length;
-      assert.deepEqual((await s.call('/api/account/logout', {})).body, { ok: true }, 'AC12.11 登出：背景跑 claude auth logout');
+      assert.deepEqual((await s.call(PFX + '/logout', {})).body, { ok: true }, 'AC12.11 登出：背景跑 claude auth logout');
       const lo = claudeLog().slice(m);
       assert.deepEqual(lo.map((l) => l.args), [['auth', 'logout']]);
       assert.deepEqual(lo[0].env, {}, '登出：拿掉三個變數、不帶金鑰');
@@ -112,25 +115,25 @@ test('AC13.7 選定 key、環境有三個變數：查狀態、登出的子行程
   }
 });
 
-test('AC14.6 遠端裝置：存、換、清、搬進工作台、刪除環境變數、測試連線、登入、登出一律 403、憑證庫與設定不變；GET 只有 set／tail／savedAt', async () => {
+test(PFX + ' AC14.6 遠端裝置：存、換、清、搬進工作台、刪除環境變數、測試連線、登入、登出一律 403、憑證庫與設定不變；GET 只有 set／tail／savedAt', async () => {
   const before0 = JSON.stringify(await settings.get());
   const calls0 = fs.readFileSync(path.join(KSDIR, 'calls.log'), 'utf8');
   const s = await serve({ remote: true, platform: 'win32', account: { countClaudeProcs: async () => null, readEnvScopes: async () => ({ User: { CLAUDE_CODE_OAUTH_TOKEN: T }, Machine: {} }), setUserEnv: async () => { throw new Error('不該被叫'); } } });
-  for (const [p, b] of [['/api/account/token', { token: T }], ['/api/account/key', { key: K }], ['/api/account/cred-remove', { kind: 'key' }], ['/api/account/import', { name: 'CLAUDE_CODE_OAUTH_TOKEN' }],
-    ['/api/account/env-delete', { name: 'CLAUDE_CODE_OAUTH_TOKEN' }], ['/api/account/test', {}], ['/api/account/open', { kind: 'login' }], ['/api/account/logout', {}]]) {
+  for (const [p, b] of [[PFX + '/token', { token: T }], [PFX + '/key', { key: K }], [PFX + '/cred-remove', { kind: 'key' }], [PFX + '/import', { name: 'CLAUDE_CODE_OAUTH_TOKEN' }],
+    [PFX + '/env-delete', { name: 'CLAUDE_CODE_OAUTH_TOKEN' }], [PFX + '/test', {}], [PFX + '/open', { kind: 'login' }], [PFX + '/logout', {}]]) {
     const r = await s.call(p, b);
     assert.equal(r.status, 403, p); assert.equal(r.body.ok, false);
   }
   assert.equal(JSON.stringify(await settings.get()), before0, '設定不變');
   assert.equal(fs.readFileSync(path.join(KSDIR, 'calls.log'), 'utf8'), calls0, '憑證庫一次都沒碰');
-  const g = await s.call('/api/account');
+  const g = await s.call(PFX);
   assert.equal(g.status, 200);
   for (const k of ['token', 'key']) for (const f of Object.keys(g.body.auth.creds[k])) assert.ok(['set', 'tail', 'savedAt'].includes(f), f);
   assert.ok(!JSON.stringify(g.body).includes(K) && !JSON.stringify(g.body).includes(T));
   await s.close();
 });
 
-test('AC14.7 Windows：使用者環境變數有舊 token、沒有 authMethod → 外部設定＋可搬；搬進工作台沿用 prefs 的日期；〔刪除〕只刪 User 層', async () => {
+test(PFX + ' AC14.7 Windows：使用者環境變數有舊 token、沒有 authMethod → 外部設定＋可搬；搬進工作台沿用 prefs 的日期；〔刪除〕只刪 User 層', async () => {
   await settings.update((d) => { delete d.agents.claude.authMethod; delete d.agents.claude.creds; });
   fs.writeFileSync(PREFS, JSON.stringify({ accountTokenSetAt: '2026-05-01T00:00:00.000Z' }));
   const reg = { User: { CLAUDE_CODE_OAUTH_TOKEN: T }, Machine: {} };
@@ -141,12 +144,12 @@ test('AC14.7 Windows：使用者環境變數有舊 token、沒有 authMethod →
     testRequest: async (env) => { tests.push(env); return { ok: true, reply: 'OK' }; },
   } };
   const s = await serve(deps);
-  const g = await s.call('/api/account');
+  const g = await s.call(PFX);
   assert.equal(g.body.auth.method, null);
   assert.deepEqual(g.body.auth.env, [{ name: 'CLAUDE_CODE_OAUTH_TOKEN', scope: 'User', kind: 'token', tail: T.slice(-4) }], '外部設定（環境變數 CLAUDE_CODE_OAUTH_TOKEN）');
   assert.equal(userSets.length, 0, '啟動／開頁不刪不搬');
   const g0 = gets();
-  const imp = await s.call('/api/account/import', { name: 'CLAUDE_CODE_OAUTH_TOKEN' });
+  const imp = await s.call(PFX + '/import', { name: 'CLAUDE_CODE_OAUTH_TOKEN' });
   assert.equal(imp.body.ok, true); assert.equal(imp.body.kind, 'token'); assert.equal(imp.body.canDelete, true); assert.equal(imp.body.machine, false);
   assert.equal(tests.length, 1); assert.equal(tests[0].CLAUDE_CODE_OAUTH_TOKEN, T); assert.equal(tests[0].ANTHROPIC_API_KEY, undefined, '實測只帶這一把');
   const se = await settings.get();
@@ -159,54 +162,55 @@ test('AC14.7 Windows：使用者環境變數有舊 token、沒有 authMethod →
   assert.deepEqual(userSets, []);
   // 〔刪除〕
   process.env.CLAUDE_CODE_OAUTH_TOKEN = T;
-  const del = await s.call('/api/account/env-delete', { name: 'CLAUDE_CODE_OAUTH_TOKEN' });
+  const del = await s.call(PFX + '/env-delete', { name: 'CLAUDE_CODE_OAUTH_TOKEN' });
   assert.equal(del.body.ok, true);
   assert.deepEqual(userSets, [['CLAUDE_CODE_OAUTH_TOKEN', '']]);
   assert.equal(process.env.CLAUDE_CODE_OAUTH_TOKEN, undefined, 'process.env 裡也沒有了');
   assert.equal(JSON.parse(fs.readFileSync(PREFS, 'utf8')).accountTokenSetAt, null);
   // Machine 層：只說請自行移除，不代刪
   reg.Machine.ANTHROPIC_API_KEY = K;
-  const m = await s.call('/api/account/env-delete', { name: 'ANTHROPIC_API_KEY' });
+  const m = await s.call(PFX + '/env-delete', { name: 'ANTHROPIC_API_KEY' });
   assert.equal(m.body.ok, false); assert.match(m.body.error, /系統層（Machine）：請自行移除/);
-  const mi = await s.call('/api/account/import', { name: 'ANTHROPIC_API_KEY' });
+  const mi = await s.call(PFX + '/import', { name: 'ANTHROPIC_API_KEY' });
   assert.deepEqual([mi.body.ok, mi.body.canDelete, mi.body.machine], [true, false, true]); assert.match(mi.body.hint, /請自行移除/);
   assert.equal(userSets.length, 1, '沒有再改任何環境變數');
-  assert.equal((await s.call('/api/account/import', { name: 'ANTHROPIC_AUTH_TOKEN' })).body.ok, false, 'ANTHROPIC_AUTH_TOKEN 沒有對應的分段');
+  assert.equal((await s.call(PFX + '/import', { name: 'ANTHROPIC_AUTH_TOKEN' })).body.ok, false, 'ANTHROPIC_AUTH_TOKEN 沒有對應的分段');
   process.env.CLAUDE_CODE_OAUTH_TOKEN = ENV0.CLAUDE_CODE_OAUTH_TOKEN;
   await s.close();
 });
 
-test('AC14.8 macOS／Linux：process.env 的 ANTHROPIC_API_KEY 搬進工作台 → claude:key、authMethod key；不問刪除、只給 shell 設定檔的說明', async () => {
+test(PFX + ' AC14.8 macOS／Linux：process.env 的 ANTHROPIC_API_KEY 搬進工作台 → claude:key、authMethod key；不問刪除、只給 shell 設定檔的說明', async () => {
   await settings.update((d) => { delete d.agents.claude.authMethod; delete d.agents.claude.creds; });
   const saved = process.env.ANTHROPIC_API_KEY; process.env.ANTHROPIC_API_KEY = K;
   try {
     for (const platform of ['darwin', 'linux']) {
       const s = await serve({ platform, account: { countClaudeProcs: async () => null, setUserEnv: async () => { throw new Error('不該改環境變數'); } } });
-      const g = await s.call('/api/account');
+      const g = await s.call(PFX);
       assert.ok(g.body.auth.env.some((e) => e.name === 'ANTHROPIC_API_KEY' && e.scope === 'Process' && e.kind === 'key'));
       assert.equal(g.body.apiKey, true, 'macOS 也看得到環境變數裡的 API key（警告「目前新對話會用環境變數裡的 X」的依據）');
-      const r = await s.call('/api/account/import', { name: 'ANTHROPIC_API_KEY' });
+      const r = await s.call(PFX + '/import', { name: 'ANTHROPIC_API_KEY' });
       assert.deepEqual([r.body.ok, r.body.kind, r.body.canDelete], [true, 'key', false]);
       assert.equal(r.body.hint, '要停用環境變數，請從 shell 設定檔移除 export ANTHROPIC_API_KEY');
       assert.equal((await settings.get()).agents.claude.authMethod, 'key');
       assert.equal(await keystore.get('claude:key'), K);
-      const d = await s.call('/api/account/env-delete', { name: 'ANTHROPIC_API_KEY' });
+      const d = await s.call(PFX + '/env-delete', { name: 'ANTHROPIC_API_KEY' });
       assert.equal(d.body.ok, false, '非 Windows 不代刪');
       await s.close();
     }
   } finally { process.env.ANTHROPIC_API_KEY = saved; }
 });
 
-test('貼上 token：格式不對當場拒絕（不實測、不碰憑證庫）；實測失敗不存、舊值照用；API key 不合格拒收', async () => {
+test(PFX + ' 貼上 token：格式不對當場拒絕（不實測、不碰憑證庫）；實測失敗不存、舊值照用；API key 不合格拒收', async () => {
   const calls0 = fs.readFileSync(path.join(KSDIR, 'calls.log'), 'utf8');
   const s = await serve({ account: { countClaudeProcs: async () => null, testRequest: async () => ({ ok: false, error: 'Invalid bearer ' + T }) } });
-  assert.match((await s.call('/api/account/token', { token: 'sk-ant-api03-nope' })).body.error, /格式不對/);
-  const bad = await s.call('/api/account/token', { token: T });
+  assert.match((await s.call(PFX + '/token', { token: 'sk-ant-api03-nope' })).body.error, /格式不對/);
+  const bad = await s.call(PFX + '/token', { token: T });
   assert.equal(bad.body.ok, false); assert.ok(!bad.body.error.includes(T), '實測的錯誤遮掉剛貼上的值'); assert.match(bad.body.error, /\[已遮蔽\]/);
-  assert.match((await s.call('/api/account/key', { key: 'short' })).body.error, /金鑰格式不對/);
+  assert.match((await s.call(PFX + '/key', { key: 'short' })).body.error, /金鑰格式不對/);
   assert.equal(fs.readFileSync(path.join(KSDIR, 'calls.log'), 'utf8'), calls0, '都沒有碰憑證庫');
   await s.close();
 });
+}
 
 // ── 畫面的純邏輯（agentauth-map.js）：AC12.9、AC14.3（畫面）──────────────────────────────
 const map = await import('../web/js/agentauth-map.js');
@@ -309,4 +313,87 @@ test('未指定登入方式：登入／申請的外部終端與改動前相同�
   assert.ok(!runs[0].args.includes('set'), '沒有清變數的前綴');
   assert.deepEqual(runs[0].opts, { detached: true, stdio: 'ignore' });
   await s.close();
+});
+
+// ── T-036 S9：帳號路由合成單一 mount（新前綴 /api/agents/:id/account，舊 /api/account 是同 handler 的別名）──
+const NEWP = '/api/agents/claude/account';
+const fakeAcct = () => {
+  const rec = { tests: [], opens: [], setUserEnv: [], authStatus: 0 };
+  const account = {
+    countClaudeProcs: async () => 2,
+    authStatus: async () => { rec.authStatus++; return { loggedIn: true, authMethod: 'claude.ai', email: 'fake@example.com' }; },
+    testRequest: async (env) => { rec.tests.push(env); return { ok: true, reply: 'OK' }; },
+    openExternal: async (kind) => { rec.opens.push(kind); return true; },
+    logout: async () => ({ ok: true }),
+    readEnvScopes: async () => ({ User: { CLAUDE_CODE_OAUTH_TOKEN: T }, Machine: {} }),
+    setUserEnv: async (...a) => { rec.setUserEnv.push(a); },
+  };
+  return { rec, account };
+};
+const resetClaude = async () => { await settings.update((d) => { delete d.agents.claude.authMethod; delete d.agents.claude.creds; }); fs.writeFileSync(PREFS, JSON.stringify({ accountTokenSetAt: '2026-05-01T00:00:00.000Z' })); };
+
+test('AC7.4 claude 專屬路由掛在新前綴下並用注入的 accountDeps，跨家子路徑依矩陣分支', async () => {
+  await resetClaude();
+  const { rec, account } = fakeAcct();
+  const s = await serve({ platform: 'win32', account });
+  const savedEnv = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+  try {
+    const g = await s.call(NEWP);
+    assert.equal(g.status, 200); assert.equal(g.body.ok, true);
+    for (const k of ['token', 'stale', 'procs', 'effective', 'login']) assert.ok(k in g.body, k);
+    assert.equal(g.body.procs, 2, '資料來自注入的假 account'); assert.equal(g.body.effective.email, 'fake@example.com');
+    assert.equal(g.body.token.setAt, '2026-05-01T00:00:00.000Z', 'tokenDates 讀 prefs 的 accountTokenSetAt');
+    assert.ok('expiresAt' in g.body.token && 'daysLeft' in g.body.token);
+    // 貼上 token：先實測（用剛貼上的值），成功才存；格式錯回原本的文案、不實測
+    const bad = await s.call(NEWP + '/token', { token: 'sk-ant-api03-nope' });
+    assert.equal(bad.body.ok, false); assert.match(bad.body.error, /格式不對：應為 sk-ant-oat01- 開頭的一整串/); assert.equal(rec.tests.length, 0);
+    const ok = await s.call(NEWP + '/token', { token: T });
+    assert.equal(ok.body.ok, true); assert.equal(rec.tests.length, 1); assert.equal(rec.tests[0].CLAUDE_CODE_OAUTH_TOKEN, T);
+    assert.equal((await settings.get()).agents.claude.authMethod, 'token');
+    // open 依 kind 分成 login 與 setup-token
+    assert.equal((await s.call(NEWP + '/open', { kind: 'login' })).body.ok, true);
+    assert.equal((await s.call(NEWP + '/open', { kind: 'setup-token' })).body.ok, true);
+    assert.deepEqual(rec.opens, ['login', 'setup-token']);
+    // env-delete：claude 不帶 allowed
+    process.env.CLAUDE_CODE_OAUTH_TOKEN = T;
+    assert.equal((await s.call(NEWP + '/env-delete', { name: 'CLAUDE_CODE_OAUTH_TOKEN' })).body.ok, true);
+    assert.deepEqual(rec.setUserEnv, [['CLAUDE_CODE_OAUTH_TOKEN', '']], '呼叫 setUserEnv 時只有兩個參數（不帶 allowed）');
+    // 跨家：codex 打 claude 專屬子路徑 → unsupported（不是「還沒啟用」）；claude 打 CLI 專屬的 /login → unsupported
+    await settings.update((d) => { d.agents.codex = { ...d.agents.codex, enabled: true }; });
+    for (const sub of ['token', 'open']) {
+      const r = await s.call(`/api/agents/codex/account/${sub}`, sub === 'open' ? { kind: 'login' } : { token: T }, 'codex');
+      assert.equal(r.body.unsupported, true, 'codex ' + sub); assert.doesNotMatch(r.body.error, /還沒啟用/, '是子路徑不支援，不是沒啟用');
+    }
+    assert.equal(rec.opens.length, 2, 'codex 打 /open 沒有跑到 claude 的 handler'); assert.equal(rec.tests.length, 1);
+    const lg = await s.call(NEWP + '/login', {});
+    assert.equal(lg.body.unsupported, true, 'claude 打 CLI 專屬的 /login');
+  } finally {
+    if (savedEnv === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN; else process.env.CLAUDE_CODE_OAUTH_TOKEN = savedEnv;
+    await settings.update((d) => { d.agents.codex = { ...d.agents.codex, enabled: false }; });
+    await s.close();
+  }
+});
+
+test('AC8.1 /api/account 別名與新路徑走同一個 handler', async () => {
+  const norm = (b) => JSON.parse(JSON.stringify(b).replace(/"savedAt":"[^"]*"/g, '"savedAt":"T"').replace(/"ms":\d+/g, '"ms":0'));
+  const ENDPOINTS = [
+    ['GET', ''], ['POST', '/token', { token: T }], ['POST', '/key', { key: K }], ['POST', '/cred-remove', { kind: 'key' }], ['POST', '/test', {}],
+    ['POST', '/open', { kind: 'login' }], ['POST', '/logout', {}], ['POST', '/import', { name: 'CLAUDE_CODE_OAUTH_TOKEN' }], ['POST', '/env-delete', { name: 'CLAUDE_CODE_OAUTH_TOKEN' }],
+  ];
+  const savedEnv = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+  try {
+    for (const agent of [undefined, 'claude']) for (const [m, sub, body] of ENDPOINTS) {
+      const out = {};
+      for (const base of ['/api/account', NEWP]) {
+        await resetClaude(); process.env.CLAUDE_CODE_OAUTH_TOKEN = T;
+        const { account } = fakeAcct(); // 每次重建同一組假的 deps
+        const s = await serve({ platform: 'win32', account });
+        try { out[base] = await s.call(base + sub, m === 'GET' ? undefined : body, agent); } finally { await s.close(); }
+      }
+      const label = `${m} ${sub || '/'} header=${agent}`;
+      assert.equal(out['/api/account'].status, out[NEWP].status, label);
+      assert.deepEqual(norm(out['/api/account'].body), norm(out[NEWP].body), label);
+      assert.ok(out[NEWP].status !== 403 && !out[NEWP].body.unsupported, label + '：沒有回 unsupported 或 403');
+    }
+  } finally { if (savedEnv === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN; else process.env.CLAUDE_CODE_OAUTH_TOKEN = savedEnv; }
 });
