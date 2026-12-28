@@ -1,6 +1,6 @@
 {
   "id": "pty",
-  "purpose": "PTY 與終端管理：TermManager 常駐在伺服器開 agent／shell 行程，單一多工 WebSocket 的 start／attach／in／size／kill，/clear 與 continued-in 重綁、輸入咽喉（貼上去重、草稿保留）",
+  "purpose": "PTY 與終端管理：TermManager 在伺服器開 agent／shell 行程（預設交給 detached 的 PTY 主機行程 v2/ptyhost/host.js，伺服器重啟後領養接回；CC_PTY_HOST=0 或主機起不來時退回行程內 node-pty），單一多工 WebSocket 的 start／attach／in／size／kill，/clear 與 continued-in 重綁、輸入咽喉（貼上去重、草稿保留）",
   "entry": [
     { "what": "WS /ws?token= 的 hello／start／attach／in／size／claim／kill", "at": "v2/server/index.js" },
     { "what": "TermManager", "at": "v2/core/pty.js:29" },
@@ -9,9 +9,10 @@
   "data": "無（PTY 輸出緩衝只在記憶體）",
   "external": "無",
   "files": ["v2/core/pty.js", "v2/ptyhost/protocol.js", "v2/ptyhost/host.js", "v2/ptyhost/client.js", "v2/ptyhost/adopt.js", "v2/ptyhost/restart.js", "tools/ptyhost-leftovers.mjs", "v2/core/jobs.js", "v2/web/js/tabs.js", "v2/web/js/api.js", "v2/web/js/paste-map.js", "v2/web/js/textinput-map.js"],
-  "tests": ["v2/test/ptyhost-protocol.test.js", "v2/test/ptyhost-host.test.js", "v2/test/ptyhost-client.test.js", "v2/test/ptyhost-lifecycle.test.js", "v2/test/ptyhost-wiring.test.js", "v2/test/ptyhost-degrade.test.js","v2/test/ptyhost-adopt.test.js", "v2/test/ptyhost-replay.test.js","v2/test/ptyhost-shutdown.test.js","v2/test/ptyhost-restart.test.js","v2/test/ptyhost-leftovers.test.js", "v2/test/ptyhost-crash.test.js","v2/test/ptyhost-secrets.test.js", "v2/test/ptyhost-realpty.test.js","v2/test/tui-profile.test.js", "v2/test/paste.test.js", "v2/test/textinput.test.js", "v2/test/shellpath-server.test.js"],
+  "tests": ["v2/test/ptyhost-protocol.test.js", "v2/test/ptyhost-host.test.js", "v2/test/ptyhost-client.test.js", "v2/test/ptyhost-lifecycle.test.js", "v2/test/ptyhost-wiring.test.js", "v2/test/ptyhost-degrade.test.js","v2/test/ptyhost-adopt.test.js", "v2/test/ptyhost-replay.test.js","v2/test/ptyhost-shutdown.test.js","v2/test/ptyhost-restart.test.js","v2/test/ptyhost-leftovers.test.js", "v2/test/ptyhost-crash.test.js","v2/test/ptyhost-secrets.test.js", "v2/test/ptyhost-realpty.test.js","v2/test/ptyhost-docs.test.js","v2/test/tui-profile.test.js", "v2/test/paste.test.js", "v2/test/textinput.test.js", "v2/test/shellpath-server.test.js"],
   "docs": ["docs/AI/agents-tui.md", "docs/AI/agents-session.md"],
   "invariants": [
+    "PTY 常駐在 PTY 主機行程（detached 純 node，連線檔與通道秘密在 DATA_DIR）：cc web 重啟伺服器對話保留（cc web --restart 領養同一台主機）；Electron 收尾仍走 killAllAndWait 等 PTY 結束；主機崩潰標結束並在下次新開對話惰性重起一次，再失敗退回行程內 node-pty；沒人接回 10 分鐘後主機自己結束",
     "注入作用在真實對話：動 /clear、/compact 這類注入邏輯，先用拋棄式對話或 CC_HOME 假資料試",
     "/clear 重綁在 server：Enter 時整行是 newSessionCommands 之一就快照，新 session 用快照差集判定，不看 mtime",
     "spawn 前先 existsSync(cwd)：不存在的 cwd 會讓 node-pty 在 worker 非同步拋錯而讓整個 App 崩潰",

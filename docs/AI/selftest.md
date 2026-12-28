@@ -19,6 +19,17 @@
 - `CC_BOOT_RESULT=<檔案>`：結果不寫 `electron-boot-ok.txt`，同一個工作樹同時跑兩個自檢時用。
 - `CC_BOOT_PROBE=<js 檔>`（T-013）：改跑這支 probe（預設匯出在畫面裡執行的程式碼字串），結果檔多一行 `boot=`（`whenReadyAt` 與 server 的 `bootTimings`）；側欄第一筆對話出現的絕對時刻由 dom-ready 注入的觀察器記在 `window.__ccConvlistAt`。截圖與腳本都跑完、結束前另寫 `errors-after.txt`（在 `CC_BOOT_SHOT` 資料夾，沒截圖就在結果檔旁）。現成的量測工具是 `tools/bench.mjs`（`npm run bench`，probe 用 `tools/bench-probe.js`，說明見 `workflow.md`「基準量測」）。
 
+## PTY 主機開關：CC_PTY_HOST（T-035）
+
+不需要 `CC_BOOT_TEST`，任何 server 啟動（`cc web`、Electron、測試）都讀。`resolvePtyMode`（`v2/ptyhost/client.js`）判定，結果在 `/api/health`、hello 的 `ptyMode`／`ptyReason`。
+
+- `'0'`：行程內 node-pty（舊行為），`ptyReason='env'`；不起主機。
+- `'1'`：起 detached 的 PTY 主機行程，`ptyReason='env'`；連不上主機（逾時、協定不合、no-pty）退回行程內 node-pty，並記原因。
+- 沒設（或其他值）：走預設＝等同 `'1'`（主機），`ptyReason='default'`；其他值（例如 `true`、空字串）不當成開關。
+- 測試一律先設 `'0'`：`tools/test.mjs` 與 `v2/test/fake-env.js` 在沒設時補 `'0'`；要明確測主機的測試自己設 `'1'` 並用拋棄式 `CC_HOME`，主機日誌與連線檔都在 `CC_HOME` 底下，測完必須收掉主機（`tools/ptyhost-leftovers.mjs` 檢查殘留，`npm test` 結束時跑）。
+- `CC_PTYHOST_TAG`：`tools/test.mjs` 設的標記，主機指令列多帶 `--cc-ptyhost-tag=<tag>`，殘留檢查靠它辨認。
+- `CC_PTYHOST_PTY_MODULE=<模組路徑>`：主機行程改載這個假 PTY 模組（`v2/test/ptyhost-fake-pty.mjs`），不開真的 node-pty。
+
 ## 拍照工具（CC-85）
 
 `node tools/shot.mjs <拍照清單.json> [--keep]`：準備拋棄式假資料 → 起 Electron 離屏視窗跑 v2 server（假 PTY，不起真的 claude；取幀走 paint 事件，代理工作階段不會拿到舊幀）→ 逐張跑步驟、量預期、裁切、存 `<name>.jpg`（寬超過 1600 先縮，單檔超過 2 MB 自動降品質重壓）→ 在輸出資料夾寫 `<清單檔名>-report.txt` 並印到 stdout，家目錄換成 `<HOME>`。結束碼：全部符合 0；有不符合、出錯或圖超過 2 MB 為 1；清單有錯為 2。`--keep` 留下暫存資料夾除錯。檔案：`tools/shot.mjs`（啟動、準備資料、判定與報告）、`tools/shot-electron.mjs`（畫面端，只量不判）、`tools/shot-lib.mjs`（純邏輯）；守門 `v2/test/shot-tool.test.js`。

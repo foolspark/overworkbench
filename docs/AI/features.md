@@ -385,14 +385,14 @@
 ### pty
 
 - 宣告：`v2/modules/pty.module.json`
-- **目的**：PTY 與終端管理：TermManager 常駐在伺服器開 agent／shell 行程，單一多工 WebSocket 的 start／attach／in／size／kill，/clear 與 continued-in 重綁、輸入咽喉（貼上去重、草稿保留）
+- **目的**：PTY 與終端管理：TermManager 在伺服器開 agent／shell 行程（預設交給 detached 的 PTY 主機行程 v2/ptyhost/host.js，伺服器重啟後領養接回；CC_PTY_HOST=0 或主機起不來時退回行程內 node-pty），單一多工 WebSocket 的 start／attach／in／size／kill，/clear 與 continued-in 重綁、輸入咽喉（貼上去重、草稿保留）
 - **入口**：WS /ws?token= 的 hello／start／attach／in／size／claim／kill（`v2/server/index.js`）；TermManager（`v2/core/pty.js:29`）；loadPtySpawn（@lydell/node-pty，載不到就退化成外部終端）（`v2/core/pty.js:24`）
 - **資料**：無（PTY 輸出緩衝只在記憶體）
 - **app 外讀寫**：無
 - **檔案**：`v2/core/pty.js`；`v2/ptyhost/protocol.js`；`v2/ptyhost/host.js`；`v2/ptyhost/client.js`；`v2/ptyhost/adopt.js`；`v2/ptyhost/restart.js`；`tools/ptyhost-leftovers.mjs`；`v2/core/jobs.js`；`v2/web/js/tabs.js`；`v2/web/js/api.js`；`v2/web/js/paste-map.js`；`v2/web/js/textinput-map.js`
-- **測試**：`v2/test/ptyhost-protocol.test.js`；`v2/test/ptyhost-host.test.js`；`v2/test/ptyhost-client.test.js`；`v2/test/ptyhost-lifecycle.test.js`；`v2/test/ptyhost-wiring.test.js`；`v2/test/ptyhost-degrade.test.js`；`v2/test/ptyhost-adopt.test.js`；`v2/test/ptyhost-replay.test.js`；`v2/test/ptyhost-shutdown.test.js`；`v2/test/ptyhost-restart.test.js`；`v2/test/ptyhost-leftovers.test.js`；`v2/test/ptyhost-crash.test.js`；`v2/test/ptyhost-secrets.test.js`；`v2/test/ptyhost-realpty.test.js`；`v2/test/tui-profile.test.js`；`v2/test/paste.test.js`；`v2/test/textinput.test.js`；`v2/test/shellpath-server.test.js`
+- **測試**：`v2/test/ptyhost-protocol.test.js`；`v2/test/ptyhost-host.test.js`；`v2/test/ptyhost-client.test.js`；`v2/test/ptyhost-lifecycle.test.js`；`v2/test/ptyhost-wiring.test.js`；`v2/test/ptyhost-degrade.test.js`；`v2/test/ptyhost-adopt.test.js`；`v2/test/ptyhost-replay.test.js`；`v2/test/ptyhost-shutdown.test.js`；`v2/test/ptyhost-restart.test.js`；`v2/test/ptyhost-leftovers.test.js`；`v2/test/ptyhost-crash.test.js`；`v2/test/ptyhost-secrets.test.js`；`v2/test/ptyhost-realpty.test.js`；`v2/test/ptyhost-docs.test.js`；`v2/test/tui-profile.test.js`；`v2/test/paste.test.js`；`v2/test/textinput.test.js`；`v2/test/shellpath-server.test.js`
 - **文件**：`docs/AI/agents-tui.md`；`docs/AI/agents-session.md`
-- **不變量**：注入作用在真實對話：動 /clear、/compact 這類注入邏輯，先用拋棄式對話或 CC_HOME 假資料試；/clear 重綁在 server：Enter 時整行是 newSessionCommands 之一就快照，新 session 用快照差集判定，不看 mtime；spawn 前先 existsSync(cwd)：不存在的 cwd 會讓 node-pty 在 worker 非同步拋錯而讓整個 App 崩潰；所有進 PTY 的輸入走同一個咽喉；貼上去重只比對來自剪貼簿或帶 bracketed-paste 標記的輸入；inject() 送出前保留草稿（先送 \x13 再隔 60ms 送文字）；node-pty 載入失敗時 server 照樣啟動，hasPty 與 hello 回報沒有 PTY；有傳 ptySpawn 時優先用它；方向鍵是 escape 序列、IME 組字也是多字元，不可拿「多字元」當貼上判斷；capture 階段的 paste 事件攔截是第二層保險（觸控裝置由它接手系統的貼上，#62）；非 claude 認得的圖片（HEIC 等）由 tabs.js 的 toClaudeImage 在瀏覽器端轉 JPEG、長邊縮到 2048 再上傳；Ctrl+C 有選取時複製、沒選取時送 SIGINT；左鍵圈選放開即複製；xterm 會丟掉同一下鍵 keydown 沒送出字、之後才來的 insertText（#51）：createDropGuard 補送，keydown 掛 pane 的 capture、input 掛 textarea 的 bubble；組字中一律不補；網址帶 ?inputlog=1 看真機事件順序；快捷鍵避開 claude TUI 用到的組合（Ctrl+B、Ctrl+T、Ctrl+W、Esc）；Esc 只在有圖層或選單時才攔
+- **不變量**：PTY 常駐在 PTY 主機行程（detached 純 node，連線檔與通道秘密在 DATA_DIR）：cc web 重啟伺服器對話保留（cc web --restart 領養同一台主機）；Electron 收尾仍走 killAllAndWait 等 PTY 結束；主機崩潰標結束並在下次新開對話惰性重起一次，再失敗退回行程內 node-pty；沒人接回 10 分鐘後主機自己結束；注入作用在真實對話：動 /clear、/compact 這類注入邏輯，先用拋棄式對話或 CC_HOME 假資料試；/clear 重綁在 server：Enter 時整行是 newSessionCommands 之一就快照，新 session 用快照差集判定，不看 mtime；spawn 前先 existsSync(cwd)：不存在的 cwd 會讓 node-pty 在 worker 非同步拋錯而讓整個 App 崩潰；所有進 PTY 的輸入走同一個咽喉；貼上去重只比對來自剪貼簿或帶 bracketed-paste 標記的輸入；inject() 送出前保留草稿（先送 \x13 再隔 60ms 送文字）；node-pty 載入失敗時 server 照樣啟動，hasPty 與 hello 回報沒有 PTY；有傳 ptySpawn 時優先用它；方向鍵是 escape 序列、IME 組字也是多字元，不可拿「多字元」當貼上判斷；capture 階段的 paste 事件攔截是第二層保險（觸控裝置由它接手系統的貼上，#62）；非 claude 認得的圖片（HEIC 等）由 tabs.js 的 toClaudeImage 在瀏覽器端轉 JPEG、長邊縮到 2048 再上傳；Ctrl+C 有選取時複製、沒選取時送 SIGINT；左鍵圈選放開即複製；xterm 會丟掉同一下鍵 keydown 沒送出字、之後才來的 insertText（#51）：createDropGuard 補送，keydown 掛 pane 的 capture、input 掛 textarea 的 bubble；組字中一律不補；網址帶 ?inputlog=1 看真機事件順序；快捷鍵避開 claude TUI 用到的組合（Ctrl+B、Ctrl+T、Ctrl+W、Esc）；Esc 只在有圖層或選單時才攔
 - **合併候選**：無
 
 ### sidebar
@@ -470,5 +470,5 @@
 - **檔案**：`electron/main.js`；`electron/preload.cjs`；`v2/web/js/winmode.js`；`v2/web/js/winmode-map.js`；`v2/core/quitguard.js`
 - **測試**：`v2/test/winmode.test.js`；`v2/test/quitguard.test.js`
 - **文件**：`docs/AI/windows.md`
-- **不變量**：原視窗只 detach、絕不 kill；關閉確認的判斷必須同步（close 的 preventDefault 不能等）；收尾要等 PTY onExit（killAllAndWait）才 app.quit()，否則 SIGABRT（#69）；拖出與合併只傳終端 id、目標只送 attach，絕不 start（#135）；整個 App 的伺服器只啟動一次，Electron 等 startServer() resolve 之後才 createWindow
+- **不變量**：原視窗只 detach、絕不 kill；關閉確認的判斷必須同步（close 的 preventDefault 不能等）；收尾要等 PTY onExit（killAllAndWait；PTY 在主機行程時是等主機回 kill-all-ack／killed）才 app.quit()，否則 SIGABRT（#69）；拖出與合併只傳終端 id、目標只送 attach，絕不 start（#135）；整個 App 的伺服器只啟動一次，Electron 等 startServer() resolve 之後才 createWindow
 - **合併候選**：無
