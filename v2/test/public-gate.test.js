@@ -396,7 +396,7 @@ test('AC2.2 追蹤檔出現白名單外網址時 npm test 紅燈', (t) => {
   if (process.env[NESTED_ENV]) return t.skip('巢狀 clone 內不再遞迴');
   const why = cloneSkipReason(REPO);
   if (why) return t.skip(why);
-  const c = makeGateClone({ repo: REPO, paths: ['v2/test/public-gate.test.js', 'v2/test/public-gate-clone.js', 'tools/public-gate/**', 'tools/test.mjs', 'tools/features.mjs'] });
+  const c = makeGateClone({ repo: REPO, paths: ['v2/test/public-gate.test.js', 'v2/test/public-gate-clone.js', 'tools/public-gate/**', 'tools/test.mjs', 'tools/ptyhost-leftovers.mjs', 'tools/features.mjs'] });
   t.after(c.cleanup);
   const file = 'README.md';
   const p = path.join(c.dir, file);

@@ -11,6 +11,7 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadDecls } from './features.mjs';
+import { findLeftovers, leftoverExitCode, listProcesses } from './ptyhost-leftovers.mjs';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const TEST_DIR = 'v2/test';
@@ -132,10 +133,29 @@ function main(argv) {
   const n = opt.concurrency || Number(process.env.CC_TEST_CONCURRENCY) || autoConcurrency();
   const total = allTests().length;
   console.log(`# 跑 ${files.length}/${total} 支測試檔，平行 ${n}${subset ? '（部分；push 前仍要跑一次完整 npm test）' : ''}`);
+  // 本次 tag：測試子行程帶 CC_PTYHOST_TAG，主機看到就在 argv 多帶 --cc-ptyhost-tag=<tag>；跑完只找這個 tag（T-035 R22）
+  const tag = `test-${process.pid}-${Date.now().toString(36)}`;
+  const env = { ...process.env, CC_PTYHOST_TAG: tag, CC_PTY_HOST: process.env.CC_PTY_HOST ?? '0' };
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--test', `--test-concurrency=${n}`, ...opt.pass, ...files], { cwd: REPO, stdio: 'inherit' });
-    child.on('exit', (code, signal) => resolve(code ?? (signal ? 1 : 0)));
+    const child = spawn(process.execPath, ['--test', `--test-concurrency=${n}`, ...opt.pass, ...files], { cwd: REPO, stdio: 'inherit', env });
+    child.on('exit', async (code, signal) => {
+      const left = await checkLeftovers(tag);
+      resolve(leftoverExitCode(left) || (code ?? (signal ? 1 : 0)));
+    });
   });
+}
+
+export const LEFTOVER_RETRY_MS = 500;
+export const LEFTOVER_WAIT_MS = 5000;
+/** 殘留檢查：有命中每 500ms 重查，最多等 5000ms；仍在就印 pid 並回殘留列 */
+export async function checkLeftovers(tag, { list = listProcesses, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), retryMs = LEFTOVER_RETRY_MS, waitMs = LEFTOVER_WAIT_MS } = {}) {
+  let found = findLeftovers(await list(), tag);
+  for (let waited = 0; found.length && waited < waitMs; waited += retryMs) {
+    await sleep(retryMs);
+    found = findLeftovers(await list(), tag);
+  }
+  if (found.length) console.error(`# PTY 主機殘留（tag ${tag}）：pid ${found.map((r) => r.pid).join(', ')}`);
+  return found;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

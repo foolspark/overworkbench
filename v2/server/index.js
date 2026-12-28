@@ -12,6 +12,7 @@ import { WebSocketServer } from 'ws';
 import { SETTINGS_FILE } from '../core/paths.js';
 import { apiGate, registry } from '../core/plugins.js';
 import { TermManager, loadPtySpawn, termInfo, BUSY_WITHIN_MS } from '../core/pty.js';
+import { resolvePtyMode, startPtyHost } from '../ptyhost/client.js';
 import { OWNER_GRACE_MS, createShare, join, leave, settle, claim, mayResize, viewFor, isUserInput } from '../core/termshare.js';
 import { JobManager } from '../core/jobs.js';
 import { pruneCtx } from '../core/ctxwin.js';
@@ -82,7 +83,7 @@ function isLocal(req) {
 // remote：遠端存取插件的可注入項（測試用）：{ exec, verifyDevice, publicPort, now, serveTimeout }；ptySpawn：測試用的假 PTY；ownerGrace：共用終端的 owner 離開後的寬限期（測試用）
 // loadPty／migrate／scanConvs：啟動步驟的可注入項（測試用，T-013），預設就是原本的 loadPtySpawn／migrateV1／scanAll；有傳 ptySpawn 時不呼叫 loadPty
 // webDir：前端靜態檔的資料夾（測試用，T-013 AC9.7），預設 v2/web
-export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
+export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, ptyHost = startPtyHost, migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
   // 啟動分段計時（T-013 AC9.1）：回傳的 bootTimings 是各段毫秒數，total＝start() 開始到 resolve
   const bootT0 = performance.now(), bootTimings = {};
   const timed = async (k, fn) => { const t = performance.now(); try { return await fn(); } finally { bootTimings[k] = Math.round((performance.now() - t) * 10) / 10; } };
@@ -97,7 +98,16 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   // Finder／Dock 啟動的精簡 PATH：背景向 login shell 要完整 PATH（#97，不擋事件迴圈）；要 spawn／找指令的地方先 await 它
   ensureShellPath();
   // node-pty 一開始就載（T-013 AC9.2）：和下面的遷移、補釘選、設定判定並行，到建立 TermManager 前才等它。有傳 ptySpawn 時不載
-  const ptyP = ptySpawn ? Promise.resolve(ptySpawn) : (async () => loadPty())().catch(() => null);
+  // CC_PTY_HOST（T-035）：'1' 起 PTY 主機（獨立行程）、'0' 行程內 node-pty；預設行程內。連不上主機退回行程內。主機同樣和遷移並行
+  let hostClient = null;
+  const ptyP = ptySpawn ? Promise.resolve(ptySpawn) : (async () => {
+    if (resolvePtyMode(process.env.CC_PTY_HOST, 'inproc').mode === 'host') {
+      const h = await ptyHost().catch((e) => ({ ok: false, reason: e.message }));
+      if (h.ok) { hostClient = h.client; return h.client.spawnFn; }
+      console.warn(`[cc2] PTY 主機連不上（${h.reason}），改用行程內 PTY`);
+    }
+    return loadPty();
+  })().catch(() => null);
   await timed('migrate', async () => { try { await migrate(); } catch (e) { console.warn('[cc2] v1 遷移失敗（不影響啟動）：', e.message); } });
   await timed('pins', async () => { try { await addNewPins(); } catch (e) { console.warn('[cc2] 補新動作釘選失敗（不影響啟動）：', e.message); } });
   // 首次啟動（R13、D19）：同一個判定點（設定檔原本不存在＝全新安裝）偵測本機有哪些 agent，找得到且版本合格的才啟用。
@@ -608,13 +618,14 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
     offBgSessions();
     stopShellPath();
     const ptys = waitPty ? terms.killAllAndWait() : terms.killAll();
+    const hostDone = hostClient ? hostClient.killAllAndExit().catch(() => false) : null; // 主機模式：正常結束送 kill-all-and-exit（R19）
     killCliQueries(); // 還在跑的 claude 查詢（plugin list、auth status…）整組收掉，不留孤兒行程
     for (const w of watchers) { try { w.close(); } catch { /* */ } }
     storeWatch.close();
     autoNamer.close();
     await flushWithTimeout(usage, 2000); // 監看停止之後、server.close 之前：把還沒寫的使用次數寫掉（吞錯、最多 2 秒）
     server.close();
-    const [, left] = await Promise.all([remoteCtl.down().catch(() => {}), ptys]);
+    const [, left] = await Promise.all([remoteCtl.down().catch(() => {}), ptys, hostDone]);
     if (left?.pending) console.warn(`[cc] 結束時仍有 ${left.pending} 個 PTY 沒有結束`);
   })());
   process.once('exit', () => terms.killAll());

@@ -13,6 +13,8 @@ import path from 'node:path';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-fake-env-'));
 if (!process.env.CC_HOME) { process.env.CC_HOME = path.join(root, 'home'); fs.mkdirSync(process.env.CC_HOME); }
+// PTY 主機（T-035）：沒有明確打開的測試一律走行程內 PTY；只有主機整合測試自己設 '1' 並在 finally 收掉主機
+if (process.env.CC_PTY_HOST === undefined) process.env.CC_PTY_HOST = '0';
 const hooks = path.join(root, 'no-hooks');
 fs.mkdirSync(hooks);
 const n = Number(process.env.GIT_CONFIG_COUNT) || 0;

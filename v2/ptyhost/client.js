@@ -19,11 +19,29 @@ export const EXIT_NO_PTY = 3; // 同 host.js：node-pty 載不到
 const HOST_SCRIPT = fileURLToPath(new URL('./host.js', import.meta.url));
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** CC_PTY_HOST 解析：'1' 啟用主機、'0' 行程內，其他值（含未設）用 defaultMode（'inproc'｜'host'）。退路＝把預設改成 'inproc'。 */
+export function resolvePtyMode(envValue, defaultMode = 'inproc') {
+  if (envValue === '1') return { mode: 'host', reason: 'env' };
+  if (envValue === '0') return { mode: 'inproc', reason: 'env' };
+  return { mode: defaultMode === 'host' ? 'host' : 'inproc', reason: 'default' };
+}
+
+/** 啟動主機並連上（start() 用）。回 { ok:true, client, hostId, child } 或 { ok:false, reason }。 */
+export async function startPtyHost({ serverKind = process.versions.electron ? 'electron' : 'cc', launch = launchHost, connect = connectHost, ...rest } = {}) {
+  let exitEv = null;
+  const { hostId, child } = launch({ serverKind });
+  child.on?.('exit', (code, signal) => { exitEv = { code, signal }; });
+  const r = await connect({ hostId, exitInfo: () => exitEv, ...rest });
+  return r.ok ? { ok: true, client: r.client, hostId, child } : { ok: false, reason: r.reason };
+}
+
 /** 啟動 detached 的純 node 主機行程。回傳 { hostId, child }。 */
 export function launchHost({ spawnProc = nodeSpawn, execPath = process.execPath, hostScript = HOST_SCRIPT, idGen = () => crypto.randomBytes(6).toString('hex'), env = process.env, serverKind = null } = {}) {
   const hostId = idGen();
   if (serverKind === 'electron') env = { ...env, ELECTRON_RUN_AS_NODE: '1' }; // Electron 的 execPath 是 Electron 本身，要當純 node 跑
-  const child = spawnProc(execPath, [hostScript, '--cc-ptyhost', `--cc-ptyhost-id=${hostId}`], { detached: true, stdio: 'ignore', windowsHide: true, env });
+  // 測試殘留檢查（tools/test.mjs）：看到 CC_PTYHOST_TAG 就多帶 --cc-ptyhost-tag=<tag>（只留英數與 . _ -，不含空白與秘密）
+  const tag = String(env.CC_PTYHOST_TAG || '').replace(/[^\w.-]/g, '');
+  const child = spawnProc(execPath, [hostScript, '--cc-ptyhost', `--cc-ptyhost-id=${hostId}`, ...(tag ? [`--cc-ptyhost-tag=${tag}`] : [])], { detached: true, stdio: 'ignore', windowsHide: true, env });
   child.unref();
   return { hostId, child };
 }
@@ -101,8 +119,9 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
       default: return;
     }
   });
+  let markClosed; const closed = new Promise((r) => { markClosed = r; });
   channel.onClose(() => {
-    lost = true;
+    lost = true; markClosed();
     for (const p of proxies.values()) finish(p, { exitCode: null, error: 'host-lost' });
   });
 
@@ -136,7 +155,12 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     send(encodeAttach(id));
     return p;
   };
-  return { spawnFn, adopt, proxies, send, close: () => channel.close(), get lost() { return lost; } };
+  // 正常結束（R19）：送 kill-all-and-exit，等主機關掉通道（上限 waitMs）；回是否在上限內結束
+  const killAllAndExit = (waitMs = 4000) => {
+    send({ t: 'kill-all-and-exit' });
+    return Promise.race([closed.then(() => true), new Promise((r) => { setTimeout(() => r(false), waitMs); })]);
+  };
+  return { spawnFn, adopt, proxies, send, killAllAndExit, closed, close: () => channel.close(), get lost() { return lost; } };
 }
 
 /**
