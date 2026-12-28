@@ -168,7 +168,8 @@ export class TermManager {
   }
   _out(t, d) {
     t.screen.write(d);
-    this.onEvent(t, { t: 'out', d });
+    // 主機模式（t.screen 有 snapshotSeq）：附上主機給這段輸出的 seq，server 的 replayTo 用它去重；送前端前會拿掉
+    this.onEvent(t, t.screen.snapshotSeq && Number.isSafeInteger(t.pty?.seq) ? { t: 'out', d, seq: t.pty.seq } : { t: 'out', d });
   }
   write(id, d) {
     const t = this.terms.get(id); if (!t || !t.alive) return false;

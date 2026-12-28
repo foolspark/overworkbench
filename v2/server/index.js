@@ -186,6 +186,25 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   // 使用者在這個前端操作（輸入、點終端、按「改用這個裝置的寬度」）：接手；新的 owner 收到通知後會照自己的版面送 size
   const takeOver = (c, id) => { const t = terms.get(id); if (t && c.attached.has(id) && claim(shareOf(id), c.id)) pushSize(t); };
 
+  // 把終端目前的畫面重播給 c（四處 replay 共用）。t.screen 沒有 snapshotSeq（本地鏡像）：同步送，跟以前一樣。
+  // 有（主機代理）：先暫存這條連線在等待期間收到的 out（連同 seq），快照回來後送 replay，再只補 seq 大於快照 seq 的，之後恢復即時轉送。
+  // opt.term：帶 termInfo；opt.skipEmpty：快照是空的就不送
+  const replayTo = (c, t, { term = false, skipEmpty = false } = {}) => {
+    const emit = (d) => { if (skipEmpty && !d) return; send(c.ws, { t: 'replay', id: t.id, d, ...(term ? { term: termInfo(t) } : {}), size: sizeFor(t, c) }); };
+    if (typeof t.screen.snapshotSeq !== 'function') return emit(t.screen.snapshot());
+    const h = { buf: [] };
+    if (!c.holds) c.holds = new Map();
+    if (!c.holds.has(t.id)) c.holds.set(t.id, new Set());
+    c.holds.get(t.id).add(h);
+    const done = () => { const s = c.holds.get(t.id); s.delete(h); if (!s.size) c.holds.delete(t.id); };
+    return t.screen.snapshotSeq().then((snap) => {
+      done();
+      if (!clients.has(c) || !c.attached.has(t.id)) return; // 等的期間斷線或已 detach：不送
+      emit(snap.text);
+      for (const o of h.buf) if (o.seq > snap.seq) send(c.ws, o.msg);
+    }, () => { done(); });
+  };
+
   const spawnFn = await timed('pty', () => ptyP); // 只剩還沒載完的部分（多半已經好了）
   // 即時狀態（#145，docs/AI/livestatus.md）：有 adapter.live 的 agent 終端（非 Terminal）。claude 用 PTY pid 對應 sessions/<pid>.json，
   // by:'sessionId' 的（codex）用 thread id，重綁時重新追蹤。監看與 storeWatch.sync 同開關：停用時 stop（不碰那個 agent 的檔，R13）。
@@ -222,6 +241,15 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
     onEvent: (t, ev) => {
       if (ev.t === 'pid') { if (lives.get(t.agent)?.by === 'pid') liveTrack(t);if (t.kind === 'shell') broadcast({ t: 'term', term: termInfo(t) }); return; } // 內部事件，不轉給前端
       if (ev.t === 'exit') liveDrop(t.id); // 先推 live:null，下面廣播的 termInfo 才不會帶著舊狀態
+      if (ev.t === 'out' && ev.seq !== undefined) { // 主機模式：replay 等快照期間先暫存（連同 seq），之後只補大於快照 seq 的
+        const { seq, ...pure } = ev;
+        for (const c of clients) {
+          if (!c.attached.has(t.id)) continue;
+          const hs = c.holds?.get(t.id);
+          if (hs?.size) for (const h of hs) h.buf.push({ seq, msg: { ...pure, id: t.id } }); else send(c.ws, { ...pure, id: t.id });
+        }
+        return;
+      }
       toAttached(t.id, { ...ev, id: t.id });
       if (ev.t === 'rebind' && lives.get(t.agent)?.by === 'sessionId') { liveDrop(t.id); liveTrack(t); }
       if (ev.t === 'rebind') { broadcast({ t: 'term', term: termInfo(t) }); onRebind(ev.from, t.agent); if (ev.reason === 'bind') { storeWatch.sync(); autoNamer.watch(ev.sessionId); } } // 綁定＝那個 agent 第一次寫出存檔：資料夾可能剛建立（#83）；新對話第一回合後自動命名（#85）
@@ -539,7 +567,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
           attachTerm(c, t);
           send(ws, { t: 'started', ref: m.ref, term: termInfo(t), size: sizeFor(t, c) });
           broadcast({ t: 'term', term: termInfo(t) });
-          { const d = t.screen.snapshot(); if (d) send(ws, { t: 'replay', id: t.id, d, size: sizeFor(t, c) }); }
+          replayTo(c, t, { skipEmpty: true });
         } else if (m.t === 'start') {
           // 同一筆對話正在開（第一次開分頁要等 PATH 補好，可能 1～5 秒）：等它開好再接上同一個，不起第二個 claude（#97）
           while (m.sessionId && starting.has(m.sessionId)) await starting.get(m.sessionId);
@@ -547,7 +575,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
           if (ex) { // 已在別處開著：接上同一個終端，不起第二個 claude；也不改 PTY 尺寸（照現有尺寸顯示，見 #49）
             attachTerm(c, ex);
             send(ws, { t: 'started', ref: m.ref, term: termInfo(ex), size: sizeFor(ex, c) });
-            send(ws, { t: 'replay', id: ex.id, d: ex.screen.snapshot(), term: termInfo(ex), size: sizeFor(ex, c) });
+            replayTo(c, ex, { term: true });
             return;
           }
           let opened = () => {};
@@ -572,12 +600,12 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
             if (!m.sessionId) state.update((s) => { s.lastCwd = t.cwd; }).catch(() => {});
             send(ws, { t: 'started', ref: m.ref, term: termInfo(t), size: sizeFor(t, c) });
             broadcast({ t: 'term', term: termInfo(t) });
-            { const d = t.screen.snapshot(); if (d) send(ws, { t: 'replay', id: t.id, d, size: sizeFor(t, c) }); }
+            replayTo(c, t, { skipEmpty: true });
           } finally { if (m.sessionId) { starting.delete(m.sessionId); opened(); } }
         } else if (m.t === 'attach') {
           const t = terms.get(m.id); if (!t) return send(ws, { t: 'gone', id: m.id });
           attachTerm(c, t);
-          send(ws, { t: 'replay', id: t.id, d: t.screen.snapshot(), term: termInfo(t), size: sizeFor(t, c) });
+          replayTo(c, t, { term: true });
         } else if (m.t === 'detach') detachTerm(c, m.id);
         else if (m.t === 'in') {
           const d = String(m.d || '');
