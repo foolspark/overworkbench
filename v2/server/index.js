@@ -84,7 +84,10 @@ function isLocal(req) {
 // remote：遠端存取插件的可注入項（測試用）：{ exec, verifyDevice, publicPort, now, serveTimeout }；ptySpawn：測試用的假 PTY；ownerGrace：共用終端的 owner 離開後的寬限期（測試用）
 // loadPty／migrate／scanConvs：啟動步驟的可注入項（測試用，T-013），預設就是原本的 loadPtySpawn／migrateV1／scanAll；有傳 ptySpawn 時不呼叫 loadPty
 // webDir：前端靜態檔的資料夾（測試用，T-013 AC9.7），預設 v2/web
-export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, ptyHost = startPtyHost, ptyRestart = ptyHost, ptyAdopt = adoptHost, adoptHostId = null, releaseExit = () => process.exit(0), migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
+// testHooks（測試專用，T-036 S1，預設 undefined、不傳時行為不變）：{ beforeWsRegister(ws, req)：遠端／本機 upgrade 放行後、連線加進 clients 之前；
+//   beforeStartSpawn({ sessionId, shell })：WS start（含 shell start）await 之後、clients.has(c) 檢查之前；onWsHub({ clients })：clients Set 建好後呼叫一次 }；
+//   前兩個回傳 Promise 時會被 await。回傳物件不因它多出任何鍵
+export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, ptyHost = startPtyHost, ptyRestart = ptyHost, ptyAdopt = adoptHost, adoptHostId = null, releaseExit = () => process.exit(0), migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR, testHooks } = {}) {
   // 啟動分段計時（T-013 AC9.1）：回傳的 bootTimings 是各段毫秒數，total＝start() 開始到 resolve
   const bootT0 = performance.now(), bootTimings = {};
   const timed = async (k, fn) => { const t = performance.now(); try { return await fn(); } finally { bootTimings[k] = Math.round((performance.now() - t) * 10) / 10; } };
@@ -152,6 +155,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   const starting = new Map(); // sessionId → 還在開的 WS start（等 PATH／resolveStart）；同一筆的第二個 start 等它開好再接上
   // 每個 WS client 記住自己 attach 了哪些終端
   const clients = new Set();
+  testHooks?.onWsHub?.({ clients }); // 測試專用：把 clients 參照交給測試（判定 clients.size）
   let clientSeq = 0;
   const send = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch { /* */ } };
   const broadcast = (msg) => { for (const c of clients) send(c.ws, msg); };
@@ -587,7 +591,12 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   const server = http.createServer({ requestTimeout: UPLOAD_REQUEST_TIMEOUT }, app);
   const wss = new WebSocketServer({ noServer: true });
   const wsAuthorized = (req) => { try { const u = new URL(req.url, 'http://x'); return u.pathname === '/ws' && u.searchParams.get('token') === token; } catch { return false; } };
-  const acceptWs = (req, socket, head, device) => wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, device));
+  const acceptWs = (req, socket, head, device) => wss.handleUpgrade(req, socket, head, (ws) => {
+    const gate = testHooks?.beforeWsRegister?.(ws, req); // 測試專用：放行後、登記進 clients 之前（Promise 會被 await）；不傳時同步照舊
+    if (!gate || typeof gate.then !== 'function') return wss.emit('connection', ws, device);
+    ws.on('error', () => {}); // 等的期間還沒有 handler：斷線的 error 不能變成未捕捉
+    gate.then(() => {}, () => {}).then(() => { if (ws.readyState === ws.OPEN) wss.emit('connection', ws, device); });
+  });
   server.on('upgrade', (req, socket, head) => {
     if (!wsAuthorized(req) || !isLocal(req)) return socket.destroy();
     acceptWs(req, socket, head, null);
@@ -607,6 +616,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
         else if (m.t === 'start' && m.kind === 'shell') {
           // 乾淨的 Terminal（docs/AI/terminal.md）：不經 resolveStart（不挑 agent、不讀登入方式），每次都開新的；cwd 'last'＝上次開新對話的目錄
           await ensureShellPath();
+          { const h = testHooks?.beforeStartSpawn?.({ sessionId: null, shell: true }); if (h) await h; } // 測試專用（見 start() 選項註解）；沒傳時不多一個 await
           if (!clients.has(c)) return;
           let cwd = typeof m.cwd === 'string' && m.cwd ? m.cwd : null;
           if (cwd === 'last') cwd = (await state.get()).lastCwd || null;
@@ -633,6 +643,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
             const cfg = await resolveStart(m, findConv);
             // 一次問完插件開著才告訴 claude 題目檔位置；沒有這個變數時 skill 退回 AskUserQuestion
             const grillOn = registry.switch(await settings.get(), 'grill'); // 只看開關（不看 declOn，B9）：與舊的 isOn 相同
+            { const h = testHooks?.beforeStartSpawn?.({ sessionId: m.sessionId || null, shell: false }); if (h) await h; } // 測試專用（見 start() 選項註解）；沒傳時不多一個 await
             if (!clients.has(c)) return; // 等的期間這個前端斷線了：不開（接上一個永遠不會離開的前端會卡住 owner，見 #49）；重連後會重送 start
             // spec 開發指示開的分頁（T-009）：帶模式與編號給 Claude 端的報告守門 hook，不看插件開關（D9）；兩者都沒有時照舊傳 null
             const dev = devmark(m.prefill);
