@@ -1,7 +1,7 @@
 // codex 的背景工作 runner（spec T-002 R14、D21、D24、D25、D27；#118）：非互動跑一次 `codex exec`，拿回文字或結構化結果。
 // 工作台其他程式不直接 import 這裡，一律經 core/bgjobs.js 的 runBackground（它挑 runner、套 BG_JOBS 的宣告、換好模型）。
-// argv（AC10.3、AC10.4）：exec --json --ephemeral --skip-git-repo-check --sandbox read-only [-m 模型] [-c model_reasoning_effort=e]
-//   [--output-schema <暫存檔>] -；prompt 一律走 stdin（-）。旗標、事件形狀、嚴格 schema 的要求都是官方文件＋spec 的假設，待 Q11 實測。
+// argv（AC10.3、AC10.4）：exec --json --ephemeral --skip-git-repo-check --sandbox read-only <LOCKDOWN> [-m 模型] [-c model_reasoning_effort=e]
+//   [--output-schema <暫存檔>] -；prompt 一律走 stdin（-）。旗標、事件形狀、嚴格 schema 已用真 codex 0.180.0（macOS）實測；Windows 未實測。
 // 子行程走 agents/runchild.js 的 runChild（spawnTracked：取消、逾時整組終止，App 結束時一併收掉）。
 // 形狀與待實測項見 docs/AI/agents-runner.md「codex runner」。
 import crypto from 'node:crypto';
@@ -30,11 +30,33 @@ const SCHEMA_PREFIX = 'schema-';
 const STALE_MS = 24 * 60 * 60 * 1000; // App 被強制結束而沒刪到的，下次執行時清掉
 const LABEL = 'Codex CLI';
 
-/** argv（不含指令本身）。effort 只收 codex 認得的值（launch.js 的 EFFORTS）；model／effort 是 'default' 或空＝不帶。 */
-export function buildArgs({ model, effort, schemaFile } = {}) {
+/**
+ * 沙箱只管本機檔案與指令，管不到帳號連接的 app（信箱、程式碼代管…）、外掛、MCP server、subagent 與內建網路搜尋：背景工作一律關掉。
+ * 值不加引號：Windows 的 .cmd 那條不收引號（CMD_META），codex 會把解析不了的值當字串。0.170.0（minVersion）與 0.180.0 都認得這些設定。
+ */
+export const LOCKDOWN = Object.freeze(['-c', 'features.apps=false', '-c', 'features.plugins=false', '-c', 'features.multi_agent=false', '-c', 'web_search=disabled']);
+
+/**
+ * 使用者 config.toml 最上層的模型設定。背景工作不載入這個檔（裡面的 MCP server 會跟著啟動），只把模型與思考強度帶回來。
+ * keepConfig：用自訂 model_provider 的人少了這個檔就連不上模型 → 照舊載入（他設定的 MCP server 也會在）。讀不到檔＝都沒設。
+ */
+export function userDefaults(env = process.env) {
+  let toml = '';
+  try { toml = fs.readFileSync(path.join(env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'config.toml'), 'utf8'); } catch { /* 沒有設定檔 */ }
+  const top = toml.split(/^\s*\[/m)[0];
+  const get = (k) => new RegExp(`^\\s*${k}\\s*=\\s*(["'])([\\w.:/-]+)\\1`, 'm').exec(top)?.[2];
+  return { model: get('model'), effort: get('model_reasoning_effort'), keepConfig: (get('model_provider') || 'openai') !== 'openai' };
+}
+
+/** argv（不含指令本身）。user＝userDefaults()：model／effort 沒指定時採用。effort 只收 codex 認得的值（launch.js 的 EFFORTS）；model／effort 是 'default' 或空＝不帶。 */
+export function buildArgs({ model, effort, schemaFile, user = {} } = {}) {
+  const set = (v) => (v && v !== 'default' ? v : undefined);
+  model = set(model) ?? user.model;
+  effort = set(effort) ?? user.effort;
   return [
     'exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only',
-    ...(model && model !== 'default' ? ['-m', model] : []),
+    ...(user.keepConfig ? [] : ['--ignore-user-config']), ...LOCKDOWN,
+    ...(model ? ['-m', model] : []),
     ...(effort && EFFORTS.includes(effort) ? ['-c', `model_reasoning_effort=${effort}`] : []),
     ...(schemaFile ? ['--output-schema', schemaFile] : []),
     '-',
@@ -144,7 +166,7 @@ export function createRunner({ ad, detector = defaultDetector, getSettings = () 
       fs.writeFileSync(schemaFile, JSON.stringify(strictSchema(o.schema)), { mode: 0o600 });
     }
     try {
-      return await spawnExec(bin, buildArgs({ model: o.model, effort: o.effort, schemaFile }), o);
+      return await spawnExec(bin, buildArgs({ model: o.model, effort: o.effort, schemaFile, user: userDefaults(o.env) }), o);
     } finally {
       // 成功、失敗、取消、逾時都走這裡（spawnExec 取消與逾時不等 close 就回）。取消時子行程可能還開著這個檔（Windows 的 taskkill 是非同步的）：
       // EBUSY／EPERM 重試幾次；仍刪不掉就留給 sweepStale
