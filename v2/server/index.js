@@ -236,7 +236,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
     pushLive(id, null);
   };
   const terms = new TermManager({
-    spawnFn,
+    spawnFn, hostOps: hostClient,
     onKill: (id) => { dropShare(id); liveDrop(id); },
     onEvent: (t, ev) => {
       if (ev.t === 'pid') { if (lives.get(t.agent)?.by === 'pid') liveTrack(t);if (t.kind === 'shell') broadcast({ t: 'term', term: termInfo(t) }); return; } // 內部事件，不轉給前端
@@ -644,24 +644,25 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   let closing = null;
   // waitPty（Electron 結束 App 時帶，#69）：等 PTY 真的結束再 resolve（有上限），與收 tailscale serve 同時進行。
   // 只看第一次呼叫的參數（closing 記住結果），所以 Electron 只能從 finishQuit 呼叫
-  const shutdown = ({ waitPty = false } = {}) => (closing ||= (async () => {
+  const shutdown = ({ waitPty = false, release = false } = {}) => (closing ||= (async () => {
     shuttingDown = true; // 之後排到的開都不做（要在第一個 await 之前設，否則 flush 的空檔裡排到的開會漏網）
     ctx.updateSchedule.sync(false);
     usage.stop();
     offBgSessions();
     stopShellPath();
-    const ptys = waitPty ? terms.killAllAndWait() : terms.killAll();
-    const hostDone = hostClient ? hostClient.killAllAndExit().catch(() => false) : null; // 主機模式：正常結束送 kill-all-and-exit（R19）
+    // release（R11）：主機模式只放手，不殺終端、不送 kill-all-and-exit；通道 close 不算崩潰
+    const ptys = release && hostClient ? Promise.resolve(hostClient.released = true) : waitPty ? terms.killAllAndWait() : terms.killAll();
     killCliQueries(); // 還在跑的 claude 查詢（plugin list、auth status…）整組收掉，不留孤兒行程
     for (const w of watchers) { try { w.close(); } catch { /* */ } }
     storeWatch.close();
     autoNamer.close();
     await flushWithTimeout(usage, 2000); // 監看停止之後、server.close 之前：把還沒寫的使用次數寫掉（吞錯、最多 2 秒）
     server.close();
-    const [, left] = await Promise.all([remoteCtl.down().catch(() => {}), ptys, hostDone]);
+    const [, left] = await Promise.all([remoteCtl.down().catch(() => {}), ptys]);
+    if (release && hostClient) hostClient.close(); // 放手：只關通道，主機與終端留著
     if (left?.pending) console.warn(`[cc] 結束時仍有 ${left.pending} 個 PTY 沒有結束`);
   })());
-  process.once('exit', () => terms.killAll());
+  process.once('exit', () => { if (!hostClient) terms.killAll(); }); // 主機模式：崩潰或重啟只放手，不送任何東西給主機（R9）
   if (open) openBrowser(url);
   // busyTerms()：進行中的本機終端（同步，electron/main.js 在 before-quit／視窗 close 當下判斷要不要攔，#68）；
   // titled(list)：補上對話標題（終端的 title 在 /clear、continued-in 重綁後是空的）

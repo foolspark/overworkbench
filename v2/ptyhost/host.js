@@ -17,6 +17,7 @@ export const EXIT_NO_PTY = 3;
 export const HANDSHAKE_TIMEOUT_MS = 3000;
 export const IDLE_EXIT_MS = 600000; // R10：沒有 server 接回超過 10 分鐘就收掉
 export const KILL_WAIT_MS = 2000;   // 收尾時等 PTY onExit 的上限
+export const KILL_FORCE_MS = 1000;  // 補 SIGKILL 後再等的上限
 const MASK = '[已遮蔽]';
 const PATTERNS = [
   [/([?&]token=)[^&\s"']+/gi, `$1${MASK}`],
@@ -78,6 +79,7 @@ export async function startHost({
   const terms = new Map(); // id -> { id, pty, mirror, meta, alive, lastOutAt, seq, pid }
   let server = null; // 目前的 server 連線
   const conns = new Set();
+  const controls = new Set(); // 已通過握手的 control 連線
   const info = { hostId, pid: process.pid, pipe, protocol: PROTOCOL_VERSION, serverKind: null, serverPid: null, lastDisconnectAt: now(), exiting: false };
   const writeConn = () => atomicWrite(connFile, JSON.stringify(info), 0).catch((e) => log.write('ERROR', 'conn file', e));
 
@@ -125,7 +127,8 @@ export async function startHost({
       if (m.t === 'list') send(conn.sock, listMsg());
       return;
     }
-    if (m.t === 'kill-all-and-exit') { killAllAndExit(); return; }
+    if (m.t === 'kill-all-and-exit') { send(conn.sock, { t: 'kill-all-ack' }); killAllAndExit(); return; } // 立刻 ack：cc web 不等 PTY
+    if (m.t === 'kill-all-and-wait') { killAllAndExit({ reportTo: conn.sock }); return; }
     const t = m.id !== undefined ? terms.get(String(m.id)) : null;
     try {
       switch (m.t) {
@@ -164,6 +167,7 @@ export async function startHost({
         return send(sock, { t: 'handshake-reply', ok: false, reason: 'protocol-mismatch', protocol: PROTOCOL_VERSION });
       }
       conn.authed = true; conn.role = m.role;
+      if (m.role === 'control') controls.add(conn);
       send(sock, { t: 'handshake-reply', ok: true, protocol: PROTOCOL_VERSION, hostId, pid: process.pid });
       if (m.role === 'server') {
         server = conn;
@@ -188,8 +192,12 @@ export async function startHost({
       }
     });
     sock.on('close', () => {
-      drop();
-      if (server === conn) { server = null; info.serverKind = null; info.serverPid = null; info.lastDisconnectAt = now(); if (!info.exiting) { armIdle(); writeConn(); } }
+      drop(); controls.delete(conn);
+      if (server === conn) {
+        server = null; info.serverKind = null; info.serverPid = null; info.lastDisconnectAt = now();
+        // R9：先寫好連線檔（serverPid null、lastDisconnectAt 現在），之後才通知 control 連線 server-gone
+        if (!info.exiting) { armIdle(); writeConn().then(() => { for (const c of controls) send(c.sock, { t: 'server-gone' }); }); }
+      }
     });
     sock.on('error', () => {});
   };
@@ -205,23 +213,37 @@ export async function startHost({
   };
 
   // kill-all-and-exit：先把 exiting 寫進連線檔，再殺光名下 PTY（等 onExit，上限 KILL_WAIT_MS），最後刪檔並結束。冪等。
+  // R9：時序照 B3——等 onExit 2000 ms，還沒結束的補 SIGKILL（Windows 只送 SIGHUP）再等 1000 ms。
+  // reportTo：kill-all-and-wait 的要求端；收尾前回 {t:'killed', pending:n}（n＝最後仍未 onExit 的終端數）並等寫出
   let exitedFlag = false; let started = false; let resolveExited;
   const exited = new Promise((r) => { resolveExited = r; });
-  const killAllAndExit = () => {
+  const waitDead = (list, ms) => Promise.all(list.map((t) => new Promise((res) => {
+    if (!t.alive) return res();
+    const timer = setTimeout(res, ms); timer.unref();
+    t.onDead = () => { clearTimeout(timer); res(); };
+  })));
+  const killAllAndExit = ({ reportTo = null } = {}) => {
     if (started) return exited;
     started = true;
     (async () => {
       info.exiting = true;
       cancelIdle();
-      log.write('INFO', 'kill-all-and-exit');
+      log.write('INFO', reportTo ? 'kill-all-and-wait' : 'kill-all-and-exit');
       await writeConn();
-      const waits = [];
-      for (const t of terms.values()) {
-        if (!t.alive) continue;
-        waits.push(new Promise((res) => { t.onDead = res; setTimeout(res, KILL_WAIT_MS).unref(); }));
-        try { t.pty.kill(); } catch (e) { log.write('ERROR', 'kill', t.id, e); }
+      const live = [...terms.values()].filter((t) => t.alive);
+      const first = waitDead(live, KILL_WAIT_MS);
+      for (const t of live) { try { t.pty.kill(); } catch (e) { log.write('ERROR', 'kill', t.id, e); } }
+      await first;
+      const stuck = live.filter((t) => t.alive);
+      if (stuck.length && process.platform !== 'win32') {
+        const second = waitDead(stuck, KILL_FORCE_MS);
+        for (const t of stuck) { try { t.pty.kill('SIGKILL'); } catch { /* */ } }
+        await second;
       }
-      await Promise.all(waits);
+      if (reportTo) {
+        const pending = live.filter((t) => t.alive).length;
+        await new Promise((r) => { const tm = setTimeout(r, 500); tm.unref(); try { reportTo.write(encode({ t: 'killed', pending }) + '\n', () => r()); } catch { r(); } });
+      }
       for (const t of terms.values()) { try { t.mirror.dispose(); } catch { /* */ } }
       for (const s of conns) s.destroy();
       await new Promise((r) => srv.close(() => r()));

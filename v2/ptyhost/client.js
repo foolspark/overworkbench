@@ -87,6 +87,7 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
   const proxies = new Map();
   let lost = false;
   const listWaiters = []; // list() 在等的 resolver（先進先出）
+  const ackWaiters = [], killedWaiters = []; // kill-all-ack／killed 在等的 resolver（R9）
   const send = (m) => { try { channel.write(typeof m === 'string' ? m : encode(m)); } catch { /* 通道已斷 */ } };
 
   const finish = (p, ev) => {
@@ -105,6 +106,8 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
       if (w) w(Array.isArray(m.terms) ? m.terms.map((e) => ({ ...e, proxy: adoptTerm(e) })) : []);
       return;
     }
+    if (m.t === 'kill-all-ack') { for (const f of ackWaiters.splice(0)) f(); return; }
+    if (m.t === 'killed') { for (const f of killedWaiters.splice(0)) f(Number(m.pending) || 0); return; }
     const p = m.id !== undefined ? proxies.get(String(m.id)) : null;
     if (!p) return;
     switch (m.t) {
@@ -132,6 +135,8 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
   let markClosed; const closed = new Promise((r) => { markClosed = r; });
   channel.onClose(() => {
     lost = true; markClosed();
+    for (const f of ackWaiters.splice(0)) f();
+    for (const f of killedWaiters.splice(0)) f(undefined); // 沒收到 killed 通道就斷了：呼叫端以送出當下的終端數當 pending
     for (const w of listWaiters.splice(0)) w([]);
     for (const p of proxies.values()) for (const w of p._snapWaiters.splice(0)) w({ text: p._snap, seq: p.seq });
     for (const p of proxies.values()) finish(p, { exitCode: null, error: 'host-lost' });
@@ -187,12 +192,30 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     send(encodeAttach(id));
     return p;
   };
-  // 正常結束（R19）：送 kill-all-and-exit，等主機關掉通道（上限 waitMs）；回是否在上限內結束
-  const killAllAndExit = (waitMs = 4000) => {
+  // cc web 收尾（R9）：送 kill-all-and-exit，等 kill-all-ack、通道 close、waitMs（預設 1 秒）三者先到的一個，不等 PTY；回是否在上限內
+  const killAllAndExit = (waitMs = 1000) => {
+    if (lost) return Promise.resolve(true);
+    let timer;
+    const p = Promise.race([
+      new Promise((r) => { ackWaiters.push(() => r(true)); }),
+      closed.then(() => true),
+      new Promise((r) => { timer = setTimeout(() => r(false), waitMs); }),
+    ]).finally(() => clearTimeout(timer));
     send({ t: 'kill-all-and-exit' });
-    return Promise.race([closed.then(() => true), new Promise((r) => { setTimeout(() => r(false), waitMs); })]);
+    return p;
   };
-  return { spawnFn, adopt, adoptTerm, list, proxies, send, killAllAndExit, closed, close: () => channel.close(), get lost() { return lost; } };
+  // Electron 收尾（R9、#69）：送 kill-all-and-wait，等收到 killed 而且通道 close 才 resolve {pending}；
+  // 5000 ms 上限到了就以送出當下的活終端數（count）當 pending
+  const killAllAndWait = ({ count, waitMs = 5000 } = {}) => {
+    const n = count ?? [...proxies.values()].filter((p) => p.alive).length;
+    if (lost) return Promise.resolve({ pending: 0 });
+    let timer, pending = null;
+    const killed = new Promise((r) => { killedWaiters.push((v) => { pending = v === undefined ? n : v; r(); }); });
+    const done = Promise.all([killed, closed]).then(() => ({ pending }));
+    send({ t: 'kill-all-and-wait' });
+    return Promise.race([done, new Promise((r) => { timer = setTimeout(() => r({ pending: n }), waitMs); })]).finally(() => clearTimeout(timer));
+  };
+  return { spawnFn, adopt, adoptTerm, list, proxies, send, killAllAndExit, killAllAndWait, closed, close: () => channel.close(), get lost() { return lost; } };
 }
 
 /**

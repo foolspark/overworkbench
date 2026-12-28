@@ -160,6 +160,9 @@ test('接線守門（#69）：Electron 結束時 shutdown 要等 PTY；cc web �
   assert.doesNotMatch(cli, /waitPty/);
   const srv = fs.readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
   assert.match(srv, /waitPty \? terms\.killAllAndWait\(\) : terms\.killAll\(\)/);
+  // T-035 R9：主機模式 release 只放手；exit 掛鉤在主機模式不送任何東西
+  assert.match(srv, /release && hostClient \? /);
+  assert.match(srv, /process\.once\('exit', \(\) => \{ if \(!hostClient\) terms\.killAll\(\); \}\)/);
 });
 
 // 關掉額外視窗（#135 的 review）：沒有對話紀錄的分頁（Terminal、還沒綁定的 codex）關了就找不回來，跟著視窗結束；還在執行的先問

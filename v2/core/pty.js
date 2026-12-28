@@ -30,7 +30,8 @@ export class TermManager {
   // spawnFn 測試可注入假的；要 spawn 什麼（bin／args／env）一律問 agent adapter 的 launch()（core/agents，docs/AI/agents.md）
   // onKill(id)：終端被關掉（不論從哪條路）時通知，server 用來清掉跟著終端 id 記的狀態
   // rebindMs：新對話綁定存檔的逾時（從使用者送出算起；測試可縮短）。/clear 重綁照舊用 CLEAR_REBIND_MS
-  constructor({ spawnFn, onEvent = () => {}, onKill = () => {}, rebindMs = CLEAR_REBIND_MS } = {}) {
+  constructor({ spawnFn, onEvent = () => {}, onKill = () => {}, rebindMs = CLEAR_REBIND_MS, hostOps = null } = {}) {
+    this.hostOps = hostOps; // PTY 主機客戶端（killAllAndExit／killAllAndWait）；null＝行程內 PTY
     this.spawnFn = spawnFn; this.onEvent = onEvent; this.onKill = onKill; this.terms = new Map(); this.rebindMs = rebindMs;
     this.clearSeen = new Set(); this.clearChecks = new Map(); // /clear 新檔：已判定過的 session id／排定要檢查的（_checkClearChild）
   }
@@ -183,17 +184,23 @@ export class TermManager {
     if (!(cols > 0 && rows > 0) || (t.cols === cols && t.rows === rows)) return false;
     t.cols = cols; t.rows = rows; t.screen.resize(cols, rows); return true;
   }
-  kill(id) {
+  kill(id, { signal = true } = {}) {
     const t = this.terms.get(id); if (!t) return;
     this._stopClearWatch(t); this._stopWatchNew(t); clearTimeout(t.contTimer);
-    if (t.alive) { try { t.pty.kill(); } catch { /* */ } }
+    if (signal && t.alive) { try { t.pty.kill(); } catch { /* */ } }
     this.terms.delete(id); t.screen.dispose();
     try { this.onKill(id); } catch { /* */ }
   }
-  killAll() {
-    for (const id of [...this.terms.keys()]) this.kill(id);
+  // 主機模式（hostOps＝PTY 主機客戶端，T-035 R9）：終端由主機一次收掉，這裡只把它們從清單移除、不逐一送 kill；行程內模式維持原本實作
+  _forgetAll() {
+    for (const id of [...this.terms.keys()]) this.kill(id, { signal: !this.hostOps });
     for (const tm of this.clearChecks.values()) clearTimeout(tm);
     this.clearChecks.clear();
+  }
+  // 主機模式回 Promise（送 kill-all-and-exit、等 ack 上限 1 秒、不等 PTY）；行程內模式回 undefined
+  killAll() {
+    this._forgetAll();
+    if (this.hostOps) return this.hostOps.killAllAndExit();
   }
   // 即時狀態（#145，docs/AI/livestatus.md）：v＝live 模組的解析結果或 null。只留前端要的四欄（socket 路徑、cwd 不外流，遠端前端也收得到），
   // 回傳這四欄有沒有變（server 據此決定要不要推 live；sessionId 變了但四欄相同＝不推）
@@ -211,6 +218,10 @@ export class TermManager {
   // Windows 的 node-pty 不支援帶 signal 的 kill，跳過 SIGKILL 那段
   async killAllAndWait({ timeout = 2000, forceTimeout = 1000 } = {}) {
     const live = [...this.terms.values()].filter((t) => t.alive);
+    if (this.hostOps) { // 主機模式：照 B3 的時序由主機等 onExit（2000／1000 ms），回 {pending}；終端先立即從清單移除
+      this._forgetAll();
+      return this.hostOps.killAllAndWait({ count: live.length });
+    }
     this.killAll();
     const until = (ms, list) => new Promise((r) => {
       const timer = setTimeout(r, ms);

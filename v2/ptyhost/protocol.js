@@ -51,7 +51,7 @@ export const encodeSnapshot = (id, seq, d) => encode(snapshot(id, seq, d));
 export const encodeExit = (id, o) => encode(exit(id, o));
 
 // ── 允許表 ──
-const SERVER_TYPES = new Set(['handshake', 'spawn', 'attach', 'write', 'resize', 'kill', 'meta-update', 'snapshot', 'list', 'kill-all-and-exit', 'shutdown']);
+const SERVER_TYPES = new Set(['handshake', 'spawn', 'attach', 'write', 'resize', 'kill', 'meta-update', 'snapshot', 'list', 'kill-all-and-exit', 'kill-all-and-wait', 'shutdown']);
 const CONTROL_TYPES = new Set(['handshake', 'list', 'release-request', 'shutdown']);
 
 // 版本不相容時雙方只允許送 shutdown（handshake 本身是進場前的訊息，不在此限）
