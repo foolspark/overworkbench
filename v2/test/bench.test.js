@@ -195,3 +195,119 @@ test('AC3.2 平行數和基準不同時標 comparable false，npm test 子行程
   const boom = await runTestMeasure({ spawn: () => { throw new Error('ENOENT'); }, killTree: async () => {} });
   assert.equal(boom.valid, false);
 });
+
+// ---- S3 ----
+test('AC1.2 結果檔缺行或缺欄位時對應時點為 null 並帶原因', () => {
+  const spawnAt = 1_700_000_000_000;
+  const probeOk = `probe=${JSON.stringify({ __ccConvlistAt: spawnAt + 2500, nowEpoch: spawnAt + 9000, timeOrigin: spawnAt + 300 })}\n`;
+  const bootOk = `boot=${JSON.stringify({ whenReadyAt: spawnAt + 800, bootTimings: { total: 120 } })}\n`;
+  const head = 'url=http://127.0.0.1:1 pty=false\nerrors=0\n\n';
+  // (a) 沒有 boot= 行
+  const a = parseBootResult(head + probeOk, spawnAt);
+  assert.equal(a.whenReadyMs, null);
+  assert.equal(a.listenMs, null);
+  assert.equal(a.convlistMs, 2500);
+  assert.ok(typeof a.reason === 'string' && a.reason.length > 0);
+  // (b) boot= 有、缺 bootTimings.total
+  for (const boot of [{ whenReadyAt: spawnAt + 800, bootTimings: { listen: 5 } }, { whenReadyAt: spawnAt + 800 }, { whenReadyAt: spawnAt + 800, bootTimings: null }]) {
+    const b = parseBootResult(head + probeOk + `boot=${JSON.stringify(boot)}\n`, spawnAt);
+    assert.equal(b.listenMs, null);
+    assert.equal(b.whenReadyMs, 800);
+    assert.equal(b.convlistMs, 2500);
+    assert.ok(b.reason.length > 0);
+  }
+  // (c) probe= 的 JSON 壞掉或缺 __ccConvlistAt
+  for (const probeLine of ['probe={not json\n', `probe=${JSON.stringify({ nowEpoch: 1, timeOrigin: 2 })}\n`, 'probe=null\n', '']) {
+    const c = parseBootResult(head + probeLine + bootOk, spawnAt);
+    assert.equal(c.convlistMs, null);
+    assert.equal(c.whenReadyMs, 800);
+    assert.equal(c.listenMs, 920);
+    assert.ok(c.reason.length > 0);
+  }
+  // 完全空、null 也不拋錯
+  for (const t of ['', null, undefined]) {
+    const z = parseBootResult(t, spawnAt);
+    assert.deepEqual([z.whenReadyMs, z.listenMs, z.convlistMs], [null, null, null]);
+    assert.ok(z.reason.length > 0);
+  }
+});
+
+test('AC4.3 Electron 起不來時退回只量 start()，部分失敗時中位數略過 null', async () => {
+  const lib = await import('../../tools/bench-lib.mjs');
+  assert.equal(typeof lib.measureBoot, 'function', 'bench-lib 匯出 measureBoot');
+  assert.equal(typeof lib.median, 'function', 'bench-lib 匯出 median');
+  assert.equal(typeof lib.summarizeRuns, 'function', 'bench-lib 匯出 summarizeRuns');
+  // 情境一：launch 拋錯／逾時沒寫出結果檔／寫不出結果
+  let shut = 0;
+  const startServer = async () => ({ bootTimings: { migrate: 1, listen: 5, total: 321 }, shutdown: async () => { shut++; } });
+  const launches = [
+    async () => { throw new Error('spawn electron ENOENT'); },
+    () => new Promise(() => {}), // 永遠不回：probe 逾時
+    async () => ({ text: null, spawnAt: Date.now(), memory: { na: true, reason: 'x' } }), // 結束了但沒寫結果檔
+  ];
+  for (const launch of launches) {
+    const t0 = Date.now();
+    const r = await lib.measureBoot({ launch, startServer, probeTimeoutMs: 50 });
+    assert.ok(Date.now() - t0 < 3000, '流程在逾時內結束');
+    assert.equal(r.mode, 'server-only');
+    assert.equal(r.boot.listenMs, 321);
+    assert.equal(r.boot.whenReadyMs, null);
+    assert.equal(r.boot.convlistMs, null);
+    assert.ok(typeof r.boot.fallbackReason === 'string' && r.boot.fallbackReason.length > 0);
+    assert.ok(r.memory && typeof r.memory.na === 'boolean');
+  }
+  assert.equal(shut, 3, '每次退化都關掉 start() 起的 server');
+  // 逾時要通知 launch 收掉子行程
+  let aborted = false;
+  await lib.measureBoot({ launch: ({ signal }) => { signal.addEventListener('abort', () => { aborted = true; }); return new Promise(() => {}); }, startServer, probeTimeoutMs: 30 });
+  assert.ok(aborted, '逾時時 abort launch');
+  // start() 也失敗：不拋錯，listenMs null、原因帶兩段
+  const both = await lib.measureBoot({ launch: async () => { throw new Error('e1'); }, startServer: async () => { throw new Error('e2'); }, probeTimeoutMs: 30 });
+  assert.equal(both.mode, 'server-only');
+  assert.equal(both.boot.listenMs, null);
+  assert.match(both.boot.fallbackReason, /e1/);
+  assert.match(both.boot.fallbackReason, /e2/);
+  // 正常：mode electron、fallbackReason 空字串
+  const spawnAt = 1_700_000_000_000;
+  const text = `probe=${JSON.stringify({ __ccConvlistAt: spawnAt + 2500, timeOrigin: spawnAt })}\nboot=${JSON.stringify({ whenReadyAt: spawnAt + 800, bootTimings: { total: 120 } })}\n`;
+  const ok = await lib.measureBoot({ launch: async () => ({ text, spawnAt, memory: { na: false, stableMB: 300, peakMB: 350, samples: 16 } }), startServer: async () => assert.fail('不該起 server'), probeTimeoutMs: 1000 });
+  assert.equal(ok.mode, 'electron');
+  assert.deepEqual(ok.boot, { whenReadyMs: 800, listenMs: 920, convlistMs: 2500, fallbackReason: '' });
+  assert.equal(ok.memory.stableMB, 300);
+
+  // 情境二
+  assert.equal(lib.median([300, 100, 200]), 200);
+  assert.equal(lib.median([400, 100, 300, 200]), 250);
+  assert.equal(lib.median([100, null, 300]), 200);
+  assert.equal(lib.median([null, null]), null);
+  const run = (w, s) => ({ mode: 'electron', boot: { whenReadyMs: w, listenMs: w + 100, convlistMs: w + 1000, fallbackReason: '' }, memory: { na: false, stableMB: s, peakMB: s + 50, samples: 16 }, test: null });
+  const results = [run(800, 300), null, run(1000, 320)];
+  const sum = lib.summarizeRuns(results);
+  assert.equal(sum.runs.requested, 3);
+  assert.equal(sum.runs.failed, 1);
+  assert.equal(sum.runs.raw.length, 3);
+  assert.equal(sum.runs.raw[1], null);
+  assert.equal(sum.boot.whenReadyMs, 900);
+  assert.equal(sum.boot.convlistMs, 1900);
+  assert.equal(sum.memory.stableMB, 310);
+  const out = JSON.parse(formatReport({ ...sum, machine: {} }).json);
+  assert.deepEqual(out.runs, { requested: 3, failed: 1, raw: sum.runs.raw });
+});
+
+test('AC14.2 workflow 與 selftest 補 bench 指令、修正舊路徑且本機證據路徑豁免檢查', () => {
+  const REPO_PATH = /^(?:v2|docs|tools|electron|bin|examples|\.github)\/[^\s<>*{}]+$|^(?:package\.json|README\.md|CLAUDE\.md|CONTEXT\.md)$/;
+  const paths = (md) => [...new Set([...md.matchAll(/`([^`\n]+)`/g)].map((m) => m[1].replace(/[:：].*$/, '').replace(/\/$/, '')).filter((s) => REPO_PATH.test(s)))];
+  const wf = read('docs', 'AI', 'workflow.md');
+  const st = read('docs', 'AI', 'selftest.md');
+  assert.match(wf, /npm run bench/);
+  assert.match(wf, /--baseline=docs\/specs\/T-034_evidence\/baseline\.json|--concurrency/, '下一期範例指令');
+  assert.match(wf, /npm run bench -- [^\n`]*(--baseline=docs\/specs\/T-034_evidence\/baseline\.json|--concurrency=\d)/, '範例是完整指令');
+  assert.doesNotMatch(st, /T-013_evidence/, 'selftest 不再引用 T-013_evidence');
+  assert.match(st, /tools\/bench\.mjs/);
+  for (const [name, md] of [['workflow.md', wf], ['selftest.md', st]]) {
+    for (const p of paths(md)) {
+      if (p.startsWith('docs/specs/')) continue; // 本機證據，CI checkout 沒有
+      assert.ok(fs.existsSync(path.join(REPO, p)), `${name} 的 ${p} 存在`);
+    }
+  }
+});

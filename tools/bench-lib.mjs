@@ -70,7 +70,13 @@ export function sumTreeRss(list, rootPid) {
   return sum;
 }
 
-const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+// 中位數：null／非數字不參與計算；全部都沒有值回 null
+export function median(values) {
+  const s = (values || []).filter((x) => Number.isFinite(x)).sort((x, y) => x - y);
+  if (!s.length) return null;
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
 
 // samples: 以 MB 為單位的取樣序列。stableMB＝最後 3 筆（不足用全部）的中位數，peakMB＝最大值
 export function summarizeSamples(samples) {
@@ -156,6 +162,79 @@ export function formatReport(result, { home, host } = {}) {
   }
   lines.push(`runs: requested=${o.runs.requested} failed=${o.runs.failed}`);
   return { json: JSON.stringify(o, null, 2), text: lines.join('\n') + '\n' };
+}
+
+// ---- 啟動量測與退化（T-034 S3）----
+const errMsg = (e) => (e && e.message ? e.message : String(e));
+
+// launch({signal}) → {text, spawnAt, memory}：起 Electron 自檢、讀結果檔（text 為 null＝沒寫出結果檔）；逾時時 signal 會 abort，launch 要收掉子行程。
+// startServer() → start() 的結果（bootTimings、shutdown）。Electron 起不來、逾時或結果檔沒有任何時點時退回只量 start()。不拋錯
+export async function measureBoot({ launch, startServer, probeTimeoutMs = 60000 }) {
+  const ac = new AbortController();
+  let timer;
+  let why = '';
+  let got = null;
+  try {
+    got = await Promise.race([
+      Promise.resolve().then(() => launch({ signal: ac.signal })),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`probe ${probeTimeoutMs} ms 內沒寫出結果檔`)), probeTimeoutMs); }),
+    ]);
+  } catch (e) {
+    why = `Electron 量測失敗：${errMsg(e)}`;
+  } finally {
+    clearTimeout(timer);
+    if (why) ac.abort();
+  }
+  if (!why) {
+    if (!got || typeof got.text !== 'string' || !got.text) why = 'Electron 結束了但沒寫出結果檔';
+    else {
+      const b = parseBootResult(got.text, got.spawnAt);
+      if (b.whenReadyMs == null && b.listenMs == null && b.convlistMs == null) why = `結果檔沒有任何時點：${b.reason}`;
+      else {
+        const r1 = (v) => (v == null ? null : round1(v));
+        return { mode: 'electron', boot: { whenReadyMs: r1(b.whenReadyMs), listenMs: r1(b.listenMs), convlistMs: r1(b.convlistMs), fallbackReason: '' }, memory: got.memory || { na: true, reason: '沒有量測' }, reason: b.reason };
+      }
+    }
+  }
+  // server-only 退化：只量 start()
+  let listenMs = null;
+  try {
+    const srv = await startServer();
+    const total = srv && srv.bootTimings && srv.bootTimings.total;
+    if (Number.isFinite(total)) listenMs = total;
+    else why += '；start() 沒有 bootTimings.total';
+    try { if (srv && srv.shutdown) await srv.shutdown(); } catch { /* 關不掉也回報量到的值 */ }
+  } catch (e) {
+    why += `；start() 也失敗：${errMsg(e)}`;
+  }
+  return { mode: 'server-only', boot: { whenReadyMs: null, listenMs, convlistMs: null, fallbackReason: why }, memory: { na: true, reason: 'server-only 不量 Electron 行程樹' } };
+}
+
+// 多次量測 → 各指標取中位數（null 不參與）；失敗的那次是 null，記進 runs.failed
+export function summarizeRuns(results) {
+  const list = results || [];
+  const ok = list.filter(Boolean);
+  const med = (get) => { const v = median(ok.map(get)); return v == null ? null : round1(v); };
+  const boot = {
+    whenReadyMs: med((r) => r.boot && r.boot.whenReadyMs),
+    listenMs: med((r) => r.boot && r.boot.listenMs),
+    convlistMs: med((r) => r.boot && r.boot.convlistMs),
+    fallbackReason: [...new Set(ok.map((r) => (r.boot && r.boot.fallbackReason) || '').filter(Boolean))].join('；'),
+  };
+  const mems = ok.map((r) => r.memory).filter((m) => m && !m.na);
+  const memory = mems.length
+    ? { na: false, stableMB: med((r) => (r.memory && !r.memory.na ? r.memory.stableMB : null)), peakMB: med((r) => (r.memory && !r.memory.na ? r.memory.peakMB : null)), samples: Math.round(median(mems.map((m) => m.samples)) ?? 0) }
+    : { na: true, reason: (ok.find((r) => r.memory && r.memory.reason) || {}).memory?.reason || '沒有成功的記憶體量測' };
+  const tests = ok.map((r) => r.test).filter(Boolean);
+  let test = null;
+  if (tests.length) {
+    test = { ...tests[tests.length - 1], wallMs: median(tests.map((t) => t.wallMs)), peakMB: med((r) => r.test && r.test.peakMB), valid: tests.every((t) => t.valid) };
+    test.exitCode = tests.find((t) => t.exitCode !== 0)?.exitCode ?? test.exitCode;
+    test.timedOut = tests.some((t) => t.timedOut);
+  }
+  const modes = new Set(ok.map((r) => r.mode));
+  const mode = modes.has('server-only') || !ok.length ? 'server-only' : 'electron';
+  return { mode, boot, memory, test, runs: { requested: list.length, failed: list.length - ok.length, raw: list.map((r) => r ?? null) } };
 }
 
 // ---- npm test 量測（T-034 S2）----

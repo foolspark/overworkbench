@@ -309,12 +309,12 @@
 - 宣告：`v2/modules/misc.module.json`
 - **目的**：雜項 API：設定與狀態讀寫、專案清單與最愛、選資料夾、動作目錄、長任務、模型清單、外部終端、關於與贊助、貼圖與上傳、關閉伺服器
 - **入口**：`mountMisc`（`v2/server/index.js:455`）；GET／POST /api/settings（`v2/server/routes/misc.js:33`）
-- **資料**：cc-client/v2-settings.json；cc-client/v2-state.json；cc-client/paste-images/；cc-client/uploads/
+- **資料**：cc-client/v2-settings.json；cc-client/v2-state.json；cc-client/paste-images/；cc-client/uploads/；基準量測結果（npm run bench 的 --out 指定的 JSON＋同名 .txt，放 docs/specs/<編號>_evidence/，只存本機、不外送）
 - **app 外讀寫**：〔開〕開外部終端或系統瀏覽器（/api/external、/api/donate/open）（`v2/server/routes/misc.js:154`）
-- **檔案**：`v2/server/routes/misc.js`；`v2/core/settings.js`；`v2/core/store.js`；`v2/core/actions.js`；`v2/core/upload.js`；`v2/core/donate.js`
-- **測試**：`v2/test/api.test.js`；`v2/test/upload.test.js`；`v2/test/donate.test.js`；`v2/test/agent-settings.test.js`
-- **文件**：`docs/AI/agents-enable.md`
-- **不變量**：設定與狀態都走 core/store.js 的原子寫入＋序列化＋.bak 退路；上傳上限 100MB 前後端各擋一次；POST /api/settings 守住最後一個 agent、預設與背景 agent 移轉的不變式
+- **檔案**：`v2/server/routes/misc.js`；`v2/core/settings.js`；`v2/core/store.js`；`v2/core/actions.js`；`v2/core/upload.js`；`v2/core/donate.js`；`tools/bench.mjs`；`tools/bench-lib.mjs`；`tools/bench-probe.js`
+- **測試**：`v2/test/api.test.js`；`v2/test/upload.test.js`；`v2/test/donate.test.js`；`v2/test/agent-settings.test.js`；`v2/test/bench.test.js`
+- **文件**：`docs/AI/agents-enable.md`；`docs/AI/workflow.md`
+- **不變量**：設定與狀態都走 core/store.js 的原子寫入＋序列化＋.bak 退路；上傳上限 100MB 前後端各擋一次；POST /api/settings 守住最後一個 agent、預設與背景 agent 移轉的不變式；基準量測（tools/bench.mjs）只用拋棄式 CC_HOME 與獨立 user-data-dir、不改 electron/main.js；結果只存本機、不外送，輸出前遮蔽家目錄與電腦名稱
 - **合併候選**：無
 
 ### mobile

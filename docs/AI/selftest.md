@@ -17,7 +17,7 @@
 - `CC_BOOT_TABOUT=1`：分頁拖出成新視窗，量 `tabout.json`；配 `CC_CLAUDE_BIN=v2/test/fake-claude-tui.cjs`。
 - `CC_BOOT_QUIT=1|skip`：關閉 App 前確認，假對話框走真的 before-quit／close，量 `quit.json`；配假 claude＋`FAKE_CLAUDE_SPIN=1`，細節見 `windows.md`。
 - `CC_BOOT_RESULT=<檔案>`：結果不寫 `electron-boot-ok.txt`，同一個工作樹同時跑兩個自檢時用。
-- `CC_BOOT_PROBE=<js 檔>`（T-013）：改跑這支 probe（預設匯出在畫面裡執行的程式碼字串），結果檔多一行 `boot=`（`whenReadyAt` 與 server 的 `bootTimings`）；側欄第一筆對話出現的絕對時刻由 dom-ready 注入的觀察器記在 `window.__ccConvlistAt`。截圖與腳本都跑完、結束前另寫 `errors-after.txt`（在 `CC_BOOT_SHOT` 資料夾，沒截圖就在結果檔旁）。例：`docs/specs/T-013_evidence/tools/boot-timing-probe.js`、`measure.mjs`
+- `CC_BOOT_PROBE=<js 檔>`（T-013）：改跑這支 probe（預設匯出在畫面裡執行的程式碼字串），結果檔多一行 `boot=`（`whenReadyAt` 與 server 的 `bootTimings`）；側欄第一筆對話出現的絕對時刻由 dom-ready 注入的觀察器記在 `window.__ccConvlistAt`。截圖與腳本都跑完、結束前另寫 `errors-after.txt`（在 `CC_BOOT_SHOT` 資料夾，沒截圖就在結果檔旁）。現成的量測工具是 `tools/bench.mjs`（`npm run bench`，probe 用 `tools/bench-probe.js`，說明見 `workflow.md`「基準量測」）。
 
 ## 拍照工具（CC-85）
 

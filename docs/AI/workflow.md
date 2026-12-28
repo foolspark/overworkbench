@@ -35,6 +35,9 @@
 - `npm test` 經 `tools/test.mjs` 自動收集 `v2/test/*.test.js`（刻意不跑的寫進它的 `EXCLUDED` 並附原因）。平行數上限 4：8 最快（16 沒有更快且會出現時序相關的失敗），但開發機同時跑 Unity、模擬器、多個 claude 對話時，8 個平行會把記憶體推到上限、整台電腦卡住，所以降到 6；之後 6 仍讓整台電腦負載過高，再降到 4；實際平行數再依可用記憶體往下調（扣 1 GB 保留、每個平行估 800 MB），`--concurrency=N` 或 `CC_TEST_CONCURRENCY` 可指定。
 - 跑一部分：`npm test -- <模組 id…>` 跑那些模組宣告的 tests；`npm test -- --changed`（或 `--changed=origin/main`）挑和改動有關的測試，挑法是模組宣告的 files、測試直接 import 的檔（經 `v2/test` 輔助檔也算）、測試內文提到改動檔的檔名。不追進 server 的相依，所以只經 server 間接碰到的整合測試不會被挑到；`--list` 只印清單。部分跑只用在開發中，push 前跑一次完整的 `npm test`。
 - 量啟動時間要用獨立的 `--user-data-dir`：和開著的工作台共用 userData 時，第一次碰 localStorage 會被另一個行程的鎖卡住約 6 秒。
+- **基準量測**（T-034）：`npm run bench`（＝`node tools/bench.mjs`，可測邏輯在 `tools/bench-lib.mjs`，守門 `v2/test/bench.test.js`）。每次量測先在拋棄式 `CC_HOME`（fixtures）＋獨立 `--user-data-dir` 起 Electron 自檢，`CC_BOOT_PROBE` 指到 `tools/bench-probe.js`（不點按鈕），量 whenReady、server listen、側欄第一筆對話三個時點（起點都是工具 spawn 的時刻）和整棵行程樹的記憶體（Windows 每 500 ms 取樣，其他平台 n/a）；Electron 起不來或 60 秒內沒寫出結果檔就退回只量 `start()`（`mode: server-only`、`boot.fallbackReason` 寫原因）。接著從外層子行程跑 `node tools/test.mjs` 量牆鐘時間與峰值記憶體。參數：`--runs=N`（重複 N 次取中位數，null 不參與，失敗記進 `runs.failed`）、`--out=<檔.json>`（同資料夾另寫同名 .txt 摘要）、`--concurrency=N`、`--baseline=<基準.json>`（沿用基準的平行數，不同時標 `comparable: false`）、`--timeout=<秒>`（npm test 逾時，預設 900，逾時收整棵樹）。stdout 一律印文字摘要；輸出 JSON 固定 `schema: bench/1`，家目錄換成 `<HOME>`、電腦名稱換成 `<HOST>`。基準數字只留本機證據（docs/specs/ 底下），不進追蹤檔、不外送。
+  - 第 0 期基準：`npm run bench -- --runs=3 --out=docs/specs/T-034_evidence/baseline.json`
+  - 下一期和基準比：`npm run bench -- --runs=3 --baseline=docs/specs/T-034_evidence/baseline.json --out=docs/specs/<編號>_evidence/bench.json`；要固定平行數就改帶 `npm run bench -- --runs=3 --concurrency=4 --out=docs/specs/<編號>_evidence/bench.json`（和基準平行數不同時輸出會標不可比）。
 
 ## 拿證據
 
@@ -48,7 +51,7 @@
 
 ## Agent skills
 
-設定檔在 `docs/agents/`，只留本機不進 repo。
+設定檔在 docs/agents/，只留本機不進 repo。
 
 - Issue tracker：本 repo 的 GitHub Issues（`gh` CLI）。
 - Triage labels：預設五個角色名稱（needs-triage、needs-info、ready-for-agent、ready-for-human、wontfix），另加 `spec` 標示規格 issue。
