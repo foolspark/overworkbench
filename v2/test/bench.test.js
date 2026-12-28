@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EventEmitter } from 'node:events';
 import os from 'node:os';
-import { parseBootResult, buildBootSpawn, sumTreeRss, summarizeSamples, sampleMemory, formatReport, pickConcurrency, composeTestResult, machineInfo, runTestMeasure } from '../../tools/bench-lib.mjs';
+import { parseBootResult, buildBootSpawn, sumTreeRss, summarizeSamples, sampleMemory, formatReport, pickConcurrency, composeTestResult, machineInfo, runTestMeasure, judgeFeasibility, compareToBaseline, latencyStats } from '../../tools/bench-lib.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (...p) => fs.readFileSync(path.join(REPO, ...p), 'utf8');
@@ -310,4 +310,122 @@ test('AC14.2 workflow 與 selftest 補 bench 指令、修正舊路徑且本機�
       assert.ok(fs.existsSync(path.join(REPO, p)), `${name} 的 ${p} 存在`);
     }
   }
+});
+
+// ---- T-035 S4：原型量測與可行判定 ----
+const goodMeasure = () => ({
+  restartSurvival: { runs: 100, survived: 100, idSame: true, pidSame: true, replaySame: true },
+  inputLatency: { inproc: { medianMs: 5, p95Ms: 20 }, host: { medianMs: 6, p95Ms: 25 } },
+  sidebarFirstMs: 1000, stableMB: 400, totalStableMB: 400,
+});
+const goodBase = { stableMB: 400, sidebarFirstMs: 1000 };
+
+test('AC1.2 judgeFeasibility 依 D14 硬／軟門檻判定且記憶體含主機', () => {
+  const j = (mut, base = goodBase) => { const m = goodMeasure(); mut(m); return judgeFeasibility(m, base); };
+  const r1 = j((m) => { m.inputLatency.host.p95Ms = 30; });
+  assert.deepEqual(r1, { feasible: true, reasons: [], softWarnings: [] });
+  const r2 = j((m) => { m.inputLatency.host.p95Ms = 30.1; });
+  assert.equal(r2.feasible, false);
+  assert.ok(r2.reasons.includes('latency'));
+  const r3 = j((m) => { m.restartSurvival.survived = 99; });
+  assert.equal(r3.feasible, false);
+  assert.ok(r3.reasons.includes('survival'));
+  const r4 = j((m) => { m.totalStableMB = goodBase.stableMB + 81; });
+  assert.equal(r4.feasible, true);
+  assert.ok(r4.softWarnings.includes('memory'));
+  const r5 = j((m) => { m.stableMB = goodBase.stableMB - 50; m.totalStableMB = goodBase.stableMB + 81; });
+  assert.ok(r5.softWarnings.includes('memory'), '記憶體看含主機的合計，不看同定義 stableMB');
+  // 邊界與其他分支
+  assert.deepEqual(j((m) => { m.totalStableMB = 480; }).softWarnings, [], '剛好 +80 不算超標');
+  assert.deepEqual(j((m) => { m.sidebarFirstMs = 1301; }).softWarnings, ['sidebar']);
+  for (const k of ['idSame', 'pidSame', 'replaySame']) assert.ok(j((m) => { m.restartSurvival[k] = false; }).reasons.includes('survival'), k);
+  assert.ok(judgeFeasibility({}, goodBase).reasons.includes('survival'), '沒量到存活就不可行');
+  assert.equal(judgeFeasibility(goodMeasure(), null).feasible, true, '沒有基準時只判硬門檻');
+  // 真的基準檔形狀（memory.stableMB／boot.convlistMs）也認
+  assert.deepEqual(judgeFeasibility(goodMeasure(), { memory: { stableMB: 300 }, boot: { convlistMs: 1000 } }).softWarnings, ['memory']);
+});
+
+test('AC1.2 latencyStats 用 nearest-rank 算中位數與 p95，空輸入回 null', () => {
+  const s = latencyStats(Array.from({ length: 100 }, (_, i) => i + 1));
+  assert.deepEqual(s, { medianMs: 50.5, p95Ms: 95 });
+  assert.deepEqual(latencyStats([]), { medianMs: null, p95Ms: null });
+  assert.deepEqual(latencyStats([3, NaN, 1]), { medianMs: 2, p95Ms: 3 });
+});
+
+test('AC21.3 基準無效的 npm test 項目不算差值，報告同時有同定義與含主機兩組記憶體數字', () => {
+  const baseline = {
+    boot: { whenReadyMs: 700, listenMs: 800, convlistMs: 1200, fallbackReason: '' },
+    memory: { na: false, stableMB: 400, peakMB: 700, samples: 9 },
+    test: { wallMs: 400000, peakMB: 1300, exitCode: 1, valid: false },
+  };
+  const current = {
+    boot: { whenReadyMs: 710, listenMs: 790, convlistMs: 1250, fallbackReason: '' },
+    memory: { na: false, stableMB: 410, peakMB: 720, samples: 9 },
+    test: { wallMs: 390000, peakMB: 1400, exitCode: 0, valid: true },
+    hostStableMB: 30, totalStableMB: 440,
+  };
+  const rows = compareToBaseline(current, baseline);
+  const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
+  for (const r of rows) assert.deepEqual(Object.keys(r), ['key', 'base', 'now', 'delta', 'note']);
+  for (const k of ['test.wallMs', 'test.peakMB']) {
+    assert.equal(byKey[k].delta, null, k);
+    assert.equal(byKey[k].note, 'baseline-invalid', k);
+  }
+  assert.equal(byKey['boot.listenMs'].delta, -10);
+  assert.equal(byKey['boot.convlistMs'].delta, 50);
+  assert.equal(byKey['memory.stableMB'].delta, 10);
+  assert.equal(byKey['memory.peakMB'].delta, 20);
+  assert.equal(byKey['totalStableMB'].base, 400);
+  assert.equal(byKey['totalStableMB'].delta, 40, '含主機的合計對第 0 期同定義的 stableMB');
+  for (const k of ['boot.whenReadyMs', 'boot.listenMs', 'memory.stableMB', 'totalStableMB']) assert.equal(byKey[k].delta, byKey[k].now - byKey[k].base, k);
+  // 基準有效時 npm test 照算
+  const ok = compareToBaseline(current, { ...baseline, test: { ...baseline.test, valid: true } });
+  assert.equal(ok.find((r) => r.key === 'test.wallMs').delta, -10000);
+
+  const out = JSON.parse(formatReport({ mode: 'electron', memory: { na: false, stableMB: 100, peakMB: 120, samples: 3 }, hostStableMB: 30, hostPeakMB: 35 }).json);
+  assert.equal(out.memory.stableMB, 100, '同定義不含主機');
+  assert.equal(out.hostStableMB, 30);
+  assert.equal(out.totalStableMB, 130, '含主機');
+  const txt = formatReport({ mode: 'electron', memory: { na: false, stableMB: 100, peakMB: 120, samples: 3 }, hostStableMB: 30 }).text;
+  assert.match(txt, /memory stable: 100 MB/);
+  assert.match(txt, /total stable \(with host\): 130 MB/);
+  // 沒帶主機量測時輸出完全不變
+  assert.deepEqual(Object.keys(JSON.parse(formatReport({ mode: 'electron' }).json)), ['schema', 'mode', 'machine', 'boot', 'memory', 'test', 'runs']);
+});
+
+test('AC1.1 原型量測輸出含主機 RSS、輸入延遲、重啟存活新鍵', async () => {
+  const { execFile } = await import('node:child_process');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-bench-test-'));
+  try {
+    const outFile = path.join(root, 'out.json');
+    const env = { ...process.env, CC_NO_FIRST_RUN: '1', CC_NO_UPDATE_CHECK: '1', CC_BENCH_SKIP_BOOT: '1', CC_BENCH_SKIP_TEST: '1', CC_HOME: path.join(root, 'cc-home') };
+    await new Promise((resolve, reject) => {
+      execFile(process.execPath, [path.join(REPO, 'tools', 'bench.mjs'), '--ptyhost', '--samples=20', '--survival-runs=2', '--mem-samples=2', `--out=${outFile}`],
+        { env, cwd: REPO, windowsHide: true, timeout: 150000 }, (err, so, se) => (err ? reject(new Error(`${err.message}\n${so}\n${se}`)) : resolve()));
+    });
+    const o = JSON.parse(fs.readFileSync(outFile, 'utf8'));
+    assert.equal(o.schema, 'bench/1');
+    const keys = Object.keys(o);
+    assert.deepEqual(keys.slice(0, 7), ['schema', 'mode', 'machine', 'boot', 'memory', 'test', 'runs'], '既有鍵序不變');
+    assert.deepEqual(keys.slice(7), ['hostStableMB', 'hostPeakMB', 'totalStableMB', 'inputLatency', 'restartSurvival', 'forceKillSurvival']);
+    for (const k of ['hostStableMB', 'hostPeakMB', 'totalStableMB']) assert.ok(Number.isFinite(o[k]), k);
+    for (const side of ['inproc', 'host']) for (const k of ['medianMs', 'p95Ms']) assert.ok(Number.isFinite(o.inputLatency[side][k]), `${side}.${k}`);
+    assert.deepEqual(Object.keys(o.restartSurvival), ['runs', 'survived', 'idSame', 'pidSame', 'replaySame']);
+    assert.equal(o.restartSurvival.runs, 2);
+    assert.ok(Number.isFinite(o.restartSurvival.survived));
+    for (const k of ['idSame', 'pidSame', 'replaySame']) assert.equal(typeof o.restartSurvival[k], 'boolean', k);
+    assert.equal(o.forceKillSurvival, null, 'AC1.3 人工補');
+    assert.ok(fs.existsSync(outFile.replace(/\.json$/, '.txt')));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('AC1.3 Electron 強制結束後主機存活實測紀錄或未實測標記', () => {
+  // 無人值守：forceKillSurvival 保持 null，CLAUDE.md 寫待人工實測並指向 ISSUES.md
+  const md = read('CLAUDE.md');
+  assert.match(md, /cc web：重啟伺服器，對話保留；Electron：強制結束後主機是否存活，待人工實測（見 ISSUES\.md）/);
+  const o = JSON.parse(formatReport({ mode: 'electron', hostStableMB: 1, forceKillSurvival: null }).json);
+  assert.equal(o.forceKillSurvival, null);
+  // 人工補值時照填
+  const o2 = JSON.parse(formatReport({ mode: 'electron', hostStableMB: 1, forceKillSurvival: { survived: true } }).json);
+  assert.deepEqual(o2.forceKillSurvival, { survived: true });
 });

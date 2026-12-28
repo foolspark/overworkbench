@@ -144,6 +144,26 @@ export function formatReport(result, { home, host } = {}) {
     test: r.test ?? null,
     runs: r.runs ?? { requested: 0, failed: 0, raw: [] },
   };
+  // T-035 S4：--ptyhost 原型量測的新鍵，只在有量到時才附在最後（既有鍵序與沒帶時的輸出不變）
+  const hostKeys = ['hostStableMB', 'hostPeakMB', 'totalStableMB', 'inputLatency', 'restartSurvival', 'forceKillSurvival'];
+  const withHost = hostKeys.some((k) => r[k] !== undefined);
+  if (withHost) {
+    const fin = (v) => (Number.isFinite(v) ? v : null);
+    const stable = r.memory && !r.memory.na ? fin(r.memory.stableMB) : null;
+    const hostStable = fin(r.hostStableMB);
+    const total = r.totalStableMB !== undefined ? fin(r.totalStableMB) : (stable != null && hostStable != null ? round1(stable + hostStable) : null);
+    const lat = (s) => ({ medianMs: fin(s && s.medianMs), p95Ms: fin(s && s.p95Ms) });
+    const il = r.inputLatency || {};
+    const rs = r.restartSurvival;
+    Object.assign(shaped, {
+      hostStableMB: hostStable,
+      hostPeakMB: fin(r.hostPeakMB),
+      totalStableMB: total,
+      inputLatency: { inproc: lat(il.inproc), host: lat(il.host) },
+      restartSurvival: rs ? { runs: rs.runs ?? null, survived: rs.survived ?? null, idSame: rs.idSame ?? null, pidSame: rs.pidSame ?? null, replaySame: rs.replaySame ?? null } : null,
+      forceKillSurvival: r.forceKillSurvival ?? null,
+    });
+  }
   const o = makeRedactor({ home, host })(shaped);
   const lines = [
     `schema: ${o.schema}  mode: ${o.mode}`,
@@ -161,6 +181,13 @@ export function formatReport(result, { home, host } = {}) {
     if (o.test.comparable === false) lines.push(`not comparable: ${o.test.comparableReason}`);
   }
   lines.push(`runs: requested=${o.runs.requested} failed=${o.runs.failed}`);
+  if (withHost) {
+    lines.push(`host stable: ${fmt(o.hostStableMB, 'MB')}  peak: ${fmt(o.hostPeakMB, 'MB')}`, `total stable (with host): ${fmt(o.totalStableMB, 'MB')}`);
+    lines.push(`input latency inproc: median ${fmt(o.inputLatency.inproc.medianMs, 'ms')} p95 ${fmt(o.inputLatency.inproc.p95Ms, 'ms')}`, `input latency host: median ${fmt(o.inputLatency.host.medianMs, 'ms')} p95 ${fmt(o.inputLatency.host.p95Ms, 'ms')}`);
+    const s = o.restartSurvival;
+    lines.push(s ? `restart survival: ${s.survived}/${s.runs} id=${s.idSame} pid=${s.pidSame} replay=${s.replaySame}` : 'restart survival: n/a');
+    lines.push(`force-kill survival: ${o.forceKillSurvival == null ? 'null (未實測)' : JSON.stringify(o.forceKillSurvival)}`);
+  }
   return { json: JSON.stringify(o, null, 2), text: lines.join('\n') + '\n' };
 }
 
@@ -310,4 +337,57 @@ export async function runTestMeasure({ spawn, killTree, timeoutMs = 900000, list
   const wallMs = now() - t0;
   const m = await mem;
   return { wallMs, peakMB: m.na ? null : m.peakMB, exitCode, timedOut, valid: exitCode === 0 && !timedOut };
+}
+
+// ---- PTY 主機原型量測與可行判定（T-035 S4）----
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+// 延遲樣本（ms）→ 中位數與 p95（nearest-rank）；非數字不參與，沒有樣本回 null
+export function latencyStats(samples) {
+  const s = (samples || []).filter(isNum).sort((a, b) => a - b);
+  if (!s.length) return { medianMs: null, p95Ms: null };
+  return { medianMs: round1x(median(s)), p95Ms: round1x(s[Math.max(0, Math.ceil(s.length * 0.95) - 1)]) };
+}
+const round1x = (n) => Math.round(n * 1000) / 1000;
+
+// D14：硬門檻 survival（重啟後對話 100% 存活且 id／pid／重播一致）、latency（host p95 − inproc p95 ≤ 10 ms，同一輪量測）；
+// 軟門檻 sidebar（側欄首筆 +300 ms）、memory（含主機的 totalStableMB − 基準 stableMB > 80 MB）。
+// measure 讀 restartSurvival／inputLatency／totalStableMB／sidebarFirstMs（沒有時退回 boot.convlistMs）；baseline 讀 stableMB／sidebarFirstMs（也認 bench/1 基準檔的 memory.stableMB／boot.convlistMs）
+export function judgeFeasibility(measure, baseline) {
+  const m = measure || {}, b = baseline || {};
+  const reasons = [], softWarnings = [];
+  const rs = m.restartSurvival;
+  const survived = !!rs && isNum(rs.runs) && rs.runs > 0 && rs.survived === rs.runs && rs.idSame === true && rs.pidSame === true && rs.replaySame === true;
+  if (!survived) reasons.push('survival');
+  const il = m.inputLatency || {};
+  const hp = il.host && il.host.p95Ms, ip = il.inproc && il.inproc.p95Ms;
+  if (!(isNum(hp) && isNum(ip) && hp - ip <= 10 + 1e-9)) reasons.push('latency');
+  const side = m.sidebarFirstMs ?? (m.boot && m.boot.convlistMs);
+  const baseSide = b.sidebarFirstMs ?? (b.boot && b.boot.convlistMs);
+  if (isNum(side) && isNum(baseSide) && side - baseSide > 300 + 1e-9) softWarnings.push('sidebar');
+  const baseStable = b.stableMB ?? (b.memory && b.memory.stableMB);
+  if (isNum(m.totalStableMB) && isNum(baseStable) && m.totalStableMB - baseStable > 80 + 1e-9) softWarnings.push('memory');
+  return { feasible: reasons.length === 0, reasons, softWarnings };
+}
+
+// 本期量測對第 0 期基準檔，逐項列 {key, base, now, delta, note}。基準檔 test.valid=false 的 npm test 兩列 delta 為 null、note 'baseline-invalid'。
+// totalStableMB（含主機）對基準的 memory.stableMB（同定義）
+export function compareToBaseline(current, baseline) {
+  const cur = current || {}, base = baseline || {};
+  const get = (o, p) => p.split('.').reduce((x, k) => (x == null ? undefined : x[k]), o);
+  const val = (o, p) => { const v = get(o, p); return isNum(v) ? v : null; };
+  const rows = [];
+  const add = (key, basePath, nowPath, invalid) => {
+    const b = val(base, basePath), n = val(cur, nowPath);
+    let delta = null, note = '';
+    if (invalid) note = 'baseline-invalid';
+    else if (b == null || n == null) note = 'n/a';
+    else delta = Math.round((n - b) * 1e6) / 1e6;
+    rows.push({ key, base: b, now: n, delta, note });
+  };
+  for (const k of ['boot.whenReadyMs', 'boot.listenMs', 'boot.convlistMs', 'memory.stableMB', 'memory.peakMB']) add(k, k, k, false);
+  add('totalStableMB', 'memory.stableMB', 'totalStableMB', false);
+  const testInvalid = !!(base.test && base.test.valid === false);
+  for (const k of ['test.wallMs', 'test.peakMB']) add(k, k, k, testInvalid);
+  return rows;
 }

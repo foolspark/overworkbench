@@ -37,7 +37,7 @@
 ## 生效方式
 
 - `v2/web/*`：存檔後 Ctrl+R（延後載入的面板也是；首屏模組要用它們一律經 `v2/web/js/lazy.js`）。
-- `v2/server/*`、`v2/core/*`、`electron/main.js`：載入記憶體，要完全關閉再重開。回報改動時要講清楚是哪一種。
+- `v2/server/*`、`v2/core/*`、`electron/main.js`：載入記憶體，要完全關閉再重開（cc web：重啟伺服器，對話保留；Electron：強制結束後主機是否存活，待人工實測（見 ISSUES.md））。回報改動時要講清楚是哪一種。
 
 ## 驗證
 

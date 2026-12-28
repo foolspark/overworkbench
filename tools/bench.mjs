@@ -1,4 +1,5 @@
-// bench.mjs — 基準量測工具（T-034）。npm run bench -- [--runs=N] [--concurrency=N] [--baseline=<基準.json>] [--timeout=<秒>] [--out=<檔.json>]
+// bench.mjs — 基準量測工具（T-034）。npm run bench -- [--runs=N] [--concurrency=N] [--baseline=<基準.json>] [--timeout=<秒>] [--out=<檔.json>] [--ptyhost [--samples=N --survival-runs=N --mem-samples=N]]
+// --ptyhost（T-035 S4）：另用 tools/bench-ptyhost.mjs 量 PTY 主機原型（輸入延遲、重啟存活、主機 RSS），輸出多 6 個新鍵並印可行判定
 // 每一次量測：Electron 自檢量啟動三時點（whenReady、server listen、側欄第一筆對話）與行程樹記憶體，起不來就退回只量 start()；
 // 再從外層用子行程呼叫 node tools/test.mjs 量牆鐘時間與行程樹峰值記憶體（只有 Windows 量記憶體）。不改 test.mjs、不寫 electron/ 底下的檔。
 // 這支只准被 npm run bench 直接執行，不可被 v2/test 的測試 import（會遞迴跑 npm test）；可測邏輯都在 bench-lib.mjs。
@@ -8,7 +9,7 @@ import path from 'node:path';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { autoConcurrency, REPO } from './test.mjs';
-import { argValue, pickConcurrency, composeTestResult, machineInfo, runTestMeasure, formatReport, buildBootSpawn, sampleMemory, measureBoot, summarizeRuns } from './bench-lib.mjs';
+import { argValue, pickConcurrency, composeTestResult, machineInfo, runTestMeasure, formatReport, buildBootSpawn, sampleMemory, measureBoot, summarizeRuns, judgeFeasibility, compareToBaseline } from './bench-lib.mjs';
 
 /** Windows 行程列表：[{pid, ppid, ws}]；其他平台不量記憶體，不會呼叫 */
 function listProcs() {
@@ -120,13 +121,42 @@ async function main(argv) {
   const runsN = argValue(argv, 'runs') === null ? 1 : Number(argValue(argv, 'runs'));
   if (!Number.isInteger(runsN) || runsN < 1) { console.error('--runs 要是 1 以上的整數'); return 2; }
 
+  const ptyhost = argv.includes('--ptyhost');
   const results = [];
-  for (let i = 0; i < runsN; i++) {
+  // --ptyhost（T-035）：CC_BENCH_SKIP_BOOT=1 時不量 Electron 啟動（只量原型），給自動測試用
+  const skipBoot = ptyhost && process.env.CC_BENCH_SKIP_BOOT === '1';
+  for (let i = 0; !skipBoot && i < runsN; i++) {
     if (runsN > 1) console.error(`量測 ${i + 1}／${runsN}`);
     results.push(await oneRun({ pick, timeoutSec, skipTest: process.env.CC_BENCH_SKIP_TEST === '1' }));
   }
   const sum = summarizeRuns(results);
-  const out = formatReport({ ...sum, machine: machineInfo(os, { electron: electronVersion() }) }, { home: os.homedir(), host: os.hostname() });
+  const report = { ...sum, machine: machineInfo(os, { electron: electronVersion() }) };
+  let extra = '';
+  let protoOk = true;
+  if (ptyhost) {
+    try {
+      const proto = await runPtyhostProto(argv);
+      // 含主機的合計：同定義的 stableMB（Electron 行程樹，不含 detached 主機）＋主機行程樹；Electron 沒量到時用量測腳本自己的 RSS 當伺服器替身
+      const serverMB = report.memory && !report.memory.na && Number.isFinite(report.memory.stableMB) ? report.memory.stableMB : proto.serverStableMB;
+      Object.assign(report, {
+        hostStableMB: proto.hostStableMB, hostPeakMB: proto.hostPeakMB,
+        totalStableMB: Number.isFinite(serverMB) && Number.isFinite(proto.hostStableMB) ? Math.round((serverMB + proto.hostStableMB) * 10) / 10 : null,
+        inputLatency: proto.inputLatency, restartSurvival: proto.restartSurvival, forceKillSurvival: null, // forceKillSurvival 由人工實測補（AC1.3）
+      });
+      const verdict = judgeFeasibility({ ...report, sidebarFirstMs: report.boot.convlistMs }, baseline);
+      extra += `feasibility: ${verdict.feasible ? 'feasible' : 'not feasible'}  reasons=${verdict.reasons.join(',') || '-'}  softWarnings=${verdict.softWarnings.join(',') || '-'}\n`;
+      protoOk = true;
+    } catch (e) {
+      console.error(`PTY 主機原型量測失敗：${e && e.message ? e.message : e}`);
+      protoOk = false;
+    }
+  }
+  if (baseline) {
+    const rows = compareToBaseline(report, baseline);
+    extra += 'compare to baseline:\n' + rows.map((r) => `  ${r.key}: base=${r.base ?? 'n/a'} now=${r.now ?? 'n/a'} delta=${r.delta ?? 'n/a'}${r.note ? ` (${r.note})` : ''}`).join('\n') + '\n';
+  }
+  const out = formatReport(report, { home: os.homedir(), host: os.hostname() });
+  out.text += extra;
   console.log(out.text);
   const outFile = argValue(argv, 'out');
   if (outFile) {
@@ -135,7 +165,27 @@ async function main(argv) {
     fs.writeFileSync(abs, out.json + '\n', 'utf8');
     fs.writeFileSync(abs.replace(/\.json$/i, '') + '.txt', out.text, 'utf8');
   }
+  if (!protoOk) return 1;
+  if (skipBoot) return 0;
   return sum.runs.failed < sum.runs.requested && (!sum.test || sum.test.valid) ? 0 : 1;
+}
+
+/** 起 tools/bench-ptyhost.mjs 當子行程（拋棄式 CC_HOME、假回聲 PTY），讀它最後的 RESULT 行 */
+function runPtyhostProto(argv) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-bench-pty-'));
+  const home = path.join(root, 'cc-home');
+  fs.mkdirSync(home, { recursive: true });
+  const args = [path.join(REPO, 'tools', 'bench-ptyhost.mjs'), ...['samples', 'survival-runs', 'mem-samples'].filter((k) => argValue(argv, k) !== null).map((k) => `--${k}=${argValue(argv, k)}`)];
+  const env = { ...process.env, CC_HOME: home, CC_NO_FIRST_RUN: '1', CC_NO_UPDATE_CHECK: '1' };
+  delete env.ELECTRON_RUN_AS_NODE;
+  return new Promise((resolve, reject) => {
+    execFile(process.execPath, args, { env, cwd: REPO, windowsHide: true, timeout: 300000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
+      try { fs.rmSync(root, { recursive: true, force: true }); } catch { /* 主機剛結束可能還鎖著檔 */ }
+      const line = String(stdout || '').split(/\r?\n/).find((l) => l.startsWith('RESULT '));
+      if (!line) return reject(new Error(`量測子行程沒有回報結果：${err ? err.message : ''}${stderr ? `\n${stderr}` : ''}`));
+      try { resolve(JSON.parse(line.slice(7))); } catch (e) { reject(e); }
+    });
+  });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
