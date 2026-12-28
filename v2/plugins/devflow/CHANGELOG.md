@@ -2,6 +2,9 @@
 
 ## App 端
 
+### 1.0.4 — 2026-12-29
+- `contributes.api` 縮成只管 `^/api/git/reorganize`：`/api/git/status` 脫離開關（與 `/api/branch` 一致，插件關閉時也回資料），路徑與回應形狀不變；整理未 push 仍只在插件開啟時可用（T-036 D8）。
+
 ### 1.0.3 — 2026-11-27
 - manifest 補上 `agents: []`（通用、不綁 agent）：每包都要明寫適用的 agent，插件卡會顯示「適用」一行。行為不變。
 

@@ -272,3 +272,30 @@ test('AC4.2 非 repo 回空不丟例外、無遠端 repo 照常取主旨與未 c
   assert.deepEqual(s.subjects, ['l2', 'l1']);
   assert.equal(s.changedCount, 1);
 });
+
+// ── T-036 S5：git 狀態脫離 devflow 閘門（D8）──────────────────────
+test('AC4.1 devflow 升到 1.0.4、關閉時 git 狀態仍回資料、只有 reorganize 回 off', async () => {
+  const man = JSON.parse(fs.readFileSync(new URL('../plugins/devflow/plugin.json', import.meta.url), 'utf8'));
+  assert.equal(man.version, '1.0.4'); assert.deepEqual(man.contributes.api, ['^/api/git/reorganize']);
+  assert.match(fs.readFileSync(new URL('../plugins/devflow/CHANGELOG.md', import.meta.url), 'utf8'), /## App 端\s+### 1\.0\.4/);
+  await post('/api/plugins/toggle', { id: 'devflow', on: false });
+  try {
+    const s = await get('/api/git/status?dir=' + encodeURIComponent(WORK));
+    assert.equal(s.ok, true); assert.equal('off' in s, false);
+    for (const k of ['upstream', 'branch', 'ahead', 'behind', 'unpublished', 'commits']) assert.ok(k in s, k);
+    assert.equal((await post('/api/git/reorganize', { dir: WORK })).off, true);
+  } finally { await post('/api/plugins/toggle', { id: 'devflow', on: true }); }
+});
+
+test('AC4.3 git 狀態未知目錄、push 不存在、branch 不受 devflow 影響', async () => {
+  const rounds = [];
+  for (const on of [true, false]) {
+    await post('/api/plugins/toggle', { id: 'devflow', on });
+    const bad = await get('/api/git/status?dir=' + encodeURIComponent(os.tmpdir()));
+    assert.equal(bad.ok, false); assert.match(bad.error, /不是已知/);
+    assert.equal((await post('/api/git/push', { dir: WORK })).ok, false);
+    rounds.push(await get('/api/branch?dir=' + encodeURIComponent(WORK)));
+  }
+  await post('/api/plugins/toggle', { id: 'devflow', on: true });
+  assert.equal(rounds[0].ok, true); assert.deepEqual(rounds[0], rounds[1]);
+});

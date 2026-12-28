@@ -14,7 +14,7 @@
     "defaultOn": false,
     "explicit": false,
     "api": [
-     "^/api/git(/|$)"
+     "^/api/git/reorganize"
     ],
     "claude": {
      "plugin": "cc-devflow",
@@ -984,7 +984,7 @@
     "defaultOn": false,
     "explicit": false,
     "api": [
-     "^/api/git(/|$)"
+     "^/api/git/reorganize"
     ],
     "claude": {
      "plugin": "cc-devflow",
@@ -1374,7 +1374,7 @@
     "defaultOn": false,
     "explicit": false,
     "api": [
-     "^/api/git(/|$)"
+     "^/api/git/reorganize"
     ],
     "claude": {
      "plugin": "cc-devflow",
@@ -1756,7 +1756,7 @@
     "defaultOn": false,
     "explicit": false,
     "api": [
-     "^/api/git(/|$)"
+     "^/api/git/reorganize"
     ],
     "claude": {
      "plugin": "cc-devflow",
