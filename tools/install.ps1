@@ -13,7 +13,8 @@ $Root = Split-Path -Parent $PSScriptRoot
 $NodeMin = 22
 $LocalBin = Join-Path $env:USERPROFILE '.local\bin'
 $Electron = Join-Path $Root 'node_modules\electron\dist\electron.exe'
-$LinkName = 'overworkbench.lnk'
+$LinkName = 'Overworkbench.lnk'
+$Icon = Join-Path $Root 'electron\icon\app.ico'
 $Results = New-Object System.Collections.ArrayList
 
 function Has($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
@@ -108,7 +109,8 @@ function Test-Deps {
 function Test-Link($path) {
   if (-not (Test-Path $path)) { return $false }
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
-  return ($s.TargetPath -eq $Electron -and $s.Arguments.Contains($Root))
+  # 圖示也要對：舊捷徑用 electron.exe 的圖示，換成 App 圖示（CC-140）
+  return ($s.TargetPath -eq $Electron -and $s.Arguments.Contains($Root) -and $s.IconLocation -eq "$Icon,0")
 }
 
 function New-Link($path) {
@@ -116,7 +118,7 @@ function New-Link($path) {
   $s.TargetPath = $Electron
   $s.Arguments = '"' + (Join-Path $Root 'electron\main.js') + '"'
   $s.WorkingDirectory = $Root
-  $s.IconLocation = "$Electron,0"
+  $s.IconLocation = "$Icon,0"
   $s.Save()
 }
 
@@ -250,7 +252,7 @@ else {
   $stale = @($links | Where-Object { -not (Test-Link $_) })
   if ($stale.Count -eq 0) { Say ok '捷徑正常' }
   else {
-    Say warn '捷徑不存在或指到別的資料夾' (($stale | ForEach-Object { Split-Path -Leaf (Split-Path -Parent $_) }) -join '、')
+    Say warn '捷徑不存在、指到別的資料夾或圖示是舊的' (($stale | ForEach-Object { Split-Path -Leaf (Split-Path -Parent $_) }) -join '、')
     if (Ask '要建立／更新捷徑嗎？' $true) {
       foreach ($l in $stale) {
         try { New-Link $l } catch { Say bad '建立失敗' ("{0}：{1}" -f $l, $_.Exception.Message) }

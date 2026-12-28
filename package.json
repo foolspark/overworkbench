@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "main": "electron/main.js",
-  "description": "overworkbench：跨專案瀏覽、接續與管理 Claude Code 對話的桌面工具（Electron／瀏覽器）",
+  "description": "Overworkbench：跨專案瀏覽、接續與管理 Claude Code 對話的桌面工具（Electron／瀏覽器）",
   "license": "MIT",
   "author": "foolspark",
   "homepage": "https://github.com/foolspark/overworkbench#readme",
@@ -31,6 +31,7 @@
     "test": "node tools/test.mjs",
     "pack": "node tools/pack.mjs",
     "release": "node tools/release.mjs",
+    "icon": "electron tools/app-icon.cjs",
     "hooks:install": "node tools/hooks.mjs install",
     "hooks:uninstall": "node tools/hooks.mjs uninstall"
   },
@@ -65,6 +66,7 @@
       "package.json",
       "bin/**",
       "electron/**",
+      "!electron/icon/app.icns",
       "v2/**",
       "!v2/test/**",
       "v2/test/boot-probe.js",
@@ -79,6 +81,7 @@
           ]
         }
       ],
+      "icon": "electron/icon/app.icns",
       "identity": null
     },
     "win": {
@@ -90,15 +93,22 @@
           ]
         }
       ],
-      "signAndEditExecutable": false
+      "icon": "electron/icon/app.ico",
+      "signAndEditExecutable": true
     },
     "nsis": {
-      "oneClick": true,
+      "oneClick": false,
       "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerLanguages": [
+        "zh_TW"
+      ],
+      "language": "1028",
+      "include": "tools/installer.nsh",
       "deleteAppDataOnUninstall": false,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "overworkbench",
+      "shortcutName": "Overworkbench",
       "artifactName": "${productName}-${version}-win-x64-setup.${ext}"
     }
   }

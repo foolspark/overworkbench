@@ -11,11 +11,19 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const pkg = JSON.parse(read('package.json'));
 
-test('package.json：NSIS 一鍵、每位使用者安裝（免管理員）、解除安裝不刪資料；asar／npmRebuild 不變', () => {
+test('package.json：NSIS 逐步安裝（可選路徑、預設每位使用者免管理員）、已裝同版問修復／移除、解除安裝不刪資料；asar／npmRebuild 不變', () => {
   const b = pkg.build;
   assert.equal(b.asar, false); assert.equal(b.npmRebuild, false);
-  assert.equal(b.nsis.oneClick, true);
+  assert.equal(b.nsis.oneClick, false);
+  assert.equal(b.nsis.allowToChangeInstallationDirectory, true);
   assert.equal(b.nsis.perMachine, false);
+  assert.deepEqual(b.nsis.installerLanguages, ['zh_TW']);
+  const nsh = fs.readFileSync(path.join(ROOT, b.nsis.include));
+  assert.deepEqual([...nsh.subarray(0, 3)], [0xef, 0xbb, 0xbf], '含中文的 .nsh 要存成 UTF-8 含 BOM');
+  const s = nsh.toString('utf8');
+  assert.match(s, /!macro customWelcomePage/);
+  assert.match(s, /DisplayVersion[\s\S]*"\$\{VERSION\}"/, '只有裝的是同一版才問修復／移除，升級直接安裝');
+  assert.match(s, /UninstallString[\s\S]*ExecWait/);
   assert.equal(b.nsis.deleteAppDataOnUninstall, false);
   assert.equal(b.win.target[0].target, 'dir', '打包.cmd 照舊只出免安裝資料夾');
 });
@@ -44,4 +52,36 @@ test('release.yml：自檢通過後才打安裝檔、在改名打 zip 之前；�
   assert.match(y, /id-token: write/); assert.match(y, /attestations: write/);
   assert.match(y, /sha256sum .*SHA256SUMS\.txt/);
   assert.match(y, /assets\/SHA256SUMS\.txt/);
+});
+
+// CC-140：App 圖示（tools/app-icon.cjs 產生、commit 進 repo）。只讀檔頭，不跑 electron-builder
+const ICO = (p) => {
+  const b = fs.readFileSync(path.join(ROOT, p));
+  assert.equal(b.readUInt16LE(2), 1, `${p} 是 ICO`);
+  return [...Array(b.readUInt16LE(4)).keys()].map((i) => b[6 + 16 * i] || 256);
+};
+
+test('App 圖示：exe／安裝檔用 ico（16/24/32/48/256）、mac 用 icns，打包會改寫 exe 資源（signAndEditExecutable）', () => {
+  assert.equal(pkg.build.win.icon, 'electron/icon/app.ico');
+  assert.equal(pkg.build.win.signAndEditExecutable, true, '關掉的話 exe 本體與工作列會是 Electron 的圖示');
+  assert.deepEqual(ICO(pkg.build.win.icon), [16, 24, 32, 48, 256]);
+  assert.equal(pkg.build.mac.icon, 'electron/icon/app.icns');
+  const icns = fs.readFileSync(path.join(ROOT, pkg.build.mac.icon));
+  assert.equal(icns.toString('ascii', 0, 4), 'icns'); assert.equal(icns.readUInt32BE(4), icns.length);
+  assert.ok(icns.includes(Buffer.from('ic10')), 'icns 有 1024px（512@2x）');
+  assert.ok(pkg.build.files.includes('!electron/icon/app.icns'), '執行期用不到 icns，不進 app 資料夾');
+  assert.ok(fs.existsSync(path.join(ROOT, 'tools', 'app-icon-source.png')), '重產用的來源圖在 repo 裡');
+});
+
+test('App 圖示：視窗（非 macOS）帶 icon、網頁有 favicon、原始碼版捷徑用 App 圖示', () => {
+  const main = read('electron/main.js');
+  assert.match(main, /path\.join\(here, 'icon', process\.platform === 'win32' \? 'app\.ico' : 'app\.png'\)/);
+  assert.match(main, /\.\.\.\(isMac \? \{\} : \{ icon: APP_ICON \}\)/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'electron', 'icon', 'app.png')));
+  assert.match(read('v2/web/index.html'), /<link rel="icon" href="\/favicon\.ico">/);
+  assert.deepEqual(ICO('v2/web/favicon.ico'), [16, 32, 48]);
+  const ps = read('tools/install.ps1');
+  assert.match(ps, /\$Icon = Join-Path \$Root 'electron\\icon\\app\.ico'/);
+  assert.match(ps, /\$s\.IconLocation = "\$Icon,0"/);
+  assert.match(ps, /\$s\.IconLocation -eq "\$Icon,0"/, '舊捷徑（electron.exe 圖示）算過期、會重建');
 });

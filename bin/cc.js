@@ -22,7 +22,7 @@ async function launchElectron() {
   // 脫離終端機：關掉 terminal 不會連帶殺掉工作台
   const child = spawn(electronPath, args, { stdio: 'ignore', env, detached: true });
   child.unref();
-  console.log('overworkbench 已啟動（可關閉此終端機）。');
+  console.log('Overworkbench 已啟動（可關閉此終端機）。');
 }
 
 if (cmd === 'web') {
@@ -36,11 +36,11 @@ if (cmd === 'web') {
     closing = true;
     Promise.race([Promise.resolve().then(shutdown).catch(() => {}), new Promise((r) => setTimeout(r, 12000))]).finally(() => process.exit(0));
   });
-  console.log(`\n  overworkbench 已啟動：${url}${dev ? '（dev：存檔自動重載）' : ''}\n  (Ctrl+C 結束)\n`);
+  console.log(`\n  Overworkbench 已啟動：${url}${dev ? '（dev：存檔自動重載）' : ''}\n  (Ctrl+C 結束)\n`);
 } else if (cmd === '' || cmd === 'electron') {
   await launchElectron();
 } else if (cmd === 'help' || cmd === '--help' || cmd === '-h') {
-  console.log(`cc — overworkbench
+  console.log(`cc — Overworkbench
 
 用法:
   cc              啟動 Electron 桌面視窗（預設）

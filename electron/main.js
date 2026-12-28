@@ -133,8 +133,8 @@ function syncChrome(ctx) {
   const { win } = ctx;
   const p = ctx.shown && ctx.peerViews.get(ctx.shown);
   const peerTitle = p && p.view.webContents.getTitle();
-  // 新版遠端頁的標題已帶它自己的電腦名稱；舊版只有固定字樣，才補上 label 分辨
-  win.setTitle(p ? (/Agents 工作台/.test(peerTitle) ? peerTitle : `${peerTitle || p.label} — ${p.label}`) : win.webContents.getTitle());
+  // 遠端頁的標題已帶它自己的電腦名稱（新版「Overworkbench — 名稱」、舊版「名稱 Agents 工作台」）；沒帶的才補上 label 分辨
+  win.setTitle(p ? (/^overworkbench — |\S Agents 工作台/i.test(peerTitle) ? peerTitle : `${peerTitle || p.label} — ${p.label}`) : win.webContents.getTitle());
   applyBar(ctx, bars.get(activeWc(ctx)));
   // Windows 判斷標題列拖曳區時，被遠端畫面蓋住的本機頁面的 drag 區仍然有效，會吃掉遠端頂列按鈕的點擊
   // （遠端的切換電腦鈕比本機寬，超出的那段點不到）：遠端畫面顯示中，本機頂列整條改 no-drag（preload 掛 html.peer-over）
@@ -409,6 +409,10 @@ function watchBootErrors(wc) {
   wc.on('render-process-gone', (e, d) => bootErrors.push('render-process-gone: ' + (d && d.reason)));
 }
 
+// App 圖示（CC-140，tools/app-icon.cjs 產生）：Windows 用 ico（視窗、工作列；原始碼版跑 electron.exe 時才不會是 Electron 的圖示），
+// Linux 用 png；macOS 視窗不吃圖示，打包版用 .app 的 icns、原始碼版在 whenReady 設 Dock
+const APP_ICON = path.join(here, 'icon', process.platform === 'win32' ? 'app.ico' : 'app.png');
+
 // 開一個視窗（可重複呼叫）：extra＝分頁拖出來的額外視窗；query＝本機畫面網址的查詢字串；at＝{ x, y } 視窗左上角（螢幕座標）。
 // 回傳 WinCtx；ctx.loaded＝本機畫面載入完成的 promise
 function createWindow({ extra = false, query = '', at = null } = {}) {
@@ -423,6 +427,7 @@ function createWindow({ extra = false, query = '', at = null } = {}) {
     title: appTitle() + (hasPty ? '' : '（外部終端模式）'),
     backgroundColor: '#1a1b26',
     autoHideMenuBar: true,
+    ...(isMac ? {} : { icon: APP_ICON }),
     // 不要系統標題列：macOS 的紅綠燈、Windows 的最小化／最大化／關閉疊在頂列 #top 上（留白、拖曳區、跟著頂列的高度與配色
     // 都在 preload.cjs＋style.css 的 html.tb-inset）。Linux 照舊用系統標題列
     ...(TB_INSET ? { titleBarStyle: 'hidden' } : {}),
@@ -1070,6 +1075,7 @@ app.whenReady().then(() => {
     rs.setPermissionRequestHandler((wc, perm, cb, d) => cb(remotePermission(perm, (d && d.requestingUrl) || wc.getURL(), remoteOwn.get(wc))));
     rs.setPermissionCheckHandler((wc, perm, origin) => !!wc && remotePermission(perm, origin, remoteOwn.get(wc)));
   } catch { /* */ }
+  if (isMac && !app.isPackaged) app.dock?.setIcon(APP_ICON);
   wireTitlebar();
   wireTabOut();
   // 睡眠醒來網路還沒接回：探測重新計，免得一醒來就被踢回本機（#70）
