@@ -2,7 +2,7 @@
   "id": "notes",
   "purpose": "相關筆記：資訊欄列出這個對話的 agent 讀過、產出或改過的 .md／.html／圖片／pdf，點一下就開；可改名、在檔案總管顯示、做成視覺化 html",
   "entry": [
-    { "mount": "mountNotes", "at": "v2/server/index.js:506" },
+    { "mount": "mountNotes", "at": "v2/server/index.js:512" },
     { "what": "資訊欄的相關筆記卡片", "at": "v2/web/js/ui/inspector.js" }
   ],
   "data": "無（只讀對話存檔推出檔案清單；視覺化 html 寫在原檔旁）",
