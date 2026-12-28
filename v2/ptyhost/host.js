@@ -11,10 +11,12 @@ import crypto from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { DATA_DIR, PTYHOST_DIR } from '../core/paths.js';
 import { createMirror } from '../core/termmirror.js';
-import { PROTOCOL_VERSION, encode, decode } from './protocol.js';
+import { PROTOCOL_VERSION, encode, decode, canSend } from './protocol.js';
 
 export const EXIT_NO_PTY = 3;
 export const HANDSHAKE_TIMEOUT_MS = 3000;
+export const IDLE_EXIT_MS = 600000; // R10：沒有 server 接回超過 10 分鐘就收掉
+export const KILL_WAIT_MS = 2000;   // 收尾時等 PTY onExit 的上限
 const MASK = '[已遮蔽]';
 const PATTERNS = [
   [/([?&]token=)[^&\s"']+/gi, `$1${MASK}`],
@@ -57,7 +59,10 @@ async function atomicWrite(file, text, mode) {
  * 啟動主機。ptySpawn 是 node-pty 的 spawn（測試注入假的）。回傳 { hostId, pipe, secret, connFile, secretFile, terms, close }。
  * 連線檔 <hostId>.json 在 listen 之後才寫，出現就代表就緒。
  */
-export async function startHost({ hostId, ptySpawn, dir = PTYHOST_DIR, logDir = path.join(DATA_DIR, 'logs', 'ptyhost'), now = Date.now } = {}) {
+export async function startHost({
+  hostId, ptySpawn, dir = PTYHOST_DIR, logDir = path.join(DATA_DIR, 'logs', 'ptyhost'), now = Date.now,
+  setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout, idleMs = IDLE_EXIT_MS, onExited = () => {},
+} = {}) {
   if (!/^[0-9a-f]{12}$/.test(String(hostId || ''))) throw new Error('bad hostId');
   if (typeof ptySpawn !== 'function') throw new Error('no pty');
   const log = createHostLog(logDir);
@@ -104,6 +109,7 @@ export async function startHost({ hostId, ptySpawn, dir = PTYHOST_DIR, logDir = 
     });
     pty.onExit((ev) => {
       t.alive = false;
+      if (t.onDead) t.onDead();
       const e = ev || {};
       const msg = { t: 'exit', id, exitCode: e.exitCode ?? null };
       if (e.signal) msg.signal = e.signal;
@@ -112,9 +118,14 @@ export async function startHost({ hostId, ptySpawn, dir = PTYHOST_DIR, logDir = 
     });
   };
 
+  const listMsg = () => ({ t: 'list', terms: [...terms.values()].map((x) => ({ id: x.id, meta: x.meta, alive: x.alive, lastOutAt: x.lastOutAt, seq: x.seq })) });
   const snap = (t) => ({ t: 'snapshot', id: t.id, text: t.mirror.snapshot(), seq: t.seq });
   const handle = (conn, m) => {
-    if (conn.role !== 'server') return; // control 的 release-request 由後續切片處理
+    if (conn.role !== 'server') { // control：list 照回；release-request 由後續切片處理
+      if (m.t === 'list') send(conn.sock, listMsg());
+      return;
+    }
+    if (m.t === 'kill-all-and-exit') { killAllAndExit(); return; }
     const t = m.id !== undefined ? terms.get(String(m.id)) : null;
     try {
       switch (m.t) {
@@ -124,7 +135,7 @@ export async function startHost({ hostId, ptySpawn, dir = PTYHOST_DIR, logDir = 
         case 'resize': if (t && t.alive) { const c = m.cols | 0, r = m.rows | 0; if (c > 0 && r > 0) { t.pty.resize(c, r); t.mirror.resize(c, r); } } return;
         case 'kill': if (t && t.alive) t.pty.kill(m.signal); return;
         case 'meta-update': if (t && m.patch && typeof m.patch === 'object') t.meta = { ...t.meta, ...m.patch }; return;
-        case 'list': return send(conn.sock, { t: 'list', terms: [...terms.values()].map((x) => ({ id: x.id, meta: x.meta, alive: x.alive, lastOutAt: x.lastOutAt, seq: x.seq })) });
+        case 'list': return send(conn.sock, listMsg());
         case 'snapshot': return t ? send(conn.sock, snap(t)) : undefined;
         default: return;
       }
@@ -132,7 +143,8 @@ export async function startHost({ hostId, ptySpawn, dir = PTYHOST_DIR, logDir = 
   };
 
   const onConnection = (sock) => {
-    const conn = { sock, authed: false, role: null };
+    if (info.exiting) return sock.destroy();
+    const conn = { sock, authed: false, role: null, mismatch: false };
     conns.add(sock);
     let buf = '';
     const timer = setTimeout(() => sock.destroy(), HANDSHAKE_TIMEOUT_MS);
@@ -146,11 +158,16 @@ export async function startHost({ hostId, ptySpawn, dir = PTYHOST_DIR, logDir = 
       if (!okSecret) return reject('bad-secret');
       if (m.role !== 'server' && m.role !== 'control') return sock.destroy();
       if (m.role === 'server' && server) return reject('busy');
-      if (m.protocol !== PROTOCOL_VERSION) return reject('protocol-mismatch');
+      if (m.protocol !== PROTOCOL_VERSION) { // 連線保持開著，之後只收一則 shutdown；不動連線檔
+        conn.mismatch = true;
+        log.write('WARN', 'protocol-mismatch', m.protocol);
+        return send(sock, { t: 'handshake-reply', ok: false, reason: 'protocol-mismatch', protocol: PROTOCOL_VERSION });
+      }
       conn.authed = true; conn.role = m.role;
       send(sock, { t: 'handshake-reply', ok: true, protocol: PROTOCOL_VERSION, hostId, pid: process.pid });
       if (m.role === 'server') {
         server = conn;
+        cancelIdle();
         info.serverKind = m.serverKind || m.kind || null; info.serverPid = Number.isInteger(m.pid) ? m.pid : null;
         writeConn();
       }
@@ -162,31 +179,68 @@ export async function startHost({ hostId, ptySpawn, dir = PTYHOST_DIR, logDir = 
         const line = buf.slice(0, i); buf = buf.slice(i + 1);
         if (!line.trim()) continue;
         const m = decode(line);
+        if (conn.mismatch) { // 版本不相容：雙方只允許 shutdown，其他一律丟掉並關閉連線
+          if (m && canSend(m.t, { compatible: false })) killAllAndExit(); else sock.destroy();
+          return;
+        }
         if (!conn.authed) { first(m); if (!conn.authed) return; continue; }
         if (m) handle(conn, m);
       }
     });
     sock.on('close', () => {
       drop();
-      if (server === conn) { server = null; info.serverKind = null; info.serverPid = null; info.lastDisconnectAt = now(); writeConn(); }
+      if (server === conn) { server = null; info.serverKind = null; info.serverPid = null; info.lastDisconnectAt = now(); if (!info.exiting) { armIdle(); writeConn(); } }
     });
     sock.on('error', () => {});
+  };
+
+  // R10：閒置計時。起點是最後一條 server 連線斷開（或主機啟動）；server 握手成功就取消；control 不影響。
+  let idleTimer = null;
+  const cancelIdle = () => { if (idleTimer) { clearTimeoutFn(idleTimer); idleTimer = null; } };
+  const armIdle = () => {
+    if (info.exiting) return;
+    cancelIdle();
+    idleTimer = setTimeoutFn(() => { idleTimer = null; log.write('INFO', 'idle-exit'); killAllAndExit(); }, idleMs);
+    if (idleTimer && typeof idleTimer.unref === 'function') idleTimer.unref();
+  };
+
+  // kill-all-and-exit：先把 exiting 寫進連線檔，再殺光名下 PTY（等 onExit，上限 KILL_WAIT_MS），最後刪檔並結束。冪等。
+  let exitedFlag = false; let started = false; let resolveExited;
+  const exited = new Promise((r) => { resolveExited = r; });
+  const killAllAndExit = () => {
+    if (started) return exited;
+    started = true;
+    (async () => {
+      info.exiting = true;
+      cancelIdle();
+      log.write('INFO', 'kill-all-and-exit');
+      await writeConn();
+      const waits = [];
+      for (const t of terms.values()) {
+        if (!t.alive) continue;
+        waits.push(new Promise((res) => { t.onDead = res; setTimeout(res, KILL_WAIT_MS).unref(); }));
+        try { t.pty.kill(); } catch (e) { log.write('ERROR', 'kill', t.id, e); }
+      }
+      await Promise.all(waits);
+      for (const t of terms.values()) { try { t.mirror.dispose(); } catch { /* */ } }
+      for (const s of conns) s.destroy();
+      await new Promise((r) => srv.close(() => r()));
+      await Promise.all([connFile, secretFile, pipe].map((f) => (process.platform === 'win32' && f === pipe ? null : fsp.rm(f, { force: true }))));
+      exitedFlag = true;
+      log.write('INFO', 'host exit');
+      await log.flush();
+      try { onExited(); } catch { /* */ }
+    })().catch((e) => log.write('ERROR', 'kill-all-and-exit', e)).finally(() => resolveExited());
+    return exited;
   };
 
   const srv = net.createServer(onConnection);
   if (process.platform !== 'win32') await fsp.rm(pipe, { force: true });
   await new Promise((res, rej) => { srv.once('error', rej); srv.listen(pipe, res); });
   await writeConn(); // listen 之後才寫：連線檔出現＝就緒
-
-  const close = async () => {
-    for (const t of terms.values()) { if (t.alive) { try { t.pty.kill(); } catch { /* 已結束 */ } } try { t.mirror.dispose(); } catch { /* */ } }
-    for (const s of conns) s.destroy();
-    await new Promise((r) => srv.close(() => r()));
-    await Promise.all([connFile, secretFile, pipe].map((f) => (process.platform === 'win32' && f === pipe ? null : fsp.rm(f, { force: true }))));
-    await log.flush();
-  };
+  armIdle();
   log.write('INFO', 'host started', hostId);
-  return { hostId, pipe, secret, connFile, secretFile, terms, log, close };
+  return { hostId, pipe, secret, connFile, secretFile, terms, log, info, close: killAllAndExit, killAllAndExit, exited, isExited: () => exitedFlag };
 }
 
 async function loadNodePty() {
@@ -202,9 +256,13 @@ export async function main(argv = process.argv.slice(2)) {
   const hostId = (argv.find((a) => a.startsWith('--cc-ptyhost-id=')) || '').slice('--cc-ptyhost-id='.length);
   const ptySpawn = await loadNodePty();
   if (!ptySpawn) process.exit(EXIT_NO_PTY); // 載不到 node-pty：不建任何檔
-  let host;
-  try { host = await startHost({ hostId, ptySpawn }); } catch { process.exit(1); }
-  process.on('uncaughtException', (e) => host.log.write('ERROR', 'uncaughtException', e));
+  // 設防：uncaughtException 只記 log、繼續執行；啟動完成前的例外先暫存，host 建好再補寫
+  let host; const early = [];
+  const onErr = (tag) => (e) => { if (host) host.log.write('ERROR', tag, e); else early.push([tag, e]); };
+  process.on('uncaughtException', onErr('uncaughtException'));
+  process.on('unhandledRejection', onErr('unhandledRejection'));
+  try { host = await startHost({ hostId, ptySpawn, onExited: () => process.exit(0) }); } catch { process.exit(1); }
+  for (const [tag, e] of early) host.log.write('ERROR', tag, e);
 }
 
 const self = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));

@@ -20,8 +20,9 @@ const HOST_SCRIPT = fileURLToPath(new URL('./host.js', import.meta.url));
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** 啟動 detached 的純 node 主機行程。回傳 { hostId, child }。 */
-export function launchHost({ spawnProc = nodeSpawn, execPath = process.execPath, hostScript = HOST_SCRIPT, idGen = () => crypto.randomBytes(6).toString('hex'), env = process.env } = {}) {
+export function launchHost({ spawnProc = nodeSpawn, execPath = process.execPath, hostScript = HOST_SCRIPT, idGen = () => crypto.randomBytes(6).toString('hex'), env = process.env, serverKind = null } = {}) {
   const hostId = idGen();
+  if (serverKind === 'electron') env = { ...env, ELECTRON_RUN_AS_NODE: '1' }; // Electron 的 execPath 是 Electron 本身，要當純 node 跑
   const child = spawnProc(execPath, [hostScript, '--cc-ptyhost', `--cc-ptyhost-id=${hostId}`], { detached: true, stdio: 'ignore', windowsHide: true, env });
   child.unref();
   return { hostId, child };
