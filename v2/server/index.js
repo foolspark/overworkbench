@@ -100,18 +100,24 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   ensureShellPath();
   // node-pty 一開始就載（T-013 AC9.2）：和下面的遷移、補釘選、設定判定並行，到建立 TermManager 前才等它。有傳 ptySpawn 時不載
   // CC_PTY_HOST（T-035）：'1' 起 PTY 主機（獨立行程）、'0' 行程內 node-pty；預設行程內。連不上主機退回行程內。主機同樣和遷移並行
+  // 三層退化（R13）：主機 → 行程內 node-pty → 外部終端（none）。ptyInfo 是 hello 與 /api/health、/api/conversations、/api/version 頂層 ptyMode／ptyReason 的來源。
+  // 沒設或其他值的預設是主機（本期；S16 退路才改回行程內：把下一行的 'host' 換成 'inproc'）
+  const wantMode = resolvePtyMode(process.env.CC_PTY_HOST, 'host');
+  const ptyInfo = { mode: ptySpawn ? 'inproc' : wantMode.mode, reason: wantMode.reason };
+  const hostFailTag = (r) => (/handshake-timeout|ready-timeout/.test(r) ? 'handshake-timeout' : /protocol/.test(r) ? 'protocol' : 'fork'); // no-pty（結束碼 3）、host-exited、connect-failed 都算 fork
   let hostClient = null, adoption = null;
   const ptyP = ptySpawn ? Promise.resolve(ptySpawn) : (async () => {
-    if (resolvePtyMode(process.env.CC_PTY_HOST, 'inproc').mode === 'host') {
+    if (wantMode.mode === 'host') {
       // 領養（T-035 R7）：先處理 PTYHOST_DIR 裡既有的主機，完成後才 listen、送 hello；領不到才起新主機
       const a = await ptyAdopt({ log: (m) => appLog.write('INFO', m) }).catch((e) => ({ ok: false, reason: e.message }));
       if (a.ok) { hostClient = a.client; adoption = a; return a.client.spawnFn; }
-      const h = await ptyHost().catch((e) => ({ ok: false, reason: e.message }));
+      const h = await ptyHost().catch((e) => ({ ok: false, reason: String((e && e.message) || e) }));
       if (h.ok) { hostClient = h.client; return h.client.spawnFn; }
       console.warn(`[cc2] PTY 主機連不上（${h.reason}），改用行程內 PTY`);
+      ptyInfo.mode = 'inproc'; ptyInfo.reason = `host-unavailable:${hostFailTag(String(h.reason))}`;
     }
     return loadPty();
-  })().catch(() => null);
+  })().catch(() => null).then((f) => { if (!f) { ptyInfo.mode = 'none'; ptyInfo.reason = 'node-pty-unavailable'; } return f; });
   await timed('migrate', async () => { try { await migrate(); } catch (e) { console.warn('[cc2] v1 遷移失敗（不影響啟動）：', e.message); } });
   await timed('pins', async () => { try { await addNewPins(); } catch (e) { console.warn('[cc2] 補新動作釘選失敗（不影響啟動）：', e.message); } });
   // 首次啟動（R13、D19）：同一個判定點（設定檔原本不存在＝全新安裝）偵測本機有哪些 agent，找得到且版本合格的才啟用。
@@ -493,7 +499,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   };
 
   const usage = usageOpt || createUsage(); // 使用計數（T-034）：測試用 start({ usage }) 注入
-  const ctx = { terms, jobs, broadcast, convs, findConv, convChanged, storeWatch, pickDir, appRoot: APP_ROOT, remote: remoteCtl, isRemote, viewKeys, pairing, remoteDevices, remoteChanged, quota, usage, updater: createUpdater({ root: APP_ROOT }) };
+  const ctx = { terms, ptyInfo, jobs, broadcast, convs, findConv, convChanged, storeWatch, pickDir, appRoot: APP_ROOT, remote: remoteCtl, isRemote, viewKeys, pairing, remoteDevices, remoteChanged, quota, usage, updater: createUpdater({ root: APP_ROOT }) };
   ctx.updateSchedule = process.env.CC_NO_UPDATE_CHECK ? { sync() {} } : createUpdateSchedule({ updater: ctx.updater, onStatus: (status) => broadcast({ t: 'update', status }) }); // 測試用環境變數：不排程
   mountConversations(app, ctx);
   mountKnowledge(app, ctx);
@@ -550,7 +556,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
     const c = { ws, attached: new Set(), remote: !!device, device, id: ++clientSeq, view: '' };
     if (device && revoked.has(device.id)) return ws.terminate(); // 連線途中被撤銷
     clients.add(c);
-    send(ws, { t: 'hello', pty: terms.available, terms: terms.list() });
+    send(ws, { t: 'hello', pty: terms.available, ptyMode: ptyInfo.mode, ptyReason: ptyInfo.reason, terms: terms.list() });
     if (device) remoteChanged(); // 清單上的「連線中」
     ws.on('message', async (raw) => {
       let m; try { m = JSON.parse(raw.toString()); } catch { return; }

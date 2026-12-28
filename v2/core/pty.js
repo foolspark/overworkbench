@@ -32,7 +32,9 @@ export class TermManager {
   // rebindMs：新對話綁定存檔的逾時（從使用者送出算起；測試可縮短）。/clear 重綁照舊用 CLEAR_REBIND_MS
   constructor({ spawnFn, onEvent = () => {}, onKill = () => {}, rebindMs = CLEAR_REBIND_MS, hostOps = null } = {}) {
     this.hostOps = hostOps; // PTY 主機客戶端（killAllAndExit／killAllAndWait）；null＝行程內 PTY
-    this.spawnFn = spawnFn; this.onEvent = onEvent; this.onKill = onKill; this.terms = new Map(); this.rebindMs = rebindMs;
+    // pid 晚到、rebind 換了 sessionId 時，把新的值推給主機保存的 meta（GAP-1）；行程內 PTY 沒有 meta()，什麼都不做
+    this.onEvent = (t, ev) => { if (ev && (ev.t === 'pid' || ev.t === 'rebind')) this._pushMeta(t); onEvent(t, ev); };
+    this.spawnFn = spawnFn; this.onKill = onKill; this.terms = new Map(); this.rebindMs = rebindMs;
     this.clearSeen = new Set(); this.clearChecks = new Map(); // /clear 新檔：已判定過的 session id／排定要檢查的（_checkClearChild）
   }
   get available() { return !!this.spawnFn; }
@@ -70,17 +72,19 @@ export class TermManager {
     const bind = sessionId ? null : this._snapshot(agent.store, cwd);
     let spawnEnv = applyAuthEnv({ ...env, ...extra }, opts.auth); // 計畫是空的＝原樣（同一個物件）
     if (opts.childAuth && agent.childAuth) spawnEnv = agent.childAuth.env(spawnEnv, opts.childAuth); // 對話裡再跑 claude 的轉接（CC-126）
-    const p = this.spawnFn(bin, args, { name: 'xterm-256color', cols, rows, cwd, env: spawnEnv });
+    const startedAt = Date.now();
+    const meta = { id, agent: agent.id, sessionId, cwd, cols, rows, title: opts.title || (resume ? '' : '新對話'), model: resume ? null : (opts.model || null), startedAt, ...(opts.specDev ? { specDev: opts.specDev } : {}) };
+    const p = this.spawnFn(bin, args, { name: 'xterm-256color', cols, rows, cwd, env: spawnEnv, id, meta }); // id／meta：主機模式用（領養還原 termInfo，GAP-1）；行程內 node-pty 忽略
     const t = {
       cols, rows, // PTY 目前的尺寸：多個前端共用時由 server 告訴每個前端（#49）
       id, sessionId, cwd, folder: folderOf(cwd), title: opts.title || (resume ? '' : '新對話'),
-      model: resume ? null : (opts.model || null), startedAt: Date.now(), lastOutAt: 0, alive: true, exitCode: null,
+      model: resume ? null : (opts.model || null), startedAt, lastOutAt: 0, alive: true, exitCode: null,
       pty: p, screen: createMirror({ cols, rows }), lineBuf: '', clearedFrom: null, clearAt: 0, clearTimer: null,
       exited: null, resolveExited: null, // PTY 的 onExit 進來時 resolve（killAllAndWait 用，#69）
     };
     t.exited = new Promise((r) => { t.resolveExited = r; });
     t.agent = agent.id; t.tui = agent.tui; // TuiProfile：追行比對 newSessionCommands、隨 termInfo 下發（#77）
-    this._takePid(t); // 即時狀態用 PTY pid 對應 sessions/<pid>.json（#145）；agent 終端的 pid 不進 termInfo
+    if (this._takePid(t)) this._pushMeta(t); // 即時狀態用 PTY pid 對應 sessions/<pid>.json（#145）；agent 終端的 pid 不進 termInfo
     if (opts.specDev) t.specDev = opts.specDev; // spec 開發分頁（T-010 R5）：'<mode>:<id>'，server 用來擋同一份 spec 開第二個實做分頁
     this.terms.set(t.id, t);
     if (note) this._out(t,`\x1b[33m[cc] ${note}\x1b[0m\r\n`);
@@ -100,14 +104,16 @@ export class TermManager {
     if (!fs.existsSync(cwd)) { note = `工作目錄不存在：${cwd}，已改用家目錄`; cwd = os.homedir(); }
     const cols = opts.cols || 100, rows = opts.rows || 30;
     const { bin, args, env } = launch();
-    const p = this.spawnFn(bin, args, { name: 'xterm-256color', cols, rows, cwd, env });
+    const id = randomUUID(), startedAt = Date.now();
+    const meta = { id, kind: 'shell', agent: null, sessionId: null, cwd, cols, rows, title: 'Terminal', model: null, startedAt };
+    const p = this.spawnFn(bin, args, { name: 'xterm-256color', cols, rows, cwd, env, id, meta }); // id／meta：主機模式用（GAP-1）
     const t = {
-      cols, rows, id: randomUUID(), sessionId: null, cwd, folder: folderOf(cwd), title: 'Terminal', kind: 'shell', agent: null, tui: null,
-      model: null, startedAt: Date.now(), lastOutAt: 0, alive: true, exitCode: null,
+      cols, rows, id, sessionId: null, cwd, folder: folderOf(cwd), title: 'Terminal', kind: 'shell', agent: null, tui: null,
+      model: null, startedAt, lastOutAt: 0, alive: true, exitCode: null,
       pty: p, screen: createMirror({ cols, rows }), lineBuf: '', clearedFrom: null, clearAt: 0, clearTimer: null, exited: null, resolveExited: null,
     };
     t.exited = new Promise((r) => { t.resolveExited = r; });
-    this._takePid(t); // 資訊欄的 PID 分類（termInfo 只有 shell 帶 pid）
+    if (this._takePid(t)) this._pushMeta(t); // 資訊欄的 PID 分類（termInfo 只有 shell 帶 pid）
     this.terms.set(t.id, t);
     if (note) this._out(t, `\x1b[33m[cc] ${note}\x1b[0m\r\n`);
     p.onData((d) => { t.lastOutAt = Date.now(); if (!t.pid && this._takePid(t)) this.onEvent(t, { t: 'pid' }); this._out(t, d); });
@@ -166,6 +172,13 @@ export class TermManager {
     const { pid } = t.pty;
     if (!Number.isSafeInteger(pid) || pid <= 0) return false;
     t.pid = pid; return true;
+  }
+  // 主機模式：把會變的欄位（pid、sessionId、標題、模型）推給主機的 meta（meta-update），領養後 termInfo 才還原得對
+  _pushMeta(t) {
+    if (!t || !t.pty || typeof t.pty.meta !== 'function') return;
+    const patch = { sessionId: t.sessionId || null, title: t.title || '', model: t.model || null };
+    if (t.pid) patch.pid = t.pid;
+    try { t.pty.meta(patch); } catch { /* 通道斷了 */ }
   }
   _out(t, d) {
     t.screen.write(d);

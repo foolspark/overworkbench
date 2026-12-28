@@ -28,10 +28,10 @@ test('AC5.1 主機 spawnFn 代理同步回傳且 pid 晚到', () => {
   const pty0 = t.pty;
   assert.equal(t.pid, undefined);
   const sp = ch.sent.find((m) => m.t === 'spawn');
-  assert.ok(sp && sp.id === 'h1');
-  ch.feed({ t: 'pid', id: 'h1', pid: 4321 });
-  ch.feed({ t: 'out', id: 'h1', seq: 1, data: 'a' });
-  ch.feed({ t: 'out', id: 'h1', seq: 2, data: 'b' });
+  assert.ok(sp && sp.id === t.id, 'spawn 的 id 就是終端 id（GAP-1，領養才對得上）');
+  ch.feed({ t: 'pid', id: t.id, pid: 4321 });
+  ch.feed({ t: 'out', id: t.id, seq: 1, data: 'a' });
+  ch.feed({ t: 'out', id: t.id, seq: 2, data: 'b' });
   assert.equal(t.pty, pty0);
   assert.equal(t.pid, 4321);
   assert.deepEqual(events, ['pid', 'out', 'out']);

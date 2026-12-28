@@ -31,7 +31,7 @@ import { flushWithTimeout } from '../../core/usage.js';
 // 即時狀態要使用者明確打開的設定鍵（adapter.live.setting，例：codex 的 codexLive）；改到它們要重算監看
 const LIVE_SETTINGS = agents.list().map((a) => a.live?.setting).filter(Boolean);
 
-export default function mount(app, { jobs, convs, pickDir, appRoot, terms, isRemote, remote, updateSchedule, quota, storeWatch, convChanged, usage }) {
+export default function mount(app, { jobs, convs, pickDir, appRoot, terms, ptyInfo, isRemote, remote, updateSchedule, quota, storeWatch, convChanged, usage }) {
   const themes = { list: THEMES.map(({ key, name, kind, c }) => ({ key, name, kind, c })), vars: THEME_VARS, kinds: KIND_NAME, maxCustom: MAX_CUSTOM };
   // themes.packs：開著的使用者包帶的配色（T-011；跟著包的開關，不跟「配色模板」插件）
   app.get('/api/settings', async (req, res) => { const se = await settings.get(); res.json({ ok: true, settings: se, state: await state.get(), themes: { ...themes, packs: packThemes(se) }, platform: process.platform }); }); // platform：檔案所在那台機器（前端可能是手機）
@@ -191,10 +191,15 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, isRem
   // 帳號（Claude 的帳號區）：routes/account.js（T-002 #121）
 
   const git = (args) => new Promise((resolve) => execFile('git', args, { cwd: appRoot, windowsHide: true, timeout: 30000 }, (e, out) => resolve(e ? null : String(out).trim())));
+  // 健康與版本（T-035 R13）：頂層帶 pty／ptyMode／ptyReason，和 hello、/api/conversations 一致；仍要 token（照 /api 的閘門）
+  const ptyFields = () => ({ pty: terms.available, ptyMode: ptyInfo.mode, ptyReason: ptyInfo.reason });
+  const appVersion = async () => { try { return JSON.parse(await fsp.readFile(path.join(appRoot, 'package.json'), 'utf8')).version; } catch { return '?'; } };
+  app.get('/api/health', (req, res) => res.json({ ok: true, ...ptyFields() }));
+  app.get('/api/version', async (req, res) => res.json({ ok: true, version: await appVersion(), ...ptyFields() }));
   app.get('/api/about', async (req, res) => {
     let version = '?'; try { version = JSON.parse(await fsp.readFile(path.join(appRoot, 'package.json'), 'utf8')).version; } catch { /* */ }
     const [commit, date, branch] = await Promise.all([git(['rev-parse', '--short', 'HEAD']), git(['log', '-1', '--format=%cs']), git(['rev-parse', '--abbrev-ref', 'HEAD'])]);
-    res.json({ ok: true, version, commit, date, branch, pty: terms.available, appRoot, donate: donateList() });
+    res.json({ ok: true, version, commit, date, branch, ...ptyFields(), appRoot, donate: donateList() });
   });
   // 贊助：只收 id，網址查白名單；開不了回 url 讓前端複製
   app.post('/api/donate/open', async (req, res) => {

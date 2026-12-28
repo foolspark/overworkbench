@@ -31,7 +31,7 @@ export const shutdown = () => ({ t: 'shutdown' });
 
 // ── 其餘訊息 ──
 // spawn 帶啟動參數；attach 只帶 id（不含 bin／args／env）
-export const spawn = (id, { bin, args = [], env = {}, cwd, cols, rows } = {}) => ({ t: 'spawn', id, bin, args, env, cwd, cols, rows });
+export const spawn = (id, { bin, args = [], env = {}, cwd, cols, rows, meta } = {}) => ({ t: 'spawn', id, bin, args, env, cwd, cols, rows, ...(meta && typeof meta === 'object' ? { meta } : {}) }); // meta：領養還原用（GAP-1）
 export const attach = (id) => ({ t: 'attach', id });
 export const meta = (id, info = {}) => ({ t: 'meta', id, ...info });
 export const metaUpdate = (id, patch = {}) => ({ t: 'meta-update', id, ...patch });

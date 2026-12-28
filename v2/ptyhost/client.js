@@ -149,6 +149,7 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
       onExit: (cb) => { p._exitCbs.push(cb); if (p._exit) { try { cb(p._exit); } catch { /* */ } } },
       write: (data) => { if (p.alive) send({ t: 'write', id, data }); },
       resize: (cols, rows) => { if (p.alive) send({ t: 'resize', id, cols, rows }); },
+      meta: (patch) => { if (p.alive && patch && typeof patch === 'object') send({ t: 'meta-update', id, patch }); }, // pid／rebind 後更新主機保存的 meta（GAP-1）
       kill: (signal) => { if (p.alive) send(signal ? { t: 'kill', id, signal } : { t: 'kill', id }); },
       // 向主機要目前的鏡像快照（含 seq）；通道斷了就回最近快取。主機模式的 t.screen 代理用它（R6）
       snapshotSeq: () => new Promise((resolve) => {
@@ -162,11 +163,11 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
   };
 
   const spawnFn = (bin, args, opts = {}) => {
-    const id = String(idGen());
+    const id = String(opts.id || idGen()); // opts.id：TermManager 帶自己的終端 id，領養回來才對得上（GAP-1）
     const p = makeProxy(id);
     proxies.set(id, p);
     if (lost) { queueMicrotask(() => finish(p, { exitCode: null, error: 'host-lost' })); return p; }
-    send(encodeSpawn(id, { bin, args, env: opts.env, cwd: opts.cwd, cols: opts.cols, rows: opts.rows }));
+    send(encodeSpawn(id, { bin, args, env: opts.env, cwd: opts.cwd, cols: opts.cols, rows: opts.rows, meta: opts.meta }));
     return p;
   };
   // 領養：把主機 list 回的一筆終端建成代理（不送 attach；快照用 snapshotSeq 隨時要）。已結束的終端代理直接是 exited 狀態
