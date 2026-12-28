@@ -2,8 +2,8 @@
   "id": "handoff",
   "purpose": "接續與待辦：對話結尾的「接續」小報告＋各工作目錄的跨對話待辦（ISSUES.md），離開再回來 30 秒看懂停在哪；詳細接續文件（T-026／CC-73、CC-82）：手動「用詳細接續開新對話」時，壓縮過的對話用壓縮摘要，否則本機擷取事實＋最後幾則回覆直接寫檔（CC-83，都不叫模型）",
   "entry": [
-    { "mount": "mountHandoffFull", "at": "v2/server/index.js:419" },
-    { "mount": "mountIssues", "at": "v2/server/index.js:418" },
+    { "mount": "mountHandoffFull", "at": "v2/server/index.js:417" },
+    { "mount": "mountIssues", "at": "v2/server/index.js:416" },
     { "what": "側欄 issues-btn", "at": "v2/web/index.html:43" },
     { "what": "handoff 監看（claude 的家裡的 handoff/）", "at": "v2/server/watchhub.js" },
     { "what": "盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）", "at": "v2/web/js/ui/triage.js" },
