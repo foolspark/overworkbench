@@ -83,7 +83,7 @@ export function measureJs(e) {
 
 const show = (v) => (typeof v === 'string' ? `「${v}」` : JSON.stringify(v));
 const lab = (v) => (typeof v === 'string' ? `「${v}」` : ` ${JSON.stringify(v)}`); // 接在「等於／含」後面
-const cut = (s, n = 120) => (s.length > n ? s.slice(0, n) + '…' : s);
+const cut = (s = 'undefined', n = 120) => (s.length > n ? s.slice(0, n) + '…' : s);
 const deepEq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // 一條預期＋量到的值 → [{ ok, what, got }]（一條預期可以同時比好幾件事，各算一列）

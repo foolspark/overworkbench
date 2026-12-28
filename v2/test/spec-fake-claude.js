@@ -36,6 +36,7 @@ import { CHECKLIST, OUTLINE_CHECKLIST } from '../core/spec/prompts.js';
 
 const args = process.argv.slice(2);
 let prompt = '';
+process.stdin.setEncoding('utf8'); // 多位元組字落在兩個 chunk 交界時不切壞
 process.stdin.on('data', (d) => { prompt += d; });
 process.stdin.on('end', async () => {
   const head = prompt.match(/^［步驟 (\d)／([^］]*)］/) || [];
