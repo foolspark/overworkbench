@@ -1,5 +1,7 @@
 // v2/core/spec/preflight-cli.js — 開工前檢查（T-029 R2）。
-// 用法：node preflight-cli.js <spec md 路徑>（在 spec md 所在的 git repo 執行，只讀 git、不寫檔）
+// 用法：node preflight-cli.js <spec md 路徑>（在 spec md 所在的 git repo 執行）
+// 檢查前先做兩件事（CC-141，訊息寫 stderr）：在遠端預設分支上就切到 feat/<編號>；基準 commit 不在目前分支的歷史上就換成分岔點並改寫 spec 檔頭。
+// 其餘只讀 git、不寫檔。
 // 只算影響地圖路徑（scope.js 的 inScope），並排除 docs/specs/<編號>_ 開頭的檔與 ISSUES.md、ISSUES-archive.md。
 // 三項：(1) 基準 commit 之後碰到影響路徑、不帶本單 `[<編號> …]` 標記的 commit；
 //      (2) 目前 worktree 的未 commit／未追蹤檔（本單切片 JSON 的 handoff.files、tempFiles 視為中斷殘留，不算）；
@@ -28,6 +30,37 @@ if (!id) fail('spec 檔名要以「<編號>_」開頭，取不到編號');
 if (!spec.base) fail('spec 沒有「基準 commit：`…`」，沒有比對起點');
 let top;
 try { top = normPath(git(path.dirname(abs), ['rev-parse', '--show-toplevel']).trim()); } catch (e) { fail(`不是 git repo：${String(e.stderr || e.message).trim()}`); }
+
+// 分支（CC-141）：main 只收 PR，在遠端預設分支上開工時先從最新的遠端預設分支開 feat/<編號>（已有就切過去）；沒有 origin 不動
+const tryGit = (args) => { try { return git(top, args).trim(); } catch { return null; } };
+const remoteMain = tryGit(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
+  || ['origin/main', 'origin/master'].find((r) => tryGit(['rev-parse', '--verify', '-q', r]));
+if (remoteMain) {
+  const mainName = remoteMain.replace(/^origin\//, '');
+  if (tryGit(['rev-parse', '--abbrev-ref', 'HEAD']) === mainName) {
+    if (tryGit(['fetch', '-q', 'origin', mainName]) === null) warn(`git fetch origin ${mainName} 失敗，用本機現有的 ${remoteMain}`);
+    const ahead = Number(tryGit(['rev-list', '--count', `${remoteMain}..HEAD`]) || 0);
+    if (ahead) fail(`本機 ${mainName} 有 ${ahead} 筆還沒推的 commit；main 只收 PR，先把它們搬到分支（git switch -c <分支>、git branch -f ${mainName} ${remoteMain}）再開工`);
+    const branch = `feat/${id}`;
+    const exists = tryGit(['rev-parse', '--verify', '-q', `refs/heads/${branch}`]);
+    try { git(top, exists ? ['switch', '-q', branch] : ['switch', '-q', '-c', branch, remoteMain]); } catch (e) { fail(`切到分支 ${branch} 失敗：${String(e.stderr || e.message).trim()}`); }
+    console.error(`分支：在 ${mainName} 上開工，已${exists ? '切到既有' : `從 ${remoteMain} 開`}分支 ${branch}；push 與開 PR 由人執行`);
+  }
+}
+
+// 基準 commit 不在目前分支的歷史上（分支接到新 main 了）：換成目前分支和遠端預設分支的分岔點，改寫 spec 檔頭（CC-141）
+if (tryGit(['merge-base', '--is-ancestor', spec.base, 'HEAD']) === null) {
+  const nb = remoteMain && tryGit(['merge-base', 'HEAD', remoteMain]);
+  if (!nb) warn(`基準 commit ${spec.base} 不在目前分支的歷史上，也找不到和遠端預設分支的分岔點；照舊比對，結果可能多列`);
+  else {
+    const short = nb.slice(0, 7);
+    const re = new RegExp(`(基準 commit：\`|git log )${esc(spec.base)}(\`|\\.\\.HEAD)`, 'g');
+    text = text.replace(re, `$1${short}$2`);
+    try { fs.writeFileSync(abs, text); } catch (e) { fail(`改寫 spec 的基準 commit 失敗：${e.message}`); }
+    console.error(`基準 commit：${spec.base} 不在目前分支的歷史上（分支接到新 main 了），已換成分岔點 ${short} 並改寫 spec 檔頭`);
+    spec.base = short;
+  }
+}
 
 const paths = impactPaths(text);
 const docPrefix = `docs/specs/${id}_`;
