@@ -151,7 +151,84 @@ export function formatReport(result, { home, host } = {}) {
   else lines.push(`memory stable: ${fmt(o.memory.stableMB, 'MB')}`, `memory peak: ${fmt(o.memory.peakMB, 'MB')}  samples=${o.memory.samples}`);
   if (o.test) {
     lines.push(`npm test wall: ${fmt(o.test.wallMs, 'ms')}`, `npm test peak: ${fmt(o.test.peakMB, 'MB')}  exit=${o.test.exitCode}`);
+    if (o.test.concurrency != null) lines.push(`npm test concurrency: ${o.test.concurrency} (${o.test.concurrencySource})  valid=${o.test.valid}`);
+    if (o.test.comparable === false) lines.push(`not comparable: ${o.test.comparableReason}`);
   }
   lines.push(`runs: requested=${o.runs.requested} failed=${o.runs.failed}`);
   return { json: JSON.stringify(o, null, 2), text: lines.join('\n') + '\n' };
+}
+
+// ---- npm test 量測（T-034 S2）----
+export const argValue = (argv, name) => {
+  let v = null;
+  for (const a of argv || []) if (typeof a === 'string' && a.startsWith(`--${name}=`)) v = a.slice(name.length + 3);
+  return v;
+};
+
+// D3：--concurrency 優先；否則基準檔的 test.concurrency（但當下 auto 比它小就用 auto）；否則 auto。
+// 可比性：有基準平行數、且本次不同時 comparable:false
+export function pickConcurrency({ argv = [], baseline = null, auto }) {
+  const base = baseline && baseline.test ? Number(baseline.test.concurrency) : NaN;
+  const raw = argValue(argv, 'concurrency');
+  let n, source;
+  if (raw !== null) {
+    n = Number(raw);
+    if (!Number.isInteger(n) || n < 1) throw new Error(`--concurrency 要是 1 以上的整數：${raw}`);
+    source = 'cli';
+  } else if (Number.isInteger(base) && base >= 1 && base <= auto) {
+    n = base; source = 'baseline';
+  } else {
+    n = auto; source = 'auto';
+  }
+  const comparable = !(Number.isFinite(base) && base !== n);
+  return { n, source, comparable, comparableReason: comparable ? '' : `基準 ${base}、本次 ${n}` };
+}
+
+// 量測結果＋平行數選擇 → 輸出的 test 欄位（固定鍵序）
+export function composeTestResult(measure, pick) {
+  const m = measure || {};
+  return {
+    wallMs: m.wallMs ?? null, peakMB: m.peakMB ?? null, exitCode: m.exitCode ?? null,
+    timedOut: !!m.timedOut, valid: !!m.valid,
+    concurrency: pick.n, concurrencySource: pick.source,
+    comparable: pick.comparable, comparableReason: pick.comparableReason,
+  };
+}
+
+// machine 欄位；os 可注入
+export function machineInfo(os, extra = {}) {
+  return {
+    platform: os.platform(), cpus: os.availableParallelism?.() ?? os.cpus().length,
+    freememMB: round1(os.freemem() / MB), totalmemMB: round1(os.totalmem() / MB),
+    node: process.version, electron: extra.electron ?? null,
+  };
+}
+
+// 子行程跑 npm test：量牆鐘時間、行程樹峰值記憶體（有 listProcs 且 Windows 才量，每 1 秒）、逾時收整棵樹。
+// spawn() 回 {pid, once(event, fn)}（child_process 或假的）；killTree(pid) 由呼叫端注入；不拋錯
+export async function runTestMeasure({ spawn, killTree, timeoutMs = 900000, listProcs, platform = process.platform, now = Date.now, sleep, graceMs = 5000, intervalMs = 1000 }) {
+  const t0 = now();
+  let timedOut = false, exitCode = null, timer, graceTimer, child;
+  let settle;
+  const exited = new Promise((r) => { settle = r; });
+  try {
+    child = spawn();
+    child.once('exit', (code) => { exitCode = code; settle(); });
+    child.once('error', () => { settle(); });
+  } catch { child = null; settle(); }
+  const mem = child && listProcs
+    ? sampleMemory({ platform, rootPid: child.pid, listProcs, exited, sleep, intervalMs })
+    : Promise.resolve({ na: true, reason: child ? '沒有行程列表' : 'spawn 失敗' });
+  if (child) {
+    timer = setTimeout(async () => {
+      timedOut = true;
+      try { await killTree(child.pid); } catch { /* 收不掉也要回報 */ }
+      graceTimer = setTimeout(settle, graceMs);
+    }, timeoutMs);
+  }
+  await exited;
+  clearTimeout(timer); clearTimeout(graceTimer);
+  const wallMs = now() - t0;
+  const m = await mem;
+  return { wallMs, peakMB: m.na ? null : m.peakMB, exitCode, timedOut, valid: exitCode === 0 && !timedOut };
 }

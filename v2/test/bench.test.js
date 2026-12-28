@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseBootResult, buildBootSpawn, sumTreeRss, summarizeSamples, sampleMemory, formatReport } from '../../tools/bench-lib.mjs';
+import { EventEmitter } from 'node:events';
+import os from 'node:os';
+import { parseBootResult, buildBootSpawn, sumTreeRss, summarizeSamples, sampleMemory, formatReport, pickConcurrency, composeTestResult, machineInfo, runTestMeasure } from '../../tools/bench-lib.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (...p) => fs.readFileSync(path.join(REPO, ...p), 'utf8');
@@ -122,4 +124,74 @@ test('AC4.1 formatReport 固定欄位，遞迴遮蔽各種寫法的家目錄與�
   assert.ok(lines.some((l) => /whenReady.*800 ms/.test(l)));
   assert.ok(lines.some((l) => /stable.*300\.1 MB/.test(l)));
   assert.ok(lines.every((l) => /ms|MB|=|:/.test(l)));
+});
+
+// ---- S2 ----
+const base4 = { test: { concurrency: 4 } };
+
+test('AC3.1 pickConcurrency 依 cli、baseline、auto 決定平行數，且 bench 不掛進 npm test', () => {
+  const cases = [
+    [{ argv: ['--concurrency=3'], baseline: null, auto: 6 }, { n: 3, source: 'cli' }],
+    [{ argv: ['--baseline=b.json'], baseline: base4, auto: 6 }, { n: 4, source: 'baseline' }],
+    [{ argv: [], baseline: null, auto: 5 }, { n: 5, source: 'auto' }],
+    [{ argv: ['--concurrency=4', '--baseline=b.json'], baseline: base4, auto: 6 }, { n: 4, source: 'cli' }],
+  ];
+  for (const [input, want] of cases) {
+    const got = pickConcurrency(input);
+    assert.deepEqual({ n: got.n, source: got.source }, want);
+    assert.equal(got.comparable, true);
+    assert.equal(got.comparableReason, '');
+    const t = composeTestResult({ wallMs: 1, peakMB: 2, exitCode: 0 }, got);
+    assert.equal(t.concurrency, got.n);
+    assert.equal(t.concurrencySource, got.source);
+  }
+  assert.throws(() => pickConcurrency({ argv: ['--concurrency=abc'], auto: 4 }), /concurrency/);
+  const pkg = JSON.parse(read('package.json'));
+  assert.ok(pkg.scripts.bench);
+  assert.equal(pkg.scripts.test, 'node tools/test.mjs');
+  const importsBench = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"][^'"]*\/bench\.mjs['"]/m;
+  for (const f of fs.readdirSync(path.join(REPO, 'v2', 'test'))) {
+    if (!/\.(js|mjs|cjs)$/.test(f)) continue;
+    assert.doesNotMatch(fs.readFileSync(path.join(REPO, 'v2', 'test', f), 'utf8'), importsBench, `${f} 不可 import bench.mjs`);
+  }
+});
+
+function fakeChild(pid, onSpawn) {
+  const c = new EventEmitter();
+  c.pid = pid;
+  if (onSpawn) setTimeout(() => onSpawn(c), 5);
+  return c;
+}
+
+test('AC3.2 平行數和基準不同時標 comparable false，npm test 子行程失敗如實回報且逾時收掉整棵樹', async () => {
+  const a = pickConcurrency({ argv: [], baseline: base4, auto: 2 });
+  assert.deepEqual({ n: a.n, source: a.source, comparable: a.comparable, r: a.comparableReason }, { n: 2, source: 'auto', comparable: false, r: '基準 4、本次 2' });
+  const b = pickConcurrency({ argv: ['--concurrency=3'], baseline: base4, auto: 2 });
+  assert.deepEqual({ n: b.n, source: b.source, comparable: b.comparable, r: b.comparableReason }, { n: 3, source: 'cli', comparable: false, r: '基準 4、本次 3' });
+  for (const p of [a, b]) {
+    const out = JSON.parse(formatReport({ mode: 'test', machine: machineInfo(os), test: composeTestResult({ exitCode: 0, valid: true }, p) }).json);
+    assert.equal(out.test.comparable, false);
+    assert.equal(typeof out.machine.cpus, 'number');
+    assert.equal(typeof out.machine.freememMB, 'number');
+  }
+
+  const failed = await runTestMeasure({ spawn: () => fakeChild(11, (c) => c.emit('exit', 1)), killTree: async () => { assert.fail('不該收樹'); }, timeoutMs: 5000 });
+  assert.equal(failed.exitCode, 1);
+  assert.equal(failed.timedOut, false);
+  assert.equal(failed.valid, false);
+  assert.equal(typeof failed.wallMs, 'number');
+
+  const killed = [];
+  const hung = await runTestMeasure({ spawn: () => fakeChild(22), killTree: async (pid) => { killed.push(pid); }, timeoutMs: 30, graceMs: 10 });
+  assert.deepEqual(killed, [22]);
+  assert.equal(hung.timedOut, true);
+  assert.equal(hung.valid, false);
+
+  const ok = await runTestMeasure({ spawn: () => fakeChild(33, (c) => c.emit('exit', 0)), killTree: async () => {}, timeoutMs: 5000, platform: 'win32', intervalMs: 5, listProcs: async () => [{ pid: 33, ppid: 1, ws: 100 * MB }] });
+  assert.equal(ok.valid, true);
+  assert.equal(ok.peakMB, 100);
+  const nowin = await runTestMeasure({ spawn: () => fakeChild(44, (c) => c.emit('exit', 0)), killTree: async () => {}, timeoutMs: 5000, platform: 'linux', listProcs: async () => [] });
+  assert.equal(nowin.peakMB, null);
+  const boom = await runTestMeasure({ spawn: () => { throw new Error('ENOENT'); }, killTree: async () => {} });
+  assert.equal(boom.valid, false);
 });
