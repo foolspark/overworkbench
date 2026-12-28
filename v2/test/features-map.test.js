@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  REPO, KEYS, LABELS, loadDecls, builtinPlugins, serverMounts, coverageErrors, declErrors, evidenceErrors, renderFeatures, syncError, FEATURES_MD, testErrors,
+  REPO, KEYS, LABELS, loadDecls, builtinPlugins, serverMounts, coverageErrors, declErrors, evidenceErrors, renderFeatures, syncError, FEATURES_MD, testErrors, trustMsLines,
 } from '../../tools/features.mjs';
 import { readManifests, lockErrors, manifestHash, LOCK_FILE } from './plugin-lock.js';
 
@@ -65,15 +65,40 @@ test('AC1.4 對話快照兩段信任時間照實記錄', () => {
   assert.ok(c, '有 conversations 宣告');
   const inv = [].concat(c.invariants).join('\n');
   assert.match(inv, /沒有監看 1500ms、有監看 10000ms/, '宣告的 invariants 寫兩段');
-  // 引用的行號照目前的程式找（基準 commit 是 index.js:206、:247、convindex.js:4；index.js 之後改過行號會跟著變）
+  // 引用的行號照目前的程式找：掃描 v2/server 實際出現 `index.trustMs =` 的處（T-036 S2 起在 watchhub.js；不寫死檔名與數量），加 convindex.js 的預設值
   const linesWith = (f, re) => fs.readFileSync(path.join(REPO, f), 'utf8').split(/\r?\n/).flatMap((l, i) => (re.test(l) ? [`${f}:${i + 1}`] : []));
-  const refs = [...linesWith('v2/server/index.js', /index\.trustMs = storeWatchers\.size \? 10000 : 1500/), ...linesWith('v2/core/convindex.js', /trustMs = 1500/)];
-  assert.equal(refs.length, 3, '程式裡有兩處切換、一處預設值：' + refs.join('、'));
+  const hits = trustMsLines();
+  assert.ok(hits.length >= 1, '至少一處切換');
+  for (const h of hits) {
+    const [f, n] = [h.slice(0, h.lastIndexOf(':')), Number(h.slice(h.lastIndexOf(':') + 1))];
+    assert.match(fs.readFileSync(path.join(REPO, f), 'utf8').split(/\r?\n/)[n - 1], /index\.trustMs =/, `${h} 確實含 index.trustMs =`);
+  }
+  assert.ok(hits.every((h) => h.startsWith('v2/server/watchhub.js:')), '監看中樞的切換都在 watchhub.js：' + hits.join('、'));
+  const refs = [...hits, ...linesWith('v2/core/convindex.js', /trustMs = 1500/)];
+  assert.equal(refs.length, hits.length + 1, '切換處加一處預設值：' + refs.join('、'));
   const text = md();
   assert.match(text, /沒有監看 1500ms、有監看 10000ms/, 'features.md 也照實寫');
   for (const ref of refs) {
     assert.ok(inv.includes(ref), `宣告附 ${ref}`);
     assert.ok(text.includes(ref), `features.md 附 ${ref}`);
+  }
+});
+
+test('AC10.1 trustMs 依實際出現處同步、監看入口改指 watchhub.js', () => {
+  const inv = [].concat(byId('conversations').invariants).join('\n');
+  const text = md();
+  const hits = trustMsLines();
+  assert.ok(hits.length >= 1);
+  for (const h of hits) { assert.ok(inv.includes(h), `宣告附 ${h}`); assert.ok(text.includes(h), `features.md 附 ${h}`); }
+  // what 型入口的 at 指向的檔必須真的含對應關鍵字（搬走邏輯後不會靜默指到舊處）
+  const KEY = { knowledge: ['tech-kb', 'tech-kb 監看'], handoff: ['handoff', 'handoff 監看'], grill: ['ASK_DIR', 'asks/'] };
+  for (const [id, [kw, label]] of Object.entries(KEY)) {
+    const d = byId(id);
+    const e = d.entry.find((x) => !x.mount && x.what.includes(label));
+    assert.ok(e, `${id} 有「${label}」入口`);
+    assert.equal(e.at, 'v2/server/watchhub.js', `${id} 的監看入口改指 watchhub.js`);
+    assert.ok(d.files.includes('v2/server/watchhub.js'), `${id} 的 files 含 watchhub.js`);
+    assert.ok(fs.readFileSync(path.join(REPO, e.at), 'utf8').includes(kw), `watchhub.js 含關鍵字 ${kw}`);
   }
 });
 

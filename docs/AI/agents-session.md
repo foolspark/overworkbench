@@ -4,7 +4,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/core/agents/{claude,codex,gemini}/store.js`、`claude/jsonl.js`、`codex/rollout.js`、`gemini/chat.js`、`agents/fsread.js`、`v2/core/bgsessions.js`（背景 session 黑名單）、`v2/core/conversations.js`（`scanAll`／`activeStores`／`storeOf`／`lifecycleOk`／歸檔類／`rename`）、`v2/core/pty.js` 的綁定與重綁、`v2/server/index.js` 的 `storeWatch`／`onRebind`／`autoNamer`／`resolveStart`、`v2/core/cleararchive.js`、`v2/core/convmeta.js`、`v2/core/autotitle.js`、`v2/server/routes/conversations.js`（歸檔類守門、`/color`、`/autotitle`、`/usage`）、前端 `tabs.js` 的 `ws:rebind`、`ui/inspector.js`（色塊、`noRecordText`）、`agents-map.js` 的 `resumeBlocked`
+- 涵蓋：`v2/core/agents/{claude,codex,gemini}/store.js`、`claude/jsonl.js`、`codex/rollout.js`、`gemini/chat.js`、`agents/fsread.js`、`v2/core/bgsessions.js`（背景 session 黑名單）、`v2/core/conversations.js`（`scanAll`／`activeStores`／`storeOf`／`lifecycleOk`／歸檔類／`rename`）、`v2/core/pty.js` 的綁定與重綁、`v2/server/watchhub.js` 的 `storeWatch`、`v2/server/index.js` 的 `onRebind`／`autoNamer`／`resolveStart`、`v2/core/cleararchive.js`、`v2/core/convmeta.js`、`v2/core/autotitle.js`、`v2/server/routes/conversations.js`（歸檔類守門、`/color`、`/autotitle`、`/usage`）、前端 `tabs.js` 的 `ws:rebind`、`ui/inspector.js`（色塊、`noRecordText`）、`agents-map.js` 的 `resumeBlocked`
 - 測試：`sessionstore.test.js`＋`sessionstore.snap.json`（claude 清單／全文／搜尋／用量的零差異基準）、`agents-store.test.js`（codex store、綁定、唯讀間諜）、`gemini-agent.test.js`、`gemini-runner.test.js`（黑名單）、`convmeta.test.js`、`agent-readonly.test.js`、`core.test.js` 的 pty／歸檔測試
 - 重錄 claude 基準：`CC_SNAPSHOT_UPDATE=1 node --test v2/test/sessionstore.test.js`（只在刻意改清單內容時）
 
@@ -65,7 +65,7 @@
 - **mayVanish**（gemini 空 session 結束時自刪）：stat 後 parse 前 `ENOENT`、而且 `caps.store.mayVanish` → 不列、從快取拿掉（其他 agent 照舊記 `error` 記錄）。分頁那邊資訊欄寫「結束時已被 agent 自己刪除」。
 - **resumable**（只有 gemini 有這個鍵；`=== false` 才擋，沒有＝可接續）：至少一則內容非空的 user 訊息或有內容／`toolCalls`／`thoughts` 的 gemini 訊息。`resolveStart` 拋 `RESUME_EMPTY`（不 spawn）；前端 `openConversation` 先看 `tabOf`（開著就切過去），否則 toast 不開分頁；側欄列加 `dim noresume`。
 
-## 存檔監看（`server/index.js` 的 `storeWatch`）
+## 存檔監看（`server/watchhub.js` 的 `storeWatch`）
 
 - `sync()`：`activeStores(設定)` 的每個 `roots()` 以 `${agent}\0${dir}` 比對現有 watcher：多的關、少的開、沒變的不動（存設定不中斷 claude 的監看）；排隊執行、不拋。`trustMs` 有 watcher＝10 秒、沒有＝1.5 秒。同時 `terms.dropNewSessionWatches(active)`：停用的 agent 的分頁綁定監看一併收掉（永久，再啟用也不補）。
 - 何時 sync：啟動、`/api/settings` 改到 `agents`、`rebind` 的 `reason:'bind'`（第一次寫出存檔時資料夾可能剛建立）、`resync` 的檔變了（300ms 與 2 秒後各一次）。`fs.watch` 的 `'error'`：記一次 log、關掉、拿掉、`index.touch()`。

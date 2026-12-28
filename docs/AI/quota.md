@@ -13,7 +13,7 @@
 
 - 資料來源是 `GET https://api.anthropic.com/api/oauth/usage`（標頭 `Authorization: Bearer <token>`、`anthropic-beta: oauth-2025-04-20`），claude 的 `/usage` 與桌面版 Claude.app 都打它。**沒有官方文件**，所以只解析下面列的欄位，其餘忽略；看不懂的區塊整塊不畫、不報錯。否決 statusline 的 `rate_limits`：沒有模型專屬額度。
 - explicit 開關（只認 `settings.plugins.quota === true`）就是同意：不另彈對話框、不另存同意狀態。三處同一條規則：`core/quota.js` 的 `enabled`、`plugins.activeOn`（manifest `explicit:true`）、前端 `registry-map.js` 的 `switchOf`（explicit 從 `GET /api/plugins/registry` 拿，資料到之前當關；`registry.test.js` 逐格比前後端）。`createQuota().get()` 自己也先檢查 `enabled`，不只靠 `apiGate`。
-- 不碰 `refreshToken`、不自己刷新（會弄壞 claude 的登入）。token 過期就等 claude 刷新：`index.js` 的 projects 監看在 jsonl 寫入時呼叫 `quota.poke()`，過期狀態才會因此重讀，且兩次讀憑證至少隔 60 秒（`REREAD_GAP_MS`）。
+- 不碰 `refreshToken`、不自己刷新（會弄壞 claude 的登入）。token 過期就等 claude 刷新：`server/watchhub.js` 的 projects 監看在 jsonl 寫入時呼叫 `quota.poke()`，過期狀態才會因此重讀，且兩次讀憑證至少隔 60 秒（`REREAD_GAP_MS`）。
 - 不拿 `CLAUDE_CODE_OAUTH_TOKEN`／API key 去查：官方文件說 `setup-token` 的長效 token「can only make model requests」；API key 沒有方案額度。只讀 `/login` 存的那份（claude.ai 訂閱）。`process.env` 有 `ENV_AUTH_VARS`（`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_API_KEY`、`CLAUDE_CODE_OAUTH_TOKEN`）時，App 開的 claude 用的是那份，Keychain 可能是另一個帳號 → `env-credentials` 空狀態，不讀不送。
 - 開關只能在這台電腦上動（`/api/plugins/toggle`、`/api/settings` 對遠端裝置回 403，與 `remote` 相同）：開關＝同意讀這台電腦的 token，Keychain 視窗也跳在這台電腦上。
 - 時間：伺服器只給 ISO，前端用瀏覽器本機時區格式化（手機遠端連進來看到的是手機所在地的時間）。

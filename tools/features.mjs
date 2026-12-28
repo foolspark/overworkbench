@@ -175,10 +175,47 @@ export function syncError(decls, current) {
   return `${FEATURES_MD} 與模組宣告不同步：改了宣告要重產，跑 node tools/features.mjs`;
 }
 
+const TRUST_RE = /index\.trustMs\s*=/;
+const TRUST_SEG = /(沒有監看 1500ms、有監看 10000ms，由 [^（]*（)([^；）]*)(；)/;
+const serverFiles = (root) => {
+  const dir = path.join(root, 'v2/server'), out = [];
+  const walk = (d) => { for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) { if (e.isDirectory()) walk(path.join(d, e.name)); else if (e.name.endsWith('.js')) out.push(path.join(d, e.name)); } };
+  walk(dir);
+  return out.map((f) => rel(root, f)).sort();
+};
+/** v2/server 底下實際寫 `index.trustMs =` 的行（不含純註解行），回 ['檔:行', …]（照檔名、行號排序） */
+export function trustMsLines(root = REPO) {
+  const out = [];
+  for (const f of serverFiles(root)) {
+    fs.readFileSync(path.join(root, f), 'utf8').split(/\r?\n/).forEach((l, i) => { if (TRUST_RE.test(l) && !/^\s*\/\//.test(l)) out.push(`${f}:${i + 1}`); });
+  }
+  return out;
+}
+/**
+ * conversations 宣告的信任時間行號：掃描實際出現處。宣告引用的檔裡找不到 `index.trustMs =` 的行就丟錯（錯誤訊息含 trustMs 與檔路徑），
+ * 不靜默略過。回 { text, changed }；text 是改好的宣告原文（沒引用段落時原樣回）
+ */
+export function trustMsSync(root, raw) {
+  const m = TRUST_SEG.exec(raw);
+  if (!m) return { text: raw, changed: false };
+  const refs = m[2].split('、').map((s) => s.trim()).filter(Boolean);
+  for (const r of refs) {
+    const { file } = parseRef(r);
+    const abs = path.join(root, file);
+    if (!fs.existsSync(abs)) throw new Error(`trustMs：宣告引用的 ${file} 不存在`);
+    if (!fs.readFileSync(abs, 'utf8').split(/\r?\n/).some((l) => TRUST_RE.test(l) && !/^\s*\/\//.test(l))) throw new Error(`trustMs：${file} 找不到 index.trustMs = 的行（宣告引用了它；監看邏輯搬走後請改宣告）`);
+  }
+  const hits = trustMsLines(root);
+  if (!hits.length) throw new Error('trustMs：v2/server 底下找不到任何 index.trustMs = 的行');
+  const text = raw.replace(TRUST_SEG, `$1${hits.join('、')}$3`);
+  return { text, changed: text !== raw };
+}
+
 /** --sync-lines：把每份宣告 entry[].mount 的 at 改成那組路由目前所在的行（index.js 改過行號後用）；回改了幾處 */
 export function syncMountLines(root = REPO) {
   let n = 0;
-  for (const d of loadDecls(root)) {
+  const decls = loadDecls(root), pending = [];
+  for (const d of decls) {
     const f = path.join(root, d._src), raw = fs.readFileSync(f, 'utf8');
     let out = raw;
     for (const e of d.entry || []) {
@@ -188,22 +225,25 @@ export function syncMountLines(root = REPO) {
       if (i < 0 || e.at === `${file}:${i + 1}`) continue;
       out = out.replace(`"at": "${e.at}"`, `"at": "${file}:${i + 1}"`); n++;
     }
-    // conversations 的信任時間（AC1.4）：兩處 storeWatch 切換 trustMs 的行
+    // conversations 的信任時間（AC1.4）：掃描 v2/server 實際出現處；找不到就丟錯（先全部算完才寫檔，出錯時不改任何宣告）
     if (d.id === 'conversations') {
-      const at = fs.readFileSync(path.join(root, 'v2/server/index.js'), 'utf8').split(/\r?\n/).flatMap((l, i) => (/index\.trustMs = storeWatchers\.size/.test(l) ? [i + 1] : []));
-      const next = at.length === 2 ? out.replace(/v2\/server\/index\.js:\d+、v2\/server\/index\.js:\d+；/, `v2/server/index.js:${at[0]}、v2/server/index.js:${at[1]}；`) : out;
-      if (next !== out) { out = next; n++; }
+      const r = trustMsSync(root, out);
+      if (r.changed) { out = r.text; n++; }
     }
-    if (out !== raw) fs.writeFileSync(f, out);
+    if (out !== raw) pending.push([f, out]);
   }
+  for (const [f, out] of pending) fs.writeFileSync(f, out);
   return n;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes('--sync-lines')) console.log(`已更新 ${syncMountLines()} 處路由行號`);
-  const decls = loadDecls();
-  const errs = [...declErrors(decls).map((e) => `${e.src}：缺 ${e.missing.join('、') || '—'} ${e.problems.join('；')}`), ...evidenceErrors(decls)];
+  const ri = process.argv.indexOf('--root'), root = ri > 0 ? path.resolve(process.argv[ri + 1]) : REPO; // --root：測試用，在暫存目錄放假檔驗證
+  if (process.argv.includes('--sync-lines')) {
+    try { console.log(`已更新 ${syncMountLines(root)} 處路由行號`); } catch (e) { console.error(e.message); process.exit(1); }
+  }
+  const decls = loadDecls(root);
+  const errs = [...declErrors(decls).map((e) => `${e.src}：缺 ${e.missing.join('、') || '—'} ${e.problems.join('；')}`), ...evidenceErrors(decls, root)];
   if (errs.length) { console.error(errs.join('\n')); process.exitCode = 1; }
-  fs.writeFileSync(path.join(REPO, FEATURES_MD), renderFeatures(decls));
+  fs.writeFileSync(path.join(root, FEATURES_MD), renderFeatures(decls));
   console.log(`已產生 ${FEATURES_MD}（${decls.length} 份宣告）`);
 }
