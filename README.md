@@ -34,8 +34,10 @@ npm install
 
 ```sh
 npm start           # Electron 桌面視窗（= node bin/cc.js）
-npm run web         # 瀏覽器版（http://127.0.0.1:4848）
+npm run web         # 瀏覽器版（http://127.0.0.1:4848），見下方說明
 ```
+
+> 瀏覽器版是開發與除錯用的入口，也是 Linux（目前沒有打包版）唯一的執行方式；不提供正式支援，分頁拖出成新視窗等桌面功能只有 Electron 版才有。打包版不含瀏覽器版。
 
 安裝檔建立的 **`overworkbench.lnk`** 捷徑（檔名刻意用 ASCII：Windows 建捷徑的元件存不了字碼頁外的中文檔名）可以直接雙擊開啟。捷徑寫死資料夾的絕對路徑，搬移資料夾後重跑一次 `安裝.cmd` 即可重建。
 

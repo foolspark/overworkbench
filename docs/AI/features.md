@@ -440,11 +440,11 @@
 - **目的**：更新檢查：source／packaged 兩種安裝的新版偵測、自動排程、前端小點與 toast
 - **入口**：`mountUpdate`（`v2/server/index.js:468`）
 - **資料**：cc-client 的更新狀態檔
-- **app 外讀寫**：〔讀〕用 gh api 或 fetch 查 GitHub 上的最新版（CC_NO_UPDATE_CHECK 時不排程）（`v2/core/update.js`）
+- **app 外讀寫**：〔讀〕原始碼版 git fetch；打包版直接 fetch GitHub API 的最新 Release（不需 gh、不帶 token；CC_NO_UPDATE_CHECK 時不排程）（`v2/core/update.js`）
 - **檔案**：`v2/server/routes/update.js`；`v2/core/update.js`
 - **測試**：`v2/test/update.test.js`；`v2/test/update-schedule.test.js`；`v2/test/update-packaged.test.js`
 - **文件**：`docs/AI/packaging.md`
-- **不變量**：測試一律設 CC_NO_UPDATE_CHECK，不去 fetch 真 repo
+- **不變量**：測試一律設 CC_NO_UPDATE_CHECK，不去 fetch 真 repo；CC_HOME／CC_BOOT_TEST 下沒指定 CC_RELEASE_API 就 fail-closed，不連真的 GitHub
 - **合併候選**：無
 
 ### viewer

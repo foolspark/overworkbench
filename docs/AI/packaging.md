@@ -28,7 +28,7 @@
 
 - `createUpdater({root})` 只有 `get()`／`check()`；同時只跑一次。`CC_APP_ROOT` 可覆寫要檢查的根目錄（測試用）。
 - 有 `.git` ＝ source：fetch 後比 `HEAD...origin/<分支>`，只有 behind>0 且 ahead=0 才 `available`；`items`＝新 commit 標題。
-- 否則 packaged（#45）：`gh api repos/foolspark/overworkbench/releases/latest`，tag 去 `v` 後與本機 package.json 版號 `compareSemver`，遠端較新才 `available`；`latest.id`＝tag、`items`＝Release 說明、`url`＝Release 頁；呼叫前先 `ensureShellPath()`；gh 不存在／未登入／404／其他各有可讀的 `error`，只顯示在「關於」頁；`GH_BIN` 可指向假 gh，測試用 `v2/test/fake-gh.js`；`POST /api/update/open-release` 只開狀態裡本 repo releases 網址。
+- 否則 packaged（#45）：直接 `fetch` `https://api.github.com/repos/foolspark/overworkbench/releases/latest`（公開 repo，不需 gh、不帶 token；未登入每小時 60 次，排程每 5 分鐘一次夠用），tag 去 `v` 後與本機 package.json 版號 `compareSemver`，遠端較新才 `available`；`latest.id`＝tag、`items`＝Release 說明、`url`＝Release 頁；連不上／404／超過查詢上限（403＋`x-ratelimit-remaining: 0` 或 429）／其他 HTTP／非 JSON 各有可讀的 `error`，只顯示在「關於」頁；`CC_RELEASE_API` 可指向假 GitHub（`update-packaged.test.js` 起本機 http），**`CC_HOME`／`CC_BOOT_TEST` 下沒指定就 fail-closed、不連真的 GitHub**（安全底線 6）；`POST /api/update/open-release` 只開狀態裡本 repo releases 網址。
 - 狀態 `{mode,current,latest,behind,ahead,items,url,available,checkedAt,error}` 存 `cc-client/update.json`，失敗只更新 `error`／`checkedAt`；`latest.id` 是略過／toast 比對用的目標 id。
 - API `GET /api/update`、`POST /api/update/check`（回 `{ok,status}`、並廣播 WS `{t:'update',status}`）。
 - **自動排程**（#44）：`createUpdateSchedule`（同檔）啟動即檢查、之後每 5 分鐘，每次推 WS `update`；設定 `updateCheck`（預設開）經 `POST /api/settings` 切換立即 `sync`；`CC_NO_UPDATE_CHECK=1` 整個不排程。
