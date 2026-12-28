@@ -25,7 +25,10 @@ const api = http.createServer((q, res) => {
   if (mode === 'ratelimit') return send(403, { message: 'API rate limit exceeded' }, { 'x-ratelimit-remaining': '0' });
   if (mode === 'broken') return send(500, { message: 'boom' });
   if (mode === 'notjson') return send(200, '<html>');
-  send(200, { tag_name: mode, html_url: `https://github.com/foolspark/overworkbench/releases/tag/${mode}`, body: '## 新功能\n\n- 一\n- 二\n' });
+  const dl = (name) => ({ name, browser_download_url: `https://github.com/foolspark/overworkbench/releases/download/${mode}/${name}` });
+  const v = mode.replace(/^v/, '');
+  send(200, { tag_name: mode, html_url: `https://github.com/foolspark/overworkbench/releases/tag/${mode}`, body: '## 新功能\n\n- 一\n- 二\n',
+    assets: [dl(`overworkbench-${v}-win-x64.zip`), dl(`overworkbench-${v}-win-x64-setup.exe`), dl(`overworkbench-${v}-mac-arm64.zip`), dl('SHA256SUMS.txt')] });
 });
 
 let srv, req;
@@ -49,6 +52,9 @@ after(() => { srv?.shutdown(); api.close(); try { fs.rmSync(HOME, { recursive: t
 test('尚未檢查：沒有 Release 網址時 open-release 拒絕（不會開瀏覽器）', async () => {
   const r = await req('POST', '/api/update/open-release');
   assert.equal(r.ok, false); assert.match(r.error, /沒有可開啟/);
+  // 這支測試之後的檢查都會存下真的 download（開下去就是真的瀏覽器），所以拒絕路徑只能在這裡、還沒檢查前驗
+  const d = await req('POST', '/api/update/open-download');
+  assert.equal(d.ok, false); assert.match(d.error, /沒有可下載的安裝檔/);
 });
 
 test('有較新 Release：available 真，latest.id 是 tag，items 是說明、url 是 Release 頁；不需要 gh，直接打 GitHub API', async () => {
@@ -65,6 +71,26 @@ test('有較新 Release：available 真，latest.id 是 tag，items 是說明、
   assert.match(hits[0].headers['user-agent'], /overworkbench/, 'GitHub API 要求帶 User-Agent');
   assert.match(hits[0].headers.accept, /application\/vnd\.github\+json/);
   assert.equal(hits[0].headers.authorization, undefined, '不帶任何 token');
+});
+
+test('有較新 Release：download 是這個平台的安裝檔（Windows＝setup.exe、macOS＝zip），沒有對應檔案就是 null', async () => {
+  const s = await check('v1.3.0');
+  const want = process.platform === 'win32' ? 'overworkbench-1.3.0-win-x64-setup.exe'
+    : process.platform === 'darwin' && process.arch === 'arm64' ? 'overworkbench-1.3.0-mac-arm64.zip' : null;
+  assert.deepEqual(s.download, want && { name: want, url: `https://github.com/foolspark/overworkbench/releases/download/v1.3.0/${want}` });
+});
+
+test('pickDownload：依平台與架構挑資產；只認本 repo 的 releases/download 網址', async () => {
+  const { pickDownload } = await import('../core/update.js');
+  const base = 'https://github.com/foolspark/overworkbench/releases/download/v2.0.0/';
+  const assets = ['overworkbench-2.0.0-win-x64.zip', 'overworkbench-2.0.0-win-x64-setup.exe', 'overworkbench-2.0.0-mac-arm64.zip'].map((name) => ({ name, browser_download_url: base + name }));
+  assert.equal(pickDownload(assets, 'win32', 'x64').name, 'overworkbench-2.0.0-win-x64-setup.exe');
+  assert.equal(pickDownload(assets, 'win32', 'arm64').name, 'overworkbench-2.0.0-win-x64-setup.exe', 'Windows ARM 跑 x64 版（模擬）');
+  assert.equal(pickDownload(assets, 'darwin', 'arm64').name, 'overworkbench-2.0.0-mac-arm64.zip');
+  assert.equal(pickDownload(assets, 'darwin', 'x64'), null, '沒有 Intel Mac 版');
+  assert.equal(pickDownload(assets, 'linux', 'x64'), null);
+  assert.equal(pickDownload([{ name: 'overworkbench-2.0.0-win-x64-setup.exe', browser_download_url: 'https://evil.example/x.exe' }], 'win32', 'x64'), null, '別處的網址不收');
+  assert.equal(pickDownload(undefined, 'win32', 'x64'), null);
 });
 
 test('版號相同：available 假', async () => {

@@ -1,6 +1,8 @@
-// 打包：把目前工作目錄的程式打成免安裝產物（不做安裝程式）。
+// 打包：把目前工作目錄的程式打成免安裝產物。
 //   Windows：dist/win-unpacked/overworkbench.exe
 //   macOS  ：dist/mac-<arch>/overworkbench.app（arm64 → dist/mac-arm64，x64 → dist/mac）
+// --installer（只限 Windows）：不重打，把既有的 dist/win-unpacked 包成 NSIS 安裝檔 dist/overworkbench-<版本>-win-x64-setup.exe
+//   （release 先自檢 win-unpacked 再跑這步，安裝檔裝的就是自檢過的那份）。
 // 非互動：成功結束碼 0、最後一行印出產物路徑；失敗非 0。Windows 雙擊入口是根目錄的「打包.cmd」。
 // 只能打「當前平台」：node-pty 的原生元件是 optionalDependencies，只會裝到當前平台的版本。
 import { spawnSync } from 'node:child_process';
@@ -56,6 +58,19 @@ function isRunning() {
   // 比對 .app 內的主程式路徑，避免誤抓到名字相近的其他行程
   const r = spawnSync('pgrep', ['-f', `${target.product}/Contents/MacOS/`], { encoding: 'utf8' });
   return r.status === 0 && !!(r.stdout || '').trim();
+}
+
+if (process.argv.includes('--installer')) {
+  if (!isWin) fail('--installer 只支援 Windows（macOS 照舊用 zip）');
+  if (!fs.existsSync(target.product)) fail(`找不到 ${target.product}，請先跑一次 node tools/pack.mjs`);
+  const pkgVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+  const setup = path.join(root, 'dist', `${APP_NAME}-${pkgVersion}-win-x64-setup.exe`);
+  console.log('執行 electron-builder（NSIS 安裝檔，來源 dist/win-unpacked）…');
+  const r = run(npm, ['exec', '--', 'electron-builder', '--win', 'nsis', '--x64', '--prepackaged', JSON.stringify(target.outDir), '--publish', 'never']);
+  if (r.status !== 0) fail('electron-builder（NSIS）失敗，看上方訊息');
+  if (!fs.existsSync(setup)) fail(`沒有產出 ${setup}`);
+  console.log(`\n完成。\n${setup}`);
+  process.exit(0);
 }
 
 const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']);

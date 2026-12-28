@@ -10,7 +10,7 @@ export const RELEASE_REPO = 'foolspark/overworkbench';
 
 export const UPDATE_FILE = path.join(DATA_DIR, 'update.json');
 
-const EMPTY = () => ({ mode: 'source', current: null, latest: null, behind: 0, ahead: 0, items: [], url: null, available: false, checkedAt: null, error: null });
+const EMPTY = () => ({ mode: 'source', current: null, latest: null, behind: 0, ahead: 0, items: [], url: null, download: null, available: false, checkedAt: null, error: null });
 const normalize = (v) => ({ ...EMPTY(), ...(v && typeof v === 'object' ? v : {}) });
 
 const git = (cwd, args, timeout = 30000) => new Promise((resolve) => {
@@ -60,6 +60,15 @@ async function fetchLatestRelease(timeout = 30000) {
   try { return JSON.parse(await res.text()); } catch { throw new Error('GitHub 回傳的內容不是 JSON'); }
 }
 
+export const DOWNLOAD_PREFIX = `https://github.com/${RELEASE_REPO}/releases/download/`;
+
+/** Release 資產 → 這台電腦該下載的安裝檔 {name,url}；Windows＝NSIS setup.exe（ARM 也用 x64 版）、macOS＝zip；沒有對應的回 null。 */
+export function pickDownload(assets, platform = process.platform, arch = process.arch) {
+  const suffix = platform === 'win32' ? '-win-x64-setup.exe' : platform === 'darwin' ? `-mac-${arch}.zip` : null;
+  const a = suffix && Array.isArray(assets) && assets.find((x) => String(x?.name || '').endsWith(suffix) && String(x?.browser_download_url || '').startsWith(DOWNLOAD_PREFIX));
+  return a ? { name: a.name, url: a.browser_download_url } : null;
+}
+
 /** 建立更新檢查器；root 是 App 根目錄，file 是結果存檔位置。 */
 export function createUpdater({ root, file = UPDATE_FILE } = {}) {
   const store = new Store(file, normalize);
@@ -89,6 +98,7 @@ export function createUpdater({ root, file = UPDATE_FILE } = {}) {
       behind, ahead,
       items: log.out ? log.out.split('\n') : [],
       url: null,
+      download: null,
       available: behind > 0 && ahead === 0,
     };
   }
@@ -107,6 +117,7 @@ export function createUpdater({ root, file = UPDATE_FILE } = {}) {
       behind: 0, ahead: 0,
       items: String(rel.body || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 50),
       url: rel.html_url || `https://github.com/${RELEASE_REPO}/releases/tag/${tag}`,
+      download: pickDownload(rel.assets),
       available: cmp > 0,
     };
   }

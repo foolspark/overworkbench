@@ -346,12 +346,12 @@
 ### packaging
 
 - 宣告：`v2/modules/packaging.module.json`
-- **目的**：打包與重新打包：Windows／macOS 打包（不簽章）、打包版自檢、重新打包並重開（備份與回復）、安裝檔
+- **目的**：打包與重新打包：Windows／macOS 打包（不簽章）、Windows NSIS 安裝檔、打包版自檢、重新打包並重開（備份與回復）、從原始碼安裝的檢查腳本
 - **入口**：npm run pack（`tools/pack.mjs`）；安裝.cmd → install.ps1（`tools/install.ps1`）；npm run release（開 release PR）（`tools/release.mjs`）
 - **資料**：dist/（打包產物）
 - **app 外讀寫**：無
 - **檔案**：`tools/pack.mjs`；`tools/relaunch.mjs`；`tools/relaunch-lib.mjs`；`tools/install.ps1`；`package.json`；`.github/workflows/release.yml`；`tools/release.mjs`；`.github/workflows/ci.yml`；`.github/release.yml`
-- **測試**：`v2/test/relaunch.test.js`；`v2/test/install.test.js`；`v2/test/update-packaged.test.js`；`v2/test/release-tool.test.js`
+- **測試**：`v2/test/relaunch.test.js`；`v2/test/install.test.js`；`v2/test/update-packaged.test.js`；`v2/test/release-tool.test.js`；`v2/test/packaging-config.test.js`
 - **文件**：`docs/AI/packaging.md`
 - **不變量**：asar: false 與 npmRebuild: false 不可改；productName 保持 ASCII；install.ps1 必須存成 UTF-8 含 BOM；版號只由 release PR 改：功能 PR 動 version 由 ci.yml 的 version-guard 擋
 - **合併候選**：無
@@ -437,14 +437,14 @@
 ### update
 
 - 宣告：`v2/modules/update.module.json`
-- **目的**：更新檢查：source／packaged 兩種安裝的新版偵測、自動排程、前端小點與 toast
+- **目的**：更新檢查：source／packaged 兩種安裝的新版偵測、自動排程、前端小點與 toast、打包版手動下載安裝檔
 - **入口**：`mountUpdate`（`v2/server/index.js:468`）
 - **資料**：cc-client 的更新狀態檔
 - **app 外讀寫**：〔讀〕原始碼版 git fetch；打包版直接 fetch GitHub API 的最新 Release（不需 gh、不帶 token；CC_NO_UPDATE_CHECK 時不排程）（`v2/core/update.js`）
 - **檔案**：`v2/server/routes/update.js`；`v2/core/update.js`
-- **測試**：`v2/test/update.test.js`；`v2/test/update-schedule.test.js`；`v2/test/update-packaged.test.js`
+- **測試**：`v2/test/update.test.js`；`v2/test/update-schedule.test.js`；`v2/test/update-packaged.test.js`；`v2/test/packaging-config.test.js`；`v2/test/remote.test.js`
 - **文件**：`docs/AI/packaging.md`
-- **不變量**：測試一律設 CC_NO_UPDATE_CHECK，不去 fetch 真 repo；CC_HOME／CC_BOOT_TEST 下沒指定 CC_RELEASE_API 就 fail-closed，不連真的 GitHub
+- **不變量**：測試一律設 CC_NO_UPDATE_CHECK，不去 fetch 真 repo；CC_HOME／CC_BOOT_TEST 下沒指定 CC_RELEASE_API 就 fail-closed，不連真的 GitHub；open-download 只開本 repo releases/download 網址；open-release／open-download 遠端裝置一律 403
 - **合併候選**：無
 
 ### viewer

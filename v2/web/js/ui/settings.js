@@ -529,6 +529,7 @@ async function externalPlugins({ fresh = false } = {}) {
 
 function updateBox() {
   const box = h('div');
+  let local = true; // GET /api/update 回報；遠端（手機）為 false
   const draw = (u) => {
     const mine = u.current ? [u.current.version || '?', u.mode === 'source' && (u.current.commit || '?')].filter(Boolean).join(' · ') : '?';
     let line;
@@ -544,21 +545,31 @@ function updateBox() {
       setUpdate(r.status); draw(r.status);
     } } }, '立即檢查');
     const skip = updateNotify(u) && h('button', { on: { click: async () => { await dismissUpdate(); draw(u); } } }, withIcon('x', '略過這版'));
-    const release = u.mode === 'packaged' && h('button', { on: { click: async (ev) => {
+    // 遠端裝置（手機）：伺服器不會替它在主機開瀏覽器，改成普通連結在手機上開；下載鈕不顯示
+    const release = u.mode === 'packaged' && (!local
+      ? u.url?.startsWith('https://github.com/') && h('a.rw-link', { href: u.url, target: '_blank', rel: 'noopener noreferrer' }, withIcon('link', '開啟 Release 頁面'))
+      : h('button', { on: { click: async (ev) => {
       const r = await api.post('/api/update/open-release');
       if (!r.ok) { if (r.url) copyText(r.url); toast(r.url ? '無法開啟瀏覽器，網址已複製' : (r.error || '無法開啟'), { err: true }); }
-    } } }, withIcon('download', '開啟 Release 頁面'));
+    } } }, withIcon('download', '開啟 Release 頁面')));
+    // 手動更新（不自動安裝）：用瀏覽器下載這個平台的安裝檔，使用者自己執行
+    const exe = /\.exe$/i.test(u.download?.name || '');
+    const download = local && u.mode === 'packaged' && u.available && u.download && h('button', { on: { click: async () => {
+      const r = await api.post('/api/update/open-download');
+      if (r.ok) toast(exe ? '已用瀏覽器開始下載，下載完先關閉工作台，再執行安裝檔即可更新' : '已用瀏覽器開始下載，解壓後用新版取代舊的 App');
+      else { if (r.url) copyText(r.url); toast(r.url ? '無法開啟瀏覽器，下載網址已複製' : (r.error || '無法下載'), { err: true }); }
+    } } }, withIcon('download', exe ? '下載安裝檔' : '下載新版'));
     box.replaceChildren(...[
       h('div', `${u.mode === 'source' ? '原始碼版' : '打包版'} · 目前 ${mine}${u.latest?.version ? ` · 遠端 ${u.latest.version}` : ''}`),
       h('div', line),
       u.error && h('div.danger', withIcon('circle-x', u.error, 'danger')),
       u.checkedAt && h('div.dim', `上次檢查：${ago(u.checkedAt)}`),
       u.items?.length ? h('ul', { style: { margin: '4px 0', paddingLeft: '18px' } }, u.items.map((t) => h('li', t))) : null,
-      h('div', { style: { display: 'flex', gap: '8px', marginTop: '4px' } }, [btn, release, skip].filter(Boolean)),
+      h('div', { style: { display: 'flex', gap: '8px', marginTop: '4px' } }, [btn, download, release, skip].filter(Boolean)),
     ].filter(Boolean));
   };
   draw({ mode: 'source', behind: 0, ahead: 0, items: [] });
-  api.get('/api/update').then((r) => { setUpdate(r.status); draw(r.status); });
+  api.get('/api/update').then((r) => { local = r.local !== false; setUpdate(r.status); draw(r.status); });
   return box;
 }
 

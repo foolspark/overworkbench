@@ -44,7 +44,7 @@ after(() => { srv?.shutdown(); try { fs.rmSync(HOME, { recursive: true, force: t
 
 test('檢查前：尚無結果，形狀齊全', async () => {
   const s = await get();
-  assert.deepEqual(Object.keys(s).sort(), ['ahead', 'available', 'behind', 'checkedAt', 'current', 'error', 'items', 'latest', 'mode', 'url']);
+  assert.deepEqual(Object.keys(s).sort(), ['ahead', 'available', 'behind', 'checkedAt', 'current', 'download', 'error', 'items', 'latest', 'mode', 'url']);
   assert.equal(s.checkedAt, null); assert.equal(s.available, false);
 });
 
