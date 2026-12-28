@@ -76,7 +76,7 @@ export function renderInspector() {
       t.alive && h('button', { title: '把這篇筆記的路徑送進對話，請 Claude 參考', on: { click: () => inject(`請參考這份筆記：${it.file}`, { submit: false }) } }, '引用')))
       : h('div.dim', { style: { fontSize: '12px' } }, c ? '沒有比對到相關的技術筆記' : '對話寫入後才會比對')));
 
-  const gb = plug.on('devflow.git-buttons') ? gitButtons((c && c.projectCwd) || t.cwd) : [];
+  const gb = plug.on('devflow.git-buttons') && bgOk('reorganize') ? gitButtons((c && c.projectCwd) || t.cwd) : [];
   const life = c && canLifecycle(c); // 存檔唯讀的 agent（codex）沒有歸檔／刪除（R10，#86）
   if (c || gb.length) {
     parts.push(h('div', h('h3', '操作'), h('div.btns',
