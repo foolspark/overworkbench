@@ -102,6 +102,28 @@ test('AC10.1 trustMs 依實際出現處同步、監看入口改指 watchhub.js',
   }
 });
 
+test('AC10.4 WS 入口改指 wshub.js，文件同步', () => {
+  // what 型入口：at 指向的檔必須真的含對應關鍵字（搬走邏輯後不會靜默指到舊處）
+  const KEY = { pty: ['hello', 'WS /ws'], terminal: ['startShell', 'WS start'], termshare: ['takeOver', 'WS hi'] };
+  for (const [id, [kw, label]] of Object.entries(KEY)) {
+    const d = byId(id);
+    const e = d.entry.find((x) => !x.mount && x.what.includes(label));
+    assert.ok(e, `${id} 有「${label}」入口`);
+    assert.equal(e.at, 'v2/server/wshub.js', `${id} 的 WS 入口改指 wshub.js`);
+    assert.ok(d.files.includes('v2/server/wshub.js'), `${id} 的 files 含 wshub.js`);
+    assert.ok(fs.readFileSync(path.join(REPO, e.at), 'utf8').includes(kw), `wshub.js 含關鍵字 ${kw}`);
+  }
+  const doc = (n) => fs.readFileSync(path.join(REPO, 'docs/AI', n), 'utf8');
+  const wf = doc('workflow.md');
+  assert.ok(wf.includes('v2/server/wshub.js') && wf.includes('v2/server/watchhub.js'), 'workflow.md 的程式碼配置列出 wshub.js 與 watchhub.js');
+  // 文件裡描述 WS 位置的句子不再指向 index.js
+  assert.match(doc('termshare.md'), /v2\/server\/wshub\.js/);
+  assert.doesNotMatch(doc('termshare.md'), /server\/index\.js. 的共用終端段落/);
+  assert.match(doc('terminal.md'), /server\/wshub\.js/);
+  assert.doesNotMatch(doc('terminal.md'), /走 `server\/index\.js` 獨立的分支/);
+  for (const n of ['INDEX.md', 'livestatus.md', 'agents-session.md', 'remote.md']) assert.ok(doc(n).length > 0, n);
+});
+
 test('AC2.1 每份模組宣告都有完整的欄位', () => {
   assert.deepEqual(KEYS, ['id', 'purpose', 'entry', 'data', 'external', 'files', 'tests', 'docs', 'invariants', 'mergeCandidates']);
   assert.deepEqual(declErrors(decls), [], '每份宣告 10 個鍵都在、都不是空的');

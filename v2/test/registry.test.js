@@ -179,7 +179,7 @@ test('AC2.3 遠端裝置開關 remote、quota 兩個入口都回 403', async () 
 });
 
 // B9 的五個呼叫點：遷移後一律問 registry.switch（不准換成 active）；行為快照在 t011-baseline.test.js
-const SWITCH_SITES = [['../server/index.js', 'grill'], ['../server/routes/view.js', 'notes'], ['../server/routes/issues.js', 'handoff'], ['../server/routes/spec.js', 'handoff'], ['../core/actions.js', null]];
+const SWITCH_SITES = [['../server/wshub.js', 'grill'], ['../server/routes/view.js', 'notes'], ['../server/routes/issues.js', 'handoff'], ['../server/routes/spec.js', 'handoff'], ['../core/actions.js', null]];
 test('AC2.6 只看開關的伺服器呼叫點語意不變（switch＝switchOn）', () => {
   for (const [f, id] of SWITCH_SITES) {
     const src = fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
@@ -191,6 +191,39 @@ test('AC2.6 只看開關的伺服器呼叫點語意不變（switch＝switchOn）
   assert.equal(registry.switch(full, 'quota'), plugins.switchOn(full, plugins.get('quota')));
   // 這五個點都不是 explicit 包：switch 與舊的 isOn 逐格相同
   for (const { id, se } of combos) if (['grill', 'notes', 'handoff', 'spec', 'devflow', 'knowledge'].includes(id)) assert.equal(registry.switch(se, id), plugins.isOn(se, id), `${id} ${JSON.stringify(se)}`);
+});
+
+// AC11.1／AC11.3：只掃 index.js 的守門清單要連新拆出的檔一起掃；清單裡的檔不存在或是空的就直接失敗（不變成空字串靜默放行）
+const readGuarded = (f) => {
+  const src = fs.readFileSync(path.isAbsolute(f) ? f : fileURLToPath(new URL(f, import.meta.url)), 'utf8'); // 檔不存在會丟 ENOENT
+  assert.ok(src.trim().length > 0, `${f} 內容不可為空`);
+  return src;
+};
+test('AC11.1 守門清單含 wshub.js、watchhub.js，且新檔不含禁用字樣', () => {
+  const sets = {
+    agents: ['../core/account.js', '../core/plugins.js', '../core/feedback.js', '../server/index.js', '../server/wshub.js', '../server/watchhub.js', '../server/routes/misc.js'],
+    sessionstore: ['../core/pty.js', '../server/index.js', '../server/wshub.js', '../server/watchhub.js', '../server/routes/conversations.js', '../core/conversations.js'],
+  };
+  for (const [name, list] of Object.entries(sets)) {
+    const own = fs.readFileSync(fileURLToPath(new URL(`./${name}.test.js`, import.meta.url)), 'utf8');
+    for (const f of ['server/wshub.js', 'server/watchhub.js']) assert.ok(own.includes(`'../${f}'`), `${name}.test.js 的清單含 ${f}`);
+    for (const f of list) {
+      const s = readGuarded(f);
+      assert.doesNotMatch(s, /import \{[^}]*\b(claudeBin|interactiveEnv|relayArgs|openExternal)\b[^}]*\} from '[^']*claude\.js'/, f);
+      assert.doesNotMatch(s, /from '[^']*jsonl\.js'/, f);
+      assert.doesNotMatch(s, /PROJECTS_DIR/, f);
+    }
+  }
+  const ws = readGuarded('../server/wshub.js');
+  assert.ok(ws.includes('registry.switch(') && ws.includes("'grill')") && !/(?<![\w$])isOn\(/.test(ws), 'wshub.js 問 registry.switch 且不含 isOn(');
+});
+
+test('AC11.3 守門清單的檔不存在時直接失敗，不變空殼', () => {
+  for (const f of ['../server/index.js', '../server/wshub.js', '../server/watchhub.js']) assert.ok(readGuarded(f).length > 100, `${f} 存在且非空`);
+  assert.throws(() => readGuarded('../server/nope.js'), /ENOENT|no such file/);
+  const tmp = path.join(ROOT, 'empty-guard.js');
+  fs.mkdirSync(ROOT, { recursive: true }); fs.writeFileSync(tmp, '');
+  assert.throws(() => readGuarded(tmp), /不可為空/);
 });
 
 test('AC3.2 不走 apiGate 的 handoff 與 notes 路徑關掉時也擋下', async () => {

@@ -343,12 +343,12 @@ test('scanAll：多個 store 合併，每筆帶各自的 agent；folder 沒給�
 
 test('呼叫端不再自己拼 claude 的存檔路徑：pty.js、server、對話路由都經 SessionStore', () => {
   const read = (f) => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
-  for (const f of ['../core/pty.js', '../server/index.js', '../server/watchhub.js', '../server/routes/conversations.js', '../core/conversations.js']) {
+  for (const f of ['../core/pty.js', '../server/index.js', '../server/wshub.js', '../server/watchhub.js', '../server/routes/conversations.js', '../core/conversations.js']) {
     const src = read(f);
     assert.doesNotMatch(src, /from '[^']*jsonl\.js'/, f);
     assert.doesNotMatch(src, /\bcontinuedIn\b|\bparseSession\b|\breadMessages\b|\bsearchFile\b|\blastUsage\b|\bbuildExcerpt\b|\bappendCustomTitle\b/, f);
   }
-  for (const f of ['../core/pty.js', '../server/index.js', '../server/watchhub.js', '../core/harvest.js']) assert.doesNotMatch(read(f), /PROJECTS_DIR/, f);
+  for (const f of ['../core/pty.js', '../server/index.js', '../server/wshub.js', '../server/watchhub.js', '../core/harvest.js']) assert.doesNotMatch(read(f), /PROJECTS_DIR/, f);
   // store 只往下依賴 paths.js 與自己的 jsonl.js
   const st = read('../core/agents/claude/store.js');
   for (const m of st.matchAll(/from '([^']+)'/g)) assert.ok(/^node:|^\.\.\/\.\.\/paths\.js$|^\.\/jsonl\.js$/.test(m[1]), m[1]);

@@ -10,7 +10,7 @@
   - 環境：`interactiveEnv()` 去掉上層 claude session 的身分變數（否則在這個 shell 裡跑 `claude` 會不寫 jsonl），加 `TERM=xterm-256color`、`COLORTERM=truecolor`。
 - `TermManager.startShell({ cwd, cols, rows }, launch?)`（`v2/core/pty.js`）：cwd 不存在退回家目錄（同 agent 分頁，避免 node-pty 在 worker 崩潰）；終端記錄 `kind:'shell'`、`sessionId:null`、`agent:null`、`tui:null`、`title:'Terminal'`。`write()` 對 shell **不追行**（沒有 `/clear` 重綁）。
 - `termInfo` 只有 shell 才多帶 `kind` 與 `pid`（PTY 的 pid 是正整數才帶，給資訊欄的 PID 分類）；agent 終端的 termInfo 逐字不變，PTY 有 pid 也不帶（`shell.test.js`、`spec-dev-env.test.js` 有守）。
-- WS：`{ t:'start', kind:'shell', cwd, cols, rows }` 走 `server/index.js` 獨立的分支：不經 `resolveStart`（不挑 agent、不讀登入方式、不帶 `CC_WB_ASK`），每次都開新的（不像對話會接回同一個終端），不寫 `lastCwd`。cwd：字串路徑、`'last'`＝`state.lastCwd`、`'home'`／空＝家目錄。
+- WS：`{ t:'start', kind:'shell', cwd, cols, rows }` 走 `server/wshub.js` 獨立的分支：不經 `resolveStart`（不挑 agent、不讀登入方式、不帶 `CC_WB_ASK`），每次都開新的（不像對話會接回同一個終端），不寫 `lastCwd`。cwd：字串路徑、`'last'`＝`state.lastCwd`、`'home'`／空＝家目錄。
 - 遠端裝置可以開（使用者定案：與 claude 分頁同等對待），沒有額外閘門。
 - 關閉 App 前確認（#68）會把正在輸出的 shell 算成「進行中」。
 

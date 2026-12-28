@@ -21,7 +21,7 @@
 - **PTY** 用 `@lydell/node-pty`（N-API 預編譯，列在 `optionalDependencies`；沒有它時退化成外部終端）。換成要原生編譯的套件，代價是使用者與 CI 要有編譯工具鏈、`tools/install.ps1` 與 README 的門檻要改、非 N-API 模組要對 Electron ABI 重編。
 - **介面**：圖示用 `util.js` 的 `icon()`／`withIcon()`（`v2/test/no-emoji.test.js` 擋 emoji 與單色符號），新圖示加進 `tools/icons.mjs` 的 `NAMES` 再產生 `v2/web/icons.svg`。
 - **安裝檔**：`安裝.cmd` → `tools/install.ps1`（PowerShell 5.1 要 BOM）。
-- **程式碼配置**：`v2/core/` 核心邏輯（`agents/<id>/` 每家一個 adapter）｜`v2/server/` 安全層、WS hub、監看、`routes/`｜`v2/plugins/` 本機 marketplace｜`v2/modules/` 核心模組宣告｜`v2/web/` 前端｜`v2/test/` 測試、示範資料、假指令｜`docs/AI/` 模組文件｜docs/specs/ 規格｜`tools/` 安裝、打包、圖示、功能清單產生器。
+- **程式碼配置**：`v2/core/` 核心邏輯（`agents/<id>/` 每家一個 adapter）｜`v2/server/` 安全層與組裝入口 `v2/server/index.js`、WS 協定 `v2/server/wshub.js`、監看中樞 `v2/server/watchhub.js`、`routes/`｜`v2/plugins/` 本機 marketplace｜`v2/modules/` 核心模組宣告｜`v2/web/` 前端｜`v2/test/` 測試、示範資料、假指令｜`docs/AI/` 模組文件｜docs/specs/ 規格｜`tools/` 安裝、打包、圖示、功能清單產生器。
 
 ## 生效方式細節
 

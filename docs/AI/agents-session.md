@@ -63,7 +63,7 @@
 - `activeAt`＝`promptTs` → `firstTs` → mtime。同 id 多處只留生命週期最前面的（recent 優先，再看 mtime）。不給 `folder` 的 agent 與同 cwd 的 claude 對話同一組。
 - 清單索引 `cache/cc-client-v2-index.json` 版號 8（`CACHE_V`；v8 claude 記錄多了 `apiTs`／`compact`，T-025）：`items[file] = { sig:'<mtimeMs>:<size>', agent, data }`；`agent` 不符也重新解析。convmeta 的 title／color 疊在副本上、**不寫進快取**。
 - **mayVanish**（gemini 空 session 結束時自刪）：stat 後 parse 前 `ENOENT`、而且 `caps.store.mayVanish` → 不列、從快取拿掉（其他 agent 照舊記 `error` 記錄）。分頁那邊資訊欄寫「結束時已被 agent 自己刪除」。
-- **resumable**（只有 gemini 有這個鍵；`=== false` 才擋，沒有＝可接續）：至少一則內容非空的 user 訊息或有內容／`toolCalls`／`thoughts` 的 gemini 訊息。`resolveStart` 拋 `RESUME_EMPTY`（不 spawn）；前端 `openConversation` 先看 `tabOf`（開著就切過去），否則 toast 不開分頁；側欄列加 `dim noresume`。
+- **resumable**（只有 gemini 有這個鍵；`=== false` 才擋，沒有＝可接續）：至少一則內容非空的 user 訊息或有內容／`toolCalls`／`thoughts` 的 gemini 訊息。`v2/server/wshub.js` 的 `resolveStart` 拋 `RESUME_EMPTY`（不 spawn）；前端 `openConversation` 先看 `tabOf`（開著就切過去），否則 toast 不開分頁；側欄列加 `dim noresume`。
 
 ## 存檔監看（`server/watchhub.js` 的 `storeWatch`）
 

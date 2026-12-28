@@ -4,7 +4,7 @@
 
 ## 範圍
 
-- 涵蓋：`electron/remote-nav.js`＋`electron/peer-watch.js`＋`electron/main.js` 的遠端畫面（＋`electron/preload.cjs` 的遠端旗標）、`v2/core/remote.js`（純邏輯與 tailscale 指令）、`v2/server/index.js` 的遠端段落（listener、閘門接線、`remoteCtl`）、`v2/server/routes/remote.js`（配對頁與 `/api/remote/*`）、`v2/web/js/remotewizard.js`＋`ui/remote.js`（設定精靈）、`peerlist.js`＋`ui/peers.js`（切換電腦）、`wsurl.js`、`v2/plugins/remote/plugin.json`
+- 涵蓋：`electron/remote-nav.js`＋`electron/peer-watch.js`＋`electron/main.js` 的遠端畫面（＋`electron/preload.cjs` 的遠端旗標）、`v2/core/remote.js`（純邏輯與 tailscale 指令）、`v2/server/wshub.js` 的 `acceptWs`／`wsAuthorized`（兩個 upgrade 入口共用）、`v2/server/index.js` 的遠端段落（listener、閘門接線、`remoteCtl`）、`v2/server/routes/remote.js`（配對頁與 `/api/remote/*`）、`v2/web/js/remotewizard.js`＋`ui/remote.js`（設定精靈）、`peerlist.js`＋`ui/peers.js`（切換電腦）、`wsurl.js`、`v2/plugins/remote/plugin.json`
 - 相關 Spec：`docs/specs/T-001_遠端存取插件.md`（需求 R1～R13、決策 D1～D13、S1 實測紀錄都在那裡，這份不重複）
 - 相關人類文件：無（使用者說明在 `README.md` 的「遠端存取」段）
 

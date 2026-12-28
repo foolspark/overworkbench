@@ -275,8 +275,8 @@ test('AC12.8：codex、gemini 從沒設過模型＝argv 不帶 -m／-c model_rea
   const { normalizeSettings } = await import('../core/settings.js');
   const agents = await import('../core/agents/index.js');
   const s = normalizeSettings({ agents: { codex: { enabled: true }, gemini: { enabled: true } } });
-  // 伺服器的 resolveStart 把 'default' 換成 null 再交給 launch（server/index.js 的 pick）；這裡守住那一行，再用同一條規則呼叫 adapter
-  const srv = fs.readFileSync(path.join(web, '..', 'server', 'index.js'), 'utf8');
+  // 伺服器的 resolveStart 把 'default' 換成 null 再交給 launch（server/wshub.js 的 pick）；這裡守住那一行，再用同一條規則呼叫 adapter
+  const srv = fs.readFileSync(path.join(web, '..', 'server', 'wshub.js'), 'utf8');
   assert.match(srv, /const pick = \(v\) => \(v && v !== 'default' \? v : null\);/);
   assert.match(srv, /model: pick\(m\.model \|\| pref\.model\), effort: pick\(m\.effort \|\| pref\.effort\)/);
   const pick = (v) => (v && v !== 'default' ? v : null);

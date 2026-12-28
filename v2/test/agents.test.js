@@ -158,7 +158,7 @@ test('openTerminal（macOS）：osascript＋macTerminalArgs、以結束碼判斷
 test('AC1.2：TermManager 不再直接引用 claude 的 bin／env／relay，也沒有 extraArgs', () => {
   const src = fs.readFileSync(fileURLToPath(new URL('../core/pty.js', import.meta.url)), 'utf8');
   for (const re of [/claudeBin/, /interactiveEnv/, /relayArgs/, /extraArgs/, /from '\.\/claude\.js'/, /from '\.\/ctxwin\.js'/]) assert.doesNotMatch(src, re);
-  for (const f of ['../core/account.js', '../core/plugins.js', '../core/feedback.js', '../server/index.js', '../server/watchhub.js', '../server/routes/misc.js']) {
+  for (const f of ['../core/account.js', '../core/plugins.js', '../core/feedback.js', '../server/index.js', '../server/wshub.js', '../server/watchhub.js', '../server/routes/misc.js']) {
     const s = fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
     assert.doesNotMatch(s, /import \{[^}]*\b(claudeBin|interactiveEnv|relayArgs|openExternal)\b[^}]*\} from '[^']*claude\.js'/, f);
     assert.doesNotMatch(s, /import \{[^}]*\brelayArgs\b/, f);
