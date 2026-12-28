@@ -56,7 +56,7 @@
 - `SP_CLAUDE_BIN`：背景工作結構化版的假 claude（`test/spec-fake-claude.js`）。經 bgjobs 跑時會走 `authEnv` 查憑證庫，所以用到它（或測試裡建 git commit）的測試檔，第一個 import 一定要是 `./fake-env.js`：沒設 `CC_HOME` 時給拋棄式的（憑證庫 fail-closed，不開 powershell 讀真的認證管理員），並用 `GIT_CONFIG_COUNT` 把 `core.hooksPath` 指到空資料夾（不跑使用者全域 git hook）。守門：`fake-world.test.js`。
 - `CC_CODEX_BIN`／`CC_GEMINI_BIN`：`fake-codex.cjs`／`fake-gemini.cjs`，配拋棄式 `CODEX_HOME`／`GEMINI_CLI_HOME`。
 - `CC_KEYSTORE_BIN`＋`FAKE_KEYSTORE_DIR`：`fake-keystore.cjs` 假系統憑證庫；設了 `CC_HOME` 而沒設它＝憑證庫不可用。
-- `GH_BIN`：假 gh（`v2/test/fake-gh.js`）。
+- `CC_RELEASE_API`：打包版更新檢查要打的 GitHub API 根網址（測試指向本機假 http）；`CC_HOME`／`CC_BOOT_TEST` 下沒設就 fail-closed、不連真的 GitHub。
 - `ULOOP_BIN`：假 uloop（`v2/test/fake-uloop.js`，給 `v2/core/spec/shot-unity-cli.js` 的測試用）；指到 `.js、.cjs、.mjs` 時用目前的 node（`process.execPath`）執行，指到 `.cmd／.bat` 時走 `cmd.exe /d /s /c`。`FAKE_ULOOP_SCENARIO` 指到情境 JSON `{"<佇列名>":[回應, …]}`，同一佇列依序取用、用完回 `{exit:0}`；佇列名：一般子指令用子指令名，control-play-mode 用 `control-play-mode:<action>`（例 `control-play-mode:Play`），execute-dynamic-code 的 `--code-file` 檔名是 `OpenScene.cs` 時用 `openScene`、其他用 `execute-dynamic-code`。回應欄位、`FAKE_ULOOP_LOG`（JSONL 呼叫紀錄，也是佇列計數來源）、`FAKE_ULOOP_DONE_MARKER` 見檔頭；`SHOT_UNITY_CALL_TIMEOUT_SEC` 可把每次呼叫逾時縮到 1 秒。
 - `CC_BROWSER_BIN`：`cc web` 開瀏覽器的指令。
 

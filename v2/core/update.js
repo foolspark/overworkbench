@@ -1,11 +1,10 @@
-// 更新檢查：原始碼版（App 根目錄有 .git）比對 origin/<目前分支>；打包版用 gh 讀最新 Release 比版號。狀態形狀為 API／WS 共用。
+// 更新檢查：原始碼版（App 根目錄有 .git）比對 origin/<目前分支>；打包版直接打 GitHub API（不需 gh、不帶 token）讀最新 Release 比版號。狀態形狀為 API／WS 共用。
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { DATA_DIR } from './paths.js';
 import { Store } from './store.js';
-import { ensureShellPath } from './claude.js';
 
 export const RELEASE_REPO = 'foolspark/overworkbench';
 
@@ -41,25 +40,25 @@ export function compareSemver(a, b) {
   return 0;
 }
 
-// GH_BIN 可指向 .mjs/.js（測試用假 gh），會用目前的 node 執行
-const ghCommand = () => {
-  const env = process.env.GH_BIN;
-  if (env) return /\.(c|m)?js$/i.test(env) ? [process.execPath, env] : [env];
-  return ['gh'];
+// CC_RELEASE_API 可指向假 GitHub（測試用）。CC_HOME／CC_BOOT_TEST 下沒指定就 fail-closed：測試只碰假的外部世界（安全底線 6）
+const releaseApi = () => {
+  if (process.env.CC_RELEASE_API) return process.env.CC_RELEASE_API.replace(/\/+$/, '');
+  if (process.env.CC_HOME || process.env.CC_BOOT_TEST) throw new Error('測試環境（CC_HOME）沒指定 CC_RELEASE_API，不連 GitHub');
+  return 'https://api.github.com';
 };
 
-const gh = async (args, timeout = 30000) => { await ensureShellPath(); return new Promise((resolve) => {
-  const [cmd, ...pre] = ghCommand();
-  execFile(cmd, [...pre, ...args], { windowsHide: true, timeout, maxBuffer: 4 << 20, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } }, (e, out, err) =>
-    resolve({ ok: !e, missing: e?.code === 'ENOENT', out: String(out || '').trim(), err: String(err || '').trim() || (e ? String(e.message || e) : '') }));
-}); };
-
-const ghError = (r) => {
-  if (r.missing) return '找不到 gh：請先安裝 GitHub CLI（https://cli.github.com），再執行 gh auth login 登入';
-  if (/auth login|not logged|HTTP 401|bad credentials|GH_TOKEN/i.test(r.err)) return 'gh 尚未登入：請在終端機執行 gh auth login';
-  if (/HTTP 404|Not Found/i.test(r.err)) return '讀不到最新 Release：還沒有發布，或目前的 gh 帳號沒有 foolspark/overworkbench 的存取權限';
-  return `gh 執行失敗：${r.err.split('\n')[0].slice(0, 200)}`;
-};
+// 公開 repo 不帶 token：未登入每小時 60 次，排程每 5 分鐘一次夠用
+async function fetchLatestRelease(timeout = 30000) {
+  const url = `${releaseApi()}/repos/${RELEASE_REPO}/releases/latest`;
+  let res;
+  try {
+    res = await fetch(url, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'overworkbench', 'x-github-api-version': '2022-11-28' }, signal: AbortSignal.timeout(timeout) });
+  } catch { throw new Error('無法連線 GitHub（離線或被防火牆擋住）'); }
+  if (res.status === 404) throw new Error('讀不到最新 Release：還沒有發布');
+  if (res.status === 429 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0')) throw new Error('GitHub 暫時限制了查詢次數（未登入每小時 60 次），稍後會自動再試');
+  if (!res.ok) throw new Error(`GitHub 回應 HTTP ${res.status}`);
+  try { return JSON.parse(await res.text()); } catch { throw new Error('GitHub 回傳的內容不是 JSON'); }
+}
 
 /** 建立更新檢查器；root 是 App 根目錄，file 是結果存檔位置。 */
 export function createUpdater({ root, file = UPDATE_FILE } = {}) {
@@ -96,9 +95,7 @@ export function createUpdater({ root, file = UPDATE_FILE } = {}) {
 
   async function checkPackaged() {
     const version = readVersion(await fsp.readFile(path.join(root, 'package.json'), 'utf8').catch(() => ''));
-    const r = await gh(['api', `repos/${RELEASE_REPO}/releases/latest`]);
-    if (!r.ok) throw new Error(ghError(r));
-    let rel; try { rel = JSON.parse(r.out); } catch { throw new Error('gh 回傳的內容不是 JSON'); }
+    const rel = await fetchLatestRelease();
     const tag = String(rel?.tag_name || '');
     const remote = tag.replace(/^v/i, '');
     const cmp = compareSemver(remote, version);
