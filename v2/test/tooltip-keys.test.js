@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 
-// 取自 a94caf1 的 v2/web/index.html 總行數（B7：只改行內文字、不增減行；測試不呼叫 git）
-const INDEX_HTML_LINES = 61;
+// 取自新 main（含 CC-140 的 favicon 行）的 v2/web/index.html 總行數（B7：只改行內文字、不增減行；測試不呼叫 git）
+const INDEX_HTML_LINES = 62;
 
 const LABELS = { 'toggle-side': { id: 'side-toggle', label: '側欄' }, 'toggle-insp': { id: 'insp-toggle', label: '對話資訊' } };
 
@@ -78,6 +78,7 @@ test('AC11.2 提示比對由 MAP 推導、行數等於基準常數，TUI 的 Ctr
   assert.equal(html.split('\n').length - (html.endsWith('\n') ? 1 : 0), INDEX_HTML_LINES);
   const k1 = keys.split('\n')[0];
   assert.ok(k1.includes('Ctrl+B') && !k1.includes('Ctrl+Shift+B'));
-  const r53 = read('README.md').split('\n')[52];
-  assert.ok(r53.includes('Ctrl+B') && !r53.includes('Ctrl+Shift+B'));
+  // 用內容找那一行（README 上方段落會增減，不寫死行號）
+  const r53 = read('README.md').split('\n').find((l) => l.includes('刻意避開'));
+  assert.ok(r53 && r53.includes('Ctrl+B') && !r53.includes('Ctrl+Shift+B'));
 });

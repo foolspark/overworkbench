@@ -90,7 +90,8 @@ function bodyFrom(src, idx) {
   const end = rest.search(new RegExp(`\\n${indent}\\}`));
   return end < 0 ? rest : rest.slice(0, end + indent.length + 2);
 }
-const fnBody = (src, re) => { const m = re.exec(src); assert.ok(m, `找不到 ${re}`); return bodyFrom(src, m.index); };
+// 從第一個非空白字元起算：pattern 開頭的 ^\s* 在 m 旗標下會連前面的空行一起吃進去
+const fnBody = (src, re) => { const m = re.exec(src); assert.ok(m, `找不到 ${re}`); return bodyFrom(src, m.index + m[0].search(/\S/)); };
 
 const TEMPLATES = {
   // settings.js 的 draw()：頁名清單（agentpage-map.js 的 PAGES）經 PAGE_IDS 換成 id
