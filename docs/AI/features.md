@@ -8,24 +8,24 @@
 
 | 路由 | 宣告 | 掛載位置 |
 |---|---|---|
-| `mountConversations` | 核心模組 `conversations` | `v2/server/index.js:504` |
-| `mountKnowledge` | 插件 `knowledge` | `v2/server/index.js:505` |
-| `mountMisc` | 核心模組 `misc` | `v2/server/index.js:506` |
-| `mountAccount` | 核心模組 `account` | `v2/server/index.js:507` |
-| `mountAgentAccount` | 核心模組 `agent-account` | `v2/server/index.js:508` |
-| `mountIssues` | 插件 `handoff` | `v2/server/index.js:509` |
-| `mountHandoffFull` | 插件 `handoff` | `v2/server/index.js:510` |
-| `mountGit` | 核心模組 `git` | `v2/server/index.js:511` |
-| `mountNotes` | 插件 `notes` | `v2/server/index.js:512` |
-| `mountView` | 核心模組 `viewer` | `v2/server/index.js:513` |
-| `mountPlugins` | 核心模組 `plugins` | `v2/server/index.js:514` |
-| `mountFeedback` | 插件 `feedback` | `v2/server/index.js:515` |
-| `mountSpec` | 插件 `spec` | `v2/server/index.js:516` |
-| `mountGrill` | 插件 `grill` | `v2/server/index.js:517` |
-| `mountRemote` | 插件 `remote` | `v2/server/index.js:518` |
-| `mountUpdate` | 核心模組 `update` | `v2/server/index.js:519` |
-| `mountQuota` | 插件 `quota` | `v2/server/index.js:520` |
-| `mountAgents` | 核心模組 `agents` | `v2/server/index.js:521` |
+| `mountConversations` | 核心模組 `conversations` | `v2/server/index.js:506` |
+| `mountKnowledge` | 插件 `knowledge` | `v2/server/index.js:507` |
+| `mountMisc` | 核心模組 `misc` | `v2/server/index.js:508` |
+| `mountAccount` | 核心模組 `account` | `v2/server/index.js:509` |
+| `mountAgentAccount` | 核心模組 `agent-account` | `v2/server/index.js:510` |
+| `mountIssues` | 插件 `handoff` | `v2/server/index.js:511` |
+| `mountHandoffFull` | 插件 `handoff` | `v2/server/index.js:512` |
+| `mountGit` | 核心模組 `git` | `v2/server/index.js:513` |
+| `mountNotes` | 插件 `notes` | `v2/server/index.js:514` |
+| `mountView` | 核心模組 `viewer` | `v2/server/index.js:515` |
+| `mountPlugins` | 核心模組 `plugins` | `v2/server/index.js:516` |
+| `mountFeedback` | 插件 `feedback` | `v2/server/index.js:517` |
+| `mountSpec` | 插件 `spec` | `v2/server/index.js:518` |
+| `mountGrill` | 插件 `grill` | `v2/server/index.js:519` |
+| `mountRemote` | 插件 `remote` | `v2/server/index.js:520` |
+| `mountUpdate` | 核心模組 `update` | `v2/server/index.js:521` |
+| `mountQuota` | 插件 `quota` | `v2/server/index.js:522` |
+| `mountAgents` | 核心模組 `agents` | `v2/server/index.js:523` |
 
 ## 內建插件
 
@@ -46,7 +46,7 @@
 
 - 宣告：`v2/plugins/feedback/module.json`
 - **目的**：意見回報：用白話寫，AI 整理成固定格式並附上遮掉使用者名稱的環境資訊，開好預填內容的 GitHub Issue 頁，由使用者自己按送出
-- **入口**：`mountFeedback`（`v2/server/index.js:515`）；頂列 fb-btn（`v2/web/index.html:30`）
+- **入口**：`mountFeedback`（`v2/server/index.js:517`）；頂列 fb-btn（`v2/web/index.html:30`）
 - **資料**：cc-client 的回報副本；cc-client/logs/app.log（CC-65 日誌檔，輪替 3 份）
 - **app 外讀寫**：〔開〕用系統瀏覽器開 GitHub Issue 預填頁（不自動送出）（`v2/core/browser.js`）
 - **檔案**：`v2/server/routes/feedback.js`；`v2/core/feedback.js`；`v2/core/applog.js`；`v2/web/js/ui/feedback.js`；`v2/plugins/feedback/plugin.json`
@@ -59,7 +59,7 @@
 
 - 宣告：`v2/plugins/grill/module.json`
 - **目的**：需求問答：照 grilling 設計樹逐輪出題，在面板逐題點選作答直到有共識；另含對話版「一次問完」（Claude 寫題目檔、工作台開面板）
-- **入口**：`mountGrill`（`v2/server/index.js:517`）；頂列 grill-btn（`v2/web/index.html:20`）；對話版一次問完：asks/<終端 id>.json 監看，開分頁時注入 CC_WB_ASK（`v2/server/index.js`）
+- **入口**：`mountGrill`（`v2/server/index.js:519`）；頂列 grill-btn（`v2/web/index.html:20`）；對話版一次問完：asks/<終端 id>.json 監看，開分頁時注入 CC_WB_ASK（`v2/server/index.js`）
 - **資料**：cc-client 的 grill 執行紀錄（v2/core/grill-run.js）；cc-client/asks/<終端 id>.json（一次問完的題目檔）
 - **app 外讀寫**：〔寫〕Claude 端元件（skill）經插件安裝進 Claude 的 scope（`v2/plugins/grill/claude/.claude-plugin/plugin.json`）
 - **檔案**：`v2/server/routes/grill.js`；`v2/core/grill.js`；`v2/core/grill-run.js`；`v2/web/js/ui/grill.js`；`v2/web/js/ui/grillrun.js`；`v2/plugins/grill/plugin.json`
@@ -72,7 +72,7 @@
 
 - 宣告：`v2/plugins/handoff/module.json`
 - **目的**：接續與待辦：對話結尾的「接續」小報告＋各工作目錄的跨對話待辦（ISSUES.md），離開再回來 30 秒看懂停在哪；詳細接續文件（T-026／CC-73、CC-82）：手動「用詳細接續開新對話」時，壓縮過的對話用壓縮摘要，否則本機擷取事實＋最後幾則回覆直接寫檔（CC-83，都不叫模型）
-- **入口**：`mountHandoffFull`（`v2/server/index.js:510`）；`mountIssues`（`v2/server/index.js:509`）；側欄 issues-btn（`v2/web/index.html:43`）；handoff 監看（claude 的家裡的 handoff/）（`v2/server/index.js`）；盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）（`v2/web/js/ui/triage.js`）；側欄右鍵與 CC-72 小卡「用詳細接續開新對話」（`v2/web/js/ui/handoff-full.js`）
+- **入口**：`mountHandoffFull`（`v2/server/index.js:512`）；`mountIssues`（`v2/server/index.js:511`）；側欄 issues-btn（`v2/web/index.html:43`）；handoff 監看（claude 的家裡的 handoff/）（`v2/server/index.js`）；盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）（`v2/web/js/ui/triage.js`）；側欄右鍵與 CC-72 小卡「用詳細接續開新對話」（`v2/web/js/ui/handoff-full.js`）
 - **資料**：各工作目錄的 ISSUES.md 與 ISSUES-archive.md（已結案的歸檔）；claude 的家裡的 handoff/（含 T-026 的 <id>-brief.md；CC-82 之前的 <id>-full.md 不再讀寫）
 - **app 外讀寫**：〔讀寫〕讀寫使用者工作目錄的 ISSUES.md（只限已知專案目錄）（`v2/server/routes/issues.js:43`）；〔寫〕Claude 端 hook（Stop hook 檢查接續報告）經插件安裝進 Claude 的 scope（`v2/plugins/handoff/claude/.claude-plugin/plugin.json`）；〔寫〕SessionStart hook 把已結案的待辦從 ISSUES.md 搬到同目錄 ISSUES-archive.md（已結案達 20 條、非 resume）（`v2/plugins/handoff/claude/scripts/issues-hint.cjs:33`）
 - **檔案**：`v2/server/routes/issues.js`；`v2/core/issues.js`；`v2/web/js/ui/issues.js`；`v2/web/js/handoff-map.js`；`v2/web/js/sendto-map.js`；`v2/plugins/handoff/plugin.json`；`v2/web/js/fullho-map.js`；`v2/core/fullho.js`；`v2/server/routes/handoff-full.js`；`v2/web/js/ui/handoff-full.js`；`v2/core/triage.js`；`v2/web/js/triage-map.js`；`v2/web/js/ui/triage.js`
@@ -85,7 +85,7 @@
 
 - 宣告：`v2/plugins/knowledge/module.json`
 - **目的**：知識庫：跨專案的技術筆記、筆記、專案記憶與 Skills 一處瀏覽；把對話裡踩過的坑萃取成技術筆記，並維護 tech-kb/INDEX.md 回流給之後的對話
-- **入口**：`mountKnowledge`（`v2/server/index.js:505`）；側欄 kb-btn（`v2/web/index.html:42`）；tech-kb 監看與 INDEX 重建（`v2/server/index.js`）
+- **入口**：`mountKnowledge`（`v2/server/index.js:507`）；側欄 kb-btn（`v2/web/index.html:42`）；tech-kb 監看與 INDEX 重建（`v2/server/index.js`）
 - **資料**：claude 的家裡的 tech-kb/（技術筆記與 INDEX.md）
 - **app 外讀寫**：〔讀寫〕讀寫 ~/.claude/tech-kb 與讀 ~/.claude 的 skills、專案記憶（claude 沒啟用就不碰）（`v2/core/knowledge.js`）
 - **檔案**：`v2/server/routes/knowledge.js`；`v2/core/knowledge.js`；`v2/core/harvest.js`；`v2/web/js/ui/knowledge.js`；`v2/plugins/knowledge/plugin.json`
@@ -98,7 +98,7 @@
 
 - 宣告：`v2/plugins/notes/module.json`
 - **目的**：相關筆記：資訊欄列出這個對話的 agent 讀過、產出或改過的 .md／.html／圖片／pdf，點一下就開；可改名、在檔案總管顯示、做成視覺化 html
-- **入口**：`mountNotes`（`v2/server/index.js:512`）；資訊欄的相關筆記卡片（`v2/web/js/ui/inspector.js`）
+- **入口**：`mountNotes`（`v2/server/index.js:514`）；資訊欄的相關筆記卡片（`v2/web/js/ui/inspector.js`）
 - **資料**：無（只讀對話存檔推出檔案清單；視覺化 html 寫在原檔旁）
 - **app 外讀寫**：〔讀〕讀對話提到的工作目錄檔案（LIST_EXT 限定副檔名）（`v2/core/notes.js`）
 - **檔案**：`v2/server/routes/notes.js`；`v2/core/notes.js`；`v2/core/agents/notescan.js`；`v2/core/visualize.js`；`v2/plugins/notes/plugin.json`
@@ -111,7 +111,7 @@
 
 - 宣告：`v2/plugins/quota/module.json`
 - **目的**：用量額度：在資訊欄顯示 Claude 訂閱方案（與 Codex）的額度已用百分比與重置時間；預設關閉，打開才讀本機 Claude Code 的登入 token
-- **入口**：`mountQuota`（`v2/server/index.js:520`）；資訊欄的額度卡片（wireQuota）（`v2/web/js/ui/quota.js`）
+- **入口**：`mountQuota`（`v2/server/index.js:522`）；資訊欄的額度卡片（wireQuota）（`v2/web/js/ui/quota.js`）
 - **資料**：無（token 與結果只在記憶體）
 - **app 外讀寫**：〔讀〕讀本機 Claude Code 的登入憑證（macOS 鑰匙圈、Windows／Linux 的 .credentials.json），只送到 api.anthropic.com（`v2/core/quota.js`）
 - **檔案**：`v2/server/routes/quota.js`；`v2/core/quota.js`；`v2/core/quota-map.js`；`v2/web/js/quota-view.js`；`v2/web/js/ui/quota.js`；`v2/plugins/quota/plugin.json`
@@ -124,7 +124,7 @@
 
 - 宣告：`v2/plugins/remote/module.json`
 - **目的**：遠端存取：經 Tailscale 讓配對過的手機或另一台電腦用瀏覽器操作這台電腦上的工作台；兩個 listener、閘門、配對、裝置管理、自動管理 tailscale serve、切換電腦
-- **入口**：`mountRemote`（`v2/server/index.js:518`）；遠端入口 listener 與閘門（remoteHandler）（`v2/server/index.js`）；設定 → 遠端存取、頂列 pc-btn（切換電腦）（`v2/web/index.html:18`）
+- **入口**：`mountRemote`（`v2/server/index.js:520`）；遠端入口 listener 與閘門（remoteHandler）（`v2/server/index.js`）；設定 → 遠端存取、頂列 pc-btn（切換電腦）（`v2/web/index.html:18`）
 - **資料**：cc-client 的 devices.json（配對過的裝置）
 - **app 外讀寫**：〔寫〕執行 tailscale serve 設定對外埠（只收自己設的）（`v2/core/remote.js`）
 - **檔案**：`v2/server/routes/remote.js`；`v2/core/remote.js`；`v2/web/js/ui/remote.js`；`v2/web/js/remotewizard.js`；`v2/web/js/ui/peers.js`；`v2/web/js/peerlist.js`；`v2/plugins/remote/plugin.json`
@@ -137,7 +137,7 @@
 
 - 宣告：`v2/plugins/spec/module.json`
 - **目的**：需求規格：把原始需求自動跑完分類 → 詳細掃描 → 一次問完（追問到沒有問題）→ 草案與審查（企劃大綱）→ 寫出規格（細分 AC 與切片、自我審查最多 3 輪），在目標專案輸出 spec，並一鍵開新對話照 spec 開發
-- **入口**：`mountSpec`（`v2/server/index.js:516`）；頂列 spec-btn（`v2/web/index.html:21`）；Ctrl+K 指令 spec 與更多選單（`v2/plugins/spec/plugin.json`）
+- **入口**：`mountSpec`（`v2/server/index.js:518`）；頂列 spec-btn（`v2/web/index.html:21`）；Ctrl+K 指令 spec 與更多選單（`v2/plugins/spec/plugin.json`）
 - **資料**：目標專案的 docs/specs/<編號>_*.md 與 _evidence/；cc-client 的 spec 執行紀錄（v2/core/spec/store.js）；目標專案 ISSUES.md 的 ticket 行
 - **app 外讀寫**：〔寫〕在目標專案寫 docs/specs 與 ISSUES.md（使用者指定的工作目錄）（`v2/core/spec/render.js`）；〔讀〕對目標專案跑 git log／git status（traceSource）（`v2/core/spec/git.js`）；〔寫〕在 ~/.claude/agents 裝全自動開發的切片子代理 cc-slice.md（只覆寫工作台裝的版本）（`v2/core/spec/agent.js:24`）
 - **檔案**：`v2/server/routes/spec.js`；`v2/core/spec/pipeline.js`；`v2/core/spec/claude.js`；`v2/core/spec/render.js`；`v2/core/spec/store.js`；`v2/core/spec/gapsync.js`；`v2/core/spec/recall.js`；`v2/core/spec/cross.js`；`v2/core/spec/patch.js`；`v2/web/js/ui/spec.js`；`v2/web/js/spec-metrics-map.js`；`v2/core/spec/rebase.js`；`v2/web/js/spec-rebase-map.js`；`v2/core/spec/usage.js`；`v2/core/spec/usage-cli.js`；`v2/core/spec/measure.js`；`v2/core/spec/metrics-cli.js`；`v2/core/spec/report.js`；`v2/core/spec/report-cli.js`；`v2/core/spec/report-theme.js`；`v2/core/spec/report-theme-cli.js`；`v2/core/spec/report-theme/theme.css`；`v2/core/spec/report-theme/theme.js`；`v2/core/spec/card.js`；`v2/core/spec/card-cli.js`；`v2/core/spec/guards-cli.js`；`v2/core/spec/scope.js`；`v2/core/spec/preflight-cli.js`；`v2/core/spec/evidence-cli.js`；`v2/core/spec/related-cli.js`；`v2/core/spec/ask-cli.js`；`v2/core/spec/commit-cli.js`；`v2/core/spec/finish-cli.js`；`v2/core/spec/verify-cli.js`；`v2/core/spec/baseline-cli.js`；`v2/core/spec/shot-unity-cli.js`；`v2/core/spec/agent.js`；`v2/core/spec/slice-guard.js`；`v2/plugins/spec/plugin.json`
@@ -191,7 +191,7 @@
 
 - 宣告：`v2/modules/account.module.json`
 - **目的**：Claude 帳號區：/api/account 存 token 或 API key、測試連線、登出，登入方式 authMethod
-- **入口**：`mountAccount`（`v2/server/index.js:507`）
+- **入口**：`mountAccount`（`v2/server/index.js:509`）
 - **資料**：系統憑證庫（金鑰）；cc-client/v2-settings.json 的 agents.claude.creds（只存末 4 碼＋日期）
 - **app 外讀寫**：〔讀寫〕讀寫作業系統憑證庫（macOS security、Windows PasswordVault、Linux secret-tool），CC_HOME／CC_BOOT_TEST 下 fail-closed（`v2/core/keystore.js`）
 - **檔案**：`v2/server/routes/account.js`；`v2/core/account.js`；`v2/core/keystore.js`；`v2/core/agents/auth.js`
@@ -204,7 +204,7 @@
 
 - 宣告：`v2/modules/agent-account.module.json`
 - **目的**：codex／gemini 的帳號區：/api/agents/:id/account…，經 adapter 的 account 查登入狀態、登入、登出（gemini 只讀推斷），搬進工作台與外部終端
-- **入口**：`mountAgentAccount`（`v2/server/index.js:508`）
+- **入口**：`mountAgentAccount`（`v2/server/index.js:510`）
 - **資料**：無（狀態來自各 agent 的 CLI）
 - **app 外讀寫**：〔讀寫〕執行 codex login status／login／logout；開外部終端（Windows wt、macOS Terminal.app）（`v2/core/agents/acctkit.js`）
 - **檔案**：`v2/server/routes/agentaccount.js`；`v2/core/agents/acctkit.js`；`v2/core/agents/codex/account.js`；`v2/core/agents/gemini/account.js`；`v2/core/reveal.js`；`v2/web/js/ui/agentaccount.js`
@@ -217,7 +217,7 @@
 
 - 宣告：`v2/modules/agents.module.json`
 - **目的**：多代理：claude／codex／gemini 的 adapter registry、啟用規則與預設 agent、指令偵測、首次啟動偵測、閘控與徽章
-- **入口**：`mountAgents`（`v2/server/index.js:521`）；agent registry（`v2/core/agents/index.js`）；設定 → Agent 頁（`v2/web/js/ui/agentpage.js`）
+- **入口**：`mountAgents`（`v2/server/index.js:523`）；agent registry（`v2/core/agents/index.js`）；設定 → Agent 頁（`v2/web/js/ui/agentpage.js`）
 - **資料**：cc-client/v2-settings.json 的 agents 欄位；cc-client/bin/（claude 轉接檔，只有執行檔路徑；CC-126）
 - **app 外讀寫**：〔讀〕執行各 agent 的指令查版本（只查已啟用的；全新安裝時偵測本機有哪些 agent）（`v2/core/agents/detect.js`）；〔讀〕讀各 agent 自己的家（claude 的 ~/.claude、codex、gemini 的存檔，非 claude 一律唯讀）（`v2/core/agents/fsread.js`）
 - **檔案**：`v2/server/routes/agents.js`；`v2/core/agents/index.js`；`v2/core/agents/gate.js`；`v2/core/agents/launchable.js`；`v2/core/agents/firstrun.js`；`v2/core/agents/detect.js`；`v2/core/agents/claude/childauth.js`；`v2/core/agents/claude/childauth-run.mjs`；`v2/web/js/agents-map.js`；`v2/web/js/agentbadge.js`
@@ -256,13 +256,13 @@
 
 - 宣告：`v2/modules/conversations.module.json`
 - **目的**：對話清單與對話生命週期：掃描已啟用 agent 的存檔、快照索引、排序、接續、歸檔／還原、刪除進系統回收區、改名與 AI 命名
-- **入口**：`mountConversations`（`v2/server/index.js:504`）；側欄對話清單 #convlist（`v2/web/index.html:39`）
+- **入口**：`mountConversations`（`v2/server/index.js:506`）；側欄對話清單 #convlist（`v2/web/index.html:39`）
 - **資料**：各 agent 自己的對話存檔（claude 的 projects/*.jsonl 等，唯讀為主）；cc-client/archive/conversations/（歸檔）；cc-client/v2-state.json；~/.claude/cache/ 的清單索引（可再生）
 - **app 外讀寫**：〔讀寫〕讀 agent 的對話存檔；歸檔＝搬到 cc-client，刪除＝送進系統回收區（`v2/core/conversations.js:265`）
 - **檔案**：`v2/server/routes/conversations.js`；`v2/core/conversations.js`；`v2/core/convindex.js`；`v2/core/convmeta.js`；`v2/core/autotitle.js`；`v2/core/cleararchive.js`；`v2/core/paths.js`；`v2/web/js/ui/sidebar.js`
 - **測試**：`v2/test/core.test.js`；`v2/test/api.test.js`；`v2/test/sessionstore.test.js`；`v2/test/agents-store.test.js`；`v2/test/compact-usage.test.js`
 - **文件**：`docs/AI/agents-session.md`；`docs/AI/sidebar.md`
-- **不變量**：對話快照的信任時間：沒有監看 1500ms、有監看 10000ms，由 storeWatch.sync() 切換（v2/server/index.js:307、v2/server/index.js:350；預設值 v2/core/convindex.js:4）；對話真實工作目錄以 jsonl 內的 cwd 為準，不是資料夾名（資料夾名＝cwd 把非英數字元換成 -，不可逆）；工作台資料放 ~/.claude/cc-client/；~/.claude/cache/ 視為可再生、只放清單索引；使用者資料只進回收區或歸檔：刪除走 sendToRecycleBin，其他平台直接拒絕、絕不退回 rm；搬移或刪除 jsonl 前先關掉該對話的分頁；清單只看已啟用 agent 的存檔；排序看 activeAt（最後一次送出訊息），不看 mtime；App 自己搬動或改寫對話後一律呼叫 ctx.convChanged()，不直接 broadcast changed
+- **不變量**：對話快照的信任時間：沒有監看 1500ms、有監看 10000ms，由 storeWatch.sync() 切換（v2/server/index.js:309、v2/server/index.js:352；預設值 v2/core/convindex.js:4）；對話真實工作目錄以 jsonl 內的 cwd 為準，不是資料夾名（資料夾名＝cwd 把非英數字元換成 -，不可逆）；工作台資料放 ~/.claude/cc-client/；~/.claude/cache/ 視為可再生、只放清單索引；使用者資料只進回收區或歸檔：刪除走 sendToRecycleBin，其他平台直接拒絕、絕不退回 rm；搬移或刪除 jsonl 前先關掉該對話的分頁；清單只看已啟用 agent 的存檔；排序看 activeAt（最後一次送出訊息），不看 mtime；App 自己搬動或改寫對話後一律呼叫 ctx.convChanged()，不直接 broadcast changed
 - **合併候選**：無
 
 ### ctxwin
@@ -295,7 +295,7 @@
 
 - 宣告：`v2/modules/git.module.json`
 - **目的**：git 操作 API：資訊欄的分支與狀態、整理 commit（devflow 插件的後端）、分支頁
-- **入口**：`mountGit`（`v2/server/index.js:511`）
+- **入口**：`mountGit`（`v2/server/index.js:513`）
 - **資料**：無
 - **app 外讀寫**：〔讀寫〕在使用者的 repo 跑 git（狀態、分支、整理未 push 的 commit）（`v2/core/git.js`）
 - **檔案**：`v2/server/routes/git.js`；`v2/core/git.js`
@@ -308,7 +308,7 @@
 
 - 宣告：`v2/modules/misc.module.json`
 - **目的**：雜項 API：設定與狀態讀寫、專案清單與最愛、選資料夾、動作目錄、長任務、模型清單、外部終端、關於與贊助、貼圖與上傳、關閉伺服器
-- **入口**：`mountMisc`（`v2/server/index.js:506`）；GET／POST /api/settings（`v2/server/routes/misc.js:33`）
+- **入口**：`mountMisc`（`v2/server/index.js:508`）；GET／POST /api/settings（`v2/server/routes/misc.js:33`）
 - **資料**：cc-client/v2-settings.json；cc-client/v2-state.json；cc-client/paste-images/；cc-client/uploads/；cc-client/usage.json（使用計數：功能入口 id 的次數與最後使用日，只存本機、不外送）；基準量測結果（npm run bench 的 --out 指定的 JSON＋同名 .txt，放 docs/specs/<編號>_evidence/，只存本機、不外送）
 - **app 外讀寫**：〔開〕開外部終端或系統瀏覽器（/api/external、/api/donate/open）（`v2/server/routes/misc.js:154`）
 - **檔案**：`v2/server/routes/misc.js`；`v2/core/settings.js`；`v2/core/store.js`；`v2/core/actions.js`；`v2/core/upload.js`；`v2/core/usage.js`；`v2/web/js/track.js`；`v2/core/donate.js`；`tools/bench.mjs`；`tools/bench-lib.mjs`；`tools/bench-probe.js`；`tools/usage-report.mjs`
@@ -373,7 +373,7 @@
 
 - 宣告：`v2/modules/plugins.module.json`
 - **目的**：插件機制：本機 marketplace overworkbench、registry 與 contributes、閘控 apiGate／plug.on、pluginBase、manifest 鎖檔、Claude 端安裝與開關、hook 版號與 CHANGELOG
-- **入口**：`mountPlugins`（`v2/server/index.js:514`）；apiGate（插件沒啟用時 API 回未啟用）（`v2/server/index.js`）；設定 → 插件頁（`v2/web/js/ui/settings.js`）
+- **入口**：`mountPlugins`（`v2/server/index.js:516`）；apiGate（插件沒啟用時 API 回未啟用）（`v2/server/index.js`）；設定 → 插件頁（`v2/web/js/ui/settings.js`）
 - **資料**：cc-client/v2-settings.json 的 plugins 與 pluginBase；v2/plugins/manifest-lock.json
 - **app 外讀寫**：〔寫〕代跑 claude plugin marketplace add 與 plugin install（寫進 Claude 的 user／project／local scope）（`v2/core/plugins.js:380-391`）
 - **檔案**：`v2/core/plugins.js`；`v2/server/routes/plugins.js`；`v2/web/js/registry-map.js`；`v2/test/plugin-lock.js`
@@ -389,8 +389,8 @@
 - **入口**：WS /ws?token= 的 hello／start／attach／in／size／claim／kill（`v2/server/index.js`）；TermManager（`v2/core/pty.js:29`）；loadPtySpawn（@lydell/node-pty，載不到就退化成外部終端）（`v2/core/pty.js:24`）
 - **資料**：無（PTY 輸出緩衝只在記憶體）
 - **app 外讀寫**：無
-- **檔案**：`v2/core/pty.js`；`v2/ptyhost/protocol.js`；`v2/ptyhost/host.js`；`v2/ptyhost/client.js`；`v2/ptyhost/adopt.js`；`tools/ptyhost-leftovers.mjs`；`v2/core/jobs.js`；`v2/web/js/tabs.js`；`v2/web/js/api.js`；`v2/web/js/paste-map.js`；`v2/web/js/textinput-map.js`
-- **測試**：`v2/test/ptyhost-protocol.test.js`；`v2/test/ptyhost-host.test.js`；`v2/test/ptyhost-client.test.js`；`v2/test/ptyhost-lifecycle.test.js`；`v2/test/ptyhost-wiring.test.js`；`v2/test/ptyhost-degrade.test.js`；`v2/test/ptyhost-adopt.test.js`；`v2/test/ptyhost-replay.test.js`；`v2/test/ptyhost-shutdown.test.js`；`v2/test/ptyhost-leftovers.test.js`；`v2/test/tui-profile.test.js`；`v2/test/paste.test.js`；`v2/test/textinput.test.js`；`v2/test/shellpath-server.test.js`
+- **檔案**：`v2/core/pty.js`；`v2/ptyhost/protocol.js`；`v2/ptyhost/host.js`；`v2/ptyhost/client.js`；`v2/ptyhost/adopt.js`；`v2/ptyhost/restart.js`；`tools/ptyhost-leftovers.mjs`；`v2/core/jobs.js`；`v2/web/js/tabs.js`；`v2/web/js/api.js`；`v2/web/js/paste-map.js`；`v2/web/js/textinput-map.js`
+- **測試**：`v2/test/ptyhost-protocol.test.js`；`v2/test/ptyhost-host.test.js`；`v2/test/ptyhost-client.test.js`；`v2/test/ptyhost-lifecycle.test.js`；`v2/test/ptyhost-wiring.test.js`；`v2/test/ptyhost-degrade.test.js`；`v2/test/ptyhost-adopt.test.js`；`v2/test/ptyhost-replay.test.js`；`v2/test/ptyhost-shutdown.test.js`；`v2/test/ptyhost-restart.test.js`；`v2/test/ptyhost-leftovers.test.js`；`v2/test/tui-profile.test.js`；`v2/test/paste.test.js`；`v2/test/textinput.test.js`；`v2/test/shellpath-server.test.js`
 - **文件**：`docs/AI/agents-tui.md`；`docs/AI/agents-session.md`
 - **不變量**：注入作用在真實對話：動 /clear、/compact 這類注入邏輯，先用拋棄式對話或 CC_HOME 假資料試；/clear 重綁在 server：Enter 時整行是 newSessionCommands 之一就快照，新 session 用快照差集判定，不看 mtime；spawn 前先 existsSync(cwd)：不存在的 cwd 會讓 node-pty 在 worker 非同步拋錯而讓整個 App 崩潰；所有進 PTY 的輸入走同一個咽喉；貼上去重只比對來自剪貼簿或帶 bracketed-paste 標記的輸入；inject() 送出前保留草稿（先送 \x13 再隔 60ms 送文字）；node-pty 載入失敗時 server 照樣啟動，hasPty 與 hello 回報沒有 PTY；有傳 ptySpawn 時優先用它；方向鍵是 escape 序列、IME 組字也是多字元，不可拿「多字元」當貼上判斷；capture 階段的 paste 事件攔截是第二層保險（觸控裝置由它接手系統的貼上，#62）；非 claude 認得的圖片（HEIC 等）由 tabs.js 的 toClaudeImage 在瀏覽器端轉 JPEG、長邊縮到 2048 再上傳；Ctrl+C 有選取時複製、沒選取時送 SIGINT；左鍵圈選放開即複製；xterm 會丟掉同一下鍵 keydown 沒送出字、之後才來的 insertText（#51）：createDropGuard 補送，keydown 掛 pane 的 capture、input 掛 textarea 的 bubble；組字中一律不補；網址帶 ?inputlog=1 看真機事件順序；快捷鍵避開 claude TUI 用到的組合（Ctrl+B、Ctrl+T、Ctrl+W、Esc）；Esc 只在有圖層或選單時才攔
 - **合併候選**：無
@@ -438,7 +438,7 @@
 
 - 宣告：`v2/modules/update.module.json`
 - **目的**：更新檢查：source／packaged 兩種安裝的新版偵測、自動排程、前端小點與 toast、打包版手動下載安裝檔
-- **入口**：`mountUpdate`（`v2/server/index.js:519`）
+- **入口**：`mountUpdate`（`v2/server/index.js:521`）
 - **資料**：cc-client 的更新狀態檔
 - **app 外讀寫**：〔讀〕原始碼版 git fetch；打包版直接 fetch GitHub API 的最新 Release（不需 gh、不帶 token；CC_NO_UPDATE_CHECK 時不排程）（`v2/core/update.js`）
 - **檔案**：`v2/server/routes/update.js`；`v2/core/update.js`
@@ -451,7 +451,7 @@
 
 - 宣告：`v2/modules/viewer.module.json`
 - **目的**：檔案檢視頁 /view/：手機或遠端裝置用瀏覽器看對話產出的 html／md／圖片／pdf，簽章網址、能看的範圍、CSP sandbox 隔離
-- **入口**：`mountView`（`v2/server/index.js:513`）；遠端入口只憑簽章放行的 viewApp（`v2/server/index.js`）
+- **入口**：`mountView`（`v2/server/index.js:515`）；遠端入口只憑簽章放行的 viewApp（`v2/server/index.js`）
 - **資料**：無（簽章金鑰只在記憶體，撤銷裝置時換掉）
 - **app 外讀寫**：無
 - **檔案**：`v2/server/routes/view.js`；`v2/core/viewer.js:24`；`electron/remote-nav.js`

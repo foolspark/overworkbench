@@ -84,7 +84,7 @@ function isLocal(req) {
 // remote：遠端存取插件的可注入項（測試用）：{ exec, verifyDevice, publicPort, now, serveTimeout }；ptySpawn：測試用的假 PTY；ownerGrace：共用終端的 owner 離開後的寬限期（測試用）
 // loadPty／migrate／scanConvs：啟動步驟的可注入項（測試用，T-013），預設就是原本的 loadPtySpawn／migrateV1／scanAll；有傳 ptySpawn 時不呼叫 loadPty
 // webDir：前端靜態檔的資料夾（測試用，T-013 AC9.7），預設 v2/web
-export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, ptyHost = startPtyHost, ptyAdopt = adoptHost, migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
+export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, ptyHost = startPtyHost, ptyAdopt = adoptHost, adoptHostId = null, releaseExit = () => process.exit(0), migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
   // 啟動分段計時（T-013 AC9.1）：回傳的 bootTimings 是各段毫秒數，total＝start() 開始到 resolve
   const bootT0 = performance.now(), bootTimings = {};
   const timed = async (k, fn) => { const t = performance.now(); try { return await fn(); } finally { bootTimings[k] = Math.round((performance.now() - t) * 10) / 10; } };
@@ -105,12 +105,13 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   const wantMode = resolvePtyMode(process.env.CC_PTY_HOST, 'host');
   const ptyInfo = { mode: ptySpawn ? 'inproc' : wantMode.mode, reason: wantMode.reason };
   const hostFailTag = (r) => (/handshake-timeout|ready-timeout/.test(r) ? 'handshake-timeout' : /protocol/.test(r) ? 'protocol' : 'fork'); // no-pty（結束碼 3）、host-exited、connect-failed 都算 fork
-  let hostClient = null, adoption = null;
+  let hostClient = null, adoption = null, adoptFail = null;
   const ptyP = ptySpawn ? Promise.resolve(ptySpawn) : (async () => {
     if (wantMode.mode === 'host') {
       // 領養（T-035 R7）：先處理 PTYHOST_DIR 裡既有的主機，完成後才 listen、送 hello；領不到才起新主機
-      const a = await ptyAdopt({ log: (m) => appLog.write('INFO', m) }).catch((e) => ({ ok: false, reason: e.message }));
+      const a = await ptyAdopt({ log: (m) => appLog.write('INFO', m), kind: process.versions.electron ? 'electron' : 'cc-web', ...(adoptHostId ? { adoptHostId } : {}) }).catch((e) => ({ ok: false, reason: e.message }));
       if (a.ok) { hostClient = a.client; adoption = a; return a.client.spawnFn; }
+      if (adoptHostId) { adoptFail = a.reason || 'adopt-failed'; return null; } // --restart（R11）：只領養指定的主機，領不到不自己起新主機
       const h = await ptyHost().catch((e) => ({ ok: false, reason: String((e && e.message) || e) }));
       if (h.ok) { hostClient = h.client; return h.client.spawnFn; }
       console.warn(`[cc2] PTY 主機連不上（${h.reason}），改用行程內 PTY`);
@@ -212,6 +213,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   };
 
   const spawnFn = await timed('pty', () => ptyP); // 只剩還沒載完的部分（多半已經好了）
+  if (adoptFail) throw new Error(`領養 PTY 主機 ${adoptHostId} 失敗（${adoptFail}）`);
   // 即時狀態（#145，docs/AI/livestatus.md）：有 adapter.live 的 agent 終端（非 Terminal）。claude 用 PTY pid 對應 sessions/<pid>.json，
   // by:'sessionId' 的（codex）用 thread id，重綁時重新追蹤。監看與 storeWatch.sync 同開關：停用時 stop（不碰那個 agent 的檔，R13）。
   // 四欄沒變不推；{t:'live'} 只給接著該終端的前端，重連靠 termInfo 帶回
@@ -669,6 +671,8 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
     if (left?.pending) console.warn(`[cc] 結束時仍有 ${left.pending} 個 PTY 沒有結束`);
   })());
   process.once('exit', () => { if (!hostClient) terms.killAll(); }); // 主機模式：崩潰或重啟只放手，不送任何東西給主機（R9）
+  // cc web --restart（R11）：主機轉來 release，照 shutdown({release:true}) 放手後結束行程（舊 token 隨之失效）
+  if (hostClient) hostClient.onRelease(() => { Promise.resolve().then(() => shutdown({ release: true })).catch(() => {}).finally(() => releaseExit()); });
   if (open) openBrowser(url);
   // busyTerms()：進行中的本機終端（同步，electron/main.js 在 before-quit／視窗 close 當下判斷要不要攔，#68）；
   // titled(list)：補上對話標題（終端的 title 在 /clear、continued-in 重綁後是空的）

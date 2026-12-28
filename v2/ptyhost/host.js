@@ -123,8 +123,9 @@ export async function startHost({
   const listMsg = () => ({ t: 'list', terms: [...terms.values()].map((x) => ({ id: x.id, meta: x.meta, alive: x.alive, lastOutAt: x.lastOutAt, seq: x.seq })) });
   const snap = (t) => ({ t: 'snapshot', id: t.id, text: t.mirror.snapshot(), seq: t.seq });
   const handle = (conn, m) => {
-    if (conn.role !== 'server') { // control：list 照回；release-request 由後續切片處理
+    if (conn.role !== 'server') { // control：list 照回；release-request（R11）轉 release 給目前的 server，沒有 server 就直接回 server-gone
       if (m.t === 'list') send(conn.sock, listMsg());
+      else if (m.t === 'release-request') { if (server) send(server.sock, { t: 'release' }); else send(conn.sock, { t: 'server-gone' }); }
       return;
     }
     if (m.t === 'kill-all-and-exit') { send(conn.sock, { t: 'kill-all-ack' }); killAllAndExit(); return; } // 立刻 ack：cc web 不等 PTY

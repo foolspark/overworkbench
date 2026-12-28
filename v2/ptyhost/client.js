@@ -27,11 +27,11 @@ export function resolvePtyMode(envValue, defaultMode = 'inproc') {
 }
 
 /** 啟動主機並連上（start() 用）。回 { ok:true, client, hostId, child } 或 { ok:false, reason }。 */
-export async function startPtyHost({ serverKind = process.versions.electron ? 'electron' : 'cc', launch = launchHost, connect = connectHost, ...rest } = {}) {
+export async function startPtyHost({ serverKind = process.versions.electron ? 'electron' : 'cc-web', launch = launchHost, connect = connectHost, ...rest } = {}) {
   let exitEv = null;
   const { hostId, child } = launch({ serverKind });
   child.on?.('exit', (code, signal) => { exitEv = { code, signal }; });
-  const r = await connect({ hostId, exitInfo: () => exitEv, ...rest });
+  const r = await connect({ hostId, exitInfo: () => exitEv, kind: serverKind, ...rest });
   return r.ok ? { ok: true, client: r.client, hostId, child } : { ok: false, reason: r.reason };
 }
 
@@ -86,6 +86,7 @@ export function netChannel(pipe) {
 export function createHostClient({ channel, idGen = () => crypto.randomUUID(), now = Date.now, onReply = () => {} } = {}) {
   const proxies = new Map();
   let lost = false;
+  const releaseCbs = []; // onRelease 的回呼
   const listWaiters = []; // list() 在等的 resolver（先進先出）
   const ackWaiters = [], killedWaiters = []; // kill-all-ack／killed 在等的 resolver（R9）
   const send = (m) => { try { channel.write(typeof m === 'string' ? m : encode(m)); } catch { /* 通道已斷 */ } };
@@ -106,6 +107,7 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
       if (w) w(Array.isArray(m.terms) ? m.terms.map((e) => ({ ...e, proxy: adoptTerm(e) })) : []);
       return;
     }
+    if (m.t === 'release') { for (const f of releaseCbs.slice()) { try { f(); } catch { /* */ } } return; } // R11：cc web --restart 經主機要求放手
     if (m.t === 'kill-all-ack') { for (const f of ackWaiters.splice(0)) f(); return; }
     if (m.t === 'killed') { for (const f of killedWaiters.splice(0)) f(Number(m.pending) || 0); return; }
     const p = m.id !== undefined ? proxies.get(String(m.id)) : null;
@@ -216,7 +218,8 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     send({ t: 'kill-all-and-wait' });
     return Promise.race([done, new Promise((r) => { timer = setTimeout(() => r({ pending: n }), waitMs); })]).finally(() => clearTimeout(timer));
   };
-  return { spawnFn, adopt, adoptTerm, list, proxies, send, killAllAndExit, killAllAndWait, closed, close: () => channel.close(), get lost() { return lost; } };
+  const onRelease = (cb) => { releaseCbs.push(cb); };
+  return { spawnFn, adopt, adoptTerm, list, proxies, send, killAllAndExit, killAllAndWait, onRelease, closed, close: () => channel.close(), get lost() { return lost; } };
 }
 
 /**
