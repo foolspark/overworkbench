@@ -243,6 +243,18 @@ test('AC11.8：ⓘ 的實作——aria-describedby 連到提示、Esc 在 window
   for (const f of ['js/ui/agentpage.js', 'js/ui/agentaccount.js']) assert.ok(!/h\('div\.d'/.test(read(f)), `${f} 沒有常駐說明行`);
 });
 
+test('AC8.3 前端 Claude 端點表改指新路徑', () => {
+  const acc = read('js/ui/agentaccount.js');
+  const m = acc.match(/const CLAUDE_EP = Object\.freeze\(\{([^}]*)\}\)/);
+  assert.ok(m, '找得到 CLAUDE_EP');
+  const lits = m[1].match(/'[^']*'/g) || [];
+  assert.equal(lits.length, 9, 'CLAUDE_EP 剛好 9 個字面字串');
+  const want = ['', '/token', '/key', '/cred-remove', '/test', '/open', '/logout', '/import', '/env-delete'].map((s) => `'/api/agents/claude/account${s}'`);
+  assert.deepEqual([...lits].sort(), want.sort());
+  assert.ok(!acc.includes('/api/account'), '檔內不再出現舊路徑 /api/account');
+  assert.ok(!acc.includes("api.post('/api/"), '端點不寫死在呼叫處');
+});
+
 test('AC11.5：Agent 頁每一列的請求以那一列的 agent 為準（帳號區帶 x-cc-agent: <那一列>；端點只在 endpointsOf 一處，#122）', () => {
   const acc = read('js/ui/agentaccount.js');
   assert.match(acc, /slowGet\(endpointsOf\(id\)\.status, \{ fresh, agent: id \}\)/);

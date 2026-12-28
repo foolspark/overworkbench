@@ -14,7 +14,7 @@ import { infoTip } from './infotip.js';
 import { irow, warnBox, save } from './setform.js';
 import { authViewOf, pasteError, SWITCH_NOTE } from '../agentauth-map.js';
 
-// 端點表（AC11.5）：三家都是 /api/agents/<id>/account/*（T-036 S9：Claude 也走這個前綴，舊 /api/account/* 只是伺服器端保留一輪的別名）；token、open 是 Claude 專屬、login 是 codex／gemini 專屬
+// 端點表（AC11.5）：三家都是 /api/agents/<id>/account/*（T-036 S9：Claude 也走這個前綴，舊的帳號別名路徑只是伺服器端保留一輪的別名）；token、open 是 Claude 專屬、login 是 codex／gemini 專屬
 const CLAUDE_EP = Object.freeze({ status: '/api/agents/claude/account', token: '/api/agents/claude/account/token', key: '/api/agents/claude/account/key', remove: '/api/agents/claude/account/cred-remove', test: '/api/agents/claude/account/test', login: '/api/agents/claude/account/open', logout: '/api/agents/claude/account/logout', import: '/api/agents/claude/account/import', envDelete: '/api/agents/claude/account/env-delete' });
 const cliEp = (id) => { const b = `/api/agents/${encodeURIComponent(id)}/account`; return Object.freeze({ status: b, key: b + '/key', remove: b + '/cred-remove', test: b + '/test', login: b + '/login', logout: b + '/logout', import: b + '/import', envDelete: b + '/env-delete' }); };
 export const endpointsOf = (id) => (id === 'claude' ? CLAUDE_EP : cliEp(id));
@@ -76,7 +76,7 @@ const credsOf = (id) => { const c = S.settings?.agents?.[id]?.creds || {}; retur
 async function reloadSettings() { const r = await api.get('/api/settings'); if (r.ok) S.settings = r.settings; }
 
 /**
- * 帳號區。id＝那一列的 agent；ctx＝{ label, account（claude：/api/account 的回應或 null）, refreshing, changed()（要求重查帳號）, redraw()（重畫這一列）, remote }
+ * 帳號區。id＝那一列的 agent；ctx＝{ label, account（claude：帳號狀態的回應或 null）, refreshing, changed()（要求重查帳號）, redraw()（重畫這一列）, remote }
  */
 export function accountArea(id, ctx = {}) {
   const label = ctx.label || id, methods = methodsOf(id);
