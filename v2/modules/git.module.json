@@ -2,7 +2,7 @@
   "id": "git",
   "purpose": "git 操作 API：資訊欄的分支與狀態、整理 commit（devflow 插件的後端）、分支頁",
   "entry": [
-    { "mount": "mountGit", "at": "v2/server/index.js:460" }
+    { "mount": "mountGit", "at": "v2/server/index.js:462" }
   ],
   "data": "無",
   "external": [

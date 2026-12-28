@@ -58,6 +58,7 @@ import { killAll as killCliQueries } from '../core/cliquery.js';
 import { listenLocal } from './badport.js';
 import { appLog } from '../core/applog.js';
 import { appTitle } from '../core/computer-name.js';
+import { createUsage, flushWithTimeout } from '../core/usage.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = path.join(here, '..', 'web');
@@ -81,7 +82,7 @@ function isLocal(req) {
 // remote：遠端存取插件的可注入項（測試用）：{ exec, verifyDevice, publicPort, now, serveTimeout }；ptySpawn：測試用的假 PTY；ownerGrace：共用終端的 owner 離開後的寬限期（測試用）
 // loadPty／migrate／scanConvs：啟動步驟的可注入項（測試用，T-013），預設就是原本的 loadPtySpawn／migrateV1／scanAll；有傳 ptySpawn 時不呼叫 loadPty
 // webDir：前端靜態檔的資料夾（測試用，T-013 AC9.7），預設 v2/web
-export async function start({ port = Number(process.env.PORT) || 4848, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
+export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
   // 啟動分段計時（T-013 AC9.1）：回傳的 bootTimings 是各段毫秒數，total＝start() 開始到 resolve
   const bootT0 = performance.now(), bootTimings = {};
   const timed = async (k, fn) => { const t = performance.now(); try { return await fn(); } finally { bootTimings[k] = Math.round((performance.now() - t) * 10) / 10; } };
@@ -448,7 +449,8 @@ export async function start({ port = Number(process.env.PORT) || 4848, open = fa
     },
   };
 
-  const ctx = { terms, jobs, broadcast, convs, findConv, convChanged, storeWatch, pickDir, appRoot: APP_ROOT, remote: remoteCtl, isRemote, viewKeys, pairing, remoteDevices, remoteChanged, quota, updater: createUpdater({ root: APP_ROOT }) };
+  const usage = usageOpt || createUsage(); // 使用計數（T-034）：測試用 start({ usage }) 注入
+  const ctx = { terms, jobs, broadcast, convs, findConv, convChanged, storeWatch, pickDir, appRoot: APP_ROOT, remote: remoteCtl, isRemote, viewKeys, pairing, remoteDevices, remoteChanged, quota, usage, updater: createUpdater({ root: APP_ROOT }) };
   ctx.updateSchedule = process.env.CC_NO_UPDATE_CHECK ? { sync() {} } : createUpdateSchedule({ updater: ctx.updater, onStatus: (status) => broadcast({ t: 'update', status }) }); // 測試用環境變數：不排程
   mountConversations(app, ctx);
   mountKnowledge(app, ctx);
@@ -600,7 +602,9 @@ export async function start({ port = Number(process.env.PORT) || 4848, open = fa
   // waitPty（Electron 結束 App 時帶，#69）：等 PTY 真的結束再 resolve（有上限），與收 tailscale serve 同時進行。
   // 只看第一次呼叫的參數（closing 記住結果），所以 Electron 只能從 finishQuit 呼叫
   const shutdown = ({ waitPty = false } = {}) => (closing ||= (async () => {
+    shuttingDown = true; // 之後排到的開都不做（要在第一個 await 之前設，否則 flush 的空檔裡排到的開會漏網）
     ctx.updateSchedule.sync(false);
+    usage.stop();
     offBgSessions();
     stopShellPath();
     const ptys = waitPty ? terms.killAllAndWait() : terms.killAll();
@@ -608,8 +612,8 @@ export async function start({ port = Number(process.env.PORT) || 4848, open = fa
     for (const w of watchers) { try { w.close(); } catch { /* */ } }
     storeWatch.close();
     autoNamer.close();
+    await flushWithTimeout(usage, 2000); // 監看停止之後、server.close 之前：把還沒寫的使用次數寫掉（吞錯、最多 2 秒）
     server.close();
-    shuttingDown = true; // 之後排到的開都不做
     const [, left] = await Promise.all([remoteCtl.down().catch(() => {}), ptys]);
     if (left?.pending) console.warn(`[cc] 結束時仍有 ${left.pending} 個 PTY 沒有結束`);
   })());

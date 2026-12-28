@@ -119,6 +119,7 @@ macOS 上修飾鍵是 Cmd（介面文字會自動顯示 Cmd；Ctrl 也照樣能�
 ~/.claude/cc-client/edit-backups/               存檔前的自動備份
 ~/.claude/cc-client/feedback/                   送出過的意見回報副本
 ~/.claude/cc-client/spec/                       需求 → Spec 的執行紀錄（移除的在 trash/）
+~/.claude/cc-client/usage.json                  使用計數：只記功能入口 id 的次數與最後使用日，只存本機、不外送（刪掉這個檔就清空）
 ~/.claude/cache/cc-client-v2-index.json         清單索引快取（可再生）
 ```
 

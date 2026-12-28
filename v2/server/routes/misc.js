@@ -26,11 +26,12 @@ import { packThemes } from '../../core/packs.js';
 import { THEMES, THEME_VARS, KIND_NAME, MAX_CUSTOM } from '../../core/themes.js';
 import { donateList, donateUrl } from '../../core/donate.js';
 import { openNote } from '../../core/notes.js';
+import { flushWithTimeout } from '../../core/usage.js';
 
 // 即時狀態要使用者明確打開的設定鍵（adapter.live.setting，例：codex 的 codexLive）；改到它們要重算監看
 const LIVE_SETTINGS = agents.list().map((a) => a.live?.setting).filter(Boolean);
 
-export default function mount(app, { jobs, convs, pickDir, appRoot, terms, isRemote, remote, updateSchedule, quota, storeWatch, convChanged }) {
+export default function mount(app, { jobs, convs, pickDir, appRoot, terms, isRemote, remote, updateSchedule, quota, storeWatch, convChanged, usage }) {
   const themes = { list: THEMES.map(({ key, name, kind, c }) => ({ key, name, kind, c })), vars: THEME_VARS, kinds: KIND_NAME, maxCustom: MAX_CUSTOM };
   // themes.packs：開著的使用者包帶的配色（T-011；跟著包的開關，不跟「配色模板」插件）
   app.get('/api/settings', async (req, res) => { const se = await settings.get(); res.json({ ok: true, settings: se, state: await state.get(), themes: { ...themes, packs: packThemes(se) }, platform: process.platform }); }); // platform：檔案所在那台機器（前端可能是手機）
@@ -220,6 +221,24 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, isRem
     if (r.status === 413) res.set('Connection', 'close'); // 超過上限：回完就斷線，不把剩下的本體收完
     res.status(r.ok ? 200 : r.status).json(r.ok ? { ok: true, path: r.path } : { ok: false, error: r.error });
   });
-  app.post('/api/shutdown', (req, res) => { res.json({ ok: true }); setTimeout(() => process.exit(0), 200); });
+  // 使用計數（T-034）：只記功能入口 id；遠端裝置一律 403
+  const noRemote = (req, res) => (isRemote(req) ? (res.status(403).json({ ok: false, error: 'forbidden' }), true) : false);
+  app.post('/api/usage', (req, res) => {
+    if (noRemote(req, res)) return;
+    const ids = req.body && req.body.ids;
+    if (!Array.isArray(ids) || ids.length > 50 || ids.some((x) => typeof x !== 'string')) return res.status(400).json({ ok: false, error: 'bad ids' });
+    usage.add(ids);
+    res.status(204).end();
+  });
+  app.get('/api/usage', async (req, res) => {
+    if (noRemote(req, res)) return;
+    res.json(await usage.snapshot());
+  });
+  app.delete('/api/usage', async (req, res) => {
+    if (noRemote(req, res)) return;
+    await usage.clear();
+    res.status(204).end();
+  });
+  app.post('/api/shutdown', async (req, res) => { res.json({ ok: true }); await flushWithTimeout(usage, 2000); setTimeout(() => process.exit(0), 200); });
 }
 
