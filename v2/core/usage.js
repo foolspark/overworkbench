@@ -8,8 +8,9 @@ import { readJson as defaultReadJson, writeJsonAtomic as defaultWriteJsonAtomic 
 // 前後端唯一的 id 來源；id 依「功能」取，不依「入口」取（按鈕、快捷鍵、命令面板記同一個 id）
 export const USAGE_IDS = Object.freeze([
   'palette.open', 'tab.next', 'tab.prev', 'tab.close', 'tab.new',
-  'settings.open', 'settings.page.general', 'settings.page.agents', 'settings.page.plugins', 'settings.page.account',
-  'spec.open', 'vibe.open', 'grill.open', 'kb.open', 'notes.open',
+  'settings.open', 'settings.page.general', 'settings.page.looks', 'settings.page.terminal', 'settings.page.agents',
+  'settings.page.actions', 'settings.page.plugins', 'settings.page.remote', 'settings.page.about',
+  'spec.open', 'vibe.open', 'grill.open', 'kb.open', 'feedback.open', 'notes.open',
   'handoff.open', 'quota.open', 'inspector.toggle', 'sidebar.toggle', 'convlist.search',
   'conv.resume', 'conv.archive', 'git.open', 'remote.open', 'action',
 ]);

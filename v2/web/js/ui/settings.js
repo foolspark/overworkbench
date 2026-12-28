@@ -13,7 +13,8 @@ import { resetSoftKeys } from '../softkeys.js';
 import { isDefaultSoftKeys } from '../softkeys-map.js';
 import { actionsFor } from '../tui-map.js';
 import { actionEditorGroups, needsAgentText, agentScopeText } from '../agents-map.js';
-import { PAGES, resolvePage } from '../agentpage-map.js';
+import { PAGES, PAGE_IDS, resolvePage } from '../agentpage-map.js';
+import { track } from '../track.js';
 import { agentsPage } from './agentpage.js';
 import { slowGet, abortSlow } from './slowget.js';
 import { save, sel, chk } from './setform.js';
@@ -39,7 +40,7 @@ export function openSettings(p, focus = null) {
   // fresh：資料變了才重畫（plugins-changed），慢請求要新的結果
   const draw = async (soft = false, fresh = false) => {
     const my = ++gen;
-    if (drawn !== page) abortSlow(); // 換頁：上一頁還沒回來的慢請求不要了
+    if (drawn !== page) { abortSlow(); track(`settings.page.${PAGE_IDS[page]}`); } // 換頁：上一頁還沒回來的慢請求不要了；記一次頁籤使用（soft 重畫同一頁不記）
     drawn = page;
     drawNav();
     nav.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // 手機版面的分類是橫向捲動的一列：選到的那個要看得到

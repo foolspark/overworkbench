@@ -207,7 +207,8 @@ test('AC11.4 只開 spec 或 grill 時行為不變', async () => {
   assert.equal(calls.length, 1); assert.equal(run.input.brief, null);
   // 頂列入口與 Ctrl+K 照舊要 runner 做得到（T-011：bgPlugOn 改成經 registry 的 plug.bg）
   const a = src('js/app.js');
-  for (const s of ["$('#spec-btn').classList.toggle('hide', !plug.bg('spec.spec-btn'));", "$('#grill-btn').classList.toggle('hide', !plug.bg('grill.grill-btn'));", "$('#grill-btn').onclick = () => openGrillRuns();", "$('#spec-btn').onclick = () => openSpec();"]) assert.ok(a.includes(s), s);
-  assert.match(a, /when: \(\) => plug\.bg\('spec\.spec'\), run: \(\) => openSpec\(\)/);
-  assert.match(a, /when: \(\) => plug\.bg\('grill\.grill'\), run: \(\) => openGrillRuns\(\)/);
+  for (const s of ["$('#spec-btn').classList.toggle('hide', !plug.bg('spec.spec-btn'));", "$('#grill-btn').classList.toggle('hide', !plug.bg('grill.grill-btn'));", "$('#grill-btn').onclick = () => { track('grill.open'); openGrillRuns(); };", "$('#spec-btn').onclick = () => { track('spec.open'); openSpec(); };"]) assert.ok(a.includes(s), s);
+  // T-034 R8：直接開面板的入口先記使用計數（track）再開，開的仍是同一個面板
+  assert.match(a, /when: \(\) => plug\.bg\('spec\.spec'\), run: \(\) => \{ track\('spec\.open'\); openSpec\(\); \}/);
+  assert.match(a, /when: \(\) => plug\.bg\('grill\.grill'\), run: \(\) => \{ track\('grill\.open'\); openGrillRuns\(\); \}/);
 });

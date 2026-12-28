@@ -6,6 +6,8 @@ import { claudeStatusOf, cliStatusOf } from './agentauth-map.js';
 
 // ── 分類列（R15：10 個變 8 個；「模型」「帳號」併進 Agent）──────────────────────────────
 export const PAGES = ['一般', '外觀', '終端', 'Agent', '動作', '插件', '遠端存取', '關於'];
+// 使用計數（T-034 R8）：設定頁籤 → settings.page.<id>（id 要在 core/usage.js 的 USAGE_IDS；v2/test/usage-track.test.js 守）
+export const PAGE_IDS = Object.freeze({ 一般: 'general', 外觀: 'looks', 終端: 'terminal', Agent: 'agents', 動作: 'actions', 插件: 'plugins', 遠端存取: 'remote', 關於: 'about' });
 // 舊頁名（命令面板、上次停在那頁、別處的跳轉）→ Agent 頁並展開 Claude 那一列；帳號捲到帳號區、模型捲到對話模型
 export const LEGACY_PAGES = Object.freeze({ 模型: Object.freeze({ agent: 'claude', focus: 'model' }), 帳號: Object.freeze({ agent: 'claude', focus: 'account' }) });
 /** 要開哪一頁 → { page, agent, focus }：舊頁名換成 Agent；不認得的退回「一般」 */
