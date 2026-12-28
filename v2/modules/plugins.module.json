@@ -2,7 +2,7 @@
   "id": "plugins",
   "purpose": "插件機制：本機 marketplace overworkbench、registry 與 contributes、閘控 apiGate／plug.on、pluginBase、manifest 鎖檔、Claude 端安裝與開關、hook 版號與 CHANGELOG",
   "entry": [
-    { "mount": "mountPlugins", "at": "v2/server/index.js:422" },
+    { "mount": "mountPlugins", "at": "v2/server/index.js:423" },
     { "what": "apiGate（插件沒啟用時 API 回未啟用）", "at": "v2/server/index.js" },
     { "what": "設定 → 插件頁", "at": "v2/web/js/ui/settings.js" }
   ],
