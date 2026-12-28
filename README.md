@@ -119,9 +119,11 @@ macOS 上修飾鍵是 Cmd（介面文字會自動顯示 Cmd；Ctrl 也照樣能�
 ~/.claude/cc-client/edit-backups/               存檔前的自動備份
 ~/.claude/cc-client/feedback/                   送出過的意見回報副本
 ~/.claude/cc-client/spec/                       需求 → Spec 的執行紀錄（移除的在 trash/）
-~/.claude/cc-client/usage.json                  使用計數：只記功能入口 id 的次數與最後使用日，只存本機、不外送（刪掉這個檔就清空）
+~/.claude/cc-client/usage.json                  使用計數：只記功能入口 id 的次數與最後使用日，只存本機、不外送
 ~/.claude/cache/cc-client-v2-index.json         清單索引快取（可再生）
 ```
+
+使用計數（`cc-client/usage.json`）只存本機、不外送，只記功能入口 id 的次數與最後使用日，不記輸入文字、路徑或對話內容。查看與匯出用 `node tools/usage-report.mjs`（加 `--json` 印 JSON）；清除用 `node tools/usage-report.mjs --clear`。要手動刪檔，請把 `usage.json` 和 `usage.json.bak` 兩個檔一起刪，只刪 `usage.json` 的話，下次會從 `.bak` 讀回舊計數。
 
 設定環境變數 `CC_HOME` 可以把 `~/.claude` 換成別的資料夾，適合用假資料試用：
 
