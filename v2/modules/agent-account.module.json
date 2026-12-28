@@ -2,7 +2,7 @@
   "id": "agent-account",
   "purpose": "codex／gemini 的帳號區：/api/agents/:id/account…，經 adapter 的 account 查登入狀態、登入、登出（gemini 只讀推斷），搬進工作台與外部終端",
   "entry": [
-    { "mount": "mountAgentAccount", "at": "v2/server/index.js:466" }
+    { "mount": "mountAgentAccount", "at": "v2/server/index.js:416" }
   ],
   "data": "無（狀態來自各 agent 的 CLI）",
   "external": [
