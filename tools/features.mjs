@@ -39,6 +39,13 @@ export const serverMounts = (root = REPO) => [...fs.readFileSync(path.join(root,
 
 const mountsOf = (d) => (Array.isArray(d.entry) ? d.entry : []).filter((e) => e && e.mount).map((e) => e.mount);
 
+/** 同一組 mount 被多份宣告認領：每組一行錯誤（CLI 檢查用，不需要 index.js 與插件鎖檔） */
+export function duplicateMountErrors(decls) {
+  const owners = new Map();
+  for (const d of decls) for (const m of mountsOf(d)) owners.set(m, [...(owners.get(m) || []), d._src || d.id]);
+  return [...owners].filter(([, list]) => list.length > 1).map(([m, list]) => `路由 ${m} 出現在多份宣告：${list.join('、')}`);
+}
+
 /** 插件／路由清單對宣告：多出未宣告的、宣告了不存在的、同一組路由歸到兩份宣告，都回一行錯誤 */
 export function coverageErrors({ plugins, mounts, decls }) {
   const errs = [];
@@ -242,7 +249,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     try { console.log(`已更新 ${syncMountLines(root)} 處路由行號`); } catch (e) { console.error(e.message); process.exit(1); }
   }
   const decls = loadDecls(root);
-  const errs = [...declErrors(decls).map((e) => `${e.src}：缺 ${e.missing.join('、') || '—'} ${e.problems.join('；')}`), ...evidenceErrors(decls, root)];
+  const errs = [...declErrors(decls).map((e) => `${e.src}：缺 ${e.missing.join('、') || '—'} ${e.problems.join('；')}`), ...evidenceErrors(decls, root), ...duplicateMountErrors(decls)];
   if (errs.length) { console.error(errs.join('\n')); process.exitCode = 1; }
   fs.writeFileSync(path.join(root, FEATURES_MD), renderFeatures(decls));
   console.log(`已產生 ${FEATURES_MD}（${decls.length} 份宣告）`);

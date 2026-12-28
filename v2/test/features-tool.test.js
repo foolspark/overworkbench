@@ -35,6 +35,33 @@ test('AC10.2 找不到 trustMs 行時 features.mjs 報錯，不再靜默略過',
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test('AC9.3 合一後帳號 mount 被兩份宣告認領時報錯', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-features-dup-'));
+  try {
+    fs.mkdirSync(path.join(root, 'v2/modules'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'v2/plugins'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'v2/server/routes'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'docs/AI'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'v2/server/routes/account.js'), 'export default function mount() {}\n');
+    for (const id of ['account', 'account-extra']) {
+      const d = { id, purpose: 'x', entry: [{ mount: 'mountAccount', at: 'v2/server/routes/account.js:1' }], data: ['x'], external: ['x'], files: ['v2/server/routes/account.js'], tests: ['v2/test/features-tool.test.js'], docs: ['x'], invariants: ['x'], mergeCandidates: '無' };
+      fs.writeFileSync(path.join(root, `v2/modules/${id}.module.json`), JSON.stringify(d, null, 2));
+    }
+    const r = spawnSync(process.execPath, [TOOL, '--root', root], { encoding: 'utf8' });
+    assert.notEqual(r.status, 0, '非 0 結束碼');
+    assert.match(r.stderr, /mountAccount/);
+    assert.match(r.stderr, /多份宣告/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('AC9.3 真 repo 沒有宣告仍引用已刪的 routes/agentaccount.js', () => {
+  const dir = fileURLToPath(new URL('../modules/', import.meta.url));
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json'))) {
+    assert.ok(!fs.readFileSync(path.join(dir, f), 'utf8').includes('v2/server/routes/agentaccount.js'), `${f} 還引用 routes/agentaccount.js`);
+  }
+  assert.ok(!fs.existsSync(path.join(dir, 'agent-account.module.json')));
+});
+
 test('trustMs 有行時照實際行號改寫宣告（不寫死檔名與數量）', () => {
   const root = fixture('a\nindex.trustMs = 1;\n// index.trustMs = 註解不算\nb\n  index.trustMs = 2;\n');
   try {
