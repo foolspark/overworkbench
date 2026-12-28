@@ -9,6 +9,7 @@ import { TUI } from './tui.js';
 import { CATALOG } from './catalog.js';
 import { parseLive, createLiveWatch } from './live.js';
 import { childOrder, childAuthEnv } from './childauth.js';
+import * as acct from './account.js';
 
 const deepFreeze = (o) => { for (const v of Object.values(o)) if (v && typeof v === 'object') deepFreeze(v); return Object.freeze(o); };
 
@@ -73,6 +74,8 @@ export default Object.freeze({
   home: HOME,      // claude 的家（docs/AI/agents.md「registry 與 adapter」）；claude 專屬，其他 agent 不實作
   runner: Object.freeze({ supports: RUNNER_SUPPORTS, run: runnerRun }), // 背景工作 runner（claude -p，#113）；只經 core/bgjobs.js 的 runBackground 呼叫（docs/AI/agents-runner.md）
   live: LIVE,      // 即時狀態 { parse, watch }（#143）；選填，其他 agent 沒有＝前端照舊依 PTY 輸出推測
+  // 帳號轉接（T-036 S8）：包 core/account.js，形狀同 codex／gemini；路由的 claude 分支仍直接用 core/account.js，這個成員只用來通過閘門的有無檢查與 checkShape
+  account: Object.freeze({ status: acct.status, login: Object.freeze({ args: acct.LOGIN_ARGS, hint: acct.LOGIN_HINT }), logout: acct.logout, test: acct.test }),
   auth: AUTH,      // 登入方式（R17）：憑證變數、分段、搬進工作台的對應；環境只在 core/agents/auth.js 組（docs/AI/agents-auth.md）
   // 對話裡再跑 claude 時補登入方式（CC-126，childauth.js）：order(se)→嘗試順序；env(env, order)→PTY 環境加上轉接。選填，其他 agent 沒有
   childAuth: Object.freeze({ order: childOrder, env: (env, order) => childAuthEnv(env, order, { real: claudeBin() }) }),

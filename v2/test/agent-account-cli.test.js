@@ -279,7 +279,8 @@ test('閘門：沒啟用＝不跑它的指令；claude 不走這組路由；head
     assert.equal(r.body.unsupported, true); assert.match(r.body.error, /Codex CLI 還沒啟用/);
     assert.equal((await s.call('/api/agents/codex/account/test', {})).body.unsupported, true);
     assert.equal(lines(CXLOG).length, 0, '沒啟用的 codex 一次都沒執行');
-    assert.equal((await s.call('/api/agents/claude/account')).body.unsupported, true);
+    // T-036 S8：claude adapter 補了 account 成員，這條路由不再因為「沒有 account」擋它；claude 的閘門與資料來源由 S9 合一後在 agent-account.test.js 守。這裡只守 header 不符
+    assert.equal((await s.call('/api/agents/claude/account', undefined, 'codex')).body.unsupported, true);
     assert.equal((await s.call('/api/agents/gemini/account', undefined, 'codex')).body.unsupported, true);
     const g = await rs.call('/api/agents/gemini/account');
     assert.equal(g.status, 200); assert.equal(g.body.ok, true);
