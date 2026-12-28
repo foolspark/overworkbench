@@ -15,6 +15,7 @@ process.env.CC_CLAUDE_BIN = path.join(HOME, 'bin', 'claude');
 process.env.CC_NO_SHELL_PATH = '1';
 process.env.CC_NO_UPDATE_CHECK = '1';
 process.env.CC_NO_FIRST_RUN = '1';
+delete process.env.CC_PTY_HOST; // 快照的 ptyReason 是「沒設」的 default；npm test 的執行器預設塞 CC_PTY_HOST=0 會變成 env
 const SNAP = new URL('./ws-sequence.snap.json', import.meta.url);
 const RECORD = process.env.WS_SEQ_RECORD === '1';
 const SID = '36363636-0000-4000-8000-000000000001';

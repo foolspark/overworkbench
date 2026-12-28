@@ -170,3 +170,39 @@ test('延遲代理依序送出排隊的操作，失敗時以錯誤結束', () =>
   assert.deepEqual(fe, [{ exitCode: null, error: 'host-crashed' }]);
   assert.equal(f.alive, false);
 });
+
+test('AC3.3 listen 前主機通道中斷不會丟 TDZ 錯誤', async () => {
+  const errs = [];
+  const onErr = (e) => errs.push(e);
+  process.on('uncaughtException', onErr);
+  const h = fakeHost(8800);
+  let restarts = 0;
+  const loadPty = async () => () => ({ pid: 1, onData() {}, onExit() {}, write() {}, resize() {}, kill() {} });
+  let killed = false, killedBeforeListen = false, listened = false;
+  // 通道在啟動途中（hookCrash 接上之後、listen 完成之前）中斷：掃描對話時觸發
+  const kill = () => { if (!killed) { killed = true; killedBeforeListen = !listened; h.kill(); } };
+  process.env.CC_PTY_HOST = '1';
+  let srv = null, err = null;
+  try {
+    srv = await start({
+      port: 0, ptyAdopt: async () => ({ ok: true, client: h.client }),
+      ptyRestart: async () => { restarts++; return { ok: false, reason: 'fork-fail' }; }, loadPty,
+      scanConvs: async () => { kill(); return []; },
+    });
+    listened = true;
+    await sleep(50);
+    // hookCrash 讀得到 closing：崩潰被當成崩潰處理（hostState=down），下次新開對話才會走重起；TDZ 被 client 的 try/catch 吞掉時 restarts 會是 0
+    srv.termMgr.startShell({ cwd: HOME }, SHELL);
+    await until(() => restarts === 1);
+  } catch (e) { err = e; }
+  finally {
+    delete process.env.CC_PTY_HOST;
+    process.off('uncaughtException', onErr);
+    if (srv) await srv.shutdown({ waitPty: true }).catch(() => {});
+  }
+  assert.ok(!(err instanceof ReferenceError), `不該是 ReferenceError：${err && err.message}`);
+  assert.deepEqual(errs.filter((e) => e instanceof ReferenceError), [], '沒有 uncaughtException 的 ReferenceError');
+  assert.ok(killed, '通道確實被中斷過');
+  assert.ok(killedBeforeListen, '中斷發生在 listen 完成之前');
+  assert.equal(restarts, 1, '早期崩潰有被 hookCrash 處理（下次新開對話重起一次）');
+});

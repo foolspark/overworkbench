@@ -39,3 +39,28 @@ test('AC1.1 send／broadcast／toAttached 只對該送的連線送，壞連線�
   assert.deepEqual(b.got, [{ t: 'x' }]);
   hub.wss.close();
 });
+
+// 基準 e6bc557 的 mount* 出現順序（18 組；S9 合併帳號路由時在同一個 commit 刪掉 mountAgentAccount）
+const BASE_MOUNTS = ['mountConversations', 'mountKnowledge', 'mountMisc', 'mountAccount', 'mountAgentAccount', 'mountIssues', 'mountHandoffFull', 'mountGit', 'mountNotes', 'mountView', 'mountPlugins', 'mountFeedback', 'mountSpec', 'mountGrill', 'mountRemote', 'mountUpdate', 'mountQuota', 'mountAgents'];
+
+test('AC3.1 start 回傳 12 鍵、bootTimings 8 鍵不變，組裝入口不 import electron 且不超過 520 行', () => {
+  const idx = read('../server/index.js');
+  const ELECTRON = /from ['"]electron['"]|require\(['"]electron['"]\)|import\(['"]electron['"]\)/;
+  for (const f of ['../server/index.js', '../server/wshub.js', '../server/watchhub.js']) assert.doesNotMatch(read(f), ELECTRON, `${f} 不 import electron`);
+  assert.ok(idx.split('\n').length <= 520, `index.js ${idx.split('\n').length} 行，上限 520（固定，不得放寬）`);
+
+  const ret = idx.match(/\n\s*return \{ (url, hasPty[^}]*)\};/);
+  assert.ok(ret, '找得到 start() 的回傳物件');
+  const keys = ret[1].split(',').map((s) => s.trim().split(':')[0].trim()).filter(Boolean);
+  assert.deepEqual(keys, ['url', 'hasPty', 'server', 'shutdown', 'token', 'remote', 'busyTerms', 'titled', 'terms', 'termMgr', 'killTerm', 'bootTimings']);
+
+  const bt = new Set([...idx.matchAll(/bootTimings\.(\w+)\s*=/g)].map((m) => m[1]));
+  for (const m of idx.matchAll(/timed\('(\w+)'/g)) bt.add(m[1]);
+  assert.deepEqual([...bt].sort(), ['firstRun', 'listen', 'migrate', 'pins', 'pty', 'remote', 'settings', 'total']);
+
+  const mounts = [...idx.matchAll(/^\s*(mount[A-Z]\w*)\(/gm)].map((m) => m[1]);
+  assert.deepEqual(mounts, BASE_MOUNTS);
+
+  const sd = idx.slice(idx.indexOf('const shutdown = '));
+  assert.ok(sd.indexOf('storeWatch.close()') > 0 && sd.indexOf('storeWatch.close()') < sd.indexOf('flushWithTimeout(usage'), 'storeWatch.close() 早於 flushWithTimeout(usage)');
+});

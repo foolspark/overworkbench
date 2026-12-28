@@ -201,12 +201,13 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   // 主機崩潰處理（T-035 R14、D16）：通道非預期 close → 名下終端標成已結束並寫 [cc] 說明，不自動 resume；
   // 下次新開對話時重起主機（一生最多一次），重起失敗退回行程內 PTY（ptyReason='host-crashed'）。spawnFn 仍同步回傳：
   // 主機不可用的空窗期回延遲代理，write／resize 先排隊，等重起（或退回行程內）後依序送出。t.pty 全程是同一個物件（B1）
+  const life = { closing: null }; // 共用生命週期物件（T-036 S4）：shutdown 的 promise 放這裡；hookCrash 在 listen 前就可能被呼叫，不能讀後面才宣告的 let（TDZ）
   const hostMode = !!hostClient;
   let hostState = hostMode ? 'up' : 'other', restarts = 0, recoverP = null, inprocFn = null;
   const CRASH_NOTE = '\r\n[cc] PTY 主機已結束，請從側欄重開這個對話。\r\n';
   const hostOpsProxy = hostMode ? { killAllAndExit: (...a) => hostClient ? hostClient.killAllAndExit(...a) : Promise.resolve(true), killAllAndWait: (...a) => hostClient ? hostClient.killAllAndWait(...a) : Promise.resolve({ pending: 0 }) } : null;
   const hookCrash = (client) => client.onCrash(({ ids }) => {
-    if (closing || client !== hostClient) return; // 自己 shutdown 之後的 close 不算崩潰
+    if (life.closing || client !== hostClient) return; // 自己 shutdown 之後的 close 不算崩潰
     hostState = 'down'; recoverP = null;
     console.warn('[cc] PTY 主機已結束（通道非預期中斷）');
     for (const id of ids) {
@@ -467,10 +468,9 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   // 遠端存取：只有明確打開才開遠端入口；開不起來不影響本機功能
   await timed('remote', () => remoteCtl.sync());
   // 回 promise：收掉 tailscale serve（AC5.5）要跑指令，呼叫端在行程結束前要等它（electron/main.js、bin/cc.js）。可重複呼叫。
-  let closing = null;
   // waitPty（Electron 結束 App 時帶，#69）：等 PTY 真的結束再 resolve（有上限），與收 tailscale serve 同時進行。
   // 只看第一次呼叫的參數（closing 記住結果），所以 Electron 只能從 finishQuit 呼叫
-  const shutdown = ({ waitPty = false, release = false } = {}) => (closing ||= (async () => {
+  const shutdown = ({ waitPty = false, release = false } = {}) => (life.closing ||= (async () => {
     shuttingDown = true; // 之後排到的開都不做（要在第一個 await 之前設，否則 flush 的空檔裡排到的開會漏網）
     ctx.updateSchedule.sync(false);
     usage.stop();
