@@ -99,7 +99,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   // Finder／Dock 啟動的精簡 PATH：背景向 login shell 要完整 PATH（#97，不擋事件迴圈）；要 spawn／找指令的地方先 await 它
   ensureShellPath();
   // node-pty 一開始就載（T-013 AC9.2）：和下面的遷移、補釘選、設定判定並行，到建立 TermManager 前才等它。有傳 ptySpawn 時不載
-  // CC_PTY_HOST（T-035）：'1' 起 PTY 主機（獨立行程）、'0' 行程內 node-pty；預設行程內。連不上主機退回行程內。主機同樣和遷移並行
+  // CC_PTY_HOST（T-035）：'1' 起 PTY 主機（獨立行程）、'0' 行程內 node-pty；預設主機。連不上主機退回行程內。主機同樣和遷移並行
   // 三層退化（R13）：主機 → 行程內 node-pty → 外部終端（none）。ptyInfo 是 hello 與 /api/health、/api/conversations、/api/version 頂層 ptyMode／ptyReason 的來源。
   // 沒設或其他值的預設是主機（本期；S16 退路才改回行程內：把下一行的 'host' 換成 'inproc'）
   const wantMode = resolvePtyMode(process.env.CC_PTY_HOST, 'host');

@@ -1,5 +1,6 @@
 // bench-lib.mjs — tools/bench.mjs 的可測邏輯（T-034）：解析自檢結果檔、組 Electron 啟動參數、行程樹記憶體取樣、輸出與遮蔽。
 // 行程列表、計時、結束訊號、平台都由呼叫端注入，測試（v2/test/bench.test.js）用假的；這裡不寫 electron/ 底下的任何檔。
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -390,4 +391,49 @@ export function compareToBaseline(current, baseline) {
   const testInvalid = !!(base.test && base.test.valid === false);
   for (const k of ['test.wallMs', 'test.peakMB']) add(k, k, k, testInvalid);
   return rows;
+}
+
+// ---- 期末基準重量與回顧（T-035 S15，R21）----
+// 找第 0 期基準檔：先 .git/T-034-bench-baseline.json，再 docs/specs/T-034_evidence/ 底下 schema 為 bench/1 且有 memory.stableMB 的 json（檔名排序後第一個）；都沒有回 null
+export function findPhase0Baseline(repo) {
+  const main = path.join(repo, '.git', 'T-034-bench-baseline.json');
+  if (fs.existsSync(main)) return main;
+  const dir = path.join(repo, 'docs', 'specs', 'T-034_evidence');
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => /\.json$/i.test(n)).sort(); } catch { /* 沒有資料夾 */ }
+  for (const n of names) {
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8'));
+      if (j && j.schema === 'bench/1' && j.memory && isNum(j.memory.stableMB)) return path.join(dir, n);
+    } catch { /* 不是基準檔 */ }
+  }
+  return null;
+}
+
+const fmtN = (v) => (isNum(v) ? String(v) : 'n/a');
+// 回顧用文字：{ text, issues }。baseline 為 null 時只列本期含主機的絕對值，不出現任何第 0 期數字或差值，issues 多一條「基準缺失，期末對照無效」。
+// issues 一律含 D18 的限制與被略過的主機 10 分鐘後被殺（R21）
+export function renderRetro({ report, baseline }) {
+  const r = report || {};
+  const L = [];
+  const issues = [];
+  if (!baseline) {
+    L.push('第 0 期基準缺失：找不到 .git/T-034-bench-baseline.json，docs/specs/T-034_evidence/ 底下也沒有基準檔；以下只列本期含主機的絕對量測值，不做對照。');
+    L.push('', '含主機（本期絕對值）：');
+    L.push(`  totalStableMB: ${fmtN(r.totalStableMB)}`, `  hostStableMB: ${fmtN(r.hostStableMB)}`, `  hostPeakMB: ${fmtN(r.hostPeakMB)}`);
+    const b = r.boot || {};
+    L.push(`  boot.whenReadyMs: ${fmtN(b.whenReadyMs)}`, `  boot.listenMs: ${fmtN(b.listenMs)}`, `  boot.convlistMs: ${fmtN(b.convlistMs)}`);
+    issues.push('AC21.2 基準缺失，期末對照無效：找不到第 0 期基準檔（.git/T-034-bench-baseline.json、docs/specs/T-034_evidence/），回顧只列本期含主機的絕對值。要補量請先取得第 0 期基準檔再重跑 npm run bench -- --runs=3 --baseline=<基準檔>。');
+  } else {
+    const rows = compareToBaseline(r, baseline);
+    const line = (x) => `  ${x.key}: base=${fmtN(x.base)} now=${fmtN(x.now)} delta=${fmtN(x.delta)}${x.note ? ` (${x.note})` : ''}`;
+    L.push('同定義（Electron 行程樹，不含 detached 主機；對第 0 期逐項）：');
+    for (const x of rows.filter((y) => y.key !== 'totalStableMB')) L.push(line(x));
+    L.push('', '含主機（Electron 行程樹＋PTY 主機行程樹；totalStableMB 對第 0 期同定義 stableMB）：');
+    L.push(line(rows.find((y) => y.key === 'totalStableMB')), `  hostStableMB: ${fmtN(r.hostStableMB)}`, `  hostPeakMB: ${fmtN(r.hostPeakMB)}`);
+    if (baseline.test && baseline.test.valid === false) L.push('', '註：第 0 期 npm test 的 valid=false，test.wallMs、test.peakMB 兩列不算差值（baseline-invalid）。');
+  }
+  issues.push('AC21.1 D18 的限制：領養後只保證 termInfo（id、sessionId、agent、title、cwd、model、kind、specDev、pid）、live 追蹤補掛與重播；綁定監看、/clear 追按鍵、codex／gemini 第一句綁定、spec 開發分頁防重複開，重啟後暫時失效。可接受嗎？（接受／不接受）');
+  issues.push('AC21.1 R7 被略過的主機（領養時沒被挑中的相容主機）沒有人接回，10 分鐘後會自己結束並殺掉它名下的 PTY。可接受嗎？（接受／不接受）');
+  return { text: L.join('\n') + '\n', issues };
 }

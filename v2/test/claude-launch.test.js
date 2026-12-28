@@ -101,7 +101,7 @@ async function startCase(c, name, msg) {
   const { bin, args, opts } = spawned[n];
   const sidAt = args.indexOf('--session-id');
   if (sidAt >= 0) assert.equal(args[sidAt + 1], st.term.sessionId, name + '：--session-id 就是分頁的 sessionId');
-  const { env, ...rest } = opts;
+  const { env, id: _id, meta: _meta, ...rest } = opts; // T-035 S8 加的 opts.id／opts.meta（主機領養用）不屬於啟動快照守護的範圍
   const term = st.term;
   results[name] = {
     bin: normStr(bin), args: normArgs(args),
