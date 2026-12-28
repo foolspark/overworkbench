@@ -123,7 +123,7 @@ export function composeIssue({ type, title, body, original = '', env = null, log
   if (env) parts.push(`<details><summary>環境資訊</summary>\n\n${scrub(envText(env))}\n</details>`);
   if (Array.isArray(logs) && logs.length) parts.push(`<details><summary>最近的日誌</summary>\n\n\`\`\`\n${scrub(logTail(logs))}\n\`\`\`\n</details>`);
   if (original.trim() && original.trim() !== main) parts.push(`<details><summary>回報原文</summary>\n\n${scrub(original.trim())}\n</details>`);
-  parts.push('<sub>由 Claude 工作台「意見回報」產生</sub>');
+  parts.push('<sub>由 Overworkbench「意見回報」產生</sub>');
   return { type: TYPES[type] ? type : 'bug', title: `${T.prefix} ${scrub(t)}`, body: parts.join('\n\n'), label: T.label };
 }
 
