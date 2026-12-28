@@ -1,0 +1,152 @@
+// T-035 S2：PTY 主機行程本體。假 PTY 注入、拋棄式 CC_HOME；每個測試都在 finally 收掉主機。
+import './fake-env.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { startHost } from '../ptyhost/host.js';
+import { PROTOCOL_VERSION, encode, decode } from '../ptyhost/protocol.js';
+
+const HOST_JS = fileURLToPath(new URL('../ptyhost/host.js', import.meta.url));
+let n = 0;
+const tmp = () => { const d = path.join(process.env.CC_HOME, `ph-${process.pid}-${++n}`); fs.mkdirSync(d, { recursive: true }); return d; };
+
+function fakePty() {
+  const ptys = [];
+  const spawn = (bin, args, opts) => {
+    let dataCb = () => {}, exitCb = () => {};
+    const p = { pid: 1000 + ptys.length, bin, args, opts, written: [], killed: 0,
+      onData: (f) => { dataCb = f; }, onExit: (f) => { exitCb = f; },
+      write: (d) => p.written.push(d), resize: () => {}, kill: () => { p.killed++; exitCb({ exitCode: 0 }); },
+      emit: (d) => dataCb(d) };
+    ptys.push(p);
+    return p;
+  };
+  return { spawn, ptys };
+}
+
+// 連線小幫手：收 NDJSON 訊息；next(pred) 等到符合的訊息
+function dial(pipe) {
+  const sock = net.connect(pipe);
+  const msgs = []; const waiters = []; let buf = ''; let closed = false;
+  const pump = () => { for (const w of [...waiters]) { const i = msgs.findIndex(w.pred); if (i >= 0) { waiters.splice(waiters.indexOf(w), 1); w.res(msgs.splice(i, 1)[0]); } } };
+  sock.on('data', (c) => { buf += c; let i; while ((i = buf.indexOf('\n')) >= 0) { const m = decode(buf.slice(0, i)); buf = buf.slice(i + 1); if (m) msgs.push(m); } pump(); });
+  const closedP = new Promise((r) => sock.on('close', () => { closed = true; r(); }));
+  sock.on('error', () => {});
+  const connected = new Promise((r) => sock.once('connect', r));
+  return {
+    sock, msgs, closedP, connected, isClosed: () => closed,
+    send: (m) => sock.write(encode(m) + '\n'),
+    next: (pred = () => true, ms = 3000) => new Promise((res, rej) => { waiters.push({ pred, res }); pump(); setTimeout(() => rej(new Error('timeout waiting message')), ms).unref(); }),
+  };
+}
+const hs = (secret, extra = {}) => ({ t: 'handshake', protocol: PROTOCOL_VERSION, secret, role: 'server', ...extra });
+
+test('AC3.1 未認證或秘密錯誤的連線被拒', async () => {
+  const dir = tmp();
+  const fp = fakePty();
+  const host = await startHost({ hostId: 'a1b2c3d4e5f6', ptySpawn: fp.spawn, dir, logDir: path.join(dir, 'log') });
+  const conns = [];
+  try {
+    const secret = fs.readFileSync(host.secretFile, 'utf8');
+    assert.match(secret, /^[0-9a-f]{64}$/);
+    // (a) 第一則直接送 spawn：關閉且沒收到回應
+    const a = dial(host.pipe); conns.push(a); await a.connected;
+    a.send({ t: 'spawn', id: 'x', bin: 'node', args: [], cwd: dir, env: {}, cols: 80, rows: 24, meta: {} });
+    await a.closedP;
+    assert.equal(a.msgs.length, 0);
+    // (b) secret 錯誤
+    const b = dial(host.pipe); conns.push(b); await b.connected;
+    b.send(hs('0'.repeat(64)));
+    const rb = await b.next((m) => m.t === 'handshake-reply');
+    assert.equal(rb.ok, false); assert.equal(rb.reason, 'bad-secret');
+    await b.closedP;
+    // (c) 正確
+    const c = dial(host.pipe); conns.push(c); await c.connected;
+    c.send(hs(secret));
+    const rc = await c.next((m) => m.t === 'handshake-reply');
+    assert.equal(rc.ok, true); assert.equal(rc.hostId, host.hostId);
+    c.send({ t: 'list' });
+    const l = await c.next((m) => m.t === 'list');
+    assert.equal(l.terms.length, 0);
+    assert.equal(fp.ptys.length, 0);
+    // 握手檢查順序：已有 server 時，第二條 server 秘密正確 → busy；秘密錯誤 → 仍是 bad-secret
+    const d = dial(host.pipe); conns.push(d); await d.connected;
+    d.send(hs(secret, { protocol: PROTOCOL_VERSION + 1 }));
+    assert.equal((await d.next((m) => m.t === 'handshake-reply')).reason, 'busy');
+    const e = dial(host.pipe); conns.push(e); await e.connected;
+    e.send(hs('f'.repeat(64)));
+    assert.equal((await e.next((m) => m.t === 'handshake-reply')).reason, 'bad-secret');
+  } finally {
+    for (const c of conns) c.sock.destroy();
+    await host.close();
+  }
+});
+
+test('AC3.3 主機原樣保存 meta 並為 out 與 snapshot 標 seq', async () => {
+  const dir = tmp();
+  const fp = fakePty();
+  const host = await startHost({ hostId: 'b1b2c3d4e5f6', ptySpawn: fp.spawn, dir, logDir: path.join(dir, 'log') });
+  let c;
+  try {
+    c = dial(host.pipe); await c.connected;
+    c.send(hs(fs.readFileSync(host.secretFile, 'utf8')));
+    assert.equal((await c.next((m) => m.t === 'handshake-reply')).ok, true);
+    c.send({ t: 'spawn', id: 't1', bin: 'node', args: [], cwd: dir, env: {}, cols: 80, rows: 24, meta: { sessionId: null, title: 'a' } });
+    await c.next((m) => m.t === 'pid');
+    c.send({ t: 'meta-update', id: 't1', patch: { sessionId: 's1', pid: 42 } });
+    const p = fp.ptys[0];
+    p.emit('one'); p.emit('two'); p.emit('three');
+    const outs = [];
+    for (let i = 0; i < 3; i++) outs.push(await c.next((m) => m.t === 'out'));
+    assert.deepEqual(outs.map((o) => o.data), ['one', 'two', 'three']);
+    assert.ok(outs[0].seq < outs[1].seq && outs[1].seq < outs[2].seq);
+    c.send({ t: 'list' });
+    const l = await c.next((m) => m.t === 'list');
+    assert.equal(l.terms[0].meta.sessionId, 's1'); assert.equal(l.terms[0].meta.pid, 42); assert.equal(l.terms[0].meta.title, 'a');
+    assert.equal(l.terms[0].seq, outs[2].seq); assert.equal(l.terms[0].alive, true); assert.ok(Number.isInteger(l.terms[0].lastOutAt));
+    c.send({ t: 'snapshot', id: 't1' });
+    const s = await c.next((m) => m.t === 'snapshot');
+    assert.equal(s.seq, outs[2].seq); assert.equal(typeof s.text, 'string');
+    // 失敗路徑：cwd 不存在、spawn 丟例外
+    c.send({ t: 'spawn', id: 't2', bin: 'node', args: [], cwd: path.join(dir, 'nope'), env: {}, cols: 80, rows: 24, meta: {} });
+    const ex = await c.next((m) => m.t === 'exit' && m.id === 't2');
+    assert.equal(ex.exitCode, -1); assert.equal(ex.error, 'cwd-missing');
+  } finally {
+    if (c) c.sock.destroy();
+    await host.close();
+  }
+});
+
+test('AC2.1 主機入口的 import 閉包不含業務模組', () => {
+  const root = path.dirname(path.dirname(HOST_JS));
+  const seen = new Set(); const bad = []; const ext = new Set();
+  const walk = (file) => {
+    if (seen.has(file)) return; seen.add(file);
+    const src = fs.readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)) {
+      const s = m[1];
+      if (s.startsWith('node:')) continue;
+      if (s.startsWith('.')) { walk(path.resolve(path.dirname(file), s)); continue; }
+      ext.add(s);
+    }
+  };
+  walk(HOST_JS);
+  const rel = [...seen].map((f) => path.relative(root, f).replace(/\\/g, '/'));
+  for (const r of rel) if (!['ptyhost/host.js', 'ptyhost/protocol.js', 'core/paths.js', 'core/termmirror.js'].includes(r)) bad.push(r);
+  assert.deepEqual(bad, [], `不允許的 import：${bad}`);
+  for (const e of ext) assert.ok(e === '@lydell/node-pty' || e.startsWith('@xterm/'), `外部模組 ${e}`);
+});
+
+test('主機載不到 node-pty：不建任何檔、結束碼 3', () => {
+  const dir = tmp();
+  const home = path.join(dir, 'home'); fs.mkdirSync(home);
+  const r = spawnSync(process.execPath, [HOST_JS, '--cc-ptyhost', '--cc-ptyhost-id=c1b2c3d4e5f6'], {
+    env: { ...process.env, CC_HOME: home, CC_PTYHOST_PTY_MODULE: path.join(dir, 'missing.mjs') }, timeout: 20000,
+  });
+  assert.equal(r.status, 3);
+  assert.equal(fs.existsSync(path.join(home, 'cc-client', 'ptyhost')), false);
+});

@@ -27,6 +27,7 @@ export const TRASH_DIR = path.join(DATA_DIR, 'trash');
 export const BACKUP_DIR = path.join(DATA_DIR, 'edit-backups');
 export const PASTE_IMG_DIR = path.join(DATA_DIR, 'paste-images');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');             // 手機鍵列「上傳」的非圖片檔案（core/upload.js）
+export const PTYHOST_DIR = path.join(DATA_DIR, 'ptyhost');                   // PTY 主機的連線檔與秘密檔（ptyhost/host.js 寫、客戶端讀）
 export const LEGACY_PREFS = path.join(DATA_DIR, 'prefs.json');
 export const TIPS_FILE = path.join(DATA_DIR, 'tips.json');
 export const SETTINGS_FILE = path.join(DATA_DIR, 'v2-settings.json');
