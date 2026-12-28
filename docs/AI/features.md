@@ -444,7 +444,7 @@
 - **檔案**：`v2/server/routes/update.js`；`v2/core/update.js`
 - **測試**：`v2/test/update.test.js`；`v2/test/update-schedule.test.js`；`v2/test/update-packaged.test.js`；`v2/test/packaging-config.test.js`；`v2/test/remote.test.js`
 - **文件**：`docs/AI/packaging.md`
-- **不變量**：測試一律設 CC_NO_UPDATE_CHECK，不去 fetch 真 repo；CC_HOME／CC_BOOT_TEST 下沒指定 CC_RELEASE_API 就 fail-closed，不連真的 GitHub；open-download 只開本 repo releases/download 網址，遠端裝置 403
+- **不變量**：測試一律設 CC_NO_UPDATE_CHECK，不去 fetch 真 repo；CC_HOME／CC_BOOT_TEST 下沒指定 CC_RELEASE_API 就 fail-closed，不連真的 GitHub；open-download 只開本 repo releases/download 網址；open-release／open-download 遠端裝置一律 403
 - **合併候選**：無
 
 ### viewer

@@ -627,10 +627,15 @@ test('AC4.2 配對碼用過、錯誤、過期都換不到 cookie；連續錯 5 �
   assert.equal(count(), n0 + 3, '只有三次成功的交換各多一個裝置');
 });
 
-test('安全底線 3：遠端裝置不能叫主機下載安裝檔（open-download 一律 403）', async () => {
+test('安全底線 3：遠端裝置不能叫主機開 Release 頁或下載安裝檔（一律 403）；GET /api/update 告訴前端是不是本機', async () => {
   const T = { ...phone.headers, 'x-cc-token': srv.token, 'content-type': 'application/json' };
-  const r = await req(srv.remote.port, '/api/update/open-download', T, 'POST', '{}');
-  assert.equal(r.status, 403); assert.match(r.body, /只能在這台電腦/);
+  for (const p of ['/api/update/open-download', '/api/update/open-release']) {
+    const r = await req(srv.remote.port, p, T, 'POST', '{}');
+    assert.equal(r.status, 403, p); assert.match(r.body, /只能在這台電腦/, p);
+  }
+  assert.equal(JSON.parse((await req(srv.remote.port, '/api/update', T)).body).local, false, '遠端：前端改在手機上開連結、隱藏下載鈕');
+  const L = localPort();
+  assert.equal(JSON.parse((await req(L, '/api/update', { host: '127.0.0.1:' + L, 'x-cc-token': srv.token })).body).local, true);
 });
 
 test('AC4.4 遠端（即使已配對）不能產生配對碼、列出或撤銷裝置；也不能開關遠端存取。其餘照舊可用', async () => {
