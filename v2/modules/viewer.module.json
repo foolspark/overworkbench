@@ -2,7 +2,7 @@
   "id": "viewer",
   "purpose": "檔案檢視頁 /view/：手機或遠端裝置用瀏覽器看對話產出的 html／md／圖片／pdf，簽章網址、能看的範圍、CSP sandbox 隔離",
   "entry": [
-    { "mount": "mountView", "at": "v2/server/index.js:464" },
+    { "mount": "mountView", "at": "v2/server/index.js:474" },
     { "what": "遠端入口只憑簽章放行的 viewApp", "at": "v2/server/index.js" }
   ],
   "data": "無（簽章金鑰只在記憶體，撤銷裝置時換掉）",

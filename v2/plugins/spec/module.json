@@ -2,7 +2,7 @@
   "id": "spec",
   "purpose": "需求規格：把原始需求自動跑完分類 → 詳細掃描 → 一次問完（追問到沒有問題）→ 草案與審查（企劃大綱）→ 寫出規格（細分 AC 與切片、自我審查最多 3 輪），在目標專案輸出 spec，並一鍵開新對話照 spec 開發",
   "entry": [
-    { "mount": "mountSpec", "at": "v2/server/index.js:467" },
+    { "mount": "mountSpec", "at": "v2/server/index.js:477" },
     { "what": "頂列 spec-btn", "at": "v2/web/index.html:21" },
     { "what": "Ctrl+K 指令 spec 與更多選單", "at": "v2/plugins/spec/plugin.json" }
   ],
