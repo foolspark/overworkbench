@@ -9,12 +9,16 @@ export function spawn(bin, args, opts) {
   const dir = process.env.CC_PTYHOST_FAKE_DIR;
   const k = ++n;
   if (dir) fs.writeFileSync(path.join(dir, `spawned-${k}.json`), JSON.stringify({ bin, args, cwd: opts && opts.cwd }));
+  if (dir) fs.writeFileSync(path.join(dir, `env-${k}.json`), JSON.stringify((opts && opts.env) || {})); // S11：假 PTY 實際收到的 env
   let exitCb = () => {}; let alive = true;
   return {
     pid: 5000 + k,
     onData() {},
     onExit(f) { exitCb = f; },
-    write(d) { if (d === 'THROW') setTimeout(() => { throw new Error('fake-async-boom'); }, 0); },
+    write(d) {
+      // S11：丟出內容含 env 金鑰的非同步例外，測 log 遮罩
+      if (d === 'THROW-SECRET') setTimeout(() => { throw new Error(`boom ${Object.values((opts && opts.env) || {}).find((v) => /^zz-secret/.test(v))}`); }, 0);
+      if (d === 'THROW') setTimeout(() => { throw new Error('fake-async-boom'); }, 0); },
     resize() {},
     kill() { if (!alive) return; alive = false; if (dir) fs.writeFileSync(path.join(dir, `killed-${k}`), '1'); exitCb({ exitCode: 0 }); },
   };
