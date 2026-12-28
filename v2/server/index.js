@@ -13,6 +13,7 @@ import { SETTINGS_FILE } from '../core/paths.js';
 import { apiGate, registry } from '../core/plugins.js';
 import { TermManager, loadPtySpawn, termInfo, BUSY_WITHIN_MS } from '../core/pty.js';
 import { resolvePtyMode, startPtyHost } from '../ptyhost/client.js';
+import { adoptHost } from '../ptyhost/adopt.js';
 import { OWNER_GRACE_MS, createShare, join, leave, settle, claim, mayResize, viewFor, isUserInput } from '../core/termshare.js';
 import { JobManager } from '../core/jobs.js';
 import { pruneCtx } from '../core/ctxwin.js';
@@ -83,7 +84,7 @@ function isLocal(req) {
 // remote：遠端存取插件的可注入項（測試用）：{ exec, verifyDevice, publicPort, now, serveTimeout }；ptySpawn：測試用的假 PTY；ownerGrace：共用終端的 owner 離開後的寬限期（測試用）
 // loadPty／migrate／scanConvs：啟動步驟的可注入項（測試用，T-013），預設就是原本的 loadPtySpawn／migrateV1／scanAll；有傳 ptySpawn 時不呼叫 loadPty
 // webDir：前端靜態檔的資料夾（測試用，T-013 AC9.7），預設 v2/web
-export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, ptyHost = startPtyHost, migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
+export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, ptyHost = startPtyHost, ptyAdopt = adoptHost, migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR } = {}) {
   // 啟動分段計時（T-013 AC9.1）：回傳的 bootTimings 是各段毫秒數，total＝start() 開始到 resolve
   const bootT0 = performance.now(), bootTimings = {};
   const timed = async (k, fn) => { const t = performance.now(); try { return await fn(); } finally { bootTimings[k] = Math.round((performance.now() - t) * 10) / 10; } };
@@ -99,9 +100,12 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   ensureShellPath();
   // node-pty 一開始就載（T-013 AC9.2）：和下面的遷移、補釘選、設定判定並行，到建立 TermManager 前才等它。有傳 ptySpawn 時不載
   // CC_PTY_HOST（T-035）：'1' 起 PTY 主機（獨立行程）、'0' 行程內 node-pty；預設行程內。連不上主機退回行程內。主機同樣和遷移並行
-  let hostClient = null;
+  let hostClient = null, adoption = null;
   const ptyP = ptySpawn ? Promise.resolve(ptySpawn) : (async () => {
     if (resolvePtyMode(process.env.CC_PTY_HOST, 'inproc').mode === 'host') {
+      // 領養（T-035 R7）：先處理 PTYHOST_DIR 裡既有的主機，完成後才 listen、送 hello；領不到才起新主機
+      const a = await ptyAdopt({ log: (m) => appLog.write('INFO', m) }).catch((e) => ({ ok: false, reason: e.message }));
+      if (a.ok) { hostClient = a.client; adoption = a; return a.client.spawnFn; }
       const h = await ptyHost().catch((e) => ({ ok: false, reason: e.message }));
       if (h.ok) { hostClient = h.client; return h.client.spawnFn; }
       console.warn(`[cc2] PTY 主機連不上（${h.reason}），改用行程內 PTY`);
@@ -224,6 +228,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
       if (ev.t === 'exit') broadcast({ t: 'term', term: termInfo(t) });
     },
   });
+  if (adoption) for (const t of terms.adopt(adoption.terms)) liveTrack(t); // 領養來的終端：補掛即時狀態追蹤，不經 onEvent 廣播 start（前端以 hello 的 terms 為準）
   if (!terms.available) console.warn('[cc2] @lydell/node-pty 不可用：退化為外部終端模式');
   const jobs = new JobManager({ onEvent: (job) => broadcast({ t: 'job', job }) });
   // 自動命名（AC5.6）：只對剛綁定的新對話、標題存在 convmeta 的 agent（core/autotitle.js）

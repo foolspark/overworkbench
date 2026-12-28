@@ -113,6 +113,38 @@ export class TermManager {
     p.onExit(({ exitCode }) => { t.alive = false; t.exitCode = exitCode; t.resolveExited(); this.onEvent(t, { t: 'exit', code: exitCode }); });
     return t;
   }
+  // 領養主機上既有的終端（T-035 R6／R7）：list 的每一筆是 { id, meta, alive, lastOutAt, proxy }（proxy 是主機客戶端建好的 PTY 代理）。
+  // id 沿用主機上的原 UUID，termInfo 由 meta 還原；不經 onEvent（不廣播 start），回傳新放進來的 t，呼叫端補掛 liveTrack。
+  // t.screen 是代理：snapshot() 回 Promise<string>、snapshotSeq() 回 Promise<{text,seq}>，write 不做事（鏡像在主機，離線期間的輸出也在裡面）。
+  adopt(list) {
+    const out = [];
+    for (const e of Array.isArray(list) ? list : []) {
+      const p = e && e.proxy, m = (e && e.meta) || {};
+      const id = String((e && e.id) || '');
+      if (!p || !id || this.terms.has(id)) continue;
+      const cwd = typeof m.cwd === 'string' && m.cwd ? m.cwd : os.homedir();
+      const cols = m.cols > 0 ? m.cols | 0 : 100, rows = m.rows > 0 ? m.rows | 0 : 30;
+      const ag = m.agent ? agents.get(m.agent) : null;
+      const t = {
+        cols, rows, id, sessionId: m.sessionId || null, cwd, folder: folderOf(cwd), title: m.title || '',
+        model: m.model || null, startedAt: Number(m.startedAt) || Date.now(), lastOutAt: Number(e.lastOutAt) || 0, alive: e.alive !== false, exitCode: null,
+        pty: p, lineBuf: '', clearedFrom: null, clearAt: 0, clearTimer: null, exited: null, resolveExited: null, adopted: true,
+        screen: { write() {}, resize() {}, dispose() {}, snapshot: async () => (await p.snapshotSeq()).text, snapshotSeq: () => p.snapshotSeq() },
+      };
+      if (m.kind) t.kind = m.kind;
+      t.agent = m.agent || null; t.tui = ag ? ag.tui : null;
+      if (m.specDev) t.specDev = m.specDev;
+      if (Number.isSafeInteger(m.pid) && m.pid > 0) t.pid = m.pid; else this._takePid(t);
+      t.exited = t.alive ? new Promise((r) => { t.resolveExited = r; }) : Promise.resolve();
+      this.terms.set(id, t);
+      if (t.alive) {
+        p.onData((d) => { t.lastOutAt = Date.now(); if (!t.pid && this._takePid(t)) this.onEvent(t, { t: 'pid' }); this._out(t, d); });
+        p.onExit(({ exitCode }) => { t.alive = false; t.exitCode = exitCode; t.resolveExited(); this._stopClearWatch(t); this._stopWatchNew(t); this.onEvent(t, { t: 'exit', code: exitCode }); });
+      }
+      out.push(t);
+    }
+    return out;
+  }
   // 指令找不到／版本太舊（AC1.3、AC1.4）：不 spawn，開一個已結束的分頁把原因寫在終端裡（走既有的 started＋replay，前端不必另做畫面）
   _unavailable(agent, { sessionId, cwd, cols, rows, note, message, authBlocked = false }) {
     const red = (s) => s.split('\n').map((l) => `\x1b[31m${l}\x1b[0m`).join('\r\n');

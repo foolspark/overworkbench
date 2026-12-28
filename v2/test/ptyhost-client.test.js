@@ -78,7 +78,7 @@ test('通道斷線：所有活著的代理收到 exit（host-lost）', () => {
 test('launchHost：argv、detached、stdio ignore、windowsHide、unref', () => {
   const calls = []; let unref = 0;
   const fake = (cmd, args, opts) => { calls.push({ cmd, args, opts }); return { unref: () => { unref++; }, on() {}, once() {} }; };
-  const h = launchHost({ spawnProc: fake, execPath: 'node-x', hostScript: '/h.js', idGen: () => 'abcdef012345' });
+  const h = launchHost({ spawnProc: fake, execPath: 'node-x', hostScript: '/h.js', idGen: () => 'abcdef012345', env: {} }); // env 給空的：不吃 npm test 設的 CC_PTYHOST_TAG
   assert.equal(h.hostId, 'abcdef012345');
   const c = calls[0];
   assert.equal(c.cmd, 'node-x');

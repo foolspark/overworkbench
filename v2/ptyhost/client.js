@@ -86,6 +86,7 @@ export function netChannel(pipe) {
 export function createHostClient({ channel, idGen = () => crypto.randomUUID(), now = Date.now, onReply = () => {} } = {}) {
   const proxies = new Map();
   let lost = false;
+  const listWaiters = []; // list() 在等的 resolver（先進先出）
   const send = (m) => { try { channel.write(typeof m === 'string' ? m : encode(m)); } catch { /* 通道已斷 */ } };
 
   const finish = (p, ev) => {
@@ -99,6 +100,11 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     const m = decode(line);
     if (!m) return;
     if (m.t === 'handshake-reply') return onReply(m);
+    if (m.t === 'list') { // 領養：回應一到就同步替每個終端建代理（之後的 out 才不會落在空窗期被丟掉）
+      const w = listWaiters.shift();
+      if (w) w(Array.isArray(m.terms) ? m.terms.map((e) => ({ ...e, proxy: adoptTerm(e) })) : []);
+      return;
+    }
     const p = m.id !== undefined ? proxies.get(String(m.id)) : null;
     if (!p) return;
     switch (m.t) {
@@ -109,7 +115,11 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
         for (const cb of p._dataCbs) { try { cb(m.data); } catch { /* */ } }
         return;
       }
-      case 'snapshot': p._snap = typeof m.text === 'string' ? m.text : ''; p.seq = m.seq; return;
+      case 'snapshot': {
+        p._snap = typeof m.text === 'string' ? m.text : ''; p.seq = m.seq;
+        const w = p._snapWaiters.shift(); if (w) w({ text: p._snap, seq: p.seq });
+        return;
+      }
       case 'exit': {
         const ev = { exitCode: m.exitCode ?? null };
         if (m.error) ev.error = m.error;
@@ -122,17 +132,24 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
   let markClosed; const closed = new Promise((r) => { markClosed = r; });
   channel.onClose(() => {
     lost = true; markClosed();
+    for (const w of listWaiters.splice(0)) w([]);
+    for (const p of proxies.values()) for (const w of p._snapWaiters.splice(0)) w({ text: p._snap, seq: p.seq });
     for (const p of proxies.values()) finish(p, { exitCode: null, error: 'host-lost' });
   });
 
   const makeProxy = (id) => {
     const p = {
-      id, pid: undefined, alive: true, lastOutAt: 0, seq: 0, _snap: '', _exit: null, _dataCbs: [], _exitCbs: [],
+      id, pid: undefined, alive: true, lastOutAt: 0, seq: 0, _snap: '', _exit: null, _dataCbs: [], _exitCbs: [], _snapWaiters: [],
       onData: (cb) => { p._dataCbs.push(cb); },
       onExit: (cb) => { p._exitCbs.push(cb); if (p._exit) { try { cb(p._exit); } catch { /* */ } } },
       write: (data) => { if (p.alive) send({ t: 'write', id, data }); },
       resize: (cols, rows) => { if (p.alive) send({ t: 'resize', id, cols, rows }); },
       kill: (signal) => { if (p.alive) send(signal ? { t: 'kill', id, signal } : { t: 'kill', id }); },
+      // 向主機要目前的鏡像快照（含 seq）；通道斷了就回最近快取。主機模式的 t.screen 代理用它（R6）
+      snapshotSeq: () => new Promise((resolve) => {
+        if (lost) return resolve({ text: p._snap, seq: p.seq });
+        p._snapWaiters.push(resolve); send({ t: 'snapshot', id });
+      }),
     };
     // t.screen 代理：鏡像在主機端，這裡只快取主機最近一次回的 snapshot（TermManager 目前仍自建本地鏡像）
     p.screen = { write() {}, resize() {}, dispose() {}, snapshot: () => p._snap, requestSnapshot: () => send({ t: 'snapshot', id }) };
@@ -147,7 +164,22 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     send(encodeSpawn(id, { bin, args, env: opts.env, cwd: opts.cwd, cols: opts.cols, rows: opts.rows }));
     return p;
   };
-  // 領養：對既有終端 id 建代理並要快照（由後續切片使用）
+  // 領養：把主機 list 回的一筆終端建成代理（不送 attach；快照用 snapshotSeq 隨時要）。已結束的終端代理直接是 exited 狀態
+  function adoptTerm(e) {
+    const id = String(e.id);
+    let p = proxies.get(id);
+    if (!p) { p = makeProxy(id); proxies.set(id, p); }
+    p.lastOutAt = Number(e.lastOutAt) || 0; p.seq = Number(e.seq) || 0;
+    const pid = e.meta && e.meta.pid; if (Number.isSafeInteger(pid) && pid > 0) p.pid = pid;
+    if (e.alive === false) { p.alive = false; p._exit = { exitCode: null }; }
+    return p;
+  }
+  // 向主機要名下終端清單（領養用）：回 [{ id, meta, alive, lastOutAt, seq, proxy }]；通道斷了回空陣列
+  const list = () => new Promise((resolve) => {
+    if (lost) return resolve([]);
+    listWaiters.push(resolve); send({ t: 'list' });
+  });
+  // 領養（舊介面）：對既有終端 id 建代理並要快照
   const adopt = (id) => {
     id = String(id);
     let p = proxies.get(id);
@@ -160,7 +192,7 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     send({ t: 'kill-all-and-exit' });
     return Promise.race([closed.then(() => true), new Promise((r) => { setTimeout(() => r(false), waitMs); })]);
   };
-  return { spawnFn, adopt, proxies, send, killAllAndExit, closed, close: () => channel.close(), get lost() { return lost; } };
+  return { spawnFn, adopt, adoptTerm, list, proxies, send, killAllAndExit, closed, close: () => channel.close(), get lost() { return lost; } };
 }
 
 /**
@@ -173,6 +205,7 @@ export async function connectHost({
   readSecret = async () => (await fsp.readFile(path.join(dir, `${hostId}.secret`), 'utf8')).trim(),
   connect = netChannel, sleep = defaultSleep, now = Date.now, exitInfo = () => null,
   readyMs = READY_TIMEOUT_MS, handshakeMs = HANDSHAKE_TIMEOUT_MS, kind = 'cc', pid = process.pid, idGen, clientNow,
+  setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout,
 } = {}) {
   const exited = () => { const e = exitInfo(); return e ? (e.code === EXIT_NO_PTY ? 'no-pty' : 'host-exited') : null; };
   const conn = await waitForConn({ read: readConn, sleep, now, timeoutMs: readyMs, exitInfo });
@@ -181,9 +214,9 @@ export async function connectHost({
   try { secret = await readSecret(); } catch { return { ok: false, reason: exited() || 'secret-missing' }; }
   try { channel = await connect(conn.pipe); } catch { return { ok: false, reason: exited() || 'connect-failed' }; }
   return new Promise((resolve) => {
-    const timer = setTimeout(() => { try { channel.close(); } catch { /* */ } resolve({ ok: false, reason: 'handshake-timeout' }); }, handshakeMs);
+    const timer = setTimeoutFn(() => { try { channel.close(); } catch { /* */ } resolve({ ok: false, reason: 'handshake-timeout' }); }, handshakeMs);
     const onReply = (m) => {
-      clearTimeout(timer);
+      clearTimeoutFn(timer);
       if (m.ok) resolve({ ok: true, client, reply: m });
       else { try { channel.close(); } catch { /* */ } resolve({ ok: false, reason: m.reason || 'rejected' }); }
     };
