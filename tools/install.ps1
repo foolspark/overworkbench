@@ -122,6 +122,7 @@ function New-Link($path) {
 
 Write-Host ''
 Write-Host '  Claude 工作台 安裝檢查' -ForegroundColor White
+Write-Host '  （這是從原始碼執行用的；只要使用工作台的話，請到 GitHub Releases 下載 overworkbench-<版本>-win-x64-setup.exe）' -ForegroundColor DarkGray
 if ($Check) { Write-Host '  （只檢查模式：不會安裝或修改任何東西）' -ForegroundColor DarkGray }
 Refresh-Path
 

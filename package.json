@@ -91,6 +91,15 @@
         }
       ],
       "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "overworkbench",
+      "artifactName": "${productName}-${version}-win-x64-setup.${ext}"
     }
   }
 }

@@ -16,11 +16,17 @@
 
 ## 安裝
 
-需求：已安裝並登入 `claude` CLI；從原始碼執行另需 Node.js ≥ 22。
+需求：至少裝好一個 AI agent 命令列（Claude Code、Codex CLI 或 Gemini CLI）並登入；從原始碼執行另需 Node.js ≥ 22。
 
-**下載打包版**：到 [Releases](https://github.com/foolspark/overworkbench/releases) 下載最新的 `overworkbench-<版本>-win-x64.zip` 或 `overworkbench-<版本>-mac-arm64.zip`，解壓後直接執行 `overworkbench.exe`／`overworkbench.app`。打包版沒有程式碼簽章：Windows 第一次開啟若跳出 SmartScreen，按「其他資訊 → 仍要執行」；macOS 請在 Finder 對 App 按右鍵 →「打開」。
+**Windows（建議）**：到 [Releases](https://github.com/foolspark/overworkbench/releases) 下載最新的 `overworkbench-<版本>-win-x64-setup.exe`，雙擊安裝。不需要系統管理員權限，會裝到 `%LOCALAPPDATA%\Programs\overworkbench`，建立開始選單與桌面捷徑，可以從「設定 → 應用程式」解除安裝（工作台資料在 `~/.claude/cc-client/`，解除安裝不會刪）。之後有新版時，App 的「設定 → 關於」會提示，按「下載安裝檔」再執行一次即可更新。
 
-**從原始碼（Windows）**：取得整個資料夾（git clone 或下載 zip 解壓）後，雙擊根目錄的 **`安裝.cmd`**。它會逐項檢查 Node.js、claude、登入狀態、Git（選用）、相依套件與桌面捷徑，缺什麼才問要不要裝，可以重複執行。只想看缺什麼：`安裝.cmd -Check`。
+**macOS**：下載 `overworkbench-<版本>-mac-arm64.zip`，解壓後把 `overworkbench.app` 拖進「應用程式」。
+
+**免安裝（Windows）**：不想安裝的話，下載 `overworkbench-<版本>-win-x64.zip`，解壓後直接執行 `overworkbench.exe`。
+
+打包版沒有程式碼簽章：Windows 第一次執行若跳出 SmartScreen，按「其他資訊 → 仍要執行」；macOS 請在 Finder 對 App 按右鍵 →「打開」。想確認下載的檔案沒被竄改，可以對照同一個 Release 附的 `SHA256SUMS.txt`，或用 `gh attestation verify <檔案> --repo foolspark/overworkbench` 驗證它是這個 repo 的 GitHub Actions 建出來的。
+
+**從原始碼執行（開發者，Windows）**：一般使用者請用上面的安裝檔。要改程式或參與開發時，取得整個資料夾（git clone 或下載 zip 解壓）後，雙擊根目錄的 **`安裝.cmd`**。它會逐項檢查 Node.js、AI agent、登入狀態、Git（選用）、相依套件與桌面捷徑，缺什麼才問要不要裝，可以重複執行。只想看缺什麼：`安裝.cmd -Check`。
 
 **手動**：
 

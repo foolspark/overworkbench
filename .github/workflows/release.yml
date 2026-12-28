@@ -47,6 +47,11 @@ jobs:
             asset: overworkbench-${{ needs.check.outputs.version }}-mac-arm64.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    # build provenance：證明附檔是這個 repo 的這次 workflow 從哪個 commit 建的（gh attestation verify 可驗；不簽章時補信任）
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       # Windows runner 預設 autocrlf=true，原始碼會變 CRLF、template literal 帶進 \r，和 git show 讀的基準對不上；本機工作目錄是 LF
       - run: git config --global core.autocrlf false
@@ -83,6 +88,11 @@ jobs:
           if ($text -notmatch '(?m)^errors=0\s*$') { throw '自檢失敗：errors 不是 0' }
           Remove-Item $out -Force
 
+      # 安裝檔裝的就是上面自檢過的 win-unpacked（--prepackaged，不重打）；要在下一步改名之前
+      - name: 打 NSIS 安裝檔（Windows）
+        if: runner.os == 'Windows'
+        run: node tools/pack.mjs --installer
+
       - name: 打成 zip（Windows）
         if: runner.os == 'Windows'
         shell: pwsh
@@ -95,10 +105,22 @@ jobs:
         if: runner.os == 'macOS'
         run: ditto -c -k --sequesterRsrc --keepParent "dist/mac-arm64/overworkbench.app" "dist/${{ matrix.asset }}"
 
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/${{ matrix.asset }}
+
+      - name: build provenance（Windows 安裝檔）
+        if: runner.os == 'Windows'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*-setup.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.os }}
-          path: dist/${{ matrix.asset }}
+          path: |
+            dist/${{ matrix.asset }}
+            dist/*-setup.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -123,4 +145,5 @@ jobs:
             exit 0
           fi
           ls -l assets
-          gh release create "$TAG" assets/*.zip --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          (cd assets && sha256sum *.zip *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release create "$TAG" assets/*.zip assets/*.exe assets/SHA256SUMS.txt --target "$GITHUB_SHA" --title "$TAG" --generate-notes
