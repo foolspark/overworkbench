@@ -1,8 +1,8 @@
 {
   "id": "devflow",
-  "purpose": "開發流程：開發收尾一條龍（審查、總結成文件、拆 commit），也能把太碎的未 push commit 依主題重整",
+  "purpose": "開發流程：只擁有 reorganize（把太碎的未 push commit 依主題重整）與動作列 b-wrap、b-review、b-test（開發收尾一條龍）",
   "entry": [
-    { "what": "資訊欄 git 按鈕與重整 commit（API 掛在 mountGit，只有 ^/api/git/reorganize 由插件閘門管；/api/git/status 不受閘門）", "at": "v2/web/js/ui/inspector.js" },
+    { "what": "資訊欄的整理按鈕與重整 commit（API 掛在 mountGit，只有 ^/api/git/reorganize 由插件閘門管；git 狀態屬於核心、不受閘門）", "at": "v2/web/js/ui/inspector.js" },
     { "what": "動作列 b-wrap、b-review、b-test", "at": "v2/plugins/devflow/plugin.json" }
   ],
   "data": "無",

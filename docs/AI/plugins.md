@@ -14,6 +14,7 @@
 - explicit 插件（`remote`、`quota`）只認 `settings.plugins.<id> === true`，`pluginBase:'full'` 不會讓它變成開（細節見各自文件）。
 - **改 manifest 要升版**：`v2/plugins/manifest-lock.json` 記每包的 `{ version, hash }`（hash 不含 version）；內容改了版號沒升，`plugin-changelog.test.js` 會點名那包。升版、補 CHANGELOG 後 `node v2/test/plugin-lock.js --write` 重產鎖檔。
 - manifest 的 `manualHooks`／`manualSkills` 已手動裝在 `~/.claude` 時判為「已安裝（手動）」，不讓再裝 plugin（會重複執行）。
+- **devflow 的範圍**：只擁有 `/api/git/reorganize`（整理未 push 的 commit，由插件閘門管、關掉回未啟用）與動作列 b-wrap、b-review、b-test；git 狀態與分支（`GET /api/git/status`、`GET /api/branch`）屬於核心，插件關著也回資料（見 `sidebar.md`）。
 - manifest 帶 `defaultOn:true` 的插件（目前只有 `feedback`）在全新安裝判定 `minimal` 時也先打開。
 - hook 腳本用 `.cjs`（package.json 是 ESM）。改完 hook 要升 `claude/.claude-plugin/plugin.json` 版號，再到「設定 → 插件」按更新。
 - **版號與變更紀錄**：每包有 `CHANGELOG.md`，分「App 端」「Claude 端（<plugin 名>）」兩段，各段最上面一個 `### <版號> — <日期>` 要等於對應的版號（App 端＝`plugin.json`、Claude 端＝`claude/.claude-plugin/plugin.json`；`plugin-changelog.test.js` 會擋），升版時同一個 commit 補紀錄。

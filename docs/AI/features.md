@@ -32,8 +32,8 @@
 ### devflow
 
 - 宣告：`v2/plugins/devflow/module.json`
-- **目的**：開發流程：開發收尾一條龍（審查、總結成文件、拆 commit），也能把太碎的未 push commit 依主題重整
-- **入口**：資訊欄 git 按鈕與重整 commit（API 掛在 mountGit，只有 ^/api/git/reorganize 由插件閘門管；/api/git/status 不受閘門）（`v2/web/js/ui/inspector.js`）；動作列 b-wrap、b-review、b-test（`v2/plugins/devflow/plugin.json`）
+- **目的**：開發流程：只擁有 reorganize（把太碎的未 push commit 依主題重整）與動作列 b-wrap、b-review、b-test（開發收尾一條龍）
+- **入口**：資訊欄的整理按鈕與重整 commit（API 掛在 mountGit，只有 ^/api/git/reorganize 由插件閘門管；git 狀態屬於核心、不受閘門）（`v2/web/js/ui/inspector.js`）；動作列 b-wrap、b-review、b-test（`v2/plugins/devflow/plugin.json`）
 - **資料**：無
 - **app 外讀寫**：〔寫〕在使用者的 repo 跑 git（整理 commit 只動未 push 的）（`v2/core/git.js`）；〔寫〕Claude 端 skill 經插件安裝進 Claude 的 scope（`v2/plugins/devflow/claude/.claude-plugin/plugin.json`）
 - **檔案**：`v2/core/git.js`；`v2/web/js/ui/inspector.js`；`v2/plugins/devflow/plugin.json`
@@ -294,14 +294,14 @@
 ### git
 
 - 宣告：`v2/modules/git.module.json`
-- **目的**：git 操作 API：資訊欄的分支與狀態、整理 commit（devflow 插件的後端）、分支頁
+- **目的**：git 操作 API：資訊欄的分支與狀態、整理 commit、分支頁（狀態與分支屬於核心；只有 /api/git/reorganize 歸 devflow 插件）
 - **入口**：`mountGit`（`v2/server/index.js:420`）
 - **資料**：無
 - **app 外讀寫**：〔讀寫〕在使用者的 repo 跑 git（狀態、分支、整理未 push 的 commit）（`v2/core/git.js`）
 - **檔案**：`v2/server/routes/git.js`；`v2/core/git.js`
 - **測試**：`v2/test/git.test.js`
 - **文件**：`docs/AI/sidebar.md`
-- **不變量**：只有 /api/git/reorganize 由 devflow 插件的閘門管（關掉回未啟用）；/api/git/status 不受閘門、關掉也回資料；整理 commit 只動未 push 的
+- **不變量**：狀態與分支屬於核心：GET /api/git/status 不受閘門、devflow 關掉也回資料；只有 /api/git/reorganize 由 devflow 插件的閘門管（關掉回未啟用）；整理 commit 只動未 push 的
 - **合併候選**：無
 
 ### misc

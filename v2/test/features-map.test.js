@@ -216,3 +216,42 @@ test('AC3.2 模組測試不存在或被 npm test 排除時守門測試報紅', (
   assert.ok(errs.some((e) => e.includes('unlisted') && e.includes('v2/test/core.test.js') && e.includes('EXCLUDED')), '點名被排除、npm test 不會跑的測試檔');
   assert.ok(errs.some((e) => e.includes('none') && e.includes('沒有測試')), '「無」也算缺測');
 });
+
+// ── T-036 S7：git 與 devflow 的歸屬文字（狀態與分支屬核心，devflow 只擁有 reorganize 與 b-wrap／b-review／b-test） ──
+const OLD_OWNERSHIP = ['devflow 插件的後端', '/api/git 由 devflow 插件的閘門管'];
+const ownershipErrors = (gitText, devflowPurpose) => {
+  const errs = [];
+  for (const old of OLD_OWNERSHIP) if (gitText.includes(old)) errs.push(`git.module.json 含舊歸屬字句「${old}」`);
+  if (/status|狀態|分支/.test(devflowPurpose)) errs.push('devflow module.json 的 purpose 把 status／分支寫成 devflow 擁有');
+  return errs;
+};
+const readRaw = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
+
+test('AC6.1 git 與 devflow 宣告的歸屬文字已改寫', () => {
+  const gitRaw = readRaw('v2/modules/git.module.json');
+  const dev = JSON.parse(readRaw('v2/plugins/devflow/module.json'));
+  assert.deepEqual(ownershipErrors(gitRaw, dev.purpose), []);
+  const git = JSON.parse(gitRaw);
+  assert.match(git.purpose, /狀態與分支屬於核心/);
+  assert.ok(git.invariants.some((s) => s.includes('/api/git/reorganize 由 devflow 插件的閘門管')), 'git 寫明只有 reorganize 由 devflow 閘門管');
+  for (const k of ['reorganize', 'b-wrap', 'b-review', 'b-test']) assert.ok(dev.purpose.includes(k), `devflow purpose 提到 ${k}`);
+  assert.match(readRaw('docs/AI/sidebar.md'), /GET \/api\/git\/status[^\n]*不屬於 devflow/);
+  assert.match(readRaw('docs/AI/plugins.md'), /devflow[^\n]*reorganize[^\n]*b-wrap/);
+  assert.equal(syncError(loadDecls(), md()), null, 'features.md 與宣告同步');
+});
+
+test('AC6.2 歸屬文字退回舊說法時 features-map 轉紅', () => {
+  const gitRaw = readRaw('v2/modules/git.module.json');
+  const dev = JSON.parse(readRaw('v2/plugins/devflow/module.json'));
+  const tmp = fs.mkdtempSync(path.join(REPO, '.git', 'cc-tmp-s7-'));
+  try {
+    const copy = path.join(tmp, 'git.module.json');
+    fs.writeFileSync(copy, gitRaw.replace('/api/git/reorganize 由 devflow 插件的閘門管', '/api/git 由 devflow 插件的閘門管'));
+    const errs = ownershipErrors(fs.readFileSync(copy, 'utf8'), dev.purpose);
+    assert.ok(errs.some((e) => e.includes('git.module.json') && e.includes('/api/git 由 devflow 插件的閘門管')), errs.join('\n'));
+    const errs2 = ownershipErrors(gitRaw + '（devflow 插件的後端）', '分支與狀態');
+    assert.equal(errs2.length, 2);
+    fs.writeFileSync(copy, gitRaw);
+    assert.deepEqual(ownershipErrors(fs.readFileSync(copy, 'utf8'), dev.purpose), []);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
