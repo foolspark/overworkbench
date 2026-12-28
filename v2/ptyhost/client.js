@@ -1,0 +1,168 @@
+// PTY 主機客戶端（T-035 R5）：啟動主機、等連線檔、握手，並提供同步的 spawnFn 代理接進 TermManager。
+// 純邏輯：通道（channel）、行程啟動、檔案讀取、時間都可注入。客戶端只讀連線檔與秘密檔、不寫。
+// 通道介面：{ write(line), onLine(cb), onClose(cb), close() }；行以 \n 分隔由預設的 netChannel 處理。
+// 只依賴 node: 內建與協定模組、paths.js，不 import pty.js／agents／settings。
+import { spawn as nodeSpawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import fsp from 'node:fs/promises';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PTYHOST_DIR } from '../core/paths.js';
+import { encode, decode, encodeHandshake, encodeSpawn, encodeAttach } from './protocol.js';
+
+export const READY_POLL_MS = 50;
+export const READY_TIMEOUT_MS = 5000;
+export const HANDSHAKE_TIMEOUT_MS = 3000;
+export const EXIT_NO_PTY = 3; // 同 host.js：node-pty 載不到
+
+const HOST_SCRIPT = fileURLToPath(new URL('./host.js', import.meta.url));
+const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** 啟動 detached 的純 node 主機行程。回傳 { hostId, child }。 */
+export function launchHost({ spawnProc = nodeSpawn, execPath = process.execPath, hostScript = HOST_SCRIPT, idGen = () => crypto.randomBytes(6).toString('hex'), env = process.env } = {}) {
+  const hostId = idGen();
+  const child = spawnProc(execPath, [hostScript, '--cc-ptyhost', `--cc-ptyhost-id=${hostId}`], { detached: true, stdio: 'ignore', windowsHide: true, env });
+  child.unref();
+  return { hostId, child };
+}
+
+/** 每 50ms 讀一次連線檔，出現就回傳內容；上限 5000ms，逾時回 null。exitInfo() 回非 null 代表主機已結束，提早放棄。 */
+export async function waitForConn({ read, sleep = defaultSleep, now = Date.now, pollMs = READY_POLL_MS, timeoutMs = READY_TIMEOUT_MS, exitInfo = () => null } = {}) {
+  const start = now();
+  for (;;) {
+    const v = await read();
+    if (v) return v;
+    if (exitInfo()) return null;
+    if (now() - start >= timeoutMs) return null;
+    await sleep(pollMs);
+  }
+}
+
+/** 預設通道：連到主機的 named pipe／unix socket，行以 \n 分隔。 */
+export function netChannel(pipe) {
+  return new Promise((resolve, reject) => {
+    const sock = net.connect(pipe);
+    let buf = ''; let onLine = () => {}; let onClose = () => {}; let closedFired = false;
+    const fire = () => { if (!closedFired) { closedFired = true; onClose(); } };
+    sock.setEncoding('utf8');
+    sock.on('data', (chunk) => {
+      buf += chunk; let i;
+      while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (line.trim()) onLine(line); }
+    });
+    sock.on('close', fire);
+    sock.on('error', (e) => { if (!sock.connecting && sock.readyState === 'open') return; reject(e); fire(); });
+    sock.once('connect', () => resolve({
+      write: (line) => { if (!sock.destroyed) sock.write(line + '\n'); },
+      onLine: (cb) => { onLine = cb; }, onClose: (cb) => { onClose = cb; },
+      close: () => sock.destroy(),
+    }));
+  });
+}
+
+/**
+ * 同步代理：spawnFn(bin, args, opts) 立即回傳 {pid,onData,onExit,write,resize,kill}（pid 可晚到，由主機的 pid 訊息補上，
+ * 不另外觸發事件；TermManager 在第一次輸出時用 _takePid 補）。額外帶 alive／lastOutAt 快取與 screen 代理。
+ */
+export function createHostClient({ channel, idGen = () => crypto.randomUUID(), now = Date.now, onReply = () => {} } = {}) {
+  const proxies = new Map();
+  let lost = false;
+  const send = (m) => { try { channel.write(typeof m === 'string' ? m : encode(m)); } catch { /* 通道已斷 */ } };
+
+  const finish = (p, ev) => {
+    if (!p.alive) return;
+    p.alive = false;
+    p._exit = ev;
+    for (const cb of p._exitCbs) { try { cb(ev); } catch { /* */ } }
+  };
+
+  channel.onLine((line) => {
+    const m = decode(line);
+    if (!m) return;
+    if (m.t === 'handshake-reply') return onReply(m);
+    const p = m.id !== undefined ? proxies.get(String(m.id)) : null;
+    if (!p) return;
+    switch (m.t) {
+      case 'pid': if (Number.isSafeInteger(m.pid) && m.pid > 0) p.pid = m.pid; return;
+      case 'out': {
+        if (!p.alive) return;
+        p.lastOutAt = now(); p.seq = m.seq;
+        for (const cb of p._dataCbs) { try { cb(m.data); } catch { /* */ } }
+        return;
+      }
+      case 'snapshot': p._snap = typeof m.text === 'string' ? m.text : ''; p.seq = m.seq; return;
+      case 'exit': {
+        const ev = { exitCode: m.exitCode ?? null };
+        if (m.error) ev.error = m.error;
+        if (m.signal) ev.signal = m.signal;
+        finish(p, ev); return;
+      }
+      default: return;
+    }
+  });
+  channel.onClose(() => {
+    lost = true;
+    for (const p of proxies.values()) finish(p, { exitCode: null, error: 'host-lost' });
+  });
+
+  const makeProxy = (id) => {
+    const p = {
+      id, pid: undefined, alive: true, lastOutAt: 0, seq: 0, _snap: '', _exit: null, _dataCbs: [], _exitCbs: [],
+      onData: (cb) => { p._dataCbs.push(cb); },
+      onExit: (cb) => { p._exitCbs.push(cb); if (p._exit) { try { cb(p._exit); } catch { /* */ } } },
+      write: (data) => { if (p.alive) send({ t: 'write', id, data }); },
+      resize: (cols, rows) => { if (p.alive) send({ t: 'resize', id, cols, rows }); },
+      kill: (signal) => { if (p.alive) send(signal ? { t: 'kill', id, signal } : { t: 'kill', id }); },
+    };
+    // t.screen 代理：鏡像在主機端，這裡只快取主機最近一次回的 snapshot（TermManager 目前仍自建本地鏡像）
+    p.screen = { write() {}, resize() {}, dispose() {}, snapshot: () => p._snap, requestSnapshot: () => send({ t: 'snapshot', id }) };
+    return p;
+  };
+
+  const spawnFn = (bin, args, opts = {}) => {
+    const id = String(idGen());
+    const p = makeProxy(id);
+    proxies.set(id, p);
+    if (lost) { queueMicrotask(() => finish(p, { exitCode: null, error: 'host-lost' })); return p; }
+    send(encodeSpawn(id, { bin, args, env: opts.env, cwd: opts.cwd, cols: opts.cols, rows: opts.rows }));
+    return p;
+  };
+  // 領養：對既有終端 id 建代理並要快照（由後續切片使用）
+  const adopt = (id) => {
+    id = String(id);
+    let p = proxies.get(id);
+    if (!p) { p = makeProxy(id); proxies.set(id, p); }
+    send(encodeAttach(id));
+    return p;
+  };
+  return { spawnFn, adopt, proxies, send, close: () => channel.close(), get lost() { return lost; } };
+}
+
+/**
+ * 連到主機：等連線檔（5 秒）→ 讀秘密檔 → 連通道 → 握手（3 秒）。回 { ok:true, client, reply } 或 { ok:false, reason }。
+ * reason：'no-pty'（主機以結束碼 3 結束）、'host-exited'、'ready-timeout'、'handshake-timeout'、'connect-failed'、主機回的拒絕原因。
+ */
+export async function connectHost({
+  hostId, dir = PTYHOST_DIR,
+  readConn = async () => { try { return JSON.parse(await fsp.readFile(path.join(dir, `${hostId}.json`), 'utf8')); } catch { return null; } },
+  readSecret = async () => (await fsp.readFile(path.join(dir, `${hostId}.secret`), 'utf8')).trim(),
+  connect = netChannel, sleep = defaultSleep, now = Date.now, exitInfo = () => null,
+  readyMs = READY_TIMEOUT_MS, handshakeMs = HANDSHAKE_TIMEOUT_MS, kind = 'cc', pid = process.pid, idGen, clientNow,
+} = {}) {
+  const exited = () => { const e = exitInfo(); return e ? (e.code === EXIT_NO_PTY ? 'no-pty' : 'host-exited') : null; };
+  const conn = await waitForConn({ read: readConn, sleep, now, timeoutMs: readyMs, exitInfo });
+  if (!conn) return { ok: false, reason: exited() || 'ready-timeout' };
+  let secret, channel;
+  try { secret = await readSecret(); } catch { return { ok: false, reason: exited() || 'secret-missing' }; }
+  try { channel = await connect(conn.pipe); } catch { return { ok: false, reason: exited() || 'connect-failed' }; }
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { try { channel.close(); } catch { /* */ } resolve({ ok: false, reason: 'handshake-timeout' }); }, handshakeMs);
+    const onReply = (m) => {
+      clearTimeout(timer);
+      if (m.ok) resolve({ ok: true, client, reply: m });
+      else { try { channel.close(); } catch { /* */ } resolve({ ok: false, reason: m.reason || 'rejected' }); }
+    };
+    const client = createHostClient({ channel, onReply, ...(idGen ? { idGen } : {}), ...(clientNow ? { now: clientNow } : {}) });
+    channel.write(encodeHandshake({ secret, role: 'server', kind, pid }));
+  });
+}

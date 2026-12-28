@@ -8,8 +8,8 @@
   ],
   "data": "無（PTY 輸出緩衝只在記憶體）",
   "external": "無",
-  "files": ["v2/core/pty.js", "v2/ptyhost/protocol.js", "v2/ptyhost/host.js", "v2/core/jobs.js", "v2/web/js/tabs.js", "v2/web/js/api.js", "v2/web/js/paste-map.js", "v2/web/js/textinput-map.js"],
-  "tests": ["v2/test/ptyhost-protocol.test.js", "v2/test/ptyhost-host.test.js", "v2/test/tui-profile.test.js", "v2/test/paste.test.js", "v2/test/textinput.test.js", "v2/test/shellpath-server.test.js"],
+  "files": ["v2/core/pty.js", "v2/ptyhost/protocol.js", "v2/ptyhost/host.js", "v2/ptyhost/client.js", "v2/core/jobs.js", "v2/web/js/tabs.js", "v2/web/js/api.js", "v2/web/js/paste-map.js", "v2/web/js/textinput-map.js"],
+  "tests": ["v2/test/ptyhost-protocol.test.js", "v2/test/ptyhost-host.test.js", "v2/test/ptyhost-client.test.js", "v2/test/tui-profile.test.js", "v2/test/paste.test.js", "v2/test/textinput.test.js", "v2/test/shellpath-server.test.js"],
   "docs": ["docs/AI/agents-tui.md", "docs/AI/agents-session.md"],
   "invariants": [
     "注入作用在真實對話：動 /clear、/compact 這類注入邏輯，先用拋棄式對話或 CC_HOME 假資料試",
