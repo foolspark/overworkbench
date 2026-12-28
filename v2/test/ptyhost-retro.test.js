@@ -65,3 +65,17 @@ test('AC21.2 第 0 期基準缺失時不造假數字並列待確認', () => {
   const r2 = renderRetro({ report: { ...report, totalStableMB: null }, baseline: null });
   assert.match(r2.text, /totalStableMB: n\/a/);
 });
+
+// T-036 S12 AC12.2：指到不存在的基準檔時走基準缺失分支、結束碼 0（CLI）。
+test('AC12.2 基準檔不存在時 bench-retro 走基準缺失分支且結束碼 0', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'retro-nobase-'));
+  try {
+    const f = path.join(dir, 'bench.json');
+    fs.writeFileSync(f, JSON.stringify(report));
+    const r = spawnSync(process.execPath, ['tools/bench-retro.mjs', f, '--baseline=' + path.join(dir, 'missing.json')], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /基準缺失/);
+    assert.doesNotMatch(r.stdout, /delta/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

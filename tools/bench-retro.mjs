@@ -10,7 +10,7 @@ const file = argv.find((a) => !a.startsWith('--'));
 if (!file) { console.error('用法：node tools/bench-retro.mjs <bench.json> [--baseline=<基準.json>]'); process.exit(2); }
 const report = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8'));
 const basePath = argValue(argv, 'baseline') || findPhase0Baseline(REPO);
-const baseline = basePath ? JSON.parse(fs.readFileSync(path.resolve(basePath), 'utf8')) : null;
+const baseline = basePath && fs.existsSync(path.resolve(basePath)) ? JSON.parse(fs.readFileSync(path.resolve(basePath), 'utf8')) : null;
 const out = renderRetro({ report, baseline });
 console.log(out.text);
 console.log('ISSUES.md 待確認：');
