@@ -13,7 +13,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 $NodeMin = 22
 $LocalBin = Join-Path $env:USERPROFILE '.local\bin'
 $Electron = Join-Path $Root 'node_modules\electron\dist\electron.exe'
-$LinkName = 'overworkbench.lnk'
+$LinkName = 'Overworkbench.lnk'
 $Icon = Join-Path $Root 'electron\icon\app.ico'
 $Results = New-Object System.Collections.ArrayList
 

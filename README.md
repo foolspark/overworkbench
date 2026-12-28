@@ -1,4 +1,4 @@
-# overworkbench
+# Overworkbench
 
 跨專案瀏覽、接續與管理 Claude Code 對話的桌面工具，以 Windows 為主，另有 macOS（Apple Silicon）打包版。
 側欄列出 `~/.claude/projects` 底下所有對話，依專案分組；點一下就在內嵌終端 resume。工作台本身託管 `claude` 行程，所以按鈕能把 `/compact`、`/clear` 或任何提示詞直接送進正在跑的對話。

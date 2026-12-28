@@ -15,4 +15,4 @@ export function computerName() {
   return (cached = name);
 }
 
-export const appTitle = () => `${computerName() ? computerName() + ' ' : ''}Agents 工作台`;
+export const appTitle = () => `Overworkbench${computerName() ? ' — ' + computerName() : ''}`;

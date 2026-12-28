@@ -11,11 +11,19 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const pkg = JSON.parse(read('package.json'));
 
-test('package.json：NSIS 一鍵、每位使用者安裝（免管理員）、解除安裝不刪資料；asar／npmRebuild 不變', () => {
+test('package.json：NSIS 逐步安裝（可選路徑、預設每位使用者免管理員）、已裝同版問修復／移除、解除安裝不刪資料；asar／npmRebuild 不變', () => {
   const b = pkg.build;
   assert.equal(b.asar, false); assert.equal(b.npmRebuild, false);
-  assert.equal(b.nsis.oneClick, true);
+  assert.equal(b.nsis.oneClick, false);
+  assert.equal(b.nsis.allowToChangeInstallationDirectory, true);
   assert.equal(b.nsis.perMachine, false);
+  assert.deepEqual(b.nsis.installerLanguages, ['zh_TW']);
+  const nsh = fs.readFileSync(path.join(ROOT, b.nsis.include));
+  assert.deepEqual([...nsh.subarray(0, 3)], [0xef, 0xbb, 0xbf], '含中文的 .nsh 要存成 UTF-8 含 BOM');
+  const s = nsh.toString('utf8');
+  assert.match(s, /!macro customWelcomePage/);
+  assert.match(s, /DisplayVersion[\s\S]*"\$\{VERSION\}"/, '只有裝的是同一版才問修復／移除，升級直接安裝');
+  assert.match(s, /UninstallString[\s\S]*ExecWait/);
   assert.equal(b.nsis.deleteAppDataOnUninstall, false);
   assert.equal(b.win.target[0].target, 'dir', '打包.cmd 照舊只出免安裝資料夾');
 });

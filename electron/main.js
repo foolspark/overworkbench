@@ -133,8 +133,8 @@ function syncChrome(ctx) {
   const { win } = ctx;
   const p = ctx.shown && ctx.peerViews.get(ctx.shown);
   const peerTitle = p && p.view.webContents.getTitle();
-  // 新版遠端頁的標題已帶它自己的電腦名稱；舊版只有固定字樣，才補上 label 分辨
-  win.setTitle(p ? (/Agents 工作台/.test(peerTitle) ? peerTitle : `${peerTitle || p.label} — ${p.label}`) : win.webContents.getTitle());
+  // 遠端頁的標題已帶它自己的電腦名稱（新版「Overworkbench — 名稱」、舊版「名稱 Agents 工作台」）；沒帶的才補上 label 分辨
+  win.setTitle(p ? (/^overworkbench — |\S Agents 工作台/i.test(peerTitle) ? peerTitle : `${peerTitle || p.label} — ${p.label}`) : win.webContents.getTitle());
   applyBar(ctx, bars.get(activeWc(ctx)));
   // Windows 判斷標題列拖曳區時，被遠端畫面蓋住的本機頁面的 drag 區仍然有效，會吃掉遠端頂列按鈕的點擊
   // （遠端的切換電腦鈕比本機寬，超出的那段點不到）：遠端畫面顯示中，本機頂列整條改 no-drag（preload 掛 html.peer-over）

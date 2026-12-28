@@ -350,7 +350,7 @@
 - **入口**：npm run pack（`tools/pack.mjs`）；安裝.cmd → install.ps1（`tools/install.ps1`）；npm run release（開 release PR）（`tools/release.mjs`）；npm run icon（重產 App 圖示）（`tools/app-icon.cjs`）
 - **資料**：dist/（打包產物）
 - **app 外讀寫**：無
-- **檔案**：`tools/pack.mjs`；`tools/relaunch.mjs`；`tools/relaunch-lib.mjs`；`tools/install.ps1`；`package.json`；`.github/workflows/release.yml`；`tools/release.mjs`；`.github/workflows/ci.yml`；`.github/release.yml`；`tools/app-icon.cjs`；`tools/app-icon-source.png`；`electron/icon/app.ico`；`electron/icon/app.icns`；`electron/icon/app.png`；`v2/web/favicon.ico`
+- **檔案**：`tools/pack.mjs`；`tools/relaunch.mjs`；`tools/relaunch-lib.mjs`；`tools/install.ps1`；`package.json`；`.github/workflows/release.yml`；`tools/release.mjs`；`.github/workflows/ci.yml`；`.github/release.yml`；`tools/app-icon.cjs`；`tools/installer.nsh`；`tools/app-icon-source.png`；`electron/icon/app.ico`；`electron/icon/app.icns`；`electron/icon/app.png`；`v2/web/favicon.ico`
 - **測試**：`v2/test/relaunch.test.js`；`v2/test/install.test.js`；`v2/test/update-packaged.test.js`；`v2/test/release-tool.test.js`；`v2/test/packaging-config.test.js`
 - **文件**：`docs/AI/packaging.md`
 - **不變量**：asar: false 與 npmRebuild: false 不可改；productName 保持 ASCII；install.ps1 必須存成 UTF-8 含 BOM；版號只由 release PR 改：功能 PR 動 version 由 ci.yml 的 version-guard 擋
