@@ -151,7 +151,7 @@
         <li>先開 issue 或在既有 issue 留言認領，避免撞工</li>
         <li>從最新 <code>main</code> 開 <code>feat/…</code>、<code>fix/…</code>、<code>docs/…</code> 分支</li>
         <li>一個 PR 只做一件事；PR 標題寫成 <code>fix(terminal): 說明</code>，squash 後就是 main 上的 commit 訊息</li>
-        <li>本機跑 <code>npm test</code>（至少 <code>npm test -- --changed</code>）</li>
+        <li>本機跑 <code>npm test</code>（分階段執行；至少 <code>npm test -- --changed</code>，或 <code>--tier=unit</code> 先跑單層）</li>
         <li>開 PR、貼標籤 <code>enhancement</code>／<code>bug</code>／<code>documentation</code>，填完自檢清單</li>
         <li>CI 綠燈、維護者審過 → squash 合併</li>
       </ol>

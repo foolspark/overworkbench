@@ -220,6 +220,7 @@ export const LAYERS = {
   'v2/test/test-layers.test.js': { tier: 'e2e' },
   'v2/test/test-manifest.test.js': { tier: 'integration' },
   'v2/test/test-phases.test.js': { tier: 'unit' },
+  'v2/test/test-docs.test.js': { tier: 'unit' },
   'v2/test/test-runner-report.test.js': { tier: 'integration' },
   'v2/test/textinput.test.js': { tier: 'unit' },
   'v2/test/tooltip-keys.test.js': { tier: 'unit' },

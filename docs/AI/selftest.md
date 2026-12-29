@@ -26,7 +26,7 @@
 - `'0'`：行程內 node-pty（舊行為），`ptyReason='env'`；不起主機。
 - `'1'`：起 detached 的 PTY 主機行程，`ptyReason='env'`；連不上主機（逾時、協定不合、no-pty）退回行程內 node-pty，並記原因。
 - 沒設（或其他值）：走預設＝等同 `'1'`（主機），`ptyReason='default'`；其他值（例如 `true`、空字串）不當成開關。
-- 測試一律先設 `'0'`：`tools/test.mjs` 與 `v2/test/fake-env.js` 在沒設時補 `'0'`；要明確測主機的測試自己設 `'1'` 並用拋棄式 `CC_HOME`，主機日誌與連線檔都在 `CC_HOME` 底下，測完必須收掉主機（`tools/ptyhost-leftovers.mjs` 檢查殘留，`npm test` 結束時跑）。
+- 測試一律先設 `'0'`：`tools/test.mjs` 與 `v2/test/fake-env.js` 在沒設時補 `'0'`；要明確測主機的測試自己設 `'1'` 並用拋棄式 `CC_HOME`，主機日誌與連線檔都在 `CC_HOME` 底下，測完必須收掉主機（`tools/ptyhost-leftovers.mjs` 檢查殘留，`npm test` 結束時跑；完整 `npm test` 分階段執行，每個階段後都查殘留，`npm test -- --tier=<unit|integration|e2e>` 只跑一層也一樣查）。
 - `CC_PTYHOST_TAG`：`tools/test.mjs` 設的標記，主機指令列多帶 `--cc-ptyhost-tag=<tag>`，殘留檢查靠它辨認。
 - `CC_PTYHOST_PTY_MODULE=<模組路徑>`：主機行程改載這個假 PTY 模組（`v2/test/ptyhost-fake-pty.mjs`），不開真的 node-pty。
 

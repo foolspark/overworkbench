@@ -1,5 +1,5 @@
 // npm test 的執行器：自動收集 v2/test/*.test.js（不再在 package.json 逐檔列名），可只跑一部分，平行數看可用記憶體。
-//   npm test                        全部（push 前的最後一關；發布流程也跑）
+//   npm test                        全部，分階段執行 unit → main → 負載敏感低平行（push 前的最後一關；發布流程也跑）
 //   npm test -- spec agents         只跑這些模組宣告的 tests（id 見 docs/AI/features.md）；也可直接給 v2/test/x.test.js
 //   npm test -- --changed[=<ref>]   只跑和改動有關的測試（預設對 HEAD＝未 commit 的改動＋未追蹤檔；--changed=origin/main 連未 push 的 commit）
 //   npm test -- --tier=<unit|integration|e2e>  只跑該層（層清單在 tools/test-layers.mjs），可和模組 id、--changed 疊加取交集
