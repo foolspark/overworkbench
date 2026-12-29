@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 本機 AI 審查：用本機已登入的 claude（訂閱或 API key，憑證不離開本機）審一個 PR，確認後用 gh 留言到 PR，
 // 並在 PR head commit 回報 ai-review-local 狀態（通過 success、有阻擋級問題 failure）。
-// 它可以代替人工審核：回報者的身份在 REVIEWER_ROLES（目前 admin）時，review-gate（.github/workflows/review-gate.yml）把通過視同核准；它本身不是必過檢查。
+// 它可以代替人工審核：review-gate（.github/workflows/review-gate.yml）把通過視同協作者核准（寫 commit 狀態本來就要寫入權）；它本身不是必過檢查。
 // 用法：雙擊根目錄「AI審查.cmd」，或 node tools/ai-review.mjs [PR 編號] [--yes]
 //   不帶編號就列出開放中的 PR 讓你選（預設目前分支的 PR）；--yes 審完直接留言並回報，不再詢問
 import { execFileSync, spawn } from 'node:child_process';

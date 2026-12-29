@@ -1,10 +1,12 @@
 name: Review Gate
 
 # main ruleset 的必過檢查 review-gate（test、version-guard 是另外兩個必過檢查，這支不管）。以下任一成立就通過：
-#   ① PR 作者的身份在 AUTHOR_ROLES，而且 CodeRabbit 最新一次審查是核准（.coderabbit.yaml 開了 request_changes_workflow）
-#   ② 有身份在 REVIEWER_ROLES 的人核准
-#   ③ 身份在 REVIEWER_ROLES 的人用本機 AI 審查（tools/ai-review.mjs）對 PR 最新 commit 回報 ai-review-local 為 success
-# REVIEWER_ROLES 的人「要求修改」一律擋；都還沒有就是 pending。admin 照常在 ruleset 的 bypass 名單，不經這支。
+#   ① PR 作者是協作者，而且 CodeRabbit 最新一次審查是核准（.coderabbit.yaml 開了 request_changes_workflow）
+#   ② 有協作者核准
+#   ③ 本機 AI 審查（tools/ai-review.mjs）對 PR 最新 commit 回報的 ai-review-local 是 success
+# 協作者「要求修改」一律擋；都還沒有就是 pending。admin 照常在 ruleset 的 bypass 名單，不經這支。
+# 「協作者」看 GitHub 附在 PR 與審查上的 author_association（TRUSTED 列的值），不另查權限；
+# ③ 不必看身份：GitHub 規定要有寫入權才能寫 commit 狀態，非協作者寫不進 ai-review-local。
 # 結果寫成 PR head commit 上的 review-gate 狀態，描述列出所有成立的條件，連回這次執行的 log。
 # 只讀 GitHub API、不 checkout PR 的程式碼，所以可以用 pull_request_target（fork 來的 PR 也能寫狀態）。
 # fork PR 的審查事件拿不到寫入權，狀態不會自動更新：維護者到 Actions 手動跑這支、填 PR 編號
@@ -21,14 +23,12 @@ on:
         required: true
 
 permissions:
-  contents: read
   pull-requests: read
   statuses: write
 
 env:
-  # 身份是 GitHub 的 repo 角色（admin、maintain、write、triage、read），逗號分隔；要擴增身份改這裡
-  AUTHOR_ROLES: admin
-  REVIEWER_ROLES: admin
+  # 算作協作者的 author_association，逗號分隔；repo 若搬到組織底下要加 MEMBER
+  TRUSTED: OWNER,COLLABORATOR
 
 jobs:
   gate:
@@ -47,9 +47,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          # 帳號在這個 repo 的角色；不是協作者或查不到就當 none
-          role_of() { gh api "repos/$REPO/collaborators/$1/permission" --jq .role_name 2>/dev/null || echo none; }
-          in_roles() { [[ ",$2," == *",$1,"* ]]; }
+          trusted() { [[ ",$TRUSTED," == *",$1,"* ]]; }
           # 全形頓號串接（IFS 只取第一個位元組，要用 printf）
           join() { local s; s=$(printf '%s、' "$@"); echo "${s%、}"; }
 
@@ -62,46 +60,43 @@ jobs:
           [ -n "$prs" ] || { echo "沒有對應的開放 PR"; exit 0; }
 
           for pr in $prs; do
-            read -r sha author < <(gh api "repos/$REPO/pulls/$pr" --jq '"\(.head.sha) \(.user.login)"')
+            read -r sha author author_assoc < <(gh api "repos/$REPO/pulls/$pr" --jq '"\(.head.sha) \(.user.login) \(.author_association)"')
             # 每位審查者只看最新一次核准、要求修改或撤銷（純留言不算）
             latest=$(gh api --paginate "repos/$REPO/pulls/$pr/reviews" \
               | jq -s '[.[][] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")]
-                       | group_by(.user.login) | map(max_by(.submitted_at)) | map({login: .user.login, type: .user.type, state})')
+                       | group_by(.user.login) | map(max_by(.submitted_at)) | map({login: .user.login, assoc: .author_association, state})')
             coderabbit=$(echo "$latest" | jq -r '.[] | select(.login == "coderabbitai[bot]") | .state')
             approvers=(); blockers=()
-            while read -r login state; do
+            while read -r login assoc state; do
               [ -n "$login" ] || continue
-              in_roles "$(role_of "$login")" "$REVIEWER_ROLES" || continue
+              trusted "$assoc" || continue
               case "$state" in
                 APPROVED) approvers+=("$login") ;;
                 CHANGES_REQUESTED) blockers+=("$login") ;;
               esac
-            done < <(echo "$latest" | jq -r '.[] | select(.type == "User") | "\(.login) \(.state)"')
+            done < <(echo "$latest" | jq -r '.[] | "\(.login) \(.assoc) \(.state)"')
             # 同一 context 的狀態 API 由新到舊排，第一筆就是最新的回報
             read -r local_state local_by < <(gh api "repos/$REPO/commits/$sha/statuses" \
               --jq '[.[] | select(.context == "ai-review-local")][0] // {} | "\(.state // "") \(.creator.login // "")"')
 
-            author_role=$(role_of "$author")
             passed=()
-            if in_roles "$author_role" "$AUTHOR_ROLES" && [ "$coderabbit" = APPROVED ]; then
-              passed+=("① 作者 $author（$author_role）＋CodeRabbit 核准")
+            if trusted "$author_assoc" && [ "$coderabbit" = APPROVED ]; then
+              passed+=("① 作者 $author＋CodeRabbit 核准")
             fi
             if [ ${#approvers[@]} -gt 0 ]; then passed+=("② $(join "${approvers[@]}") 核准"); fi
-            if [ "$local_state" = success ] && in_roles "$(role_of "$local_by")" "$REVIEWER_ROLES"; then
-              passed+=("③ $local_by 本機 AI 審查通過")
-            fi
+            if [ "$local_state" = success ]; then passed+=("③ $local_by 本機 AI 審查通過"); fi
 
             if [ ${#blockers[@]} -gt 0 ]; then
               state=failure; desc="$(join "${blockers[@]}") 要求修改"
             elif [ ${#passed[@]} -gt 0 ]; then
               state=success; desc="通過：$(join "${passed[@]}")"
-            elif in_roles "$author_role" "$AUTHOR_ROLES"; then
-              state=pending; desc="等待 CodeRabbit 核准、$REVIEWER_ROLES 核准或 $REVIEWER_ROLES 本機 AI 審查"
+            elif trusted "$author_assoc"; then
+              state=pending; desc="等待 CodeRabbit 核准、協作者核准或本機 AI 審查"
             else
-              state=pending; desc="等待 $REVIEWER_ROLES 核准或 $REVIEWER_ROLES 本機 AI 審查"
+              state=pending; desc="等待協作者核准或本機 AI 審查"
             fi
             echo "#$pr $sha → $state：$desc"
-            echo "  作者=$author($author_role) CodeRabbit=${coderabbit:-無} 核准=${approvers[*]:-無} 要求修改=${blockers[*]:-無} 本機AI=${local_state:-無}(${local_by:-無})"
+            echo "  作者=$author($author_assoc) CodeRabbit=${coderabbit:-無} 核准=${approvers[*]:-無} 要求修改=${blockers[*]:-無} 本機AI=${local_state:-無}(${local_by:-無})"
             # 狀態描述上限 140 字
             gh api "repos/$REPO/statuses/$sha" -f state="$state" -f context=review-gate -f description="${desc:0:140}" \
               -f target_url="$RUN_URL" > /dev/null
