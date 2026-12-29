@@ -1,17 +1,19 @@
 // transcript.js — 全文檢視（任何生命週期都能看；已歸檔的對話在這裡還原）
 import { h, icon, withIcon } from '../util.js';
+import { linkedText } from '../chat-links.js';
 import { api } from '../api.js';
 import { openLayer } from './layer.js';
 import { openConversation } from '../tabs.js';
 
 // 核對表（| 編號 | 證據 | 判定 |）：含判定符號的表格列上底色，其餘文字原樣
 const VERDICT = [['❌', 'fail'], ['⏳', 'wait'], ['⏭', 'skip'], ['✅', 'ok']]; // emoji-ok：比對 Claude 回覆內容裡的判定符號
+const linkText = (text) => linkedText(text, (href) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, href));
 function withVerdicts(text) {
-  if (!/[✅⏳⏭❌]/u.test(text)) return text; // emoji-ok：同上
+  if (!/[✅⏳⏭❌]/u.test(text)) return linkText(text); // emoji-ok：同上
   return text.split('\n').map((ln, i, a) => {
     const v = /^\s*\|.*\|\s*$/.test(ln) && VERDICT.find(([e]) => ln.includes(e));
     const nl = i < a.length - 1 ? '\n' : '';
-    return v ? [h('span.vrow', { class: 'v-' + v[1] }, ln), nl] : ln + nl;
+    return v ? [h('span.vrow', { class: 'v-' + v[1] }, linkText(ln)), nl] : linkText(ln + nl);
   });
 }
 
@@ -29,7 +31,7 @@ export async function openTranscript(c, q = '') {
   const r = await api.get(`/api/conversations/${c.id}/messages`);
   if (!r.ok) { L.body.replaceChildren(h('div.dim', r.error || '讀取失敗')); return; }
   const els = r.messages.map((m) => h('div.tr-msg', { class: m.role },
-    h('div.who', withIcon(m.role === 'user' ? 'user' : 'bot', `${m.role === 'user' ? '你' : 'Claude'}　${m.ts ? new Date(m.ts).toLocaleString('zh-TW', { hour12: false }) : ''}`)), m.role === 'user' ? m.text : withVerdicts(m.text)));
+    h('div.who', withIcon(m.role === 'user' ? 'user' : 'bot', `${m.role === 'user' ? '你' : 'Claude'}　${m.ts ? new Date(m.ts).toLocaleString('zh-TW', { hour12: false }) : ''}`)), m.role === 'user' ? linkText(m.text) : withVerdicts(m.text)));
   L.body.replaceChildren(...(els.length ? els : [h('div.dim', '（沒有文字訊息）')]));
   let hits = [], cur = -1;
   const run = () => {
