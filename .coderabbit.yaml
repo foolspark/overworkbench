@@ -1,0 +1,19 @@
+# CodeRabbit 自動審查設定（GitHub App；main ruleset 的必過檢查之一）
+language: zh-TW
+reviews:
+  profile: chill
+  # 回報 CodeRabbit 狀態：審查中 pending、審完 success；審查出錯時給 failure，必過檢查才不會讓沒審到的 PR 混過去
+  commit_status: true
+  fail_commit_status: true
+  # 有可處理的問題就送「要求修改」，修好再核准（官方標示 Pro 以上功能，開源方案是否包含待實測）
+  request_changes_workflow: true
+  auto_review:
+    enabled: true
+    drafts: false
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    # 安全底線與模組不變量
+    filePatterns:
+      - CLAUDE.md
+      - docs/AI/features.md

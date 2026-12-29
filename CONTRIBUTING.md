@@ -12,7 +12,7 @@
 1. 先開 issue 或在既有 issue 留言說要做，避免兩個人做同一件事。
 2. 從最新的 `main` 開分支，命名 `feat/…`、`fix/…`、`docs/…`。
 3. 一個 PR 只做一件事。PR 會以 squash 合併，PR 標題就是 main 上那筆 commit 的訊息，格式 `類型(範圍): 說明`，例如 `fix(terminal): 分頁拖出後游標位置錯誤`；類型用 `feat`、`fix`、`perf`、`refactor`、`docs`、`test`、`chore`。squash 的預設訊息維持「PR 標題＋各 commit 訊息」（repo 設定 `squash_merge_commit_message=COMMIT_MESSAGES`），main 上那筆的內文才留著 spec 切片的 `[<編號> AC…]` 標記，不要改成只留 PR 描述或空白。
-4. 送 PR 前本機跑 `npm test`；CI 會在 Windows 上跑完整測試並檢查版號，綠燈且經維護者審過才合併。
+4. 送 PR 前本機跑 `npm test`；CI 會在 Windows 上跑完整測試並檢查版號，CodeRabbit 會自動審查（設定在 `.coderabbit.yaml`；沒自動開始就在 PR 留言 `@coderabbitai review`），三者都綠燈且經維護者審過才合併（維護者自己的 PR 免核准，檢查照樣要過）。想多一份意見可以雙擊根目錄「AI審查.cmd」（`tools/ai-review.mjs`），用自己本機登入的 claude 審查並留言到 PR；這是非必要檢查。
 5. 加上標籤 `enhancement`、`bug` 或 `documentation`，Release 說明依它分組。
 
 ## 版號與發布
