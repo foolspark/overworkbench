@@ -10,7 +10,7 @@
   "external": [
     { "rw": "讀寫", "what": "讀寫 ~/.claude/tech-kb 與讀 ~/.claude 的 skills、專案記憶（claude 沒啟用就不碰）", "at": "v2/core/knowledge.js" }
   ],
-  "files": ["v2/server/watchhub.js", "v2/server/routes/knowledge.js", "v2/core/knowledge.js", "v2/core/harvest.js", "v2/web/js/ui/knowledge.js", "v2/plugins/knowledge/plugin.json"],
+  "files": ["v2/server/watchhub.js", "v2/server/routes/knowledge.js", "v2/core/knowledge.js", "v2/core/harvest.js", "v2/web/js/ui/knowledge.js", "features/knowledge/plugin.json"],
   "tests": ["v2/test/core.test.js", "v2/test/api.test.js"],
   "docs": ["docs/AI/plugins.md"],
   "invariants": ["tech-kb/INDEX.md 只在插件啟用且 claude 啟用時維護", "save 會先備份並限制在知識庫範圍內"],

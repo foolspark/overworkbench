@@ -39,6 +39,6 @@ test('AC11.2 表單舊句移除、新句只出現一次、模型選項與版號�
   assert.ok(values(ui).length >= 4);
   // 版號讀 AC11.2 那一筆（70ea2f0）而非工作樹：之後正常升版不算違反（CC-134）
   const at = (p) => JSON.parse(execFileSync('git', ['-C', ROOT, 'show', '70ea2f0:' + p], { encoding: 'utf8' }));
-  assert.equal(at('v2/plugins/spec/plugin.json').version, '1.7.0');
+  assert.equal(at('features/spec/plugin.json').version, '1.7.0');
   assert.equal(at('package.json').version, '0.19.0');
 });

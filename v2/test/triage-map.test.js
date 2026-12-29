@@ -337,7 +337,7 @@ const REPO7 = path.resolve(import.meta.dirname, '..', '..');
 const read7 = (p) => fs.readFileSync(path.join(REPO7, p), 'utf8').replace(/\r\n/g, '\n');
 
 test('AC9.1 module.json 說明同步、重產 features.md 與 agents-runner.md 更新', () => {
-  const mod = JSON.parse(read7('v2/plugins/handoff/module.json'));
+  const mod = JSON.parse(read7('features/handoff/module.json'));
   const entry = mod.entry.map((e) => e.what || '').join('\n');
   for (const k of ['建議順序', '表格', '驗收方案']) assert.ok(entry.includes(k), 'module.json entry 缺 ' + k);
   const before = read7('docs/AI/features.md');
@@ -351,12 +351,12 @@ test('AC9.1 module.json 說明同步、重產 features.md 與 agents-runner.md �
 test('AC9.3 文件同步不升版號也不動 CHANGELOG', { skip: noCommit('8c332e1', 'aabbcbc') }, () => {
   // 版號讀 AC9.3 那一筆（aabbcbc）而非工作樹：之後正常升版不算違反（CC-134）
   const show = (p) => JSON.parse(execFileSync('git', ['show', 'aabbcbc:' + p], { cwd: REPO7, encoding: 'utf8' }));
-  const plug = show('v2/plugins/handoff/plugin.json');
+  const plug = show('features/handoff/plugin.json');
   const pkg = show('package.json');
   assert.equal(plug.version, '1.5.0');
   assert.equal(pkg.version, '0.19.0');
   // 只比到 AC9.3 那一筆文件同步（aabbcbc）：之後別的工作正常升版、寫 CHANGELOG 不算違反（CC-116）
-  const d = execFileSync('git', ['diff', '8c332e1', 'aabbcbc', '--', 'v2/plugins/handoff/plugin.json', 'v2/plugins/handoff/CHANGELOG.md'], { cwd: REPO7, encoding: 'utf8' });
+  const d = execFileSync('git', ['diff', '8c332e1', 'aabbcbc', '--', 'features/handoff/plugin.json', 'features/handoff/CHANGELOG.md'], { cwd: REPO7, encoding: 'utf8' });
   assert.equal(d, '');
   // package.json 只比版號：之後新增測試要登記進 test 清單，整份 diff 會誤報（CC-117）
   const old = JSON.parse(execFileSync('git', ['show', '8c332e1:package.json'], { cwd: REPO7, encoding: 'utf8' }));

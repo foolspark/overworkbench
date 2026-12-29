@@ -12,7 +12,7 @@ const read = (f) => fs.readFileSync(path.join(REPO, f), 'utf8');
 const git = (args, cwd = REPO) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 
 const DOC_FILES = [
-  'v2/plugins/handoff/module.json',
+  'features/handoff/module.json',
   'v2/modules/plugins.module.json',
   'docs/AI/plugins.md',
   'v2/core/issues.js',
@@ -23,7 +23,7 @@ const DOC_FILES = [
 const OLD_PHRASES = ['兩處同步', '三處同步', '改一處要'];
 
 test('AC7.1 宣告與文件改寫成單一來源且 features.md 同步', () => {
-  const handoff = JSON.parse(read('v2/plugins/handoff/module.json'));
+  const handoff = JSON.parse(read('features/handoff/module.json'));
   const plugins = JSON.parse(read('v2/modules/plugins.module.json'));
   for (const f of ['v2/web/js/issue-line.js', 'tools/gen-hook-parser.mjs']) assert.ok(handoff.files.includes(f), `handoff files 要含 ${f}`);
   for (const [name, inv] of [['handoff', handoff.invariants.join('\n')], ['plugins', plugins.invariants.join('\n')]]) {

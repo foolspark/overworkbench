@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const FEATURES_DIR = 'v2/plugins';
+export const FEATURES_DIR = 'features';
 export const MARKETPLACE_DIR = 'v2/plugins';
 export const FEATURES_ROOT = path.join(REPO_ROOT, FEATURES_DIR);
 export const MARKETPLACE_ROOT = path.join(REPO_ROOT, MARKETPLACE_DIR);

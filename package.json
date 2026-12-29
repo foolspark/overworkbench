@@ -69,6 +69,7 @@
       "electron/**",
       "!electron/icon/app.icns",
       "v2/**",
+      "features/**",
       "!v2/test/**",
       "v2/test/boot-probe.js",
       "node_modules/**"

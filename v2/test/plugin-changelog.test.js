@@ -94,8 +94,8 @@ test('AC13.3 只升 handoff 兩個插件的版號，其他版號不動', { skip:
   // 讀 AC13.3 那一筆（cb36156）而非工作樹：之後正常升版不算違反（CC-134）
   const at = (rel) => JSON.parse(execFileSync('git', ['show', 'cb36156:' + rel], { cwd: path.resolve(import.meta.dirname, '..', '..'), encoding: 'utf8' }));
   assert.equal(at('package.json').version, '0.19.0');
-  assert.equal(at('v2/plugins/spec/plugin.json').version, '1.7.0');
-  assert.equal(at('v2/plugins/devflow/plugin.json').version, '1.0.3');
+  assert.equal(at('features/spec/plugin.json').version, '1.7.0');
+  assert.equal(at('features/devflow/plugin.json').version, '1.0.3');
 });
 
 // ── T-037 S6：Claude 端 cc-handoff 升 1.0.18，App 端 1.5.0 不動 ──

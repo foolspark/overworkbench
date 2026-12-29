@@ -499,7 +499,7 @@ test('AC1.16 結果面板與插件說明寫明兩種模式都出報告', () => {
   const panel = src.match(/function resultPanel\(r\) \{[\s\S]*?\n\}\n/)?.[0] || '';
   const hint = panel.match(/<p class="hint">「開新對話照 spec 開發」[\s\S]*?<\/p>/)?.[0] || '';
   assert.ok(hint, '找不到結果面板的說明文字');
-  const desc = JSON.parse(fs.readFileSync(path.join(REPO, 'v2/plugins/spec/plugin.json'), 'utf8')).desc;
+  const desc = JSON.parse(fs.readFileSync(path.join(REPO, 'features/spec/plugin.json'), 'utf8')).desc;
   for (const [name, t] of [['resultPanel hint', hint], ['spec plugin.json desc', desc]]) {
     for (const k of ['_報告.html', '每個切片', '停下前', '接續與待辦']) assert.ok(t.includes(k), `${name} 少了「${k}」`);
   }

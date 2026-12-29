@@ -4,7 +4,7 @@
 
 ## 機制
 
-- 每包一個資料夾 `v2/plugins/<id>/`：`plugin.json`（App 端 manifest）＋ `claude/`（Claude Code plugin：hooks、skills、回覆規則）。`v2/plugins` 本身就是本機 marketplace `overworkbench`；安裝＝`claude plugin marketplace add <v2/plugins>`＋`install <名>@overworkbench`（`core/plugins.js`；設了 `CC_HOME` 時帶 `CLAUDE_CONFIG_DIR`，不碰真設定）。
+- 每包一個資料夾 `features/<id>/`：`plugin.json`（App 端 manifest）、`module.json`、`CHANGELOG.md`；含 Claude 端的 4 包另有 `v2/plugins/<id>/claude/`（Claude Code plugin：hooks、skills、回覆規則）。`v2/plugins` 本身就是本機 marketplace `overworkbench`；安裝＝`claude plugin marketplace add <v2/plugins>`＋`install <名>@overworkbench`（`core/plugins.js`；設了 `CC_HOME` 時帶 `CLAUDE_CONFIG_DIR`，不碰真設定）。
 - 舊名相容：舊版登記的名稱是 `cc-workbench`（`LEGACY_MARKETPLACE`）。Claude Code 以登記當下 marketplace.json 的 `name` 為準，之後改檔不變、同一資料夾再 `add` 也沿用舊名（claude 2.1.294 實測）。所以 `ensureMarketplace` 依路徑找出實際登記名並回傳，安裝用 `<名>@<實際登記名>`；`claudeStatus` 新舊 id 都認並回 `pluginId`（實際 id），移除與更新用它；自家清單過濾、`OWN_MARKETPLACES` 也含舊名。舊機器不必搬家。
 - **每包都要寫 `agents`**（`plugin-agents.test.js` 會擋）：`[]`＝通用、不綁 agent（伺服器回傳時省略這個鍵，判斷同沒寫）；非空＝只給清單上的 agent（`declOn`）。插件卡的「適用」一行由 `agents-map.js` 的 `agentScopeText` 產生；通用但帶 Claude 端的包會註明 skill／hook 只在 Claude Code 有作用。
 - **registry（T-011）**：App 端程式留在原處（D5），manifest 的 `contributes` 宣告這包貢獻什麼：`menu`（頂列按鈕與選單，含側欄右鍵與列標記）、`command`（命令面板與快捷鍵）、`inspector`（資訊欄區塊）、`settings`（設定頁區塊）、`actions`（`core/actions.js` 的動作 id）、`api`（apiGate 擋的路徑 regex）、`routes`（不經 apiGate、由路由自己擋的路徑 regex，只登記：handoff 的 `/api/issues`、notes 的 `/view/`）。不認得的類型 `contribErrors` 會點名（`registry.test.js` 擋）。

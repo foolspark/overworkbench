@@ -25,7 +25,7 @@ export function rootLiteralErrors(src) {
 }
 
 test('AC3.1 features 根讀 manifest、marketplace 根讀 Claude 端，常數不依 cwd', async () => {
-  assert.equal(roots.FEATURES_DIR, 'v2/plugins');
+  assert.equal(roots.FEATURES_DIR, 'features');
   assert.equal(roots.MARKETPLACE_DIR, 'v2/plugins');
   assert.equal(roots.FEATURES_ROOT, path.join(roots.REPO_ROOT, roots.FEATURES_DIR));
   assert.equal(roots.MARKETPLACE_ROOT, path.join(roots.REPO_ROOT, roots.MARKETPLACE_DIR));

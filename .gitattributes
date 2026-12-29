@@ -1,4 +1,5 @@
 # 插件的回覆規則等 md 由 hook 原樣輸出，固定 LF（autocrlf=true 的 clone 也一樣）
+features/**/*.md text eol=lf
 v2/plugins/**/*.md text eol=lf
 # .githooks 由 Git for Windows 的 sh 執行，固定 LF（autocrlf=true 的 clone 也一樣，否則 shebang 帶 \r 會跑不起來）
 .githooks/* text eol=lf

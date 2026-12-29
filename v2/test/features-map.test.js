@@ -194,7 +194,7 @@ test('AC2.6 模組宣告不改 plugin.json 與鎖檔', () => {
   for (const [id, m] of Object.entries(manifests)) {
     assert.equal(manifestHash(m), lock[id].hash, `${id} 的 plugin.json 內容與鎖檔相同（沒有塞宣告欄位）`);
     for (const k of ['purpose', 'entry', 'invariants', 'mergeCandidates']) assert.ok(!(k in m), `${id} 的 plugin.json 沒有 ${k}`);
-    assert.ok(fs.existsSync(path.join(REPO, 'v2', 'plugins', id, 'module.json')), `${id} 有獨立的 module.json`);
+    assert.ok(fs.existsSync(path.join(REPO, 'features', id, 'module.json')), `${id} 有獨立的 module.json`);
   }
 });
 
@@ -229,7 +229,7 @@ const readRaw = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
 
 test('AC6.1 git 與 devflow 宣告的歸屬文字已改寫', () => {
   const gitRaw = readRaw('v2/modules/git.module.json');
-  const dev = JSON.parse(readRaw('v2/plugins/devflow/module.json'));
+  const dev = JSON.parse(readRaw('features/devflow/module.json'));
   assert.deepEqual(ownershipErrors(gitRaw, dev.purpose), []);
   const git = JSON.parse(gitRaw);
   assert.match(git.purpose, /狀態與分支屬於核心/);
@@ -242,7 +242,7 @@ test('AC6.1 git 與 devflow 宣告的歸屬文字已改寫', () => {
 
 test('AC6.2 歸屬文字退回舊說法時 features-map 轉紅', () => {
   const gitRaw = readRaw('v2/modules/git.module.json');
-  const dev = JSON.parse(readRaw('v2/plugins/devflow/module.json'));
+  const dev = JSON.parse(readRaw('features/devflow/module.json'));
   const tmp = fs.mkdtempSync(path.join(REPO, '.git', 'cc-tmp-s7-'));
   try {
     const copy = path.join(tmp, 'git.module.json');

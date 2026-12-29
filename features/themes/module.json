@@ -7,7 +7,7 @@
   ],
   "data": ["cc-client/v2-settings.json 的自訂模板"],
   "external": "無",
-  "files": ["v2/core/themes.js", "v2/core/aitheme.js", "v2/web/js/theme.js", "v2/plugins/themes/plugin.json"],
+  "files": ["v2/core/themes.js", "v2/core/aitheme.js", "v2/web/js/theme.js", "features/themes/plugin.json"],
   "tests": ["v2/test/core.test.js", "v2/test/api.test.js"],
   "docs": "無",
   "invariants": ["內建模板只定義在 core/themes.js（20 個 CSS 變數），隨 GET /api/settings 給前端", "終端讀 --term-bg／--fg，套色後要 applyTermSettings()"],

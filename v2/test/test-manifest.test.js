@@ -68,7 +68,7 @@ test('執行器：依模組宣告、測試檔、改動檔挑測試；對不到�
 
 // T-029 R13：新的切片工具與測試都要登記（spec 插件 module.json 的 files／tests；npm test 自動收集）
 test('AC13.1 新 CLI 與測試都已登記', () => {
-  const mod = JSON.parse(readFileSync(join(root, 'v2', 'plugins', 'spec', 'module.json'), 'utf8'));
+  const mod = JSON.parse(readFileSync(join(root, 'features', 'spec', 'module.json'), 'utf8'));
   const CLIS = ['preflight', 'evidence', 'related', 'ask', 'comm' + 'it', 'finish', 'verify'];
   for (const c of CLIS) assert.ok(mod.files.includes(`v2/core/spec/${c}-cli.js`), `files 少了 ${c}-cli.js`);
   assert.ok(mod.files.includes('v2/core/spec/scope.js'), 'files 少了 scope.js');

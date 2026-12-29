@@ -1,4 +1,4 @@
-// 功能清單（T-013 R1／R2）：讀模組宣告（v2/plugins/<id>/module.json、v2/modules/*.module.json），
+// 功能清單（T-013 R1／R2）：讀模組宣告（features/<id>/module.json、v2/modules/*.module.json），
 // 產生 docs/AI/features.md（鍵名轉中文欄名），並匯出守門測試（v2/test/features-map.test.js）用的檢查函式。
 // 改了宣告後重產：node tools/features.mjs
 import fs from 'node:fs';

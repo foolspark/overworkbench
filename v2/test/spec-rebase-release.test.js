@@ -14,7 +14,7 @@ const BASE = '32349c8'; // T-027 的基準 commit：spec 插件 1.6.0、根目�
 const NEW_TESTS = ['spec-rebase-base', 'spec-rebase-detect', 'spec-rebase-list', 'spec-rebase-only', 'spec-rebase-judge', 'spec-rebase-revise', 'spec-rebase-rerun', 'spec-rebase-release'].map((n) => `v2/test/${n}.test.js`);
 
 test('AC20.1 module.json 與 features.md 同步', () => {
-  const m = json('v2/plugins/spec/module.json');
+  const m = json('features/spec/module.json');
   for (const f of ['v2/core/spec/rebase.js', 'v2/web/js/spec-rebase-map.js']) assert.ok(m.files.includes(f), `files 含 ${f}`);
   for (const t of NEW_TESTS) assert.ok(m.tests.includes(t), `tests 含 ${t}`);
   const decls = loadDecls();
@@ -28,7 +28,7 @@ test('AC20.1 module.json 與 features.md 同步', () => {
 test('AC20.2 spec 插件升 1.7.0', () => {
   const ms = readManifests();
   assert.equal(ms.spec.version, '1.7.0');
-  const top = read('v2/plugins/spec/CHANGELOG.md').split(/^## /m).find((s) => s.startsWith('App 端')).match(/^### (\d+\.\d+\.\d+)/m)[1];
+  const top = read('features/spec/CHANGELOG.md').split(/^## /m).find((s) => s.startsWith('App 端')).match(/^### (\d+\.\d+\.\d+)/m)[1];
   assert.equal(top, '1.7.0', 'CHANGELOG App 端最上面一段是 1.7.0');
   const lock = JSON.parse(fs.readFileSync(LOCK_FILE, 'utf8'));
   assert.equal(lock.spec.version, '1.7.0', 'manifest-lock 已重產');

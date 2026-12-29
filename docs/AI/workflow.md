@@ -4,7 +4,7 @@
 
 ## 模組宣告
 
-- 位置：內建插件各一份 `v2/plugins/<id>/module.json`（不放進 plugin.json：改 plugin.json 要升插件版號、補 CHANGELOG、重產鎖檔）；核心功能在 `v2/modules/` 底下，一份一個 `<id>.module.json`。
+- 位置：內建插件各一份 `features/<id>/module.json`（不放進 plugin.json：改 plugin.json 要升插件版號、補 CHANGELOG、重產鎖檔）；核心功能在 `v2/modules/` 底下，一份一個 `<id>.module.json`。
 - 格式：英文鍵 `id`、`purpose`、`entry`、`data`、`external`、`files`、`tests`、`docs`、`invariants`、`mergeCandidates`，沒有內容寫「無」；路由歸屬寫在 `entry[].mount`（每組 `mount*` 只歸一份宣告）；碰到 app 外設定的地方寫在 `external` 並附 file:line。
 - 改了宣告、或動到 `v2/server/index.js` 的行號：跑 `node tools/features.mjs --sync-lines` 重產總表。`v2/test/features-map.test.js` 守清單（插件、路由、核心功能都有宣告）、欄位、證據路徑、同步，以及每份宣告至少一支 npm test 會跑的測試。
 

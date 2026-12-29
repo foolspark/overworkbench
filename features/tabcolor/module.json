@@ -6,7 +6,7 @@
   ],
   "data": ["cc-client 的 convmeta（顏色）", "claude 的 jsonl 裡的 /color 紀錄（單向回寫）"],
   "external": "無",
-  "files": ["v2/core/convmeta.js", "v2/web/js/tabs.js", "v2/web/js/ui/inspector.js", "v2/plugins/tabcolor/plugin.json"],
+  "files": ["v2/core/convmeta.js", "v2/web/js/tabs.js", "v2/web/js/ui/inspector.js", "features/tabcolor/plugin.json"],
   "tests": ["v2/test/convmeta.test.js"],
   "docs": ["docs/AI/agents-session.md", "docs/AI/sidebar.md"],
   "invariants": ["色條以 convmeta 優先，其次才是 jsonl 的 /color"],
