@@ -284,7 +284,6 @@ function render(m) {
       + [['新增失敗', cmp.added], ['既有失敗（開工前就失敗）', cmp.existing], ['已修好', cmp.fixed]].map(([t, ks]) => (ks.length ? `<p class="ev">${t}：</p>${ul(ks.map(esc))}` : '')).join('') : '<p class="ev">收尾還沒比對開工前的測試基準線。</p>')
     + `<p class="ev">只靠自動測試驗證的 AC ${cards.filter((c) => c.mode === 'auto').length} 條：通過 ${autoN} 條。</p>`;
   const verifyBody = verify ? `${ul(violations.map((v) => `<b>${esc(v.clause)}</b> ${rich(v.what)} ${vLoc(v)}`), '沒有違反「不做什麼」與「必須不變」')}<p class="ev">看過：${list(verify.checked).map(esc).join('、') || '—'}；細節見附錄「收尾驗收」。</p>` : '<p class="ev">收尾驗收還沒跑。</p>';
-  // 更新公告：沒參與開發的人幾秒看完這次改了什麼，放總覽最上面
   const overview = `${glos}${conclBox}\n${devBox}\n${progBox}\n${tileBox}\n<div class="cols">${box('自動測試結果總圖', testBody)}${box('收尾驗收', verifyBody)}</div>`;
 
   // ── 驗收條件 ──
