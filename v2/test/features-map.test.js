@@ -1,4 +1,4 @@
-// T-013 R1／R2：功能清單＝模組宣告（v2/plugins/<id>/module.json、v2/modules/*.module.json）。
+// T-013 R1／R2：功能清單＝模組宣告（features/<id>/module.json、v2/modules/*.module.json）。
 // 守門：插件、路由、核心功能都有宣告；宣告欄位完整、證據路徑存在；docs/AI/features.md 與宣告同步（node tools/features.mjs 重產）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

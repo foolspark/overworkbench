@@ -153,7 +153,7 @@ v2/core/          資料與邏輯（對話、PTY、jobs、知識、待辦、插�
 v2/server/        Express＋WebSocket＋API
 v2/web/           前端（vanilla JS、無 bundler，xterm 以 UMD 載入）
 features/         插件的宣告、manifest、CHANGELOG
-v2/plugins/       插件的 Claude 端；本身也是 Claude Code 的本機 marketplace（overworkbench）
+v2/plugins/       插件的 Claude 端（Claude 端留在 v2/plugins）；本身也是 Claude Code 的本機 marketplace（overworkbench）
 v2/test/          node --test 測試、示範資料、Electron 自檢
 tools/install.ps1 安裝檔本體（由 安裝.cmd 呼叫）
 ```
