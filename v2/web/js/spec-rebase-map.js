@@ -45,9 +45,10 @@ const pct = (r) => `${Math.round((Number(r) || 0) * 100)}%`;
 // 判讀報告：建議放最前面（醒目），逐條判讀依 需改 → 已被取代 → 不受影響 分組（每條帶 commit 證據與理由），再列被推翻的決策與新衝突
 export function judgeReportHtml(rb) {
   const j = rb?.judge || {}, items = Array.isArray(j.items) ? j.items : [], over = Array.isArray(j.overturned) ? j.overturned : [], conf = Array.isArray(j.conflicts) ? j.conflicts : [];
-  const rerun = rb?.suggest === 'rerun';
-  const why = [over.length ? `推翻 ${over.length} 個已定決策` : '', `需改＋已被取代的 AC 佔 ${pct(rb?.ratio)}`].filter(Boolean).join('；');
-  const suggest = rb?.suggest ? `<div class="sp-judge-suggest ${rerun ? 'rerun' : 'revise'}"><b>建議：${rerun ? '整份重跑' : '照判讀修訂'}</b><span class="hint">${esc(why)}（門檻：推翻任一決策或超過三分之一；只是建議，兩種都可以選）</span></div>` : '';
+  const rerun = rb?.suggest === 'rerun', none = rb?.suggest === 'none';
+  const why = none ? '每一條都不受影響，也沒有新衝突' : [over.length ? `推翻 ${over.length} 個已定決策` : '', `需改＋已被取代的 AC 佔 ${pct(rb?.ratio)}`].filter(Boolean).join('；');
+  const label = rerun ? '整份重跑' : none ? '只換基準（不升版、不叫 AI 修訂）' : '照判讀修訂';
+  const suggest = rb?.suggest ? `<div class="sp-judge-suggest ${rerun ? 'rerun' : 'revise'}"><b>建議：${label}</b><span class="hint">${esc(why)}（門檻：推翻任一決策或超過三分之一就整份重跑，全部不受影響就只換基準；只是建議，都可以選）</span></div>` : '';
   const count = (v) => items.filter((it) => it.verdict === v).length;
   const tally = `<div class="hint sp-judge-tally">${VERDICT_ORDER.map((v) => `${v} ${count(v)} 條`).join('｜')}</div>`;
   const groups = VERDICT_ORDER.map((v) => {
@@ -60,7 +61,7 @@ export function judgeReportHtml(rb) {
   return `<div class="sp-judge-report">${suggest}${tally}${groups}${overHtml}${confHtml}</div>`;
 }
 
-// 落後列那個位置依 run.rebase.status 顯示（R13）：running 判讀中＋取消；done 報告＋兩個套用按鈕（＋判讀後又有 N 筆的提示）；
+// 落後列那個位置依 run.rebase.status 顯示（R13）：running 判讀中＋取消；done 報告＋兩個套用按鈕（建議只換基準時前面多一顆「只換基準」當主要按鈕；＋判讀後又有 N 筆的提示）；
 // error 錯誤＋重新判讀；applied 報告＋已套用於 vX；cancelled 或沒有判讀 → 落後列與重審按鈕
 export function rebaseSectionHtml(run, drift, { choosing = false, sinceJudge = null } = {}) {
   const rb = run?.rebase, st = rb?.status;
@@ -71,7 +72,7 @@ export function rebaseSectionHtml(run, drift, { choosing = false, sinceJudge = n
   if (st === 'done') {
     const hint = sinceJudgeHint(sinceJudge);
     return `<div class="sp-judge"><h3>重審判讀${range}</h3>${hint ? `<p class="hint sp-judge-since">${esc(hint)}</p>` : ''}${judgeReportHtml(rb)}
-      <div class="go"><button id="o-rebase-revise"${rb.suggest !== 'rerun' ? ' class="primary"' : ''}>照判讀修訂</button><button id="o-rebase-rerun"${rb.suggest === 'rerun' ? ' class="primary"' : ''}>整份重跑</button></div></div>`;
+      <div class="go">${rb.suggest === 'none' ? '<button id="o-rebase-only" class="primary">只換基準</button>' : ''}<button id="o-rebase-revise"${rb.suggest !== 'rerun' && rb.suggest !== 'none' ? ' class="primary"' : ''}>照判讀修訂</button><button id="o-rebase-rerun"${rb.suggest === 'rerun' ? ' class="primary"' : ''}>整份重跑</button></div></div>`;
   }
   if (st === 'error') {
     return `<div class="sp-judge sp-judge-error"><h3>重審判讀沒有完成${range}</h3><div class="err-box">${esc(rb.error || '判讀失敗')}</div><div class="go"><button id="o-rebase-retry">重新判讀</button></div></div>`;

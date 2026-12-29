@@ -1248,8 +1248,9 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
     },
     // 只換基準（T-027 R10、D6、D10）：不叫 AI、不升版。守門與偵測（detect／canRebase、影響路徑 0）由路由先做，
     // 這裡只讀磁碟上的 spec 檔改兩處檔頭 hash、重產或插入變更紀錄段，記一筆 rebaseOnly，舊檔經 overwrite 進 trash。
-    // 推播帶 noSync：不觸發 syncTicket（版本沒變，ISSUES.md 不動）。開始時清掉 run.rebase（R22）
-    rebaseOnly(id, { base, head, head7 } = {}) {
+    // 推播帶 noSync：不觸發 syncTicket（版本沒變，ISSUES.md 不動）。開始時清掉 run.rebase（R22）；
+    // judged＝照「判讀無需改條目」的建議換基準：紀錄多記 judged，判讀改成 applied 留著看（同一份判讀不能再套用）
+    rebaseOnly(id, { base, head, head7, judged = false } = {}) {
       busy(id);
       const run = load(id);
       if (run.status !== 'done' || run.adjusting) throw httpError(409, '只有已完成、沒有在調整的 spec 才能只換基準');
@@ -1259,11 +1260,11 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
       if (!file || !fs.existsSync(file)) throw httpError(409, '找不到 spec 檔，無法改寫');
       const old = fs.readFileSync(file, 'utf8');
       const version = run.result.version || 'v1';
-      const rec = { kind: '重審', rebaseOnly: true, version, date: ymd(), from: base, to: head, decisions: [] };
+      const rec = { kind: '重審', rebaseOnly: true, ...(judged ? { judged: true } : {}), version, date: ymd(), from: base, to: head, decisions: [] };
       const lines = changelogLines(run, { history: { versions: run.versions ?? [{ version: 'v1', date: run.result.date }], adjustments: [...list(run.adjustments), rec] } });
       const text = rewriteBase(old, head7 || head.slice(0, 7), lines);
       if (text === null) throw httpError(409, '檔頭格式無法改寫');
-      delete run.rebase;
+      if (judged) run.rebase = { ...run.rebase, status: 'applied', appliedVersion: version }; else delete run.rebase;
       const st = run.steps.spec;
       if (!Array.isArray(st.log)) st.log = [];
       overwrite(run, file, text, { from: version, version, written: st.markdown });
