@@ -79,3 +79,44 @@ test('AC12.2 基準檔不存在時 bench-retro 走基準缺失分支且結束碼
     assert.doesNotMatch(r.stdout, /delta/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// T-037 S14 AC15.4：bench-retro 的達標判定、--before 優先、第 0 期缺檔
+test('AC15.4 達標判定在等於與 +10% 邊界、invalid、第 0 期缺檔、--before 優先與無本期前時的結果', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'retro-verdict-'));
+  try {
+    const w = (name, o) => { const f = path.join(dir, name); fs.writeFileSync(f, JSON.stringify(o)); return f; };
+    const mk = (ms, peak, valid, extra = {}) => ({ ...report, test: { wallMs: ms, peakMB: peak, valid, phaseMs: { unit: 1, main: 2, loadSensitive: 3 } }, ...extra });
+    const beforeF = w('before.json', { test: { wallMs: 100000, peakMB: 1000, valid: true } });
+    const emptyRoot = path.join(dir, 'root');
+    fs.mkdirSync(emptyRoot);
+    const run = (f, args, root) => spawnSync(process.execPath, ['tools/bench-retro.mjs', f, ...args, ...(root ? ['--root=' + root] : [])], { encoding: 'utf8' });
+    const cases = [
+      [mk(100000, 1100, true), /達標（/],
+      [mk(100001, 1000, true), /未達標：牆鐘劣於/],
+      [mk(90000, 1101, true), /未達標：峰值記憶體超過/],
+      [mk(90000, 900, false), /invalid（期末量測無效/],
+    ];
+    cases.forEach(([rep, re], i) => {
+      const r = run(w(`c${i}.json`, rep), ['--before=' + beforeF]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, re);
+    });
+    // 第 0 期缺檔：走基準缺失，達標判定照樣輸出
+    const miss = run(w('miss.json', mk(100000, 1000, true)), ['--before=' + beforeF], emptyRoot);
+    assert.equal(miss.status, 0, miss.stderr);
+    assert.match(miss.stdout, /基準缺失/);
+    assert.match(miss.stdout, /達標（/);
+    // --before 優先於 bench.json 內的 baseline
+    const withInner = mk(150000, 1000, true, { baseline: { ms: 200000, peak: 1000, valid: true } });
+    const pri = run(w('pri.json', withInner), ['--before=' + beforeF]);
+    assert.match(pri.stdout, /未達標：牆鐘劣於本期前（150000 > 100000/);
+    const inner = run(w('inner.json', withInner), []);
+    assert.match(inner.stdout, /達標（/);
+    // 兩者都沒有
+    const none = run(w('none.json', mk(150000, 1000, true)), []);
+    assert.match(none.stdout, /無本期前基準，不做達標判定/);
+    // phaseMs 三欄另列
+    assert.match(none.stdout, /phaseMs.*unit=1.*main=2.*loadSensitive=3/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

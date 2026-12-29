@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { autoConcurrency, REPO } from './test.mjs';
-import { argValue, pickConcurrency, composeTestResult, machineInfo, runTestMeasure, formatReport, buildBootSpawn, sampleMemory, measureBoot, summarizeRuns, judgeFeasibility, compareToBaseline } from './bench-lib.mjs';
+import { argValue, pickConcurrency, composeTestResult, machineInfo, runTestMeasure, formatReport, buildBootSpawn, sampleMemory, measureBoot, summarizeRuns, judgeFeasibility, compareToBaseline, testSpawnArgs, normalizeTestNumbers } from './bench-lib.mjs';
 
 /** Windows 行程列表：[{pid, ppid, ws}]；其他平台不量記憶體，不會呼叫 */
 function listProcs() {
@@ -94,7 +94,8 @@ async function oneRun({ pick, timeoutSec, skipTest }) {
     let test = null;
     if (!skipTest) {
       const m = await runTestMeasure({
-        spawn: () => spawn(process.execPath, [path.join(REPO, 'tools', 'test.mjs'), `--concurrency=${pick.n}`], { cwd: REPO, stdio: 'inherit', windowsHide: true }),
+        spawn: () => spawn(process.execPath, testSpawnArgs(REPO, pick.n), { cwd: REPO, stdio: ['inherit', 'pipe', 'inherit'], windowsHide: true }),
+          onOutput: (t) => process.stdout.write(t),
         killTree, timeoutMs: timeoutSec * 1000, listProcs,
       });
       test = composeTestResult(m, pick);
@@ -131,6 +132,8 @@ async function main(argv) {
   }
   const sum = summarizeRuns(results);
   const report = { ...sum, machine: machineInfo(os, { electron: electronVersion() }) };
+  const baseTest = normalizeTestNumbers(baseline);
+  if (baseTest) report.baseline = baseTest; // bench-retro 沒給 --before 時用它當本期前
   let extra = '';
   let protoOk = true;
   if (ptyhost) {

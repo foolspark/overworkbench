@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EventEmitter } from 'node:events';
 import os from 'node:os';
-import { parseBootResult, buildBootSpawn, sumTreeRss, summarizeSamples, sampleMemory, formatReport, pickConcurrency, composeTestResult, machineInfo, runTestMeasure, judgeFeasibility, compareToBaseline, latencyStats } from '../../tools/bench-lib.mjs';
+import { parseBootResult, buildBootSpawn, sumTreeRss, summarizeSamples, sampleMemory, formatReport, pickConcurrency, composeTestResult, machineInfo, runTestMeasure, judgeFeasibility, compareToBaseline, latencyStats, testSpawnArgs, parsePhaseMs, judgeAgainstBefore } from '../../tools/bench-lib.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (...p) => fs.readFileSync(path.join(REPO, ...p), 'utf8');
@@ -428,4 +428,51 @@ test('AC1.3 Electron 強制結束後主機存活實測紀錄或未實測標記',
   // 人工補值時照填
   const o2 = JSON.parse(formatReport({ mode: 'electron', hostStableMB: 1, forceKillSurvival: { survived: true } }).json);
   assert.deepEqual(o2.forceKillSurvival, { survived: true });
+});
+
+// ---- T-037 S14 ----
+test('AC15.1 bench 照舊量全層並多列各層耗時欄', async () => {
+  // 子行程參數：只有 tools/test.mjs 加 --concurrency=4，沒有 --tier
+  const args = testSpawnArgs(REPO, 4);
+  assert.deepEqual(args, [path.join(REPO, 'tools', 'test.mjs'), '--concurrency=4']);
+  assert.ok(!args.some((a) => /--tier/.test(a)));
+  assert.match(read('tools', 'bench.mjs'), /testSpawnArgs\(REPO, pick\.n\)/, 'bench.mjs 用同一個函式組參數');
+  // 假 spawn：stdout 吐三行階段耗時
+  const out = '# 階段 unit 1200ms\n# 階段 main 90000ms\n# 階段 loadSensitive 3400ms\n';
+  const seen = [];
+  const withOut = (pid, text) => () => {
+    const c = fakeChild(pid, (x) => { x.stdout.emit('data', Buffer.from(text)); x.emit('exit', 0); });
+    c.stdout = new EventEmitter();
+    return c;
+  };
+  const m = await runTestMeasure({ spawn: withOut(55, out), onOutput: (t) => seen.push(t), killTree: async () => {}, timeoutMs: 5000 });
+  assert.deepEqual(m.phaseMs, { unit: 1200, main: 90000, loadSensitive: 3400 });
+  assert.equal(m.valid, true);
+  assert.equal(m.exitCode, 0);
+  assert.equal(typeof m.wallMs, 'number');
+  assert.equal(seen.join(''), out);
+  // 輸出裡沒出現的階段記 0；沒有 stdout 也不拋錯
+  const part = await runTestMeasure({ spawn: withOut(56, '# 階段 main 7ms\n'), killTree: async () => {}, timeoutMs: 5000 });
+  assert.deepEqual(part.phaseMs, { unit: 0, main: 7, loadSensitive: 0 });
+  const none = await runTestMeasure({ spawn: () => fakeChild(57, (x) => x.emit('exit', 0)), killTree: async () => {}, timeoutMs: 5000 });
+  assert.deepEqual(none.phaseMs, { unit: 0, main: 0, loadSensitive: 0 });
+  assert.deepEqual(parsePhaseMs(out), m.phaseMs);
+  // 結果物件多一欄 phaseMs，原欄位不變
+  const t = composeTestResult(m, { n: 4, source: 'cli', comparable: true, comparableReason: '' });
+  assert.deepEqual(t.phaseMs, m.phaseMs);
+  assert.deepEqual({ w: typeof t.wallMs, c: t.concurrency, v: t.valid, p: 'peakMB' in t }, { w: 'number', c: 4, v: true, p: true });
+});
+
+test('AC15.4 達標判定函式在等於與 +10% 邊界與 invalid 時的結果', () => {
+  const before = { ms: 100000, peak: 1000, valid: true };
+  const v = (ms, peak, valid = true) => judgeAgainstBefore(before, { ms, peak, valid });
+  assert.equal(v(100000, 1100).verdict, 'met');
+  assert.equal(v(100001, 1000).verdict, 'unmet');
+  assert.match(v(100001, 1000).text, /牆鐘劣於/);
+  assert.equal(v(90000, 1101).verdict, 'unmet');
+  assert.match(v(90000, 1101).text, /峰值記憶體超過/);
+  assert.equal(v(90000, 900, false).verdict, 'invalid');
+  assert.equal(judgeAgainstBefore({ ms: 1, peak: 1, valid: false }, { ms: 1, peak: 1, valid: true }).verdict, 'invalid');
+  // bench.json 形狀也認得
+  assert.equal(judgeAgainstBefore({ test: { wallMs: 100, peakMB: 10, valid: true } }, { test: { wallMs: 100, peakMB: 10, valid: true } }).verdict, 'met');
 });

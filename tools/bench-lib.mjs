@@ -145,6 +145,7 @@ export function formatReport(result, { home, host } = {}) {
     test: r.test ?? null,
     runs: r.runs ?? { requested: 0, failed: 0, raw: [] },
   };
+  if (r.baseline !== undefined) shaped.baseline = r.baseline;
   // T-035 S4：--ptyhost 原型量測的新鍵，只在有量到時才附在最後（既有鍵序與沒帶時的輸出不變）
   const hostKeys = ['hostStableMB', 'hostPeakMB', 'totalStableMB', 'inputLatency', 'restartSurvival', 'forceKillSurvival'];
   const withHost = hostKeys.some((k) => r[k] !== undefined);
@@ -178,6 +179,7 @@ export function formatReport(result, { home, host } = {}) {
   else lines.push(`memory stable: ${fmt(o.memory.stableMB, 'MB')}`, `memory peak: ${fmt(o.memory.peakMB, 'MB')}  samples=${o.memory.samples}`);
   if (o.test) {
     lines.push(`npm test wall: ${fmt(o.test.wallMs, 'ms')}`, `npm test peak: ${fmt(o.test.peakMB, 'MB')}  exit=${o.test.exitCode}`);
+    if (o.test.phaseMs) lines.push(`npm test phaseMs: unit=${o.test.phaseMs.unit} main=${o.test.phaseMs.main} loadSensitive=${o.test.phaseMs.loadSensitive}`);
     if (o.test.concurrency != null) lines.push(`npm test concurrency: ${o.test.concurrency} (${o.test.concurrencySource})  valid=${o.test.valid}`);
     if (o.test.comparable === false) lines.push(`not comparable: ${o.test.comparableReason}`);
   }
@@ -259,6 +261,10 @@ export function summarizeRuns(results) {
     test = { ...tests[tests.length - 1], wallMs: median(tests.map((t) => t.wallMs)), peakMB: med((r) => r.test && r.test.peakMB), valid: tests.every((t) => t.valid) };
     test.exitCode = tests.find((t) => t.exitCode !== 0)?.exitCode ?? test.exitCode;
     test.timedOut = tests.some((t) => t.timedOut);
+    if (tests.some((t) => t.phaseMs)) {
+      const ph = (k) => round1(median(tests.map((t) => (t.phaseMs && isNum(t.phaseMs[k]) ? t.phaseMs[k] : 0))) ?? 0);
+      test.phaseMs = { unit: ph('unit'), main: ph('main'), loadSensitive: ph('loadSensitive') };
+    }
   }
   const modes = new Set(ok.map((r) => r.mode));
   const mode = modes.has('server-only') || !ok.length ? 'server-only' : 'electron';
@@ -299,6 +305,7 @@ export function composeTestResult(measure, pick) {
     timedOut: !!m.timedOut, valid: !!m.valid,
     concurrency: pick.n, concurrencySource: pick.source,
     comparable: pick.comparable, comparableReason: pick.comparableReason,
+    phaseMs: m.phaseMs ?? { unit: 0, main: 0, loadSensitive: 0 },
   };
 }
 
@@ -313,13 +320,20 @@ export function machineInfo(os, extra = {}) {
 
 // 子行程跑 npm test：量牆鐘時間、行程樹峰值記憶體（有 listProcs 且 Windows 才量，每 1 秒）、逾時收整棵樹。
 // spawn() 回 {pid, once(event, fn)}（child_process 或假的）；killTree(pid) 由呼叫端注入；不拋錯
-export async function runTestMeasure({ spawn, killTree, timeoutMs = 900000, listProcs, platform = process.platform, now = Date.now, sleep, graceMs = 5000, intervalMs = 1000 }) {
+export async function runTestMeasure({ spawn, onOutput, killTree, timeoutMs = 900000, listProcs, platform = process.platform, now = Date.now, sleep, graceMs = 5000, intervalMs = 1000 }) {
   const t0 = now();
-  let timedOut = false, exitCode = null, timer, graceTimer, child;
+  let timedOut = false, exitCode = null, timer, graceTimer, child, captured = '';
   let settle;
   const exited = new Promise((r) => { settle = r; });
   try {
     child = spawn();
+    if (child.stdout && typeof child.stdout.on === 'function') {
+      child.stdout.on('data', (d) => {
+        const t = String(d);
+        captured += t;
+        if (onOutput) { try { onOutput(t); } catch { /* 轉印失敗不影響量測 */ } }
+      });
+    }
     child.once('exit', (code) => { exitCode = code; settle(); });
     child.once('error', () => { settle(); });
   } catch { child = null; settle(); }
@@ -337,7 +351,46 @@ export async function runTestMeasure({ spawn, killTree, timeoutMs = 900000, list
   clearTimeout(timer); clearTimeout(graceTimer);
   const wallMs = now() - t0;
   const m = await mem;
-  return { wallMs, peakMB: m.na ? null : m.peakMB, exitCode, timedOut, valid: exitCode === 0 && !timedOut };
+  return { wallMs, peakMB: m.na ? null : m.peakMB, exitCode, timedOut, valid: exitCode === 0 && !timedOut, phaseMs: parsePhaseMs(captured) };
+}
+
+// 從 test.mjs 輸出的「# 階段 <名> <ms>ms」行解析各階段耗時；沒出現的階段記 0（T-037 S14）
+export function parsePhaseMs(text) {
+  const out = { unit: 0, main: 0, loadSensitive: 0 };
+  for (const m of String(text || '').matchAll(/^# 階段 (\S+) (\d+(?:\.\d+)?)ms\s*$/gm)) {
+    if (Object.prototype.hasOwnProperty.call(out, m[1])) out[m[1]] = Number(m[2]);
+  }
+  return out;
+}
+
+// bench 量 npm test 的子行程參數：只有 tools/test.mjs 加 --concurrency=N，不帶 --tier
+export function testSpawnArgs(repo, n) {
+  return [path.join(repo, 'tools', 'test.mjs'), `--concurrency=${n}`];
+}
+
+// 把 {ms,peak,valid}、{wallMs,peakMB,valid} 或帶 test 欄的 bench.json 統一成 { ms, peak, valid }；認不得回 null
+export function normalizeTestNumbers(x) {
+  if (!x || typeof x !== 'object') return null;
+  const t = x.test && typeof x.test === 'object' ? x.test : x;
+  const ms = t.wallMs ?? t.ms, peak = t.peakMB ?? t.peak;
+  if (!isNum(ms) && !isNum(peak) && t.valid === undefined) return null;
+  return { ms: isNum(ms) ? ms : null, peak: isNum(peak) ? peak : null, valid: t.valid === true };
+}
+
+// 達標判定（R15、AC15.4）：牆鐘不劣於本期前（相等算達標）、峰值記憶體不超過本期前 +10%（恰好 +10% 算達標）。
+// 期末或本期前 valid 不是 true、或缺數字時不給結論（verdict 'invalid'）。回 { verdict: 'met'|'unmet'|'invalid', reasons, text }
+export function judgeAgainstBefore(before, now) {
+  const b = normalizeTestNumbers(before), n = normalizeTestNumbers(now);
+  if (!b || !n || !b.valid || !n.valid || b.ms == null || n.ms == null || b.peak == null || n.peak == null) {
+    const who = !n || !n.valid ? '期末' : '本期前';
+    return { verdict: 'invalid', reasons: [], text: `invalid（${who}量測無效，不給達標結論）` };
+  }
+  const reasons = [];
+  if (n.ms > b.ms) reasons.push(`牆鐘劣於本期前（${n.ms} > ${b.ms} ms）`);
+  if (n.peak > b.peak * 1.1 + 1e-9) reasons.push(`峰值記憶體超過本期前 +10%（${n.peak} > ${round1(b.peak * 1.1)} MB）`);
+  return reasons.length
+    ? { verdict: 'unmet', reasons, text: `未達標：${reasons.join('；')}` }
+    : { verdict: 'met', reasons, text: `達標（牆鐘 ${n.ms} ≤ ${b.ms} ms、峰值 ${n.peak} ≤ ${round1(b.peak * 1.1)} MB）` };
 }
 
 // ---- PTY 主機原型量測與可行判定（T-035 S4）----
