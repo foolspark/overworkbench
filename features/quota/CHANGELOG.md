@@ -2,6 +2,9 @@
 
 ## App 端
 
+### 0.3.0 — 2026-12-29
+- 開關規則改用三級 tier：plugin.json 以 `tier: "optional"`（選用級）取代 `explicit`，預設關、只認明確打開；對使用者沒有變化。
+
 ### 0.2.1 — 2026-11-26
 - manifest 加上 `contributes`（T-011）：宣告這包貢獻的入口，前後端改問插件 registry 決定顯示與閘控；原本的 `api` 搬進 `contributes.api`。行為不變。
 

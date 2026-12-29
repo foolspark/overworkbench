@@ -1,5 +1,5 @@
 // 前端的插件 registry（純邏輯，不碰 DOM；node 測試直接載入）。與 core/plugins.js 的 registry 同一套規則（registry.test.js 逐格比）。
-// reg＝GET /api/plugins/registry 的 list（[{ id, explicit, contributes, agents? }]）；null＝還沒到。
+// reg＝GET /api/plugins/registry 的 list（[{ id, tier?, explicit, contributes, agents? }]）；null＝還沒到。
 // 還沒到時每一包都當 explicit（只認明確的 true，D11）：pluginBase:'full' 的 quota、remote 不會在開機那一刻閃出來；
 // 其他沒開關過的插件等資料到了才照 pluginBase 出現。
 // key＝'<包 id>' 或 '<包 id>.<入口 id>'（入口 id 寫在 manifest 的 contributes；資料到了之後沒宣告的入口一律當關）。
@@ -9,14 +9,21 @@ const split = (key) => { const s = String(key); const i = s.indexOf('.'); return
 const find = (reg, id) => (reg || []).find((m) => m.id === id) || null;
 const declared = (m, item) => Object.values(m.contributes || {}).some((v) => Array.isArray(v) && v.includes(item));
 
-/** 插件本身的開關（＝core 的 switchOn）：explicit 只認 === true；其餘明確布林優先，沒有就看 pluginBase === 'full'。資料到了但沒有這包（或入口沒宣告）＝關 */
+// 舊 defaultOn 的推導來源（＝core/plugins.js 的 LEGACY_DEFAULT_ON；前端不能 import core，內嵌一份，registry.test／tier.test 逐格比對防漂移）
+export const LEGACY_DEFAULT_ON = Object.freeze(['feedback']);
+/** 插件本身的開關（＝core 的 switchOn）：① tier=core 一律開 ② explicit（optional）只認 === true ③ 明確布林優先 ④ pluginsTiered 設了時 recommended 開
+ * ⑤ 其餘舊規則：pluginBase === 'full' 開；pluginBase 為 null 時 LEGACY_DEFAULT_ON 開。資料到了但沒有這包（或入口沒宣告）＝關 */
 export function switchOf(reg, settings, key) {
   const [id, item] = split(key);
   const v = settings?.plugins?.[id];
   if (!reg) return v === true;
   const m = find(reg, id);
   if (!m || (item && !declared(m, item))) return false;
-  return m.explicit ? v === true : typeof v === 'boolean' ? v : settings?.pluginBase === 'full';
+  if (m.tier === 'core') return true;
+  if (m.explicit) return v === true;
+  if (typeof v === 'boolean') return v;
+  if (settings?.pluginsTiered === true && m.tier === 'recommended') return true;
+  return settings?.pluginBase === 'full' || (settings?.pluginBase === null && LEGACY_DEFAULT_ON.includes(id));
 }
 /** 入口出不出現（＝core 的 registry.on／activeOn）：開關 && manifest 的 agents（info＝/api/agents，agent 為 null＝不看分頁）&& 入口有宣告 */
 export function onOf(reg, info, settings, key, agent) {

@@ -2,7 +2,8 @@
   "id": "grill",
   "name": "需求問答",
   "icon": "circle-help",
-  "version": "1.1.2",
+  "version": "1.2.0",
+  "tier": "recommended",
   "agents": [],
   "desc": "把一個主題拷問到有共識（grilling 設計樹）：版面照「需求規格」，每輪題目在面板逐題點選、自己寫或略過，AI 接著出下一輪，最後整理成定案。紀錄可閱讀（Markdown）、可移除；全程不碰對話。",
   "features": [

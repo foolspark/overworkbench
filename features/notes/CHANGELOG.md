@@ -2,6 +2,9 @@
 
 ## App 端
 
+### 1.3.0 — 2026-12-29
+- 開關規則改用三級 tier：plugin.json 以 `tier: "recommended"`（建議級）取代 `explicit`／`defaultOn`；現有設定下的開關結果沒有變化。
+
 ### 1.2.2 — 2026-11-27
 - Claude 的對話也列出 Bash 指令讀寫過的檔（cat、sed、grep、python、node…，檔案存在才顯示）。Codex、Gemini 一起受惠：指令開頭的 `cd <目錄>` 會改相對路徑的基準，`f=路徑` 之後的 `$f`／`${f}` 也認得。
 

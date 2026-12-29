@@ -26,10 +26,12 @@ test('manifest：handoff 插件讀得到，Claude 端 id 與 plugin.json 版本�
 test('manifest：每一包都在，有 Claude 端的都列在 marketplace，api 範圍是合法 regex', () => {
   const all = plugins.list();
   assert.deepEqual(all.map((m) => m.id).sort(), ['devflow', 'feedback', 'grill', 'handoff', 'knowledge', 'notes', 'quota', 'remote', 'spec', 'tabcolor', 'themes', 'vibe']);
-  assert.deepEqual(all.filter((m) => m.explicit).map((m) => m.id), ['quota', 'remote'], '只有用量額度與遠端存取必須明確打開');
+  assert.deepEqual(all.filter((m) => m.tier === 'optional').map((m) => m.id), ['quota', 'remote'], '只有用量額度與遠端存取是選用級（必須明確打開）');
+  assert.ok(all.every((m) => m.explicit === (m.tier === 'optional')), 'explicit 由 tier 推導');
+  assert.ok(!all.some((m) => m.tier === 'core'), '本期沒有核心級插件');
   // 前端的 explicit 從 GET /api/plugins/registry 拿（T-011 D11）：registry.info() 的 explicit 與 manifest 一致
   assert.deepEqual(plugins.registry.info().filter((m) => m.explicit).map((m) => m.id), all.filter((m) => m.explicit).map((m) => m.id));
-  assert.deepEqual(all.filter((m) => m.defaultOn).map((m) => m.id), ['feedback'], '只有意見回報在全新安裝時預設打開');
+  assert.deepEqual(all.filter((m) => m.defaultOn).map((m) => m.id), ['feedback'], '只有意見回報在全新安裝時預設打開（由 LEGACY_DEFAULT_ON 推導）');
   const mk = JSON.parse(fs.readFileSync(path.join(plugins.MARKETPLACE_ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
   for (const m of all) {
     for (const re of m.api) assert.doesNotThrow(() => new RegExp(re), `${m.id} 的 api：${re}`);

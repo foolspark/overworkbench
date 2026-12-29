@@ -29,6 +29,11 @@ export function registeredAt(rows, names, dir) {
   return same ? { mk: same, same: true } : { mk: own[0] || null, same: false };
 }
 export const ID_RE = /^[a-z][a-z0-9-]{0,30}$/;
+// 三級開關（T-038 O-15）：plugin.json 的 tier。沒寫 tier 的舊格式假 manifest：explicit:true＝optional，其餘 recommended
+export const TIERS = Object.freeze(['core', 'recommended', 'optional']);
+// 舊 defaultOn 的推導來源：全新安裝（pluginBase 還是 null）時預設開的插件。前端 registry-map.js、packs.js 各有一份同值的內嵌常數（逐格比對防漂移）
+export const LEGACY_DEFAULT_ON = Object.freeze(['feedback']);
+const tierOf = (m) => (TIERS.includes(m.tier) ? m.tier : m.explicit === true ? 'optional' : 'recommended');
 
 const readJsonSync = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
@@ -86,8 +91,9 @@ export function list(root = activeRoot) {
     out.push({
       id: m.id, name: String(m.name || m.id), icon: String(m.icon || 'puzzle'), version: String(m.version || ''), desc: String(m.desc || ''),
       features: Array.isArray(m.features) ? m.features.map(String) : [],
-      defaultOn: m.defaultOn === true, // 全新安裝（pluginBase=minimal）時也預設打開
-      explicit: m.explicit === true,   // 必須明確打開：不跟 pluginBase（見 activeOn；例：遠端存取）
+      tier: tierOf(m),                 // core 一律開、recommended 預設開、optional 必須明確打開（見 switchOn）
+      defaultOn: LEGACY_DEFAULT_ON.includes(m.id), // 舊輸出照舊：由 LEGACY_DEFAULT_ON 推導
+      explicit: tierOf(m) === 'optional', // 必須明確打開：不跟 pluginBase（例：遠端存取）；由 tier 推導
       api: [...contributes.api || []], // 屬於這包的 API 路徑（regex，contributes.api）：關閉時伺服器一律回「未啟用」
       ...(ags ? { agents: ags } : {}), // 只適用這些 agent 的分頁（#80）；沒寫或空陣列＝全部，鍵也不出現（/api/plugins 回應與改動前相同）
       claude: c && { plugin: c.plugin, pluginId: `${c.plugin}@${MARKETPLACE}`, version: (cm && cm.version) || '', provides: (c.provides || []).map(String), without: String(c.without || ''), manualHooks: (c.manualHooks || []).map(String), manualSkills: (c.manualSkills || []).map(String) },
@@ -116,7 +122,16 @@ export function agentGate(id, agent, se) {
 // 與 v2/web/js/store.js 的 pluginSwitch 同一條規則，改了要同步（看分頁 agent 的 pluginOn 對應 activeOn(se, m, agent)）
 export const isOn = (se, id) => (typeof se?.plugins?.[id] === 'boolean' ? se.plugins[id] : se?.pluginBase === 'full');
 // 插件本身的開關：manifest 標 explicit 的插件只認明確的 true（pluginBase:'full' 也不算開）；其餘照 isOn。前端同一條規則在 store.js 的 pluginSwitch
-export const switchOn = (se, m) => (m.explicit ? se?.plugins?.[m.id] === true : isOn(se, m.id));
+// 順序（T-038）：① core 一律開 ② optional（explicit）只認明確 true ③ 明確布林照它 ④ pluginsTiered 設了時 recommended 開
+// ⑤ 其餘走舊規則（pluginBase full 開；pluginBase 為 null 時 LEGACY_DEFAULT_ON 開）。沒有 tier 的使用者包只走 ③⑤
+export const switchOn = (se, m) => {
+  if (m.tier === 'core') return true;
+  const v = se?.plugins?.[m.id];
+  if (m.explicit) return v === true;
+  if (typeof v === 'boolean') return v;
+  if (se?.pluginsTiered === true && m.tier === 'recommended') return true;
+  return se?.pluginBase === 'full' || (se?.pluginBase === null && LEGACY_DEFAULT_ON.includes(m.id));
+};
 // 插件現在算不算開＝開關 && declOn（D20：manifest 宣告的 agent 至少一個已啟用；claude 關掉時 claude 專屬插件一律算關，不看 header）。
 // agent（#80）：給了就再看 manifest 的 agents（目前分頁的 agent 不在清單上＝視為關）；省略＝不看分頁 agent。前端同一條規則在 store.js 的 pluginOn
 // 設定頁的開關狀態（routes/plugins.js）、意見回報的環境清單不帶 agent：那是插件本身的開關，與目前分頁無關。
@@ -136,8 +151,8 @@ export const registry = Object.freeze({
   switch: (se, x) => { const m = manifestOf(x); return !!m && switchOn(se, m); },
   active: (se, x, agent) => { const m = manifestOf(x); return !!m && activeOn(se, m, agent); },
   on: (se, key, agent) => { const [id, item] = String(key).split(/\.(.*)/s); const m = get(id); return !!m && (!item || declared(m, item)) && activeOn(se, m, agent); },
-  // GET /api/plugins/registry 的內容：只有 id、explicit、contributes、agents（有宣告才有），不跑 claudeStatus（D11）
-  info: () => list().map((m) => ({ id: m.id, explicit: m.explicit, contributes: m.contributes, ...(m.agents ? { agents: [...m.agents] } : {}) })),
+  // GET /api/plugins/registry 的內容：只有 id、tier、explicit、contributes、agents（有宣告才有），不跑 claudeStatus（D11）；使用者包沒有 tier
+  info: () => list().map((m) => ({ id: m.id, ...(m.tier ? { tier: m.tier } : {}), explicit: m.explicit, contributes: m.contributes, ...(m.agents ? { agents: [...m.agents] } : {}) })),
 });
 
 // 路徑落在某包 manifest 的 api 範圍、而該包沒啟用 → 回「未啟用」（前端當成讀取失敗，自然不顯示）；

@@ -5,12 +5,13 @@
     "id": "devflow",
     "name": "開發流程",
     "icon": "wrench",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "desc": "開發收尾一條龍：審查、總結成文件、拆 commit；也能把太碎的未 push commit 依主題重整。",
     "features": [
      "動作「收尾」「審查目前變更」「跑測試並修正」",
      "資訊欄「整理未 push」"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -35,6 +36,20 @@
       "skill-harvest"
      ]
     },
+    "contributes": {
+     "inspector": [
+      "git-buttons",
+      "reorg"
+     ],
+     "actions": [
+      "b-wrap",
+      "b-review",
+      "b-test"
+     ],
+     "api": [
+      "^/api/git/reorganize"
+     ]
+    },
     "on": true,
     "claudeStatus": "has"
    },
@@ -42,19 +57,35 @@
     "id": "feedback",
     "name": "意見回報",
     "icon": "bug",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "回報錯誤或提供意見：用白話寫，AI 整理成固定格式並附上環境資訊（路徑裡的使用者名稱會遮掉），再開好預填內容的 GitHub Issue 頁，由你自己按送出。本機另留一份副本。",
     "features": [
      "頂列回報按鈕、設定 → 關於、Ctrl+K 指令",
      "AI 整理成問題／意見格式，送出前可預覽修改",
      "副本存在 ~/.claude/cc-client/feedback/"
     ],
+    "tier": "recommended",
     "defaultOn": true,
     "explicit": false,
     "api": [
      "^/api/feedback(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "fb-btn",
+      "more-feedback"
+     ],
+     "command": [
+      "feedback"
+     ],
+     "settings": [
+      "about-feedback"
+     ],
+     "api": [
+      "^/api/feedback(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -62,7 +93,7 @@
     "id": "grill",
     "name": "需求問答",
     "icon": "circle-help",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "desc": "把一個主題拷問到有共識（grilling 設計樹）：版面照「需求規格」，每輪題目在面板逐題點選、自己寫或略過，AI 接著出下一輪，最後整理成定案。紀錄可閱讀（Markdown）、可移除；全程不碰對話。",
     "features": [
      "頂列問號按鈕與 Ctrl+K 指令：輸入主題開始",
@@ -70,6 +101,7 @@
      "有共識後一鍵開新對話照定案做",
      "對話裡用 /cc-grill:grill-board 時，題目也開成面板作答再送回對話"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -88,6 +120,21 @@
       "grill-board"
      ]
     },
+    "contributes": {
+     "menu": [
+      "grill-btn",
+      "vibe-to-grill"
+     ],
+     "command": [
+      "grill"
+     ],
+     "inspector": [
+      "ask-board"
+     ],
+     "api": [
+      "^/api/grill(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": "has"
    },
@@ -95,7 +142,7 @@
     "id": "handoff",
     "name": "接續與待辦",
     "icon": "pin",
-    "version": "1.0.2",
+    "version": "1.6.0",
     "desc": "對話結尾的「接續」小報告＋各工作目錄的跨對話待辦（ISSUES.md）。離開再回來，30 秒看懂停在哪、下一步是什麼。",
     "features": [
      "資訊欄接續卡片（主題／目前／下一步三段、可點的回覆選項、寫入時間與本輪未更新提示）",
@@ -104,6 +151,7 @@
      "動作「依接續繼續」",
      "用詳細接續開新對話：壓縮過的對話直接用壓縮摘要，否則本機擷取事實與最後幾則回覆（不叫模型、不往對話送字）"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -115,7 +163,7 @@
     "claude": {
      "plugin": "cc-handoff",
      "pluginId": "cc-handoff@overworkbench",
-     "version": "1.0.7",
+     "version": "1.0.18",
      "provides": [
       "回覆規則：結尾附「接續」（主題／目前／下一步，補寫輪漏附時記 missed）",
       "SessionStart：注入未完成待辦與下一個編號",
@@ -129,6 +177,30 @@
      ],
      "manualSkills": []
     },
+    "contributes": {
+     "menu": [
+      "issues-btn",
+      "more-issues",
+      "more-fullnew",
+      "triage-btn",
+      "triage-menu"
+     ],
+     "command": [
+      "issues"
+     ],
+     "inspector": [
+      "handoff-card"
+     ],
+     "actions": [
+      "b-resume-handoff"
+     ],
+     "api": [
+      "^/api/handoff/"
+     ],
+     "routes": [
+      "^/api/issues(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": "has"
    },
@@ -136,7 +208,7 @@
     "id": "knowledge",
     "name": "知識庫",
     "icon": "library",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "desc": "跨專案的技術筆記、筆記、專案記憶與 Skills 一處瀏覽；把對話裡踩過的坑萃取成技術筆記，並透過 INDEX 回流給日後的對話。",
     "features": [
      "知識庫視窗（Ctrl+Shift+L）與 Ctrl+K 知識搜尋",
@@ -144,6 +216,7 @@
      "萃取技術知識（動作、右鍵、資訊欄）",
      "補關鍵字、教我這個、維護 tech-kb/INDEX.md"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -169,6 +242,30 @@
       "tech-kb"
      ]
     },
+    "contributes": {
+     "menu": [
+      "kb-btn",
+      "empty-kb",
+      "more-kb",
+      "sidebar-harvest"
+     ],
+     "command": [
+      "kb",
+      "kb-reindex",
+      "kb-search"
+     ],
+     "inspector": [
+      "related",
+      "harvest"
+     ],
+     "actions": [
+      "b-kb-extract"
+     ],
+     "api": [
+      "^/api/knowledge(/|$)",
+      "^/api/conversations/[^/]+/harvest$"
+     ]
+    },
     "on": true,
     "claudeStatus": "has"
    },
@@ -176,11 +273,12 @@
     "id": "notes",
     "name": "相關筆記",
     "icon": "notebook-pen",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "desc": "資訊欄列出這個對話 agent（Claude Code／Codex／Gemini）讀過、產出或改過的 .md／.html／圖片／pdf，點一下就開（手機與遠端裝置在自己的瀏覽器開）；可改名、在檔案總管顯示、做成視覺化 html。",
     "features": [
      "資訊欄「相關筆記」區塊與右鍵選單"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -192,6 +290,17 @@
      "gemini"
     ],
     "claude": null,
+    "contributes": {
+     "inspector": [
+      "notes"
+     ],
+     "api": [
+      "^/api/conversations/[^/]+/notes(/|$)"
+     ],
+     "routes": [
+      "^/view/"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -199,7 +308,7 @@
     "id": "quota",
     "name": "用量額度",
     "icon": "gauge",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "desc": "在資訊欄顯示 Claude 訂閱方案的額度：每個額度的已用百分比與重置時間（與 claude 的 /usage、claude.ai 的「Usage」畫面同一份資料）。預設關閉，要自己打開；打開就代表同意：工作台會讀取這台電腦上 Claude Code 的登入 token，只送到 api.anthropic.com 查詢額度。",
     "features": [
      "讀取本機 Claude Code 的登入 token（macOS 是鑰匙圈，Windows 是 .claude 資料夾裡的登入檔），只送到 api.anthropic.com，與 claude 的 /usage 是同一個查詢",
@@ -208,6 +317,7 @@
      "Codex 分頁：讀本機 codex 對話紀錄裡最後一次回報的額度（5 小時與每週），不讀憑證、不連網；數字是 codex 最後一次回應當時的，沒有新對話就不會更新",
      "只在資訊欄打開時查詢，結果快取 60 秒；這個查詢沒有官方文件，欄位變了就只顯示看得懂的部分"
     ],
+    "tier": "optional",
     "defaultOn": false,
     "explicit": true,
     "api": [
@@ -218,6 +328,14 @@
      "codex"
     ],
     "claude": null,
+    "contributes": {
+     "inspector": [
+      "quota"
+     ],
+     "api": [
+      "^/api/quota(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -225,19 +343,31 @@
     "id": "remote",
     "name": "遠端存取",
     "icon": "globe",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "desc": "在外面用手機或另一台電腦的瀏覽器，操作這台電腦上的工作台。透過 Tailscale 連線，只有你自己的裝置連得到。預設關閉，要自己打開；打開等於讓配對過的裝置能操作這台電腦。",
     "features": [
      "打開後到「設定」裡的「遠端存取」，照畫面上的步驟做，最後用手機掃 QR code 配對",
      "每個裝置都要先在這台電腦上配對一次，可以隨時撤銷",
      "只有登入你這個 Tailscale 帳號的裝置連得到"
     ],
+    "tier": "optional",
     "defaultOn": false,
     "explicit": true,
     "api": [
      "^/api/remote(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "peers"
+     ],
+     "settings": [
+      "remote"
+     ],
+     "api": [
+      "^/api/remote(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -245,7 +375,7 @@
     "id": "spec",
     "name": "需求規格",
     "icon": "compass",
-    "version": "1.3.1",
+    "version": "1.8.0",
     "desc": "把原始需求照個人版流程自動跑完（分類 → 詳細掃描 → 一次問完：依答案追問到沒有問題 → 草案與審查：不再問人、出一份文件給你看 → 寫出規格），在目標專案輸出 spec；產出後一鍵開新對話照 spec 開發：一般模式每個切片做完更新 docs/specs/<編號>_報告.html，全自動模式做完或停下前交最終報告和 _報告.html；裝了「接續與待辦」的 Claude 端時，報告漏寫會在那一輪結尾擋一次。",
     "features": [
      "頂列 Spec 按鈕與 Ctrl+K 指令",
@@ -253,12 +383,28 @@
      "開新對話帶入開發指示",
      "產出時在目標專案 ISSUES.md 記一行 ticket，待辦顯示 AC 進度"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/spec(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "spec-btn",
+      "empty-spec",
+      "more-spec",
+      "vibe-to-spec",
+      "grill-to-spec"
+     ],
+     "command": [
+      "spec"
+     ],
+     "api": [
+      "^/api/spec(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -266,16 +412,25 @@
     "id": "tabcolor",
     "name": "分頁顏色",
     "icon": "swatch-book",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "在對話裡用 /color 設定的顏色，同步標示在上方分頁與側欄對話列；資訊欄也能直接點色塊換色。多個對話並開時一眼分得出來。",
     "features": [
      "分頁上框與側欄對話列左側色條（顏色與終端裡 claude 顯示的一致）",
      "資訊欄色塊：點一下送出 /color 換色，最後一顆是不標示"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "tab-color"
+     ],
+     "inspector": [
+      "color-swatches"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -283,19 +438,28 @@
     "id": "themes",
     "name": "配色模板",
     "icon": "palette",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "20 套內建配色模板、自訂模板（邊改邊預覽）、匯入匯出與 AI 配色。沒啟用時只有核心的深色／淺色兩套。",
     "features": [
      "外觀頁的全部內建模板",
      "自訂模板：新增、編輯、複製、匯入匯出",
      "AI 配色（上網查色票、自動修正對比）"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/themes/ai$"
     ],
     "claude": null,
+    "contributes": {
+     "settings": [
+      "themes"
+     ],
+     "api": [
+      "^/api/themes/ai$"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -303,18 +467,32 @@
     "id": "vibe",
     "name": "需求簡報",
     "icon": "sparkles",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "把白話需求用便宜快速的模型整理成可以直接丟給 Claude 開工的需求簡報（目標、要做／不做、驗收條件、待確認）。",
     "features": [
      "頂列需求簡報按鈕與 Ctrl+K 指令",
      "填入目前對話或開新對話帶入"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/vibe$"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "vibe-btn",
+      "empty-vibe",
+      "more-vibe"
+     ],
+     "command": [
+      "vibe"
+     ],
+     "api": [
+      "^/api/vibe$"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    }
@@ -975,12 +1153,13 @@
     "id": "devflow",
     "name": "開發流程",
     "icon": "wrench",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "desc": "開發收尾一條龍：審查、總結成文件、拆 commit；也能把太碎的未 push commit 依主題重整。",
     "features": [
      "動作「收尾」「審查目前變更」「跑測試並修正」",
      "資訊欄「整理未 push」"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1005,6 +1184,20 @@
       "skill-harvest"
      ]
     },
+    "contributes": {
+     "inspector": [
+      "git-buttons",
+      "reorg"
+     ],
+     "actions": [
+      "b-wrap",
+      "b-review",
+      "b-test"
+     ],
+     "api": [
+      "^/api/git/reorganize"
+     ]
+    },
     "on": true,
     "claudeStatus": "has"
    },
@@ -1012,19 +1205,35 @@
     "id": "feedback",
     "name": "意見回報",
     "icon": "bug",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "回報錯誤或提供意見：用白話寫，AI 整理成固定格式並附上環境資訊（路徑裡的使用者名稱會遮掉），再開好預填內容的 GitHub Issue 頁，由你自己按送出。本機另留一份副本。",
     "features": [
      "頂列回報按鈕、設定 → 關於、Ctrl+K 指令",
      "AI 整理成問題／意見格式，送出前可預覽修改",
      "副本存在 ~/.claude/cc-client/feedback/"
     ],
+    "tier": "recommended",
     "defaultOn": true,
     "explicit": false,
     "api": [
      "^/api/feedback(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "fb-btn",
+      "more-feedback"
+     ],
+     "command": [
+      "feedback"
+     ],
+     "settings": [
+      "about-feedback"
+     ],
+     "api": [
+      "^/api/feedback(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -1032,7 +1241,7 @@
     "id": "grill",
     "name": "需求問答",
     "icon": "circle-help",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "desc": "把一個主題拷問到有共識（grilling 設計樹）：版面照「需求規格」，每輪題目在面板逐題點選、自己寫或略過，AI 接著出下一輪，最後整理成定案。紀錄可閱讀（Markdown）、可移除；全程不碰對話。",
     "features": [
      "頂列問號按鈕與 Ctrl+K 指令：輸入主題開始",
@@ -1040,6 +1249,7 @@
      "有共識後一鍵開新對話照定案做",
      "對話裡用 /cc-grill:grill-board 時，題目也開成面板作答再送回對話"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1058,6 +1268,21 @@
       "grill-board"
      ]
     },
+    "contributes": {
+     "menu": [
+      "grill-btn",
+      "vibe-to-grill"
+     ],
+     "command": [
+      "grill"
+     ],
+     "inspector": [
+      "ask-board"
+     ],
+     "api": [
+      "^/api/grill(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": "has"
    },
@@ -1065,7 +1290,7 @@
     "id": "handoff",
     "name": "接續與待辦",
     "icon": "pin",
-    "version": "1.0.2",
+    "version": "1.6.0",
     "desc": "對話結尾的「接續」小報告＋各工作目錄的跨對話待辦（ISSUES.md）。離開再回來，30 秒看懂停在哪、下一步是什麼。",
     "features": [
      "資訊欄接續卡片（主題／目前／下一步三段、可點的回覆選項、寫入時間與本輪未更新提示）",
@@ -1074,6 +1299,7 @@
      "動作「依接續繼續」",
      "用詳細接續開新對話：壓縮過的對話直接用壓縮摘要，否則本機擷取事實與最後幾則回覆（不叫模型、不往對話送字）"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1085,7 +1311,7 @@
     "claude": {
      "plugin": "cc-handoff",
      "pluginId": "cc-handoff@overworkbench",
-     "version": "1.0.7",
+     "version": "1.0.18",
      "provides": [
       "回覆規則：結尾附「接續」（主題／目前／下一步，補寫輪漏附時記 missed）",
       "SessionStart：注入未完成待辦與下一個編號",
@@ -1099,6 +1325,30 @@
      ],
      "manualSkills": []
     },
+    "contributes": {
+     "menu": [
+      "issues-btn",
+      "more-issues",
+      "more-fullnew",
+      "triage-btn",
+      "triage-menu"
+     ],
+     "command": [
+      "issues"
+     ],
+     "inspector": [
+      "handoff-card"
+     ],
+     "actions": [
+      "b-resume-handoff"
+     ],
+     "api": [
+      "^/api/handoff/"
+     ],
+     "routes": [
+      "^/api/issues(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": "has"
    },
@@ -1106,7 +1356,7 @@
     "id": "knowledge",
     "name": "知識庫",
     "icon": "library",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "desc": "跨專案的技術筆記、筆記、專案記憶與 Skills 一處瀏覽；把對話裡踩過的坑萃取成技術筆記，並透過 INDEX 回流給日後的對話。",
     "features": [
      "知識庫視窗（Ctrl+Shift+L）與 Ctrl+K 知識搜尋",
@@ -1114,6 +1364,7 @@
      "萃取技術知識（動作、右鍵、資訊欄）",
      "補關鍵字、教我這個、維護 tech-kb/INDEX.md"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1139,6 +1390,30 @@
       "tech-kb"
      ]
     },
+    "contributes": {
+     "menu": [
+      "kb-btn",
+      "empty-kb",
+      "more-kb",
+      "sidebar-harvest"
+     ],
+     "command": [
+      "kb",
+      "kb-reindex",
+      "kb-search"
+     ],
+     "inspector": [
+      "related",
+      "harvest"
+     ],
+     "actions": [
+      "b-kb-extract"
+     ],
+     "api": [
+      "^/api/knowledge(/|$)",
+      "^/api/conversations/[^/]+/harvest$"
+     ]
+    },
     "on": true,
     "claudeStatus": "has"
    },
@@ -1146,11 +1421,12 @@
     "id": "notes",
     "name": "相關筆記",
     "icon": "notebook-pen",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "desc": "資訊欄列出這個對話 agent（Claude Code／Codex／Gemini）讀過、產出或改過的 .md／.html／圖片／pdf，點一下就開（手機與遠端裝置在自己的瀏覽器開）；可改名、在檔案總管顯示、做成視覺化 html。",
     "features": [
      "資訊欄「相關筆記」區塊與右鍵選單"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1162,6 +1438,17 @@
      "gemini"
     ],
     "claude": null,
+    "contributes": {
+     "inspector": [
+      "notes"
+     ],
+     "api": [
+      "^/api/conversations/[^/]+/notes(/|$)"
+     ],
+     "routes": [
+      "^/view/"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -1169,7 +1456,7 @@
     "id": "quota",
     "name": "用量額度",
     "icon": "gauge",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "desc": "在資訊欄顯示 Claude 訂閱方案的額度：每個額度的已用百分比與重置時間（與 claude 的 /usage、claude.ai 的「Usage」畫面同一份資料）。預設關閉，要自己打開；打開就代表同意：工作台會讀取這台電腦上 Claude Code 的登入 token，只送到 api.anthropic.com 查詢額度。",
     "features": [
      "讀取本機 Claude Code 的登入 token（macOS 是鑰匙圈，Windows 是 .claude 資料夾裡的登入檔），只送到 api.anthropic.com，與 claude 的 /usage 是同一個查詢",
@@ -1178,6 +1465,7 @@
      "Codex 分頁：讀本機 codex 對話紀錄裡最後一次回報的額度（5 小時與每週），不讀憑證、不連網；數字是 codex 最後一次回應當時的，沒有新對話就不會更新",
      "只在資訊欄打開時查詢，結果快取 60 秒；這個查詢沒有官方文件，欄位變了就只顯示看得懂的部分"
     ],
+    "tier": "optional",
     "defaultOn": false,
     "explicit": true,
     "api": [
@@ -1188,6 +1476,14 @@
      "codex"
     ],
     "claude": null,
+    "contributes": {
+     "inspector": [
+      "quota"
+     ],
+     "api": [
+      "^/api/quota(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -1195,19 +1491,31 @@
     "id": "remote",
     "name": "遠端存取",
     "icon": "globe",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "desc": "在外面用手機或另一台電腦的瀏覽器，操作這台電腦上的工作台。透過 Tailscale 連線，只有你自己的裝置連得到。預設關閉，要自己打開；打開等於讓配對過的裝置能操作這台電腦。",
     "features": [
      "打開後到「設定」裡的「遠端存取」，照畫面上的步驟做，最後用手機掃 QR code 配對",
      "每個裝置都要先在這台電腦上配對一次，可以隨時撤銷",
      "只有登入你這個 Tailscale 帳號的裝置連得到"
     ],
+    "tier": "optional",
     "defaultOn": false,
     "explicit": true,
     "api": [
      "^/api/remote(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "peers"
+     ],
+     "settings": [
+      "remote"
+     ],
+     "api": [
+      "^/api/remote(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -1215,7 +1523,7 @@
     "id": "spec",
     "name": "需求規格",
     "icon": "compass",
-    "version": "1.3.1",
+    "version": "1.8.0",
     "desc": "把原始需求照個人版流程自動跑完（分類 → 詳細掃描 → 一次問完：依答案追問到沒有問題 → 草案與審查：不再問人、出一份文件給你看 → 寫出規格），在目標專案輸出 spec；產出後一鍵開新對話照 spec 開發：一般模式每個切片做完更新 docs/specs/<編號>_報告.html，全自動模式做完或停下前交最終報告和 _報告.html；裝了「接續與待辦」的 Claude 端時，報告漏寫會在那一輪結尾擋一次。",
     "features": [
      "頂列 Spec 按鈕與 Ctrl+K 指令",
@@ -1223,12 +1531,28 @@
      "開新對話帶入開發指示",
      "產出時在目標專案 ISSUES.md 記一行 ticket，待辦顯示 AC 進度"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/spec(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "spec-btn",
+      "empty-spec",
+      "more-spec",
+      "vibe-to-spec",
+      "grill-to-spec"
+     ],
+     "command": [
+      "spec"
+     ],
+     "api": [
+      "^/api/spec(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -1236,16 +1560,25 @@
     "id": "tabcolor",
     "name": "分頁顏色",
     "icon": "swatch-book",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "在對話裡用 /color 設定的顏色，同步標示在上方分頁與側欄對話列；資訊欄也能直接點色塊換色。多個對話並開時一眼分得出來。",
     "features": [
      "分頁上框與側欄對話列左側色條（顏色與終端裡 claude 顯示的一致）",
      "資訊欄色塊：點一下送出 /color 換色，最後一顆是不標示"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "tab-color"
+     ],
+     "inspector": [
+      "color-swatches"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -1253,19 +1586,28 @@
     "id": "themes",
     "name": "配色模板",
     "icon": "palette",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "20 套內建配色模板、自訂模板（邊改邊預覽）、匯入匯出與 AI 配色。沒啟用時只有核心的深色／淺色兩套。",
     "features": [
      "外觀頁的全部內建模板",
      "自訂模板：新增、編輯、複製、匯入匯出",
      "AI 配色（上網查色票、自動修正對比）"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/themes/ai$"
     ],
     "claude": null,
+    "contributes": {
+     "settings": [
+      "themes"
+     ],
+     "api": [
+      "^/api/themes/ai$"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -1273,18 +1615,32 @@
     "id": "vibe",
     "name": "需求簡報",
     "icon": "sparkles",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "把白話需求用便宜快速的模型整理成可以直接丟給 Claude 開工的需求簡報（目標、要做／不做、驗收條件、待確認）。",
     "features": [
      "頂列需求簡報按鈕與 Ctrl+K 指令",
      "填入目前對話或開新對話帶入"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/vibe$"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "vibe-btn",
+      "empty-vibe",
+      "more-vibe"
+     ],
+     "command": [
+      "vibe"
+     ],
+     "api": [
+      "^/api/vibe$"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    }
@@ -1365,12 +1721,13 @@
     "id": "devflow",
     "name": "開發流程",
     "icon": "wrench",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "desc": "開發收尾一條龍：審查、總結成文件、拆 commit；也能把太碎的未 push commit 依主題重整。",
     "features": [
      "動作「收尾」「審查目前變更」「跑測試並修正」",
      "資訊欄「整理未 push」"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1395,6 +1752,20 @@
       "skill-harvest"
      ]
     },
+    "contributes": {
+     "inspector": [
+      "git-buttons",
+      "reorg"
+     ],
+     "actions": [
+      "b-wrap",
+      "b-review",
+      "b-test"
+     ],
+     "api": [
+      "^/api/git/reorganize"
+     ]
+    },
     "on": false,
     "claudeStatus": "has"
    },
@@ -1402,19 +1773,35 @@
     "id": "feedback",
     "name": "意見回報",
     "icon": "bug",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "回報錯誤或提供意見：用白話寫，AI 整理成固定格式並附上環境資訊（路徑裡的使用者名稱會遮掉），再開好預填內容的 GitHub Issue 頁，由你自己按送出。本機另留一份副本。",
     "features": [
      "頂列回報按鈕、設定 → 關於、Ctrl+K 指令",
      "AI 整理成問題／意見格式，送出前可預覽修改",
      "副本存在 ~/.claude/cc-client/feedback/"
     ],
+    "tier": "recommended",
     "defaultOn": true,
     "explicit": false,
     "api": [
      "^/api/feedback(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "fb-btn",
+      "more-feedback"
+     ],
+     "command": [
+      "feedback"
+     ],
+     "settings": [
+      "about-feedback"
+     ],
+     "api": [
+      "^/api/feedback(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -1422,7 +1809,7 @@
     "id": "grill",
     "name": "需求問答",
     "icon": "circle-help",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "desc": "把一個主題拷問到有共識（grilling 設計樹）：版面照「需求規格」，每輪題目在面板逐題點選、自己寫或略過，AI 接著出下一輪，最後整理成定案。紀錄可閱讀（Markdown）、可移除；全程不碰對話。",
     "features": [
      "頂列問號按鈕與 Ctrl+K 指令：輸入主題開始",
@@ -1430,6 +1817,7 @@
      "有共識後一鍵開新對話照定案做",
      "對話裡用 /cc-grill:grill-board 時，題目也開成面板作答再送回對話"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1448,6 +1836,21 @@
       "grill-board"
      ]
     },
+    "contributes": {
+     "menu": [
+      "grill-btn",
+      "vibe-to-grill"
+     ],
+     "command": [
+      "grill"
+     ],
+     "inspector": [
+      "ask-board"
+     ],
+     "api": [
+      "^/api/grill(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": "has"
    },
@@ -1455,7 +1858,7 @@
     "id": "handoff",
     "name": "接續與待辦",
     "icon": "pin",
-    "version": "1.0.2",
+    "version": "1.6.0",
     "desc": "對話結尾的「接續」小報告＋各工作目錄的跨對話待辦（ISSUES.md）。離開再回來，30 秒看懂停在哪、下一步是什麼。",
     "features": [
      "資訊欄接續卡片（主題／目前／下一步三段、可點的回覆選項、寫入時間與本輪未更新提示）",
@@ -1464,6 +1867,7 @@
      "動作「依接續繼續」",
      "用詳細接續開新對話：壓縮過的對話直接用壓縮摘要，否則本機擷取事實與最後幾則回覆（不叫模型、不往對話送字）"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1475,7 +1879,7 @@
     "claude": {
      "plugin": "cc-handoff",
      "pluginId": "cc-handoff@overworkbench",
-     "version": "1.0.7",
+     "version": "1.0.18",
      "provides": [
       "回覆規則：結尾附「接續」（主題／目前／下一步，補寫輪漏附時記 missed）",
       "SessionStart：注入未完成待辦與下一個編號",
@@ -1489,6 +1893,30 @@
      ],
      "manualSkills": []
     },
+    "contributes": {
+     "menu": [
+      "issues-btn",
+      "more-issues",
+      "more-fullnew",
+      "triage-btn",
+      "triage-menu"
+     ],
+     "command": [
+      "issues"
+     ],
+     "inspector": [
+      "handoff-card"
+     ],
+     "actions": [
+      "b-resume-handoff"
+     ],
+     "api": [
+      "^/api/handoff/"
+     ],
+     "routes": [
+      "^/api/issues(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": "has"
    },
@@ -1496,7 +1924,7 @@
     "id": "knowledge",
     "name": "知識庫",
     "icon": "library",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "desc": "跨專案的技術筆記、筆記、專案記憶與 Skills 一處瀏覽；把對話裡踩過的坑萃取成技術筆記，並透過 INDEX 回流給日後的對話。",
     "features": [
      "知識庫視窗（Ctrl+Shift+L）與 Ctrl+K 知識搜尋",
@@ -1504,6 +1932,7 @@
      "萃取技術知識（動作、右鍵、資訊欄）",
      "補關鍵字、教我這個、維護 tech-kb/INDEX.md"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1529,6 +1958,30 @@
       "tech-kb"
      ]
     },
+    "contributes": {
+     "menu": [
+      "kb-btn",
+      "empty-kb",
+      "more-kb",
+      "sidebar-harvest"
+     ],
+     "command": [
+      "kb",
+      "kb-reindex",
+      "kb-search"
+     ],
+     "inspector": [
+      "related",
+      "harvest"
+     ],
+     "actions": [
+      "b-kb-extract"
+     ],
+     "api": [
+      "^/api/knowledge(/|$)",
+      "^/api/conversations/[^/]+/harvest$"
+     ]
+    },
     "on": false,
     "claudeStatus": "has"
    },
@@ -1536,11 +1989,12 @@
     "id": "notes",
     "name": "相關筆記",
     "icon": "notebook-pen",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "desc": "資訊欄列出這個對話 agent（Claude Code／Codex／Gemini）讀過、產出或改過的 .md／.html／圖片／pdf，點一下就開（手機與遠端裝置在自己的瀏覽器開）；可改名、在檔案總管顯示、做成視覺化 html。",
     "features": [
      "資訊欄「相關筆記」區塊與右鍵選單"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1552,6 +2006,17 @@
      "gemini"
     ],
     "claude": null,
+    "contributes": {
+     "inspector": [
+      "notes"
+     ],
+     "api": [
+      "^/api/conversations/[^/]+/notes(/|$)"
+     ],
+     "routes": [
+      "^/view/"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -1559,7 +2024,7 @@
     "id": "quota",
     "name": "用量額度",
     "icon": "gauge",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "desc": "在資訊欄顯示 Claude 訂閱方案的額度：每個額度的已用百分比與重置時間（與 claude 的 /usage、claude.ai 的「Usage」畫面同一份資料）。預設關閉，要自己打開；打開就代表同意：工作台會讀取這台電腦上 Claude Code 的登入 token，只送到 api.anthropic.com 查詢額度。",
     "features": [
      "讀取本機 Claude Code 的登入 token（macOS 是鑰匙圈，Windows 是 .claude 資料夾裡的登入檔），只送到 api.anthropic.com，與 claude 的 /usage 是同一個查詢",
@@ -1568,6 +2033,7 @@
      "Codex 分頁：讀本機 codex 對話紀錄裡最後一次回報的額度（5 小時與每週），不讀憑證、不連網；數字是 codex 最後一次回應當時的，沒有新對話就不會更新",
      "只在資訊欄打開時查詢，結果快取 60 秒；這個查詢沒有官方文件，欄位變了就只顯示看得懂的部分"
     ],
+    "tier": "optional",
     "defaultOn": false,
     "explicit": true,
     "api": [
@@ -1578,6 +2044,14 @@
      "codex"
     ],
     "claude": null,
+    "contributes": {
+     "inspector": [
+      "quota"
+     ],
+     "api": [
+      "^/api/quota(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -1585,19 +2059,31 @@
     "id": "remote",
     "name": "遠端存取",
     "icon": "globe",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "desc": "在外面用手機或另一台電腦的瀏覽器，操作這台電腦上的工作台。透過 Tailscale 連線，只有你自己的裝置連得到。預設關閉，要自己打開；打開等於讓配對過的裝置能操作這台電腦。",
     "features": [
      "打開後到「設定」裡的「遠端存取」，照畫面上的步驟做，最後用手機掃 QR code 配對",
      "每個裝置都要先在這台電腦上配對一次，可以隨時撤銷",
      "只有登入你這個 Tailscale 帳號的裝置連得到"
     ],
+    "tier": "optional",
     "defaultOn": false,
     "explicit": true,
     "api": [
      "^/api/remote(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "peers"
+     ],
+     "settings": [
+      "remote"
+     ],
+     "api": [
+      "^/api/remote(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -1605,7 +2091,7 @@
     "id": "spec",
     "name": "需求規格",
     "icon": "compass",
-    "version": "1.3.1",
+    "version": "1.8.0",
     "desc": "把原始需求照個人版流程自動跑完（分類 → 詳細掃描 → 一次問完：依答案追問到沒有問題 → 草案與審查：不再問人、出一份文件給你看 → 寫出規格），在目標專案輸出 spec；產出後一鍵開新對話照 spec 開發：一般模式每個切片做完更新 docs/specs/<編號>_報告.html，全自動模式做完或停下前交最終報告和 _報告.html；裝了「接續與待辦」的 Claude 端時，報告漏寫會在那一輪結尾擋一次。",
     "features": [
      "頂列 Spec 按鈕與 Ctrl+K 指令",
@@ -1613,12 +2099,28 @@
      "開新對話帶入開發指示",
      "產出時在目標專案 ISSUES.md 記一行 ticket，待辦顯示 AC 進度"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/spec(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "spec-btn",
+      "empty-spec",
+      "more-spec",
+      "vibe-to-spec",
+      "grill-to-spec"
+     ],
+     "command": [
+      "spec"
+     ],
+     "api": [
+      "^/api/spec(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -1626,16 +2128,25 @@
     "id": "tabcolor",
     "name": "分頁顏色",
     "icon": "swatch-book",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "在對話裡用 /color 設定的顏色，同步標示在上方分頁與側欄對話列；資訊欄也能直接點色塊換色。多個對話並開時一眼分得出來。",
     "features": [
      "分頁上框與側欄對話列左側色條（顏色與終端裡 claude 顯示的一致）",
      "資訊欄色塊：點一下送出 /color 換色，最後一顆是不標示"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "tab-color"
+     ],
+     "inspector": [
+      "color-swatches"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -1643,19 +2154,28 @@
     "id": "themes",
     "name": "配色模板",
     "icon": "palette",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "20 套內建配色模板、自訂模板（邊改邊預覽）、匯入匯出與 AI 配色。沒啟用時只有核心的深色／淺色兩套。",
     "features": [
      "外觀頁的全部內建模板",
      "自訂模板：新增、編輯、複製、匯入匯出",
      "AI 配色（上網查色票、自動修正對比）"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/themes/ai$"
     ],
     "claude": null,
+    "contributes": {
+     "settings": [
+      "themes"
+     ],
+     "api": [
+      "^/api/themes/ai$"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -1663,18 +2183,32 @@
     "id": "vibe",
     "name": "需求簡報",
     "icon": "sparkles",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "把白話需求用便宜快速的模型整理成可以直接丟給 Claude 開工的需求簡報（目標、要做／不做、驗收條件、待確認）。",
     "features": [
      "頂列需求簡報按鈕與 Ctrl+K 指令",
      "填入目前對話或開新對話帶入"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/vibe$"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "vibe-btn",
+      "empty-vibe",
+      "more-vibe"
+     ],
+     "command": [
+      "vibe"
+     ],
+     "api": [
+      "^/api/vibe$"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    }
@@ -1747,12 +2281,13 @@
     "id": "devflow",
     "name": "開發流程",
     "icon": "wrench",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "desc": "開發收尾一條龍：審查、總結成文件、拆 commit；也能把太碎的未 push commit 依主題重整。",
     "features": [
      "動作「收尾」「審查目前變更」「跑測試並修正」",
      "資訊欄「整理未 push」"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1777,6 +2312,20 @@
       "skill-harvest"
      ]
     },
+    "contributes": {
+     "inspector": [
+      "git-buttons",
+      "reorg"
+     ],
+     "actions": [
+      "b-wrap",
+      "b-review",
+      "b-test"
+     ],
+     "api": [
+      "^/api/git/reorganize"
+     ]
+    },
     "on": true,
     "claudeStatus": "unsupported"
    },
@@ -1784,19 +2333,35 @@
     "id": "feedback",
     "name": "意見回報",
     "icon": "bug",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "回報錯誤或提供意見：用白話寫，AI 整理成固定格式並附上環境資訊（路徑裡的使用者名稱會遮掉），再開好預填內容的 GitHub Issue 頁，由你自己按送出。本機另留一份副本。",
     "features": [
      "頂列回報按鈕、設定 → 關於、Ctrl+K 指令",
      "AI 整理成問題／意見格式，送出前可預覽修改",
      "副本存在 ~/.claude/cc-client/feedback/"
     ],
+    "tier": "recommended",
     "defaultOn": true,
     "explicit": false,
     "api": [
      "^/api/feedback(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "fb-btn",
+      "more-feedback"
+     ],
+     "command": [
+      "feedback"
+     ],
+     "settings": [
+      "about-feedback"
+     ],
+     "api": [
+      "^/api/feedback(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -1804,7 +2369,7 @@
     "id": "grill",
     "name": "需求問答",
     "icon": "circle-help",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "desc": "把一個主題拷問到有共識（grilling 設計樹）：版面照「需求規格」，每輪題目在面板逐題點選、自己寫或略過，AI 接著出下一輪，最後整理成定案。紀錄可閱讀（Markdown）、可移除；全程不碰對話。",
     "features": [
      "頂列問號按鈕與 Ctrl+K 指令：輸入主題開始",
@@ -1812,6 +2377,7 @@
      "有共識後一鍵開新對話照定案做",
      "對話裡用 /cc-grill:grill-board 時，題目也開成面板作答再送回對話"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1830,6 +2396,21 @@
       "grill-board"
      ]
     },
+    "contributes": {
+     "menu": [
+      "grill-btn",
+      "vibe-to-grill"
+     ],
+     "command": [
+      "grill"
+     ],
+     "inspector": [
+      "ask-board"
+     ],
+     "api": [
+      "^/api/grill(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": "unsupported"
    },
@@ -1837,7 +2418,7 @@
     "id": "handoff",
     "name": "接續與待辦",
     "icon": "pin",
-    "version": "1.0.2",
+    "version": "1.6.0",
     "desc": "對話結尾的「接續」小報告＋各工作目錄的跨對話待辦（ISSUES.md）。離開再回來，30 秒看懂停在哪、下一步是什麼。",
     "features": [
      "資訊欄接續卡片（主題／目前／下一步三段、可點的回覆選項、寫入時間與本輪未更新提示）",
@@ -1846,6 +2427,7 @@
      "動作「依接續繼續」",
      "用詳細接續開新對話：壓縮過的對話直接用壓縮摘要，否則本機擷取事實與最後幾則回覆（不叫模型、不往對話送字）"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1857,7 +2439,7 @@
     "claude": {
      "plugin": "cc-handoff",
      "pluginId": "cc-handoff@overworkbench",
-     "version": "1.0.7",
+     "version": "1.0.18",
      "provides": [
       "回覆規則：結尾附「接續」（主題／目前／下一步，補寫輪漏附時記 missed）",
       "SessionStart：注入未完成待辦與下一個編號",
@@ -1871,6 +2453,30 @@
      ],
      "manualSkills": []
     },
+    "contributes": {
+     "menu": [
+      "issues-btn",
+      "more-issues",
+      "more-fullnew",
+      "triage-btn",
+      "triage-menu"
+     ],
+     "command": [
+      "issues"
+     ],
+     "inspector": [
+      "handoff-card"
+     ],
+     "actions": [
+      "b-resume-handoff"
+     ],
+     "api": [
+      "^/api/handoff/"
+     ],
+     "routes": [
+      "^/api/issues(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": "unsupported"
    },
@@ -1878,7 +2484,7 @@
     "id": "knowledge",
     "name": "知識庫",
     "icon": "library",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "desc": "跨專案的技術筆記、筆記、專案記憶與 Skills 一處瀏覽；把對話裡踩過的坑萃取成技術筆記，並透過 INDEX 回流給日後的對話。",
     "features": [
      "知識庫視窗（Ctrl+Shift+L）與 Ctrl+K 知識搜尋",
@@ -1886,6 +2492,7 @@
      "萃取技術知識（動作、右鍵、資訊欄）",
      "補關鍵字、教我這個、維護 tech-kb/INDEX.md"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1911,6 +2518,30 @@
       "tech-kb"
      ]
     },
+    "contributes": {
+     "menu": [
+      "kb-btn",
+      "empty-kb",
+      "more-kb",
+      "sidebar-harvest"
+     ],
+     "command": [
+      "kb",
+      "kb-reindex",
+      "kb-search"
+     ],
+     "inspector": [
+      "related",
+      "harvest"
+     ],
+     "actions": [
+      "b-kb-extract"
+     ],
+     "api": [
+      "^/api/knowledge(/|$)",
+      "^/api/conversations/[^/]+/harvest$"
+     ]
+    },
     "on": false,
     "claudeStatus": "unsupported"
    },
@@ -1918,11 +2549,12 @@
     "id": "notes",
     "name": "相關筆記",
     "icon": "notebook-pen",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "desc": "資訊欄列出這個對話 agent（Claude Code／Codex／Gemini）讀過、產出或改過的 .md／.html／圖片／pdf，點一下就開（手機與遠端裝置在自己的瀏覽器開）；可改名、在檔案總管顯示、做成視覺化 html。",
     "features": [
      "資訊欄「相關筆記」區塊與右鍵選單"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
@@ -1934,6 +2566,17 @@
      "gemini"
     ],
     "claude": null,
+    "contributes": {
+     "inspector": [
+      "notes"
+     ],
+     "api": [
+      "^/api/conversations/[^/]+/notes(/|$)"
+     ],
+     "routes": [
+      "^/view/"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -1941,7 +2584,7 @@
     "id": "quota",
     "name": "用量額度",
     "icon": "gauge",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "desc": "在資訊欄顯示 Claude 訂閱方案的額度：每個額度的已用百分比與重置時間（與 claude 的 /usage、claude.ai 的「Usage」畫面同一份資料）。預設關閉，要自己打開；打開就代表同意：工作台會讀取這台電腦上 Claude Code 的登入 token，只送到 api.anthropic.com 查詢額度。",
     "features": [
      "讀取本機 Claude Code 的登入 token（macOS 是鑰匙圈，Windows 是 .claude 資料夾裡的登入檔），只送到 api.anthropic.com，與 claude 的 /usage 是同一個查詢",
@@ -1950,6 +2593,7 @@
      "Codex 分頁：讀本機 codex 對話紀錄裡最後一次回報的額度（5 小時與每週），不讀憑證、不連網；數字是 codex 最後一次回應當時的，沒有新對話就不會更新",
      "只在資訊欄打開時查詢，結果快取 60 秒；這個查詢沒有官方文件，欄位變了就只顯示看得懂的部分"
     ],
+    "tier": "optional",
     "defaultOn": false,
     "explicit": true,
     "api": [
@@ -1960,6 +2604,14 @@
      "codex"
     ],
     "claude": null,
+    "contributes": {
+     "inspector": [
+      "quota"
+     ],
+     "api": [
+      "^/api/quota(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -1967,19 +2619,31 @@
     "id": "remote",
     "name": "遠端存取",
     "icon": "globe",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "desc": "在外面用手機或另一台電腦的瀏覽器，操作這台電腦上的工作台。透過 Tailscale 連線，只有你自己的裝置連得到。預設關閉，要自己打開；打開等於讓配對過的裝置能操作這台電腦。",
     "features": [
      "打開後到「設定」裡的「遠端存取」，照畫面上的步驟做，最後用手機掃 QR code 配對",
      "每個裝置都要先在這台電腦上配對一次，可以隨時撤銷",
      "只有登入你這個 Tailscale 帳號的裝置連得到"
     ],
+    "tier": "optional",
     "defaultOn": false,
     "explicit": true,
     "api": [
      "^/api/remote(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "peers"
+     ],
+     "settings": [
+      "remote"
+     ],
+     "api": [
+      "^/api/remote(/|$)"
+     ]
+    },
     "on": false,
     "claudeStatus": null
    },
@@ -1987,7 +2651,7 @@
     "id": "spec",
     "name": "需求規格",
     "icon": "compass",
-    "version": "1.3.1",
+    "version": "1.8.0",
     "desc": "把原始需求照個人版流程自動跑完（分類 → 詳細掃描 → 一次問完：依答案追問到沒有問題 → 草案與審查：不再問人、出一份文件給你看 → 寫出規格），在目標專案輸出 spec；產出後一鍵開新對話照 spec 開發：一般模式每個切片做完更新 docs/specs/<編號>_報告.html，全自動模式做完或停下前交最終報告和 _報告.html；裝了「接續與待辦」的 Claude 端時，報告漏寫會在那一輪結尾擋一次。",
     "features": [
      "頂列 Spec 按鈕與 Ctrl+K 指令",
@@ -1995,12 +2659,28 @@
      "開新對話帶入開發指示",
      "產出時在目標專案 ISSUES.md 記一行 ticket，待辦顯示 AC 進度"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/spec(/|$)"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "spec-btn",
+      "empty-spec",
+      "more-spec",
+      "vibe-to-spec",
+      "grill-to-spec"
+     ],
+     "command": [
+      "spec"
+     ],
+     "api": [
+      "^/api/spec(/|$)"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -2008,16 +2688,25 @@
     "id": "tabcolor",
     "name": "分頁顏色",
     "icon": "swatch-book",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "在對話裡用 /color 設定的顏色，同步標示在上方分頁與側欄對話列；資訊欄也能直接點色塊換色。多個對話並開時一眼分得出來。",
     "features": [
      "分頁上框與側欄對話列左側色條（顏色與終端裡 claude 顯示的一致）",
      "資訊欄色塊：點一下送出 /color 換色，最後一顆是不標示"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "tab-color"
+     ],
+     "inspector": [
+      "color-swatches"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -2025,19 +2714,28 @@
     "id": "themes",
     "name": "配色模板",
     "icon": "palette",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "20 套內建配色模板、自訂模板（邊改邊預覽）、匯入匯出與 AI 配色。沒啟用時只有核心的深色／淺色兩套。",
     "features": [
      "外觀頁的全部內建模板",
      "自訂模板：新增、編輯、複製、匯入匯出",
      "AI 配色（上網查色票、自動修正對比）"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/themes/ai$"
     ],
     "claude": null,
+    "contributes": {
+     "settings": [
+      "themes"
+     ],
+     "api": [
+      "^/api/themes/ai$"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    },
@@ -2045,18 +2743,32 @@
     "id": "vibe",
     "name": "需求簡報",
     "icon": "sparkles",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "desc": "把白話需求用便宜快速的模型整理成可以直接丟給 Claude 開工的需求簡報（目標、要做／不做、驗收條件、待確認）。",
     "features": [
      "頂列需求簡報按鈕與 Ctrl+K 指令",
      "填入目前對話或開新對話帶入"
     ],
+    "tier": "recommended",
     "defaultOn": false,
     "explicit": false,
     "api": [
      "^/api/vibe$"
     ],
     "claude": null,
+    "contributes": {
+     "menu": [
+      "vibe-btn",
+      "empty-vibe",
+      "more-vibe"
+     ],
+     "command": [
+      "vibe"
+     ],
+     "api": [
+      "^/api/vibe$"
+     ]
+    },
     "on": true,
     "claudeStatus": null
    }

@@ -40,15 +40,15 @@ const getJ = (p, h = {}) => fetch(base + p, { headers: { ...H, ...h } }).then((r
 const raw = (id) => JSON.parse(fs.readFileSync(path.join(plugins.FEATURES_ROOT, id, 'plugin.json'), 'utf8'));
 
 test('AC1.1 registry API 從 manifest 讀出 contributes 與 explicit 且不跑 claude', async () => {
-  const want = IDS.map((id) => { const m = raw(id); return { id, explicit: m.explicit === true, contributes: m.contributes, ...(Array.isArray(m.agents) && m.agents.length ? { agents: m.agents } : {}) }; });
+  const want = IDS.map((id) => { const m = raw(id); return { id, tier: m.tier, explicit: m.tier === 'optional', contributes: m.contributes, ...(Array.isArray(m.agents) && m.agents.length ? { agents: m.agents } : {}) }; });
   for (const w of want) assert.ok(w.contributes && typeof w.contributes === 'object', `${w.id} 的 plugin.json 有 contributes`);
   const norm = (c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, [...v]]));
-  assert.deepEqual(registry.list().map((m) => ({ id: m.id, explicit: m.explicit, contributes: norm(m.contributes), ...(m.agents ? { agents: m.agents } : {}) })), want);
+  assert.deepEqual(registry.list().map((m) => ({ id: m.id, tier: m.tier, explicit: m.explicit, contributes: norm(m.contributes), ...(m.agents ? { agents: m.agents } : {}) })), want);
   calls.length = 0;
   const r = await getJ('/api/plugins/registry');
   assert.equal(r.ok, true);
-  assert.deepEqual(r.list, want, '/api/plugins/registry 只回 id、explicit、contributes、agents');
-  for (const x of r.list) assert.deepEqual(Object.keys(x).filter((k) => !['id', 'explicit', 'contributes', 'agents'].includes(k)), [], x.id);
+  assert.deepEqual(r.list, want, '/api/plugins/registry 只回 id、tier、explicit、contributes、agents');
+  for (const x of r.list) assert.deepEqual(Object.keys(x).filter((k) => !['id', 'tier', 'explicit', 'contributes', 'agents'].includes(k)), [], x.id);
   assert.equal(calls.length, 0, '這支 API 不呼叫 claude');
   await getJ('/api/plugins');
   assert.ok(calls.length > 0, '對照：/api/plugins 會跑 claudeStatus（假 claude 收得到呼叫）');
@@ -80,7 +80,7 @@ for (const base of ['full', 'minimal']) for (const v of [true, false, undefined]
   for (const id of IDS) combos.push({ id, se: { pluginBase: base, plugins: v === undefined ? {} : { [id]: v }, agents: { claude: { enabled: claude }, codex: { enabled: !claude } } } });
 
 test('AC2.1 前後端開關真值表逐格一致（含 explicit）', () => {
-  const info = registry.list().map((m) => ({ id: m.id, explicit: m.explicit, contributes: m.contributes, ...(m.agents ? { agents: m.agents } : {}) }));
+  const info = registry.list().map((m) => ({ id: m.id, tier: m.tier, explicit: m.explicit, contributes: m.contributes, ...(m.agents ? { agents: m.agents } : {}) }));
   const ag = agentInfo({ se: null });
   for (const { id, se } of combos) {
     const tag = `${id} ${JSON.stringify(se)}`;
@@ -302,7 +302,7 @@ test('AC3.1 每個插件關掉時入口與 API 都不見（表格驅動 12 包�
   const vis = (se, k) => { const [how, key] = k.split(' '); return how === 'switch' ? fe.switchOf(reg, se, key) : how === 'fits' ? fe.fitsOf(reg, ag, se, key, 'claude') : fe.onOf(reg, ag, se, key, 'claude'); };
   for (const k of keys) assert.equal(vis(seOf(on), k), true, `全開時 ${k} 出現`);
   for (const id of IDS) {
-    const off = { ...on }; if (raw(id).explicit) delete off[id]; else off[id] = false;
+    const off = { ...on }; if (raw(id).tier === 'optional') delete off[id]; else off[id] = false;
     for (const k of keys) {
       const mine = k.split(' ')[1].split('.')[0] === id, fits = k.startsWith('fits ');
       assert.equal(vis(seOf(off), k), fits ? true : !mine, `${id} 關掉時 ${k}`);

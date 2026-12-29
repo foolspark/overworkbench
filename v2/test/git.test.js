@@ -276,8 +276,9 @@ test('AC4.2 非 repo 回空不丟例外、無遠端 repo 照常取主旨與未 c
 // ── T-036 S5：git 狀態脫離 devflow 閘門（D8）──────────────────────
 test('AC4.1 devflow 升到 1.0.4、關閉時 git 狀態仍回資料、只有 reorganize 回 off', async () => {
   const man = JSON.parse(fs.readFileSync(new URL('../../features/devflow/plugin.json', import.meta.url), 'utf8'));
-  assert.equal(man.version, '1.0.4'); assert.deepEqual(man.contributes.api, ['^/api/git/reorganize']);
-  assert.match(fs.readFileSync(new URL('../../features/devflow/CHANGELOG.md', import.meta.url), 'utf8'), /## App 端\s+### 1\.0\.4/);
+  const [a, b, c] = man.version.split('.').map(Number); // T-038 S8 因 tier 升到 1.1.0：只守「至少 1.0.4」且 1.0.4 的紀錄還在
+  assert.ok(a > 1 || (a === 1 && (b > 0 || c >= 4)), `devflow 至少 1.0.4，現在 ${man.version}`); assert.deepEqual(man.contributes.api, ['^/api/git/reorganize']);
+  assert.match(fs.readFileSync(new URL('../../features/devflow/CHANGELOG.md', import.meta.url), 'utf8'), /### 1\.0\.4 /);
   await post('/api/plugins/toggle', { id: 'devflow', on: false });
   try {
     const s = await get('/api/git/status?dir=' + encodeURIComponent(WORK));

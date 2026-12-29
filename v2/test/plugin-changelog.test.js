@@ -99,9 +99,9 @@ test('AC13.3 只升 handoff 兩個插件的版號，其他版號不動', { skip:
 });
 
 // ── T-037 S6：Claude 端 cc-handoff 升 1.0.18，App 端 1.5.0 不動 ──
-test('AC5.1 Claude 端 cc-handoff 升 1.0.18 且 App 端 1.5.0 不動', () => {
+test('AC5.1 Claude 端 cc-handoff 升 1.0.18 且 App 端 1.5.0 起不動 Claude 端', () => {
   assert.equal(readJson(path.join(MARKETPLACE_ROOT, 'handoff', 'claude', '.claude-plugin', 'plugin.json')).version, '1.0.18');
-  assert.equal(readJson(path.join(FEATURES_ROOT, 'handoff', 'plugin.json')).version, '1.5.0');
+  assert.equal(readJson(path.join(FEATURES_ROOT, 'handoff', 'plugin.json')).version, '1.6.0'); // T-038 S8 因 tier 升 minor（原 1.5.0）
   const md = fs.readFileSync(path.join(PLUGINS_DIR, 'handoff', 'CHANGELOG.md'), 'utf8');
   assert.equal(topVersion(md, 'Claude 端（cc-handoff）'), '1.0.18');
   assert.ok(section(md, 'Claude 端（cc-handoff）', '1.0.18').includes('indentOf'), '1.0.18 段落要提到 indentOf');

@@ -15,7 +15,8 @@
 - **改 manifest 要升版**：`v2/plugins/manifest-lock.json` 記每包的 `{ version, hash }`（hash 不含 version）；內容改了版號沒升，`plugin-changelog.test.js` 會點名那包。升版、補 CHANGELOG 後 `node v2/test/plugin-lock.js --write` 重產鎖檔。
 - manifest 的 `manualHooks`／`manualSkills` 已手動裝在 `~/.claude` 時判為「已安裝（手動）」，不讓再裝 plugin（會重複執行）。
 - **devflow 的範圍**：只擁有 `/api/git/reorganize`（整理未 push 的 commit，由插件閘門管、關掉回未啟用）與動作列 b-wrap、b-review、b-test；git 狀態與分支（`GET /api/git/status`、`GET /api/branch`）屬於核心，插件關著也回資料（見 `sidebar.md`）。
-- manifest 帶 `defaultOn:true` 的插件（目前只有 `feedback`）在全新安裝判定 `minimal` 時也先打開。
+- manifest 帶 `defaultOn:true` 的插件（目前只有 `feedback`）在全新安裝判定 `minimal` 時也先打開。（T-038 起 plugin.json 不再寫 `defaultOn`，`list()` 仍輸出它，由 `LEGACY_DEFAULT_ON` 推導。）
+- **三級開關（T-038 S8）**：plugin.json 用 `tier`（`core`／`recommended`／`optional`）取代 `explicit`／`defaultOn`；`list()` 與 registry API 多回 `tier`，`explicit`＝`tier==='optional'`（照舊輸出）。五處規則（`plugins.js` `switchOn`、`registry-map.js` `switchOf`、`packs.js` `packOn`、`quota.js`／`remote.js` `enabled`）同一個順序：① core 一律開（不看也不改 `plugins` 的 false）② optional 只認明確 `true` ③ 明確布林照它 ④ `pluginsTiered` 設了時 recommended 開 ⑤ 其餘走舊規則（`pluginBase` full 開；`pluginBase` 為 null 時 `LEGACY_DEFAULT_ON`〔feedback〕開）。`pluginsTiered` 沒寫入前一律走舊規則（寫入由遷移負責，後續切片）。本期 12 包沒有 core，quota、remote 是 optional，其餘 recommended。使用者包不能宣告 `tier`（`PACK_FORBIDDEN`），開關是明確布林加 `pluginBase` 退路。逐格比對在 `tier.test.js`。
 - hook 腳本用 `.cjs`（package.json 是 ESM）。改完 hook 要升 `claude/.claude-plugin/plugin.json` 版號，再到「設定 → 插件」按更新。
 - **版號與變更紀錄**：每包有 `CHANGELOG.md`，分「App 端」「Claude 端（<plugin 名>）」兩段，各段最上面一個 `### <版號> — <日期>` 要等於對應的版號（App 端＝`plugin.json`、Claude 端＝`claude/.claude-plugin/plugin.json`；`plugin-changelog.test.js` 會擋），升版時同一個 commit 補紀錄。
 - `plugins.test.js` 在本機有對應原檔（`~/.claude/hooks`、`~/.claude/skills`）時會逐字比對副本，改一邊要同步另一邊。

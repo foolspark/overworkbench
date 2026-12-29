@@ -2,6 +2,9 @@
 
 ## App 端
 
+### 1.1.0 — 2026-12-29
+- 開關規則改用三級 tier：plugin.json 以 `tier: "recommended"`（建議級）取代 `explicit`／`defaultOn`；現有設定下的開關結果沒有變化。
+
 ### 1.0.4 — 2026-12-29
 - `contributes.api` 縮成只管 `^/api/git/reorganize`：`/api/git/status` 脫離開關（與 `/api/branch` 一致，插件關閉時也回資料），路徑與回應形狀不變；整理未 push 仍只在插件開啟時可用（T-036 D8）。
 
