@@ -59,7 +59,9 @@ test('AC7.2 每個改宣告引用檔的切片 commit 上 features.md 都同步',
   }
   const need = ['S3', 'S4', 'S5'];
   for (const k of need) if (!found[k]) return t.skip(`找不到 ${k} 的 commit，待 CI 驗`);
-  const before = { head: git(['rev-parse', '--abbrev-ref', 'HEAD']).stdout, st: git(['status', '--porcelain']).stdout };
+  // 殘留檢查比對測試前後的 worktree 清單：使用者自己另開的 worktree 不算這支測試的殘留，這支加的一個都不能留
+  const wtNow = () => git(['worktree', 'list', '--porcelain']).stdout.split('\n').filter((l) => l.startsWith('worktree ')).sort();
+  const before = { head: git(['rev-parse', '--abbrev-ref', 'HEAD']).stdout, st: git(['status', '--porcelain']).stdout, wt: wtNow() };
   const nm = path.join(REPO, 'node_modules');
   assert.ok(fs.existsSync(nm), '主工作區要有 node_modules');
   const wtList = Object.entries(found).sort();
@@ -87,6 +89,6 @@ test('AC7.2 每個改宣告引用檔的切片 commit 上 features.md 都同步',
   }
   assert.equal(git(['rev-parse', '--abbrev-ref', 'HEAD']).stdout, before.head);
   assert.equal(git(['status', '--porcelain']).stdout, before.st);
-  const left = git(['worktree', 'list', '--porcelain']).stdout.split('\n').filter((l) => l.startsWith('worktree '));
-  assert.equal(left.length, 1, `worktree 殘留：${left.join(' | ')}`);
+  const left = wtNow();
+  assert.deepEqual(left, before.wt, `worktree 殘留：${left.filter((l) => !before.wt.includes(l)).join(' | ')}`);
 });
