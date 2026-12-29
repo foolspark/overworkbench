@@ -136,6 +136,7 @@ const PLAN_FIELDS = {
     req: str('R 編號'),
     kind: { type: 'string', enum: ['正向', '邊界', '失敗', '原型確認'] },
     given: str(), when: str(), then: str('要能用是／否判定'),
+    falsify: str('失敗情況：看到什麼結果就代表這條沒做到，以及為什麼開工時（基準 commit 上）它會是紅的；原型確認類寫人看了判定「不符」的樣子'),
     test: str('建議的測試名稱，開頭帶 AC 編號'),
   })),
   outOfScope: arr(obj({ text: str(), why: str() })),

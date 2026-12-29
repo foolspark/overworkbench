@@ -122,7 +122,7 @@ export function modelHint(spec, sid, acs = null) {
   if (!slice) return { model: '', hits: [] };
   const want = acs?.length ? acs : slice.acs;
   const text = [slice.text, ...spec.acceptance.filter((a) => want.includes(a.id)).map((a) => a.text)].join('\n')
-    .replace(/^- \*\*S\d+[a-z]?\*\*\s*/, '').replace(/^\s*- 測試：.*$/gm, '');
+    .replace(/^- \*\*S\d+[a-z]?\*\*\s*/, '').replace(/^\s*- (測試|失敗情況)：.*$/gm, '');
   const hits = [];
   for (const c of text.split(/[，。；\n]|｜隔離：/)) {
     const other = (c.match(SID_RE) || []).some((s) => s !== parent && s !== sid);

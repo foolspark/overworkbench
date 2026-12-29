@@ -71,6 +71,12 @@ export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, hea
   const uncovered = AC.filter((a) => !covered.has(a.id)).map((a) => a.id);
   add(!uncovered.length, '每條驗收條件都被切片涵蓋', uncovered.length ? `沒有切片涵蓋：${uncovered.join('、')}` : '');
 
+  // 失敗情況（falsify）：舊 spec 的 AC 沒有這個欄位就不加這一項，lint 輸出和以前逐字相同（spec-rebase-detect B9）
+  if (AC.some((a) => a && 'falsify' in a)) {
+    const vague = AC.filter((a) => !one(a.falsify) || one(a.falsify) === one(a.then)).map((a) => a.id);
+    add(!vague.length, '每條驗收條件都寫得出失敗情況', vague.length ? `沒寫或只重抄 Then：${vague.join('、')}` : '');
+  }
+
   const badRef = S.flatMap((s) => [
     ...list(s.acs).filter((a) => !acIds.has(a)).map((a) => `${s.id}→${a}`),
     ...list(s.blockedBy).filter((b) => !sIds.has(b) || b === s.id).map((b) => `${s.id} 擋 ${b}`),
@@ -350,6 +356,25 @@ export function decisionLine(d) {
   return `**${d.id}** ${d.q}${askedLabel(d)}${one(d.question) ? ` ${one(d.question)}` : ''} → ${d.choice ? `${d.choice} ` : ''}${one(d.text)}｜${d.by}｜${d.date}｜${d.basis}${d.assumed ? '｜⚠ 未確認' : ''}`;
 }
 
+// 人讀重點：人審 spec 時只讀這段就好。內容全由程式從既有欄位組出（不多一次 AI 呼叫、不會和正文不同步）；
+// 段名不和 card.js parseSpec 讀的段落重複，切片寫成子行、不用「- **S1**」開頭，派工卡與模型建議照舊
+function digestLines(run, spec) {
+  const c = run.steps?.classify?.out || {};
+  const AC = list(spec.acceptance), S = list(spec.slices), oos = list(spec.outOfScope);
+  const L = ['> 人審先讀這段：不做什麼、切片的粒度與順序最值得挑，錯在這裡改起來最便宜；細節在後面各段。'];
+  const goal = one(c.goalRestated) || one(c.restate);
+  if (goal) L.push(`- 目標：${goal}`);
+  L.push(`- 規模：需求 ${list(spec.requirements).length} 條、驗收條件 ${AC.length} 條、切片 ${S.length} 片`);
+  L.push(oos.length ? '- 不做什麼：' : '- 不做什麼：（無）');
+  for (const o of oos) L.push(`  - ${one(o.text)}${one(o.why) ? `（${one(o.why)}）` : ''}`);
+  L.push(S.length ? '- 切片（照開發順序）：' : '- 切片：（無）');
+  for (const x of S) L.push(`  - ${x.id} ${one(x.title)}（AC ${list(x.acs).length} 條；擋：${list(x.blockedBy).join(', ') || '無'}）`);
+  const assumed = list(run.decisions).filter((d) => d.assumed).length;
+  const unsure = list(spec.assumptions).filter((a) => a.confidence === '低' || a.confidence === '待查證').length;
+  if (assumed || unsure) L.push(`- 還沒確認：${[assumed && `${assumed} 題照 AI 建議帶過`, unsure && `${unsure} 條假設信心低或待查證`].filter(Boolean).join('、')}，見「假設與待確認」`);
+  return L;
+}
+
 // ── 6 Specs & Trace（Markdown）──────────────────────────────────
 // meta：{ version, date, owner, head, dirty, mode, model, draft, history }
 // forReview（T-020 R4）：第 5 步送審用，拿掉追溯鏈～證據規則與變更紀錄這些開發用固定段落；不帶時輸出不變
@@ -376,6 +401,7 @@ export function renderSpec(run, spec, { lint = [], review = null, meta = {}, for
   }
   const sum = paras(spec.summary);
   if (sum.length) L.push('', ...sum);
+  if (!forReview) { h2('人讀重點'); L.push(...digestLines(run, spec)); }
 
   h2('收件');
   L.push(`- 來源：${[src.who, src.when, src.channel].filter(Boolean).join('｜') || '未填'}`);
@@ -393,6 +419,7 @@ export function renderSpec(run, spec, { lint = [], review = null, meta = {}, for
   h2('驗收條件');
   for (const a of list(spec.acceptance)) {
     L.push(`- **${a.id}**（${a.kind}）Given ${one(a.given)}　When ${one(a.when)}　Then ${one(a.then)}`);
+    if (one(a.falsify)) L.push(`  - 失敗情況：${one(a.falsify)}`);
     if (one(a.test)) L.push(`  - 測試：\`${one(a.test)}\``);
   }
 
