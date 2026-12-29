@@ -12,10 +12,11 @@ import { unpushed, recentSubjects } from './git.js';
 import { gitInfo } from './spec/git.js';
 import { cacheState } from '../web/js/cachettl-map.js';
 import { classify, orderRows } from '../web/js/triage-map.js';
+import { ID_RE as SHARED_ID_RE } from '../web/js/issue-line.js';
 import { BG_JOBS, runBackground } from './bgjobs.js';
 
 const SESSION_FILE_RE = /^(\d+)\.json$/;
-const WAIT_ID_G = /(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9]{0,11}-\d{1,4}(?![A-Za-z0-9])/g;
+export const WAIT_ID_G = new RegExp(`(?<![A-Za-z0-9])${SHARED_ID_RE.source.slice(1, -1)}(?![A-Za-z0-9])`, 'g');
 
 // 目錄一律先正規化：同一目錄不論大小寫與斜線都得到同一個 key
 export const triageKey = (dir) => path.resolve(String(dir || '')).toLowerCase();
