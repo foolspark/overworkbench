@@ -7,18 +7,48 @@
 const fs = require('fs');
 const path = require('path');
 
-const ISSUE_RE = /^\s*(?:[-*+]\s*)?\[([ xX~?-])\]\s*([A-Za-z][A-Za-z0-9]{0,11}-\d{1,4})(?![\w-])/;
+// >>> 自動產生、勿手改：共用待辦解析器（來源 v2/web/js/issue-line.js；重產：node tools/gen-hook-parser.mjs）
+const IL = (() => {
+// 共用待辦解析器（T-037）：待辦行、待確認、驗證題的正規式與小工具，純 ESM，不碰 DOM 也不碰 node API。
+// 字面照 533c7cb 的 v2/core/issues.js 與 handoff-guard.cjs，行為不得改（v2/test/issue-line.test.js 守）。
+
+// 狀態字元類別的 source；非錨定使用方自行包成 RegExp
+const STATUS_CLASS = '[ xX~?-]';
+const STATUS_OF = { ' ': 'todo', '~': 'doing', '?': 'wait', x: 'done', X: 'done', '-': 'cancel' };
+const SYMBOL_OF = { todo: ' ', doing: '~', wait: '?', done: 'x', cancel: '-' };
+
+// 編號片段的 source，不含前後界，給非錨定使用方自行加原本的前後界
+const ID_BODY = '[A-Za-z][A-Za-z0-9]{0,11}-\\d+';
+const ID_RE = /^[A-Za-z][A-Za-z0-9]{0,11}-\d{1,4}$/;
+
+// 整行純判定（hook 用，沒有尾端擷取）
+const LINE_RE = /^\s*(?:[-*+]\s*)?\[([ xX~?-])\]\s*([A-Za-z][A-Za-z0-9]{0,11}-\d{1,4})(?![\w-])/;
+// 整行取尾端文字（core 用）：m[1] 狀態、m[2] 編號、m[3] 其餘
+const LINE_TAIL_RE = /^\s*(?:[-*+]\s*)?\[([ xX~?-])\]\s*([A-Za-z][A-Za-z0-9]{0,11}-\d{1,4})(?![\w-])\s*(.*)$/;
+
+// 待確認區塊：標頭、題目、驗證題子行
+const ASK_HEAD_RE = /^\s*(?:[-*+]\s*)?待確認\s*[：:]?\s*$/;
+const ASK_ITEM_RE = /^\s*(?:[-*+]\s*)?(?:\d{1,2}[.、)]\s*)(.+)$/;
+const SUB_RE = /^\s*[-*+]\s*(前置|步驟\s*\d{1,2}|預期(?:\s*\d{1,2})?)\s*[：:]\s*(.*)$/;
+const VERIFY_REF_RE = /[（(]\s*驗證預期\s*([\d\s、,，]+?)\s*[）)]\s*$/;
+
+// 前導空白數，tab 算 4
+const indentOf = (line) => line.match(/^\s*/)[0].replace(/\t/g, '    ').length;
+return { STATUS_CLASS, STATUS_OF, SYMBOL_OF, ID_BODY, ID_RE, LINE_RE, LINE_TAIL_RE, ASK_HEAD_RE, ASK_ITEM_RE, SUB_RE, VERIFY_REF_RE, indentOf };
+})();
+// <<< 自動產生結束
+
 const MAX_LINES = 40, MAX_LEN = 220, ARCHIVE_MIN = 20;
 const ARCHIVE = 'ISSUES-archive.md';
 const ARCHIVE_HEAD = ['# ISSUES 歸檔', '', '已結案的待辦，開新對話時由 hook 從 ISSUES.md 自動搬來。查舊結論用 grep 找編號，不要整份讀。', ''];
-const indentOf = (l) => l.match(/^\s*/)[0].length;
+const indentOf = IL.indentOf; // tab 算 4 空白，與 core／handoff-guard 同一套
 
 // 一條＝issue 行＋底下縮排更深的子行；同 id 多行以最後一行的狀態為準，結案就整組搬走。不到門檻回 null
 function splitClosed(text) {
   const lines = text.split(/\r?\n/), owner = new Array(lines.length).fill(null), last = new Map();
   let cur = null;
   lines.forEach((l, i) => {
-    const m = l.match(ISSUE_RE);
+    const m = l.match(IL.LINE_RE);
     if (m) { cur = { id: m[2].toUpperCase(), ind: indentOf(l) }; owner[i] = cur.id; last.set(cur.id, m[1]); return; }
     if (cur && l.trim() && indentOf(l) > cur.ind) owner[i] = cur.id;
     else if (l.trim()) cur = null;
@@ -79,7 +109,7 @@ try {
   const last = new Map();   // id → { s, line }（同 id 多行以後面為準）
   const nums = new Map();   // 前綴 → { max, width, count }
   for (const line of all.split(/\r?\n/)) {
-    const m = line.match(ISSUE_RE);
+    const m = line.match(IL.LINE_RE);
     if (!m) continue;
     const id = m[2].toUpperCase();
     last.set(id, { s: m[1], line: line.trim() });
