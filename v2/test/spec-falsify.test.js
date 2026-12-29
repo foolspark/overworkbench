@@ -1,7 +1,7 @@
 // node --test v2/test/spec-falsify.test.js — AC 的失敗情況（falsify）與 spec 開頭的「人讀重點」
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lintSpec, renderSpec } from '../core/spec/render.js';
+import { lintSpec, renderSpec, renderOutline, stripDigest } from '../core/spec/render.js';
 import { CHECKLIST, FALSIFY, detailPrompt, reviewPrompt, polishPrompt } from '../core/spec/prompts.js';
 import * as S from '../core/spec/schemas.js';
 import { parseSpec, modelHint } from '../core/spec/card.js';
@@ -97,8 +97,9 @@ test('人讀重點：在收件之前，列目標、規模、不做什麼、切�
   const d = digest(md);
   assert.match(d[0], /^> 人審先讀這段/);
   assert.ok(d.includes('- 目標：做完後匯出不再逾時'));
-  assert.ok(d.includes('- 規模：需求 2 條、驗收條件 4 條、切片 2 片'));
-  assert.ok(d.includes('  - 不改匯出格式（另開 ticket）'));
+  assert.ok(d.includes('- 規模：需求 2 條、驗收條件 4 條、不做 1 項、切片 2 片'));
+  assert.ok(d.includes('  - 不改匯出格式'), '不做什麼只列項目，理由留在正文');
+  assert.ok(!d.some((l) => l.includes('另開 ticket')));
   assert.ok(d.includes('  - S1 純邏輯（AC 2 條；擋：無）'));
   assert.ok(d.includes('  - S2 接上路由（AC 2 條；擋：S1）'));
   assert.ok(d.includes('- 還沒確認：1 題照 AI 建議帶過、1 條假設信心低或待查證，見「假設與待確認」'));
@@ -115,6 +116,29 @@ test('人讀重點：沒有目標重述時用一句話重述；沒有不做什�
   assert.ok(d.includes('- 目標：重述'));
   assert.ok(d.includes('- 不做什麼：（無）'));
   assert.ok(!d.some((l) => l.startsWith('- 還沒確認')));
+});
+
+// 人拍板的地方是第 4 步大綱，所以大綱也帶；送 AI 審查與調整出題前拿掉
+const outline = () => ({ title: 't', summary: '', requirements: [{ id: 'R1', text: 'a' }], outOfScope: [{ text: '不改匯出格式', why: '另開 ticket' }], impact: [], risks: [], baseline: [], slices: [{ id: 'S1', title: '純邏輯' }, { id: 'S2', title: '接上路由' }], assumptions: [{ text: '量不大', confidence: '低' }], acEstimate: 12, escapes: [] });
+
+test('人讀重點（大綱）：在目標之前，規模帶 AC 估計數，切片只列標題，不重複目標', () => {
+  const md = renderOutline(run(), outline(), { meta: {} });
+  assert.ok(md.indexOf('## 人讀重點') < md.indexOf('## 目標'));
+  const d = digest(md);
+  assert.ok(d.includes('- 規模：需求 1 條、驗收條件約 12 條（估計）、不做 1 項、切片 2 片'));
+  assert.ok(d.includes('  - 不改匯出格式'));
+  assert.ok(d.includes('  - S1 純邏輯') && d.includes('  - S2 接上路由'));
+  assert.ok(!d.some((l) => l.startsWith('- 目標')), '目標緊接在下一段');
+  assert.ok(d.includes('- 還沒確認：1 題照 AI 建議帶過、1 條假設信心低或待查證，見「假設」'));
+});
+
+test('stripDigest：拿掉人讀重點整段、其他段落原樣；沒有這段或不是字串時原樣回傳', () => {
+  const md = renderOutline(run(), outline(), { meta: {} });
+  const s = stripDigest(md);
+  assert.ok(!s.includes('## 人讀重點') && !s.includes('人審先讀這段'));
+  assert.equal(s, md.replace(md.slice(md.indexOf('\n## 人讀重點\n'), md.indexOf('\n## 目標\n')), ''));
+  assert.equal(stripDigest(s), s);
+  assert.equal(stripDigest(undefined), undefined);
 });
 
 test('人讀重點：送審草稿不帶（審查讀正文），派工卡解析的切片與不做什麼照舊', () => {

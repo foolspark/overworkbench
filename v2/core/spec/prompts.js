@@ -2,6 +2,7 @@
 // 每段開頭的「［步驟 N／…］」標記也給測試用的假 claude 辨識步驟，改名時 v2/test/spec-fake-claude.js 要一起改。
 // rebase.js → render.js → 這個檔是循環引用：這裡只在函式裡用到常數，render.js 也只轉出 CHECKLIST，載入順序不影響
 import { REBASE_TITLES_MAX, REBASE_FILES_MAX } from './rebase.js';
+import { stripDigest } from './render.js';
 
 const block = (tag, text) => `<<<${tag}\n${String(text || '').trim() || '（無）'}\n${tag}>>>`;
 const json = (v) => JSON.stringify(v, null, 1);
@@ -363,7 +364,7 @@ export function adjustAskPrompt(run, schema) {
 ${ticketBlock(run)}
 
 目前的 spec（第 ${a.n} 次調整前的版本）：
-${block('SPEC', a.base.steps.spec?.markdown)}
+${block('SPEC', stripDigest(a.base.steps.spec?.markdown))}
 
 這次的調整內容（使用者原文）：
 ${block('調整', a.text)}${rebaseBlock(run)}${scanFacts(run)}
