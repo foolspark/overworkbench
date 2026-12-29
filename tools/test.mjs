@@ -13,7 +13,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
 import { loadDecls } from './features.mjs';
-import { TIERS, tierOf } from './test-layers.mjs';
+import { LAYERS, TIERS, tierOf } from './test-layers.mjs';
 import { findLeftovers, leftoverExitCode, listProcesses } from './ptyhost-leftovers.mjs';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -144,8 +144,13 @@ function main(argv) {
   const total = allTests().length;
   console.log(`# 跑 ${files.length}/${total} 支測試檔，平行 ${n}${subset ? '（部分；push 前仍要跑一次完整 npm test）' : ''}`);
   // 本次 tag：測試子行程帶 CC_PTYHOST_TAG，主機看到就在 argv 多帶 --cc-ptyhost-tag=<tag>；跑完只找這個 tag（T-035 R22）
-  return runPhases({ files, concurrency: n, pass: opt.pass, env: process.env, isTTY: Boolean(process.stdout.isTTY), write: (s) => process.stdout.write(s) })
-    .then((r) => r.code);
+  const ac = new AbortController();
+  const onSigint = () => ac.abort();
+  process.once('SIGINT', onSigint);
+  // unit 階段先與主階段同值（可比）；負載敏感階段低平行
+  const concurrency = { unit: n, main: n, loadSensitive: Math.min(n, 2) };
+  return runPhases({ files, layers: LAYERS, concurrency, pass: opt.pass, env: process.env, isTTY: Boolean(process.stdout.isTTY), write: (s) => process.stdout.write(s), signal: ac.signal })
+    .then((r) => { process.removeListener('SIGINT', onSigint); return r.code; });
 }
 
 const ANSI_RE = /\x1b\[[0-9;]*[A-Za-z]/g; // eslint-disable-line no-control-regex
@@ -180,11 +185,14 @@ export function mergeReports(phaseOutputs) {
 }
 
 /** 單一階段：擷取子行程輸出逐行轉印，回 { code, output, left } */
-function runOne(name, args, { env, write, spawn: sp, findLeftovers: find, tag }) {
+function runOne(name, args, { env, write, spawn: sp, findLeftovers: find, tag, signal }) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     let output = '';
     const child = sp(process.execPath, args, { cwd: REPO, stdio: ['inherit', 'pipe', 'pipe'], env });
+    let aborted = false;
+    const onAbort = () => { aborted = true; try { child.kill(); } catch { /* 已結束 */ } resolve({ code: 130, output, aborted: true }); };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
     const feed = (stream) => {
       const dec = new StringDecoder('utf8');
       let pending = '';
@@ -198,31 +206,57 @@ function runOne(name, args, { env, write, spawn: sp, findLeftovers: find, tag })
     };
     const flushOut = feed(child.stdout);
     const flushErr = feed(child.stderr);
-    child.on('close', async (code, signal) => {
+    child.on('close', async (code, sig) => {
+      if (aborted) return;
+      if (signal) signal.removeEventListener('abort', onAbort);
       flushOut(); flushErr();
       write(`# 階段 ${name} ${Math.round(Date.now() - t0)}ms\n`);
       const left = await find(tag);
-      resolve({ code: leftoverExitCode(left) || (code ?? (signal ? 1 : 0)), output });
+      resolve({ code: leftoverExitCode(left) || (code ?? (sig ? 1 : 0)), output });
     });
   });
 }
 
+/** 把檔案分成 unit／main／loadSensitive 三組（不相交；有 loadSensitive 的一律進最後一組、不分層） */
+export function splitPhases(files, layers = LAYERS) {
+  const sens = (f) => Boolean(layers[String(f).replace(/\\/g, '/')]?.loadSensitive);
+  return {
+    unit: files.filter((f) => !sens(f) && tierOf(f, layers) === 'unit'),
+    main: files.filter((f) => !sens(f) && tierOf(f, layers) !== 'unit'),
+    loadSensitive: files.filter(sens),
+  };
+}
+
 /**
- * 跑測試階段（目前只有一個 main 階段；多階段排程在 S12）。擷取子行程輸出經 write 逐行轉印，最後印合併摘要。
- * 回 { code, outputs }；spawn、findLeftovers 可注入（測試用假的）。
+ * 依序跑 unit → main → loadSensitive 三個階段（空的階段不啟動）。擷取子行程輸出經 write 逐行轉印，最後印合併摘要。
+ * 每個階段後做殘留檢查；signal abort 時 kill 當前子行程、不再啟動後續階段、再做一次殘留檢查。
+ * 回 { code, outputs }；spawn、findLeftovers 可注入（測試用假的）。concurrency：數字（各階段同值）或 { unit, main, loadSensitive }。
  */
-export async function runPhases({ files, concurrency, pass = [], env = process.env, isTTY = false, write = (s) => process.stdout.write(s), spawn: sp = spawn, findLeftovers: find = checkLeftovers } = {}) {
-  const n = typeof concurrency === 'object' && concurrency !== null ? concurrency.main : concurrency;
+export async function runPhases({ files, layers = LAYERS, concurrency, pass = [], env = process.env, isTTY = false, write = (s) => process.stdout.write(s), spawn: sp = spawn, findLeftovers: find = checkLeftovers, signal } = {}) {
+  const conc = (name) => (typeof concurrency === 'object' && concurrency !== null ? (concurrency[name] ?? concurrency.main) : concurrency);
   const tag = `test-${process.pid}-${Date.now().toString(36)}`;
   const childEnv = { ...env, CC_PTYHOST_TAG: tag, CC_PTY_HOST: env.CC_PTY_HOST ?? '0' };
   if (isTTY && childEnv.FORCE_COLOR === undefined) childEnv.FORCE_COLOR = '1';
   const ownReporter = pass.some((a) => a.startsWith('--test-reporter'));
   const reporter = ownReporter ? [] : ['--test-reporter=spec', '--test-reporter-destination=stdout'];
-  const args = ['--test', `--test-concurrency=${n}`, ...reporter, ...pass, ...files];
-  const r = await runOne('main', args, { env: childEnv, write, spawn: sp, findLeftovers: find, tag });
-  const outputs = [r.output];
-  if (!ownReporter) write(`\n${mergeReports(outputs)}`);
-  return { code: r.code, outputs };
+  const groups = splitPhases(files, layers);
+  const outputs = [];
+  let code = 0;
+  for (const name of ['unit', 'main', 'loadSensitive']) {
+    if (!groups[name].length) continue;
+    if (signal?.aborted) { code = code || 130; break; }
+    const args = ['--test', `--test-concurrency=${conc(name)}`, ...reporter, ...pass, ...groups[name]];
+    const r = await runOne(name, args, { env: childEnv, write, spawn: sp, findLeftovers: find, tag, signal });
+    outputs.push(r.output);
+    if (r.aborted) { code = 130; break; }
+    code = code || r.code;
+  }
+  if (signal?.aborted) {
+    const left = await find(tag);
+    code = leftoverExitCode(left) || code || 130;
+  }
+  if (!ownReporter && outputs.length) write(`\n${mergeReports(outputs)}`);
+  return { code, outputs };
 }
 
 export const LEFTOVER_RETRY_MS = 500;
