@@ -14,6 +14,7 @@ import { installedManifests, USER_MARKETPLACE, LEGACY_USER_MARKETPLACE } from '.
 import { DATA_DIR } from './paths.js';
 import { parseDetails } from './plugin-details.js';
 import { migrateTiers } from './plugin-tier.js';
+import { APP_ACTIONS } from './app-actions.js'; // 純資料；不 import actions.js（它 import 本檔），避免循環
 import { settings, writeTierMigration } from './settings.js';
 
 export { FEATURES_ROOT, MARKETPLACE_ROOT, FEATURES_DIR, MARKETPLACE_DIR, REPO_ROOT };
@@ -157,7 +158,22 @@ export const pluginActive = (se, id) => { const m = get(id); return !!m && activ
 // on('<包 id>.<入口 id>')＝active，而且那個入口寫在 contributes 裡（沒宣告的入口一律當關）。x 可以是包 id 或 manifest
 const manifestOf = (x) => (typeof x === 'string' ? get(x) : x) || null;
 const declared = (m, item) => CONTRIB_KINDS.some((k) => (m.contributes?.[k] || []).includes(item));
+// App 動作的歸屬（T-038 R10）：只在 features/<id>/plugin.json 的 contributes.actions 宣告一次，這裡讀出來。只看內建包（使用者包的動作 id 有自己的前綴，不在 APP_ACTIONS）
+const builtinOwners = () => list().filter((m) => !m.user);
+const actionOwner = (actionId) => builtinOwners().find((m) => (m.contributes?.actions || []).includes(actionId))?.id || null;
+/** contributes.actions 有什麼不對：同一個動作 id 被兩包以上宣告（duplicate），或宣告了 APP_ACTIONS 沒有的 id（unknown）。回字串陣列（空＝沒問題） */
+const actionOwnerErrors = () => {
+  const known = new Set(APP_ACTIONS.map((a) => a.id)), seen = new Map(), out = [];
+  for (const m of builtinOwners()) for (const aid of new Set(m.contributes?.actions || [])) {
+    if (!known.has(aid)) { out.push(`${m.id}：contributes.actions 的「${aid}」不是 App 動作（unknown）`); continue; }
+    if (!seen.has(aid)) seen.set(aid, [m.id]); else seen.get(aid).push(m.id);
+  }
+  for (const [aid, ids] of seen) if (ids.length > 1) out.push(`動作「${aid}」被多包宣告（duplicate）：${ids.join('、')}`);
+  return out;
+};
 export const registry = Object.freeze({
+  actionOwner,
+  actionOwnerErrors,
   list: () => list(),
   get: (id) => get(id),
   reload,

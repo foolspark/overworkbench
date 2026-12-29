@@ -297,7 +297,7 @@
 - **入口**：`mountMisc`（`v2/server/index.js:410`）；GET／POST /api/settings（`v2/server/routes/misc.js:33`）
 - **資料**：cc-client/v2-settings.json；cc-client/v2-state.json；cc-client/paste-images/；cc-client/uploads/；cc-client/usage.json（使用計數：功能入口 id 的次數與最後使用日，只存本機、不外送）；基準量測結果（npm run bench 的 --out 指定的 JSON＋同名 .txt，放 docs/specs/<編號>_evidence/，只存本機、不外送）
 - **app 外讀寫**：〔開〕開外部終端或系統瀏覽器（/api/external、/api/donate/open）（`v2/server/routes/misc.js:154`）
-- **檔案**：`v2/server/routes/misc.js`；`v2/core/settings.js`；`v2/core/store.js`；`v2/core/actions.js`；`v2/core/upload.js`；`v2/core/usage.js`；`v2/web/js/track.js`；`v2/core/donate.js`；`tools/bench.mjs`；`tools/bench-lib.mjs`；`tools/bench-retro.mjs`；`tools/bench-probe.js`；`tools/usage-report.mjs`
+- **檔案**：`v2/server/routes/misc.js`；`v2/core/settings.js`；`v2/core/store.js`；`v2/core/actions.js`；`v2/core/app-actions.js`；`v2/core/upload.js`；`v2/core/usage.js`；`v2/web/js/track.js`；`v2/core/donate.js`；`tools/bench.mjs`；`tools/bench-lib.mjs`；`tools/bench-retro.mjs`；`tools/bench-probe.js`；`tools/usage-report.mjs`
 - **測試**：`v2/test/api.test.js`；`v2/test/upload.test.js`；`v2/test/donate.test.js`；`v2/test/agent-settings.test.js`；`v2/test/bench.test.js`；`v2/test/bench-before.test.js`；`v2/test/bench-final.test.js`；`v2/test/ptyhost-retro.test.js`；`v2/test/usage.test.js`；`v2/test/usage-api.test.js`；`v2/test/usage-track.test.js`；`v2/test/usage-report.test.js`；`v2/test/readme-plugins.test.js`
 - **文件**：`docs/AI/agents-enable.md`；`docs/AI/workflow.md`
 - **不變量**：設定與狀態都走 core/store.js 的原子寫入＋序列化＋.bak 退路；上傳上限 100MB 前後端各擋一次；POST /api/settings 守住最後一個 agent、預設與背景 agent 移轉的不變式；基準量測（tools/bench.mjs）只用拋棄式 CC_HOME 與獨立 user-data-dir、不改 electron/main.js；結果只存本機、不外送，輸出前遮蔽家目錄與電腦名稱；使用計數（/api/usage、core/usage.js）只記功能入口 id 與次數、最後使用日，只存本機、不外送；遠端裝置一律 403；結束前 flush 有 2 秒上限、失敗不擋 shutdown
@@ -363,7 +363,7 @@
 - **資料**：cc-client/v2-settings.json 的 plugins 與 pluginBase；v2/plugins/manifest-lock.json
 - **app 外讀寫**：〔寫〕代跑 claude plugin marketplace add 與 plugin install（寫進 Claude 的 user／project／local scope）（`v2/core/plugins.js:380-391`）
 - **檔案**：`v2/core/plugins.js`；`v2/server/routes/plugins.js`；`v2/web/js/registry-map.js`；`v2/test/plugin-lock.js`
-- **測試**：`v2/test/plugins.test.js`；`v2/test/registry.test.js`；`v2/test/plugin-changelog.test.js`；`v2/test/plugin-agents.test.js`
+- **測試**：`v2/test/plugins.test.js`；`v2/test/registry.test.js`；`v2/test/plugin-changelog.test.js`；`v2/test/plugin-agents.test.js`；`v2/test/action-owner.test.js`
 - **文件**：`docs/AI/plugins.md`
 - **不變量**：改完 hook 要升 claude/.claude-plugin/plugin.json 版號並補 CHANGELOG.md；待辦行格式與 ISSUE_RE／ASK_HEAD_RE 以 v2/web/js/issue-line.js 為單一來源，hook 內嵌區塊由 tools/gen-hook-parser.mjs 產生，守門測試 v2/test/issue-line-single-source.test.js；spec 提示詞開頭的「［步驟 N／」是假 claude 辨識步驟用的；改了 plugin.json 要升 App 端版號、補 CHANGELOG、重產 manifest-lock.json（模組宣告放在獨立的 module.json，不進 plugin.json）；遠端裝置打插件 API 一律 403
 - **合併候選**：無

@@ -11,7 +11,7 @@
     { "rw": "寫", "what": "代跑 claude plugin marketplace add 與 plugin install（寫進 Claude 的 user／project／local scope）", "at": "v2/core/plugins.js:380-391" }
   ],
   "files": ["v2/core/plugins.js", "v2/server/routes/plugins.js", "v2/web/js/registry-map.js", "v2/test/plugin-lock.js"],
-  "tests": ["v2/test/plugins.test.js", "v2/test/registry.test.js", "v2/test/plugin-changelog.test.js", "v2/test/plugin-agents.test.js"],
+  "tests": ["v2/test/plugins.test.js", "v2/test/registry.test.js", "v2/test/plugin-changelog.test.js", "v2/test/plugin-agents.test.js", "v2/test/action-owner.test.js"],
   "docs": ["docs/AI/plugins.md"],
   "invariants": [
     "改完 hook 要升 claude/.claude-plugin/plugin.json 版號並補 CHANGELOG.md",
