@@ -2,7 +2,6 @@
 // 引擎在 core/spec/；紀錄存 ~/.claude/cc-client/spec/。進度用 WS { t:'spec', ev } 推送。
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { DATA_DIR } from '../../core/paths.js';
 import { openNote, revealNote } from '../../core/notes.js';
 import { createStore } from '../../core/spec/store.js';
@@ -23,6 +22,7 @@ import * as recent from '../../core/spec/recent.js';
 import { readPrefix, writePrefix } from '../../core/spec/prefix.js';
 import { assemble, writeReport, sliceDir } from '../../core/spec/report.js';
 import { ensureSliceAgent } from '../../core/spec/agent.js';
+import { cliPath } from '../../core/spec/cli-path.js';
 
 const list = (a) => (Array.isArray(a) ? a : []);
 
@@ -216,27 +216,10 @@ export default function mount(app, { broadcast }) {
     catch (e) { if (e.unsupported) return res.json(bgUnsupported()); res.status(e.status || 500).json({ ok: false, error: String(e.message || e), ...(e.next ? { next: e.next } : {}) }); }
   };
 
-  // usageCli：全自動開發收尾時把用量表寫進報告的指令（CC-93），執行期組出絕對路徑（開發版與安裝版位置不同），斜線統一成 /
-  const usageCli = fileURLToPath(new URL('../../core/spec/usage-cli.js', import.meta.url)).replace(/\\/g, '/');
-  // reportCli：開發子代理寫完切片 JSON 後組報告 html 的指令（CC-95 ①），同 usageCli 在執行期組出
-  const reportCli = fileURLToPath(new URL('../../core/spec/report-cli.js', import.meta.url)).replace(/\\/g, '/');
-  // cardCli：主對話每個切片派工前切派工卡的指令（CC-95 ②），同 usageCli 在執行期組出
-  const cardCli = fileURLToPath(new URL('../../core/spec/card-cli.js', import.meta.url)).replace(/\\/g, '/');
-  // 全自動開發切片工具（T-029）：同 cardCli 在執行期組出絕對路徑
-  const preflightCli = fileURLToPath(new URL('../../core/spec/preflight-cli.js', import.meta.url)).replace(/\\/g, '/');
-  const evidenceCli = fileURLToPath(new URL('../../core/spec/evidence-cli.js', import.meta.url)).replace(/\\/g, '/');
-  const relatedCli = fileURLToPath(new URL('../../core/spec/related-cli.js', import.meta.url)).replace(/\\/g, '/');
-  const askCli = fileURLToPath(new URL('../../core/spec/ask-cli.js', import.meta.url)).replace(/\\/g, '/');
-  const commitCli = fileURLToPath(new URL('../../core/spec/commit-cli.js', import.meta.url)).replace(/\\/g, '/');
-  const finishCli = fileURLToPath(new URL('../../core/spec/finish-cli.js', import.meta.url)).replace(/\\/g, '/');
-  const guardsCli = fileURLToPath(new URL('../../core/spec/guards-cli.js', import.meta.url)).replace(/\\/g, '/');
-  const shotUnityCli = fileURLToPath(new URL('../../core/spec/shot-unity-cli.js', import.meta.url)).replace(/\\/g, '/');
-  // verifyCli：收尾前主對話切驗收卡（CC-97），給驗收子代理比對約束與 diff
-  const verifyCli = fileURLToPath(new URL('../../core/spec/verify-cli.js', import.meta.url)).replace(/\\/g, '/');
-  // baselineCli：開工前存完整測試基準線、收尾比對新增失敗（CC-120）
-  const baselineCli = fileURLToPath(new URL('../../core/spec/baseline-cli.js', import.meta.url)).replace(/\\/g, '/');
+  // *Cli：全自動開發的切片工具指令（用量表、組報告、切派工卡、preflight…），路徑由 core/spec 的 cliPath 在執行期組出（開發版與安裝版位置不同），斜線統一成 /
+  const cli = Object.fromEntries(Object.entries({ usageCli: 'usage', reportCli: 'report', cardCli: 'card', preflightCli: 'preflight', evidenceCli: 'evidence', relatedCli: 'related', askCli: 'ask', commitCli: 'commit', finishCli: 'finish', guardsCli: 'guards', shotUnityCli: 'shot-unity', verifyCli: 'verify', baselineCli: 'baseline' }).map(([k, n]) => [k, cliPath(n)]));
   // sliceAgent：全自動開發派工用的自訂子代理（CC-95 ⑥），裝不了是 null
-  app.get('/api/spec/meta', wrap(() => ({ steps: STEPS, modes: MODE_LABEL, prefs: store.prefs(), mock: !!process.env.SP_CLAUDE_BIN, dir: SPEC_DIR, usageCli, reportCli, cardCli, preflightCli, evidenceCli, relatedCli, askCli, commitCli, finishCli, guardsCli, shotUnityCli, verifyCli, baselineCli, sliceAgent: ensureSliceAgent() })));
+  app.get('/api/spec/meta', wrap(() => ({ steps: STEPS, modes: MODE_LABEL, prefs: store.prefs(), mock: !!process.env.SP_CLAUDE_BIN, dir: SPEC_DIR, ...cli, sliceAgent: ensureSliceAgent() })));
   app.get('/api/spec/project', wrap(async (req) => ({ info: await projectInfo(req.query.dir) })));
   // ?drift=0：不算落後欄位（每筆要跑 git），給面板先畫出來；完整那份前端再背景補
   app.get('/api/spec/runs', wrap(async (req) => {

@@ -836,3 +836,20 @@ test('AC11.2 meta 的 shotUnityCli 與既有 key 不變', async () => {
   for (const k of ['usageCli', 'reportCli', 'cardCli', ...NEW_CLIS]) assert.equal(typeof m[k], 'string', k);
   assert.ok('sliceAgent' in m && m.prefs && m.steps);
 });
+
+// T-038 S5（R2、B9）：spec 路由搬家後 meta 的 CLI 路徑不變，路徑改由 core/spec 的 cliPath 組
+test('AC2.3 spec 路由搬家後 meta 的 13 個 CLI 絕對路徑不變', async () => {
+  const REPO = path.resolve(HERE, '..', '..');
+  const NAMES = { usageCli: 'usage', reportCli: 'report', cardCli: 'card', preflightCli: 'preflight', evidenceCli: 'evidence', relatedCli: 'related', askCli: 'ask', commitCli: 'commit', finishCli: 'finish', guardsCli: 'guards', shotUnityCli: 'shot-unity', verifyCli: 'verify', baselineCli: 'baseline' };
+  const m = await get('/api/spec/meta');
+  for (const [k, n] of Object.entries(NAMES)) {
+    const want = path.resolve(REPO, 'v2/core/spec', `${n}-cli.js`).split(path.sep).join('/');
+    assert.equal(m[k], want, k);
+    assert.ok(fs.existsSync(m[k]), k + ' 實際存在');
+  }
+  const { cliPath } = await import('../core/spec/cli-path.js');
+  assert.equal(cliPath('shot-unity'), m.shotUnityCli);
+  const home = path.join(REPO, 'features/spec/server/spec.js');
+  const src = fs.readFileSync(fs.existsSync(home) ? home : path.join(REPO, 'v2/server/routes/spec.js'), 'utf8');
+  assert.ok(!/new URL\(\s*'(\.\.\/)+core\/spec\//.test(src), '路由原始碼不再用 new URL 拼 CLI');
+});
