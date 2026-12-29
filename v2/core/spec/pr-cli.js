@@ -14,7 +14,7 @@ const str = (x) => (x == null ? '' : String(x));
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const git = (cwd, args) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 const TITLE_RE = /^([a-z]+)(?:\(([^)]+)\))?!?: (.+)$/;
-const VERDICT = { pass: '✅ 符合', fail: '❌ 不符合', pending: '⏳ 待人實測' };
+const VERDICT = { pass: '✅ 符合', fail: '❌ 不符合', wait: '⏳ 待人實測', na: '⏭ 不適用' }; // 切片 JSON 的判定值（report.js 的 VERDICTS）
 const cell = (s) => str(s).replace(/\{[a-z]+:([^}]*)\}/g, '$1').replace(/\|/g, '｜').replace(/\s*\n\s*/g, ' ').trim();
 const most = (xs) => { const n = new Map(); for (const x of xs) n.set(x, (n.get(x) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; };
 

@@ -32,7 +32,8 @@ function scene(name, { ignore }) {
   commit(dir, 'fix(mp): [S2] 修 b\n\n[T-9 AC2.1]', 'src/b.js');
   commit(dir, 'docs(ui): [S3] 文件\n\n[T-9 AC3.1]', 'README.md');
   put(dir, 'docs/specs/T-9_evidence/slices/S1.json', JSON.stringify({ acs: [{ id: 'AC1.1', verdict: 'pass', plain: '{k:npm test} 綠｜全過' }] }));
-  put(dir, 'docs/specs/T-9_evidence/slices/S2.json', JSON.stringify({ acs: [{ id: 'AC2.1', verdict: 'pending', plain: '人實測' }] }));
+  put(dir, 'docs/specs/T-9_evidence/slices/S2.json', JSON.stringify({ acs: [{ id: 'AC2.1', verdict: 'wait', plain: '人實測' }] }));
+  put(dir, 'docs/specs/T-9_evidence/slices/S3.json', JSON.stringify({ acs: [{ id: 'AC3.1', verdict: 'na', plain: '不用改' }] }));
   put(dir, 'docs/specs/T-9_evidence/fulltest-compare.json', JSON.stringify({ added: [], existing: ['x'], fixed: [] }));
   return { dir, spec };
 }
@@ -48,9 +49,10 @@ test('CC-141 pr-cli 產 PR 標題與描述：標記 commit、AC 判定、完整�
   assert.equal(L[1], 'feat(mp): 假功能（T-9）', '有 feat 就是 feat、範圍取最多的');
   assert.ok(md.includes('- feat(mp): [S1] 加 a\n- fix(mp): [S2] 修 b\n- docs(ui): [S3] 文件\n'), md);
   assert.ok(!md.includes('別的事'), '沒帶標記的 commit 不列');
-  assert.ok(md.includes('共 2 條：符合 1、不符合 0、其他 1。'), md);
+  assert.ok(md.includes('共 3 條：符合 1、不符合 0、其他 2。'), md);
   assert.ok(md.includes('| AC1.1 | ✅ 符合 | npm test 綠｜全過 |'), md);
   assert.ok(md.includes('| AC2.1 | ⏳ 待人實測 | 人實測 |'), md);
+  assert.ok(md.includes('| AC3.1 | ⏭ 不適用 | 不用改 |'), '判定照切片 JSON 的 wait／na');
   assert.ok(md.includes('新增失敗 0、既有失敗 1、已修好 0'));
   assert.ok(md.includes('只留在開發者本機'));
   assert.ok(md.endsWith('標籤：enhancement\n'));
