@@ -87,18 +87,18 @@ export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, hea
   const proto = AC.length > 0 && AC.every((a) => a.kind === '原型確認');
   if (size === 'S' || proto) add(true, '正向＋邊界案例', size === 'S' ? 'S 規模只要求正向' : '原型先行：穩定後再補邊界案例');
   else {
+    // 邊界／失敗寫成 AC 底下的檢查點（checks）；舊 spec 另開成 AC 的照樣算
     const thin = R.filter((r) => {
-      const ks = AC.filter((a) => a.req === r.id).map((a) => a.kind);
+      const ks = AC.filter((a) => a.req === r.id).flatMap((a) => [a.kind, ...list(a.checks).filter((c) => one(c?.text)).map((c) => c.kind)]);
       return !ks.includes('正向') || !(ks.includes('邊界') || ks.includes('失敗'));
     }).map((r) => r.id);
     add(!thin.length, '每條需求都有正向和邊界（或失敗）案例', thin.length ? `缺：${thin.join('、')}` : '');
   }
 
-  // 規模閘門用程式數（原本在 AI 審查清單，和上面的正向＋邊界檢查一輪一輪互相推翻）；規模取捨的決策選了全做才放行。
-  // 只在超標時列出，沒超標的 lint 輸出和以前逐字相同（spec-rebase-detect B9、AC5.2 鎖住）
+  // AC 總數只提示（⚠）、不擋：當成閘門時修訂會為了壓條數硬併 AC，和上面的正向＋邊界檢查互相推翻（CC-143）。
+  // 只在超過參考值時列出，沒超過的 lint 輸出和以前逐字相同（spec-rebase-detect B9、AC5.2 鎖住）
   const max = AC_LIMIT[size] || AC_LIMIT.M;
-  const allIn = list(decisions).some((d) => /全做/.test(one(d.text)) && /規模|上限|拆/.test(one(d.question)));
-  if (AC.length > max) add(allIn, `AC 總數在規模上限內（${size} ${max} 條）`, allIn ? `${AC.length} 條，決策選了全做` : `${AC.length} 條，超過 ${AC.length - max} 條：合併重複驗同一件事的 AC，或把次要需求移到「不做什麼」`);
+  if (AC.length > max) add(true, `AC 總數參考值（${size} ${max} 條）`, `${AC.length} 條，超過參考值 ${AC.length - max} 條（只提示，不擋）`, true);
   const fat = S.filter((s) => list(s.acs).length > SLICE_AC_MAX).map((s) => `${s.id}（${list(s.acs).length} 條）`);
   if (fat.length) add(false, `每個切片最多 ${SLICE_AC_MAX} 條 AC`, `超過：${fat.join('、')}`);
 
@@ -427,6 +427,7 @@ export function renderSpec(run, spec, { lint = [], review = null, meta = {}, for
   h2('驗收條件');
   for (const a of list(spec.acceptance)) {
     L.push(`- **${a.id}**（${a.kind}）Given ${one(a.given)}　When ${one(a.when)}　Then ${one(a.then)}`);
+    for (const c of list(a.checks)) if (one(c?.text)) L.push(`  - 檢查點（${one(c.kind) || '邊界'}）：${one(c.text)}`);
     if (one(a.falsify)) L.push(`  - 失敗情況：${one(a.falsify)}`);
     if (one(a.test)) L.push(`  - 測試：\`${one(a.test)}\``);
   }
@@ -527,7 +528,7 @@ export function renderSpec(run, spec, { lint = [], review = null, meta = {}, for
 
   h2('證據、TDD 與回顧（開發時用）');
   L.push('每個切片做完回報時，每個 AC 都要附證據路徑，不能只說做完了。', '',
-    '- 所有程式碼一律 TDD：先寫會失敗的測試、跑出紅燈，再實作到綠燈；紅燈的測試輸出存進證據。',
+    '- 所有程式碼一律 TDD：先寫會失敗的測試、跑出紅燈，再實作到綠燈；紅燈的測試輸出存進證據。AC 底下的檢查點（邊界／失敗）也各要有測試案例，算在那條 AC 裡。',
     `- 證據存在目標專案的 \`docs/specs/${t}_evidence/\` 並 commit（docs/specs 被 .gitignore 忽略的專案只留本機、不 commit）。畫面類附實際結果的截圖或影片，優先順序是單張截圖＞連續截圖＞影片（需要連續動作時才用連續截圖）；非畫面類（API、核心、CLI）把測試輸出或指令輸出存成文字檔。`,
     '- 不是靠自動測試驗證的 AC（實機、人工、AI 自驗、線上實測），不論是不是畫面類，一律要擷取證據圖片：畫面類截實際結果，非畫面類截操作當下的畫面、log 或工具輸出，只有文字紀錄不算有證據；人實測的題，AI 能自己重現（例如 adb、雙 Editor）就自己擷取，不能的請人回覆時附圖，圖存進證據資料夾才算符合。',
     '- 所有證據一律用低解析度、可以破壞性壓縮的格式（jpg／webp），能看清即可；工具只能產出 png 時也接受 png，單檔一律 ≤ 2 MB。',

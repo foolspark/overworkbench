@@ -41,6 +41,6 @@ test('AC3.1 plan 規則與審查清單要求寫實測退路', async () => {
   assert.ok(r.steps.spec.review.checklist.some((c) => c.item === item), '第 5 步審查清單列出');
 });
 
-test('AC3.2 不改 PLAN schema（之後隨 AC 加失敗情況 falsify 更新）', () => {
-  assert.deepEqual(Object.keys(PLAN.properties.acceptance.items.properties), ['id', 'req', 'kind', 'given', 'when', 'then', 'falsify', 'test']);
+test('AC3.2 不改 PLAN schema（之後隨 AC 加失敗情況 falsify、邊界／失敗檢查點 checks 更新）', () => {
+  assert.deepEqual(Object.keys(PLAN.properties.acceptance.items.properties), ['id', 'req', 'kind', 'given', 'when', 'then', 'checks', 'falsify', 'test']);
 });

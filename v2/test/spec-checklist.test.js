@@ -66,43 +66,64 @@ const scaled = (n, perSlice = 8) => {
   for (let i = 0; i < acceptance.length; i += perSlice) slices.push({ id: `S${slices.length + 1}`, acs: acceptance.slice(i, i + perSlice).map((a) => a.id) });
   return { requirements, acceptance, slices, outOfScope: [{ what: 'x', why: 'y' }] };
 };
-const scaleItem = (l) => l.find((x) => x.item.startsWith('AC 總數在規模上限內'));
+const scaleItem = (l) => l.find((x) => x.item.startsWith('AC 總數參考值'));
+// 新格式：每條需求一條正向 AC，邊界寫成檢查點
+const checked = (nReq) => {
+  const requirements = [], acceptance = [];
+  for (let r = 1; r <= nReq; r++) {
+    requirements.push({ id: `R${r}` });
+    acceptance.push({ id: `AC${r}.1`, req: `R${r}`, kind: '正向', checks: [{ kind: '邊界', text: '空清單 → 顯示提示' }] });
+  }
+  const slices = [];
+  for (let i = 0; i < acceptance.length; i += 8) slices.push({ id: `S${slices.length + 1}`, acs: acceptance.slice(i, i + 8).map((a) => a.id) });
+  return { requirements, acceptance, slices, outOfScope: [{ what: 'x', why: 'y' }] };
+};
 
-test('規模閘門由程式檢查：超過上限才列出、決策選了全做放行、切片超過 8 條也擋', () => {
-  assert.equal(scaleItem(lintSpec(scaled(40), { size: 'L' })), undefined, '沒超標不多一列（舊 lint 輸出不變）');
+test('AC 總數只提示不擋：超過參考值列 ⚠ 但算通過，全做的決策不影響；切片超過 8 條仍擋', () => {
+  assert.equal(scaleItem(lintSpec(scaled(40), { size: 'L' })), undefined, '沒超過不多一列（舊 lint 輸出不變）');
   const over = scaleItem(lintSpec(scaled(42), { size: 'L' }));
-  assert.equal(over.ok, false); assert.match(over.note, /42 條，超過 2 條/);
-  const all = [{ id: 'D1', question: '規模超過上限，要不要拆？', text: '全做' }];
-  assert.equal(scaleItem(lintSpec(scaled(42), { size: 'L', decisions: all })).ok, true, '全做放行');
+  assert.equal(over.ok, true); assert.equal(over.warn, true); assert.match(over.note, /42 條，超過參考值 2 條（只提示，不擋）/);
   const split = [{ id: 'D1', question: '規模超過上限，要不要拆？', text: '拆：必要版 R1～R10' }];
-  assert.equal(scaleItem(lintSpec(scaled(42), { size: 'L', decisions: split })).ok, false, '選了拆不放行');
+  assert.equal(scaleItem(lintSpec(scaled(42), { size: 'L', decisions: split })).ok, true, '決策怎麼選都不擋');
   const fat = lintSpec(scaled(10, 10), { size: 'M' }).find((x) => x.item === '每個切片最多 8 條 AC');
   assert.equal(fat.ok, false); assert.match(fat.note, /S1（10 條）/);
 });
 
-test('第 5 步修訂每一輪都帶正向＋邊界硬限制，不論這輪沒過哪一條；沒超標不帶 AC 總數上限', () => {
+test('邊界／失敗寫成 AC 底下的檢查點就算數，舊格式另開成 AC 的照樣算；空白檢查點不算', () => {
+  const both = (spec) => lintSpec(spec, { size: 'M' }).find((x) => x.item === '每條需求都有正向和邊界（或失敗）案例');
+  assert.equal(both(checked(3)).ok, true, '檢查點算邊界');
+  assert.equal(both(scaled(6)).ok, true, '舊格式另開 AC 照樣算');
+  const blank = checked(2); blank.acceptance[1].checks = [{ kind: '失敗', text: ' ' }];
+  const r = both(blank); assert.equal(r.ok, false); assert.match(r.note, /缺：R2/);
+  const none = checked(1); delete none.acceptance[0].checks;
+  assert.equal(both(none).ok, false, '沒有 checks 欄位也沒有邊界 AC 就缺');
+});
+
+test('檢查點印在 AC 底下、失敗情況之前；schema 的 AC 種類只剩正向與原型確認', async () => {
+  const { PLAN } = await import('../core/spec/schemas.js');
+  const ac = PLAN.properties.acceptance.items;
+  assert.deepEqual(ac.properties.kind.enum, ['正向', '原型確認']);
+  assert.deepEqual(ac.properties.checks.items.properties.kind.enum, ['邊界', '失敗']);
+  assert.ok(ac.required.includes('checks'));
+  const fx = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures', 'spec-run-old.json'), 'utf8'));
+  const spec = { ...fx.steps.spec.out, acceptance: [{ id: 'AC1.1', req: 'R1', kind: '正向', given: 'g', when: 'w', then: 't', falsify: 'f', test: 'AC1.1 x', checks: [{ kind: '失敗', text: '逾時 → 顯示重試' }, { kind: '邊界', text: '' }] }] };
+  const md = renderSpec(fx, spec, { meta: { version: 'v1', date: '2026-11-24' } });
+  const i = md.indexOf('- **AC1.1**（正向）'), c = md.indexOf('  - 檢查點（失敗）：逾時 → 顯示重試'), f = md.indexOf('  - 失敗情況：f');
+  assert.ok(i > 0 && c > i && f > c, JSON.stringify([i, c, f]));
+  assert.ok(!md.includes('檢查點（邊界）：'), '空白檢查點不印');
+});
+
+test('第 5 步修訂每一輪都帶正向＋邊界檢查點硬限制，不論這輪沒過哪一條；永遠不帶 AC 總數', () => {
   const run = { input: {}, decisions: [], steps: {} };
-  for (const lint of [[{ ok: false, item: '每條需求都有正向和邊界（或失敗）案例', note: '缺：R11' }], []]) {
-    const p = patchPrompt(run, scaled(40), { fixes: [] }, lint, {}, { size: 'L' });
-    assert.ok(!/40 條|上限 \d+ 條|AC 總數/.test(p), '沒超標不出現總數上限');
-    assert.ok(p.includes('邊界情境不要併進正向 AC'), '帶正向＋邊界');
-    assert.ok(p.includes('同一次修訂裡先合併其他需求內重複驗同一件事的 AC'), '新增 AC 先合併重複的');
+  for (const lint of [[{ ok: false, item: '每條需求都有正向和邊界（或失敗）案例', note: '缺：R11' }], [], lintSpec(scaled(42), { size: 'L' })]) {
+    const p = patchPrompt(run, scaled(42), { fixes: [] }, lint, {}, { size: 'L' });
+    assert.ok(!/40 條|上限 \d+ 條|AC 總數|參考值/.test(p), '不出現總數');
+    assert.ok(p.includes('寫在那條需求的 AC 的 checks 裡，不要另開 AC'), '帶正向＋邊界檢查點');
+    assert.ok(p.includes('每個切片最多 8 條 AC'), '帶每片上限');
   }
 });
 
-test('CC-100 程式檢查判超過上限時，修訂才帶入「超過 N 條，請合併重複的 AC」', () => {
-  const run = { input: {}, decisions: [], steps: {} };
-  const draft = scaled(42), lint = lintSpec(draft, { size: 'L' });
-  const p = patchPrompt(run, draft, { fixes: [] }, lint, {}, { size: 'L' });
-  assert.ok(p.includes('AC 草案現在 42 條，超過 L 規模上限 40 條'), '帶目前條數與上限');
-  assert.ok(p.includes('合併重複驗同一件事的 AC'), '要它合併重複的');
-  assert.ok(p.includes('邊界情境不要併進正向 AC'), '同時守住正向＋邊界');
-  const all = [{ id: 'D1', question: '規模超過上限，要不要拆？', text: '全做' }];
-  const ok = patchPrompt(run, draft, { fixes: [] }, lintSpec(draft, { size: 'L', decisions: all }), {}, { size: 'L' });
-  assert.ok(!ok.includes('超過 L 規模上限'), '決策選了全做時不帶');
-});
-
-test('CC-100 細分、補細節、草案提示詞不出現 AC 總數上限數字，每片 8 條仍保留', async () => {
+test('CC-100 細分、補細節、草案提示詞不出現 AC 總數上限數字，每片 8 條仍保留；AC 規則要求邊界寫成檢查點', async () => {
   const P = await import('../core/spec/prompts.js');
   const run = { input: { raw: 'x', source: {}, ticketId: 'T-1' }, notes: [], steps: { classify: { out: {} }, scan: { out: { size: 'L' } }, plan: { out: {} } }, decisions: [] };
   const limit = /10 條|25 條|40 條|規模上限|AC 總數/;
@@ -110,25 +131,24 @@ test('CC-100 細分、補細節、草案提示詞不出現 AC 總數上限數字
     assert.ok(!limit.test(p), `${name} 不帶總數上限`);
   }
   assert.match(P.detailPrompt(run, {}, {}), /每個切片最多 8 條 AC/);
+  for (const p of [P.detailPrompt(run, {}, {}), P.planPrompt(run, {})]) assert.ok(p.includes('邊界與失敗情境寫成那條 AC 的檢查點'), '邊界寫成檢查點');
 });
 
-test('CC-100 有大綱估的條數時，細分與超標修訂拿它當目標、不寫上限數字；舊 run 沒有照舊', async () => {
+test('CC-100 有大綱估的條數時細分拿它當參考、不寫上限數字；修訂不再拿它壓條數', async () => {
   const P = await import('../core/spec/prompts.js');
   const { OUTLINE } = await import('../core/spec/schemas.js');
   assert.equal(OUTLINE.properties.acEstimate.type, 'integer', '大綱要估 AC 條數');
-  assert.ok(P.outlinePrompt({ input: { raw: 'x', source: {}, ticketId: 'T-1' }, notes: [], steps: { classify: { out: {} }, scan: { out: { size: 'L' } } }, decisions: [] }, {}).includes('acEstimate：估第 5 步要寫幾條 AC'));
+  const op = P.outlinePrompt({ input: { raw: 'x', source: {}, ticketId: 'T-1' }, notes: [], steps: { classify: { out: {} }, scan: { out: { size: 'L' } } }, decisions: [] }, {});
+  assert.ok(op.includes('acEstimate：估第 5 步要寫幾條 AC') && op.includes('不算條數'), '估條數時檢查點不算');
   const run = { input: { raw: 'x', source: {}, ticketId: 'T-1' }, notes: [], steps: { classify: { out: {} }, scan: { out: { size: 'L' } }, plan: { out: { acEstimate: 32 } } }, decisions: [] };
   const limit = /40 條|規模上限|AC 總數/;
   const d = P.detailPrompt(run, {}, {});
   assert.ok(d.includes('大綱估這份約 32 條 AC'), '細分帶估的條數');
   assert.ok(!limit.test(d), '細分仍不帶上限');
   assert.ok(P.detailPrompt(run, {}, { outline: { acEstimate: 20 } }).includes('約 20 條'), '補充過的大綱優先');
-  const draft = scaled(77), lint = lintSpec(draft, { size: 'L' });
-  const p = patchPrompt(run, draft, { fixes: [] }, lint, {}, { size: 'L' });
-  assert.ok(p.includes('AC 草案現在 77 條，程式檢查判定太多；大綱估這份約 32 條'), '超標修訂帶目標條數');
-  assert.ok(p.includes('往約 32 條收') && !limit.test(p), '不寫上限數字');
-  const fine = patchPrompt(run, scaled(40), { fixes: [] }, lintSpec(scaled(40), { size: 'L' }), {}, { size: 'L' });
-  assert.ok(!fine.includes('32 條'), '沒超標不帶總數');
+  const draft = scaled(77);
+  const p = patchPrompt(run, draft, { fixes: [] }, lintSpec(draft, { size: 'L' }), {}, { size: 'L' });
+  assert.ok(!p.includes('往約 32 條收') && !p.includes('32 條') && !limit.test(p), '修訂不帶目標條數');
 });
 
 // ── CC-102：第 2 步四類必查事實（既有測試連帶、結構事實、專案管線連帶、測試可行性）──

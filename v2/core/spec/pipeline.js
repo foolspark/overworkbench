@@ -822,7 +822,7 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
         snap(run, 'spec', 'polish', spec, pp);
         await xref('補細節', 'polish', pol.record);
         st.polish = pol.record;
-        // CC-107：程式檢查（缺正向／邊界案例、AC 超過上限、編號格式）沒過就先修一次再進第 1 輪，不佔審查輪數；接回時不重跑
+        // CC-107：程式檢查（缺正向／邊界案例、編號格式；AC 總數只提示不算）沒過就先修一次再進第 1 輪，不佔審查輪數；接回時不重跑
         const bad = lintOf(spec).filter((l) => !l.ok);
         if (bad.length) {
           log(run, 'spec', { kind: 'info', text: `審查前先修程式檢查沒過的 ${bad.length} 項…` });
