@@ -5,11 +5,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STEPS } from '../core/spec/pipeline.js';
+import { FEATURES_ROOT } from '../core/plugin-roots.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
-const plugins = fs.readdirSync(path.join(ROOT, 'v2/plugins'), { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(ROOT, 'v2/plugins', d.name, 'plugin.json')))
-  .map((d) => JSON.parse(read(`v2/plugins/${d.name}/plugin.json`)));
+const plugins = fs.readdirSync(FEATURES_ROOT, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(FEATURES_ROOT, d.name, 'plugin.json')))
+  .map((d) => JSON.parse(fs.readFileSync(path.join(FEATURES_ROOT, d.name, 'plugin.json'), 'utf8')));
 const tableRows = () => {
   const src = read('README.md');
   const sec = src.slice(src.indexOf('### 插件'), src.indexOf('### 遠端存取'));

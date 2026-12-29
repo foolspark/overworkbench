@@ -2,7 +2,7 @@
   "id": "grill",
   "purpose": "需求問答：照 grilling 設計樹逐輪出題，在面板逐題點選作答直到有共識；另含對話版「一次問完」（Claude 寫題目檔、工作台開面板）",
   "entry": [
-    { "mount": "mountGrill", "at": "v2/server/index.js:424" },
+    { "mount": "mountGrill", "at": "v2/server/index.js:425" },
     { "what": "頂列 grill-btn", "at": "v2/web/index.html:20" },
     { "what": "對話版一次問完：asks/<終端 id>.json 監看，開分頁時注入 CC_WB_ASK", "at": "v2/server/watchhub.js" }
   ],

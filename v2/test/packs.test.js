@@ -162,7 +162,7 @@ test('AC5.1 從本機資料夾安裝到 cc-client/packs 並登記 marketplace', 
 
 test('AC5.8 marketplace 已登記時改跑 update 不重複 add', async () => {
   // 已裝 sample-pack；marketplace list 回 overworkbench-user，登記路徑＝packs 路徑
-  const fc = fakeClaude([listReply([{ name: 'overworkbench', path: plugins.PLUGINS_ROOT }, { name: 'overworkbench-user', path: packs.PACKS_DIR }])]);
+  const fc = fakeClaude([listReply([{ name: 'overworkbench', path: plugins.MARKETPLACE_ROOT }, { name: 'overworkbench-user', path: packs.PACKS_DIR }])]);
   plugins.useFakeCli(fc);
   try {
     await packs.confirmInstall((await packs.previewPack(fresh({ id: 'second', claudeName: 'second' }))).previewId);
@@ -172,7 +172,7 @@ test('AC5.8 marketplace 已登記時改跑 update 不重複 add', async () => {
     assert.deepEqual(mkNames().sort(), ['sample-pack', 'second']);
   } finally { plugins.useFakeCli(null); }
   // 登記路徑不同：先 remove 再 add（overworkbench 的登記不受影響，B18）
-  const fc2 = fakeClaude([listReply([{ name: 'overworkbench', path: plugins.PLUGINS_ROOT }, { name: 'overworkbench-user', path: path.join(ROOT, 'elsewhere') }])]);
+  const fc2 = fakeClaude([listReply([{ name: 'overworkbench', path: plugins.MARKETPLACE_ROOT }, { name: 'overworkbench-user', path: path.join(ROOT, 'elsewhere') }])]);
   plugins.useFakeCli(fc2);
   try {
     await packs.confirmInstall((await packs.previewPack(fresh({ id: 'third', claudeName: 'third' }))).previewId);
@@ -183,7 +183,7 @@ test('AC5.8 marketplace 已登記時改跑 update 不重複 add', async () => {
 });
 
 test('舊機器登記的是 cc-workbench-user：安裝、移除、開關都沿用舊名，不重新登記', async () => {
-  const fc = fakeClaude([listReply([{ name: 'cc-workbench', path: plugins.PLUGINS_ROOT }, { name: 'cc-workbench-user', path: packs.PACKS_DIR }]), { when: (a) => a[1] === 'enable' || a[1] === 'disable', reply: ok }]);
+  const fc = fakeClaude([listReply([{ name: 'cc-workbench', path: plugins.MARKETPLACE_ROOT }, { name: 'cc-workbench-user', path: packs.PACKS_DIR }]), { when: (a) => a[1] === 'enable' || a[1] === 'disable', reply: ok }]);
   plugins.useFakeCli(fc);
   const app = await miniApp([(await import('../server/routes/plugins.js')).default]);
   try {

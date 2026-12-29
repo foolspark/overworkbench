@@ -8,7 +8,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { SETTINGS_FILE } from '../core/paths.js';
-import { apiGate, registry } from '../core/plugins.js';
+import { apiGate, registry, listErrors } from '../core/plugins.js';
 import { TermManager, loadPtySpawn, termInfo, BUSY_WITHIN_MS } from '../core/pty.js';
 import { resolvePtyMode, startPtyHost, createDeferredPty } from '../ptyhost/client.js';
 import { adoptHost } from '../ptyhost/adopt.js';
@@ -80,6 +80,7 @@ function isLocal(req) {
 //   beforeStartSpawn({ sessionId, shell })：WS start（含 shell start）await 之後、clients.has(c) 檢查之前；onWsHub({ clients })：clients Set 建好後呼叫一次 }；
 //   前兩個回傳 Promise 時會被 await。回傳物件不因它多出任何鍵
 export async function start({ port = Number(process.env.PORT) || 4848, usage: usageOpt, open = false, pickDir = null, remote: remoteOpts = {}, ptySpawn, ownerGrace = OWNER_GRACE_MS, loadPty = loadPtySpawn, ptyHost = startPtyHost, ptyRestart = ptyHost, ptyAdopt = adoptHost, adoptHostId = null, releaseExit = () => process.exit(0), migrate = migrateV1, scanConvs = scanAll, webDir = WEB_DIR, testHooks } = {}) {
+  const badManifests = listErrors(); if (badManifests.length) throw new Error('插件 manifest 有問題，拒絕啟動：' + badManifests.map((e) => `${e.dir}（${e.reason}）`).join('、')); // fail-closed：缺 manifest 的包路由會失去 apiGate 規則（T-038 R3）
   // 啟動分段計時（T-013 AC9.1）：回傳的 bootTimings 是各段毫秒數，total＝start() 開始到 resolve
   const bootT0 = performance.now(), bootTimings = {};
   const timed = async (k, fn) => { const t = performance.now(); try { return await fn(); } finally { bootTimings[k] = Math.round((performance.now() - t) * 10) / 10; } };

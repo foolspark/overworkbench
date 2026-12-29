@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { FEATURES_ROOT } from './plugin-roots.js';
 import { DATA_DIR } from './paths.js';
 import { normalizeAction, PLUGIN_ID_RE } from './settings.js';
 import { fillTheme, PACK_THEME_RE } from './themes.js';
@@ -19,7 +19,7 @@ export const PACK_ID_RE = PLUGIN_ID_RE; // 與 settings.plugins 的鍵同一條�
 const ITEM_ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/; // 包內動作、配色的原 id
 export { PACK_THEME_RE }; // 包配色 id（D12）的正則在 themes.js（settings.js 也要用）
 export const META_FILE = '.cc-pack.json'; // 安裝時寫在包資料夾裡：來源（dir／git、網址、branch）與安裝時間
-const BUILTIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins');
+const BUILTIN_ROOT = FEATURES_ROOT;
 
 // 禁止項（docs/AI/plugin-packs.md 列的就是這份，AC8.3 逐項比對）：key＝manifest 的鍵（頂層或 contributes 底下）；'*.js'＝包根目錄的程式檔
 export const PACK_FORBIDDEN = Object.freeze([

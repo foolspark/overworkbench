@@ -11,9 +11,11 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { positiveCases, negativeCases, loadPrompt } from './devmark-cases.js';
+import { FEATURES_ROOT, MARKETPLACE_ROOT } from '../core/plugin-roots.js';
 
-const PLUG = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'handoff');
-const SCRIPT = path.join(PLUG, 'claude', 'scripts', 'spec-report-guard.cjs');
+const PLUG = path.join(FEATURES_ROOT, 'handoff'); // plugin.json、CHANGELOG
+const PLUGC = path.join(MARKETPLACE_ROOT, 'handoff'); // claude/
+const SCRIPT = path.join(PLUGC, 'claude', 'scripts', 'spec-report-guard.cjs');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-v2-reportguard-'));
 const REPORT = 'docs/specs/T-9_報告.html';
 const TAIL = '\n結尾也要附 📌 接續。';
@@ -134,19 +136,19 @@ test('AC1.14 hook 與 devmark 的判定一致', async () => {
 });
 
 test('AC1.15 cc-handoff 掛上報告守門並升版，既有接續檢查不變', () => {
-  const hooks = JSON.parse(fs.readFileSync(path.join(PLUG, 'claude', 'hooks', 'hooks.json'), 'utf8')).hooks;
+  const hooks = JSON.parse(fs.readFileSync(path.join(PLUGC, 'claude', 'hooks', 'hooks.json'), 'utf8')).hooks;
   const stop = hooks.Stop.flatMap((g) => g.hooks.map((h) => h.command));
   assert.equal(stop.length, 2);
   assert.match(stop[0], /handoff-guard\.cjs/);
   assert.match(stop[1], /spec-report-guard\.cjs/);
-  const ver = JSON.parse(fs.readFileSync(path.join(PLUG, 'claude', '.claude-plugin', 'plugin.json'), 'utf8')).version;
+  const ver = JSON.parse(fs.readFileSync(path.join(PLUGC, 'claude', '.claude-plugin', 'plugin.json'), 'utf8')).version;
   // GAP-11（已自動套用）：基準 commit dc56958 已是 1.0.6（CC-49 升過），spec 寫的「不是 1.0.5」改成「比基準版新」
   for (const old of ['1.0.5', '1.0.6']) assert.notEqual(ver, old);
   assert.match(fs.readFileSync(path.join(PLUG, 'CHANGELOG.md'), 'utf8'), new RegExp(`### ${ver.replace(/\./g, '[.]')} — `));
   const app = JSON.parse(fs.readFileSync(path.join(PLUG, 'plugin.json'), 'utf8'));
   assert.ok(app.claude.provides.some((p) => p.includes('spec 報告')), app.claude.provides.join('｜'));
   // B8：handoff-guard 不動，只匯出 verifyAsks（它的接續檢查由 plugins.test.js AC4.1–AC4.4 鎖住）
-  assert.deepEqual(Object.keys(createRequire(import.meta.url)(path.join(PLUG, 'claude', 'scripts', 'handoff-guard.cjs'))), ['verifyAsks']);
+  assert.deepEqual(Object.keys(createRequire(import.meta.url)(path.join(PLUGC, 'claude', 'scripts', 'handoff-guard.cjs'))), ['verifyAsks']);
 });
 
 test('AC1.17 擋下時 reason 帶 html 規格關鍵要求', () => {
@@ -174,7 +176,7 @@ test('AC1.18 兩支 Stop hook 同時擋時兩邊要求都送到 Claude', () => {
   const env = { ...process.env, CC_WB_SPEC_DEV: 'auto:T-9', HOME: TMP, USERPROFILE: TMP, CLAUDE_PROJECT_DIR: TMP };
   const input = JSON.stringify({ transcript_path: tp, session_id: 's-both', cwd: TMP, stop_hook_active: false, last_assistant_message: '完成' });
   const outs = ['handoff-guard.cjs', 'spec-report-guard.cjs'].map((f) => {
-    const r = spawnSync(process.execPath, [path.join(PLUG, 'claude', 'scripts', f)], { input, env, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(PLUGC, 'claude', 'scripts', f)], { input, env, encoding: 'utf8' });
     return r.stdout ? JSON.parse(r.stdout) : null;
   });
   assert.equal(outs[0]?.decision, 'block', 'handoff-guard 要求接續');
@@ -184,7 +186,7 @@ test('AC1.18 兩支 Stop hook 同時擋時兩邊要求都送到 Claude', () => {
   assert.ok(outs[1].reason.endsWith(TAIL), 'T-028 AC3.1：回覆沒附接續時報告守門也提醒（取代原本「一律不含 📌」）');
   // 補寫後那一輪（stop_hook_active=true）兩支都放行
   const again = JSON.stringify({ ...JSON.parse(input), stop_hook_active: true });
-  for (const f of ['handoff-guard.cjs', 'spec-report-guard.cjs']) assert.equal(spawnSync(process.execPath, [path.join(PLUG, 'claude', 'scripts', f)], { input: again, env, encoding: 'utf8' }).stdout, '', f);
+  for (const f of ['handoff-guard.cjs', 'spec-report-guard.cjs']) assert.equal(spawnSync(process.execPath, [path.join(PLUGC, 'claude', 'scripts', f)], { input: again, env, encoding: 'utf8' }).stdout, '', f);
 });
 
 const edit = () => turn(tool('Edit', { file_path: 'C:\\p\\src\\a.js', old_string: 'a', new_string: 'b' }));

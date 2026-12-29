@@ -18,7 +18,7 @@ export default function mount(app, { jobs, broadcast, isRemote, remote, quota, s
     const st = isEnabled(await settings.get(), 'claude') ? await plugins.claudeStatus({ signal, fresh: !!req.query.fresh }) : null;
     if (signal.aborted) return;
     const se = await settings.get();
-    res.json({ ok: true, base: se.pluginBase, marketplace: plugins.MARKETPLACE, root: plugins.PLUGINS_ROOT,
+    res.json({ ok: true, base: se.pluginBase, marketplace: plugins.MARKETPLACE, root: plugins.MARKETPLACE_ROOT,
       list: plugins.registry.list().map((m) => ({ ...m, on: plugins.registry.active(se, m), claudeStatus: st ? st[m.id] || null : m.claude ? CLAUDE_OFF_STATUS : null })) });
   });
 

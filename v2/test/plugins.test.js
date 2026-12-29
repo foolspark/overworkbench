@@ -10,7 +10,7 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-v2-plug-'));
 process.env.CC_HOME = HOME;
 const plugins = await import('../core/plugins.js');
 const { normalizeSettings } = await import('../core/settings.js');
-const SCRIPTS = path.join(plugins.PLUGINS_ROOT, 'handoff', 'claude', 'scripts');
+const SCRIPTS = path.join(plugins.MARKETPLACE_ROOT, 'handoff', 'claude', 'scripts');
 
 test('manifest：handoff 插件讀得到，Claude 端 id 與 plugin.json 版本一致', () => {
   const m = plugins.get('handoff');
@@ -18,7 +18,7 @@ test('manifest：handoff 插件讀得到，Claude 端 id 與 plugin.json 版本�
   assert.equal(m.claude.pluginId, 'cc-handoff@overworkbench');
   assert.match(m.claude.version, /^\d+\.\d+\.\d+$/);
   assert.deepEqual(m.claude.manualHooks, ['handoff-guard.js', 'issues-hint.js']);
-  const mk = JSON.parse(fs.readFileSync(path.join(plugins.PLUGINS_ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
+  const mk = JSON.parse(fs.readFileSync(path.join(plugins.MARKETPLACE_ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
   assert.equal(mk.name, plugins.MARKETPLACE);
   assert.ok(mk.plugins.some((p) => p.name === m.claude.plugin), 'marketplace 有列這個 Claude 端 plugin');
 });
@@ -30,14 +30,14 @@ test('manifest：每一包都在，有 Claude 端的都列在 marketplace，api 
   // 前端的 explicit 從 GET /api/plugins/registry 拿（T-011 D11）：registry.info() 的 explicit 與 manifest 一致
   assert.deepEqual(plugins.registry.info().filter((m) => m.explicit).map((m) => m.id), all.filter((m) => m.explicit).map((m) => m.id));
   assert.deepEqual(all.filter((m) => m.defaultOn).map((m) => m.id), ['feedback'], '只有意見回報在全新安裝時預設打開');
-  const mk = JSON.parse(fs.readFileSync(path.join(plugins.PLUGINS_ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
+  const mk = JSON.parse(fs.readFileSync(path.join(plugins.MARKETPLACE_ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
   for (const m of all) {
     for (const re of m.api) assert.doesNotThrow(() => new RegExp(re), `${m.id} 的 api：${re}`);
     if (!m.claude) continue;
     const entry = mk.plugins.find((p) => p.name === m.claude.plugin);
     assert.ok(entry, `${m.id} 的 Claude 端 ${m.claude.plugin} 有列在 marketplace`);
-    assert.ok(fs.existsSync(path.join(plugins.PLUGINS_ROOT, entry.source, '.claude-plugin', 'plugin.json')), `${entry.source} 有 plugin.json`);
-    for (const n of m.claude.manualSkills) assert.ok(fs.existsSync(path.join(plugins.PLUGINS_ROOT, m.id, 'claude', 'skills', n, 'SKILL.md')), `${m.id} 帶了 skill ${n}`);
+    assert.ok(fs.existsSync(path.join(plugins.MARKETPLACE_ROOT, entry.source, '.claude-plugin', 'plugin.json')), `${entry.source} 有 plugin.json`);
+    for (const n of m.claude.manualSkills) assert.ok(fs.existsSync(path.join(plugins.MARKETPLACE_ROOT, m.id, 'claude', 'skills', n, 'SKILL.md')), `${m.id} 帶了 skill ${n}`);
   }
 });
 
@@ -98,8 +98,8 @@ test('claudeOp：用實際登記的 marketplace 名稱——全新登記＝overw
     try { await plugins.claudeOp('handoff', op, { status }); } finally { plugins.useFakeCli(null); }
     return fc.seq().map((x) => x.split(' --json')[0]);
   };
-  const here = (name) => [{ name, path: plugins.PLUGINS_ROOT }];
-  assert.deepEqual(await run([], 'install'), ['plugin marketplace list', `plugin marketplace add ${plugins.PLUGINS_ROOT}`, 'plugin install cc-handoff@overworkbench --scope user']);
+  const here = (name) => [{ name, path: plugins.MARKETPLACE_ROOT }];
+  assert.deepEqual(await run([], 'install'), ['plugin marketplace list', `plugin marketplace add ${plugins.MARKETPLACE_ROOT}`, 'plugin install cc-handoff@overworkbench --scope user']);
   // 同一資料夾已登記成舊名：Claude Code 以登記名為準，不重新登記，直接裝 @cc-workbench
   assert.deepEqual(await run(here('cc-workbench'), 'install'), ['plugin marketplace list', 'plugin install cc-handoff@cc-workbench --scope user']);
   // add 回報沿用舊名（同一資料夾再 add 的真實行為）：照它回的名稱裝
@@ -232,9 +232,9 @@ test('AC4.3 hook 與 parseIssues 對同一組案例的格式判定一致', async
 });
 
 test('AC4.4 handoff 插件升版號、既有檢查不變', () => {
-  const ver = JSON.parse(fs.readFileSync(path.join(plugins.PLUGINS_ROOT, 'handoff', 'claude', '.claude-plugin', 'plugin.json'), 'utf8')).version;
+  const ver = JSON.parse(fs.readFileSync(path.join(plugins.MARKETPLACE_ROOT, 'handoff', 'claude', '.claude-plugin', 'plugin.json'), 'utf8')).version;
   assert.notEqual(ver, '1.0.4');
-  assert.match(fs.readFileSync(path.join(plugins.PLUGINS_ROOT, 'handoff', 'CHANGELOG.md'), 'utf8'), new RegExp(`### ${ver.replace(/\./g, '[.]')} — `));
+  assert.match(fs.readFileSync(path.join(plugins.FEATURES_ROOT, 'handoff', 'CHANGELOG.md'), 'utf8'), new RegExp(`### ${ver.replace(/\./g, '[.]')} — `));
   // 既有檢查：要回覆待確認卻沒有區塊，照樣擋
   const proj = path.join(HOME, 'vg-old'); fs.mkdirSync(proj, { recursive: true });
   fs.writeFileSync(path.join(proj, 'ISSUES.md'), '- [?] T-9 〔Claude〕〔執行〕x｜下一步：回覆下方待確認\n');
@@ -247,10 +247,10 @@ test('plugin 的 hook／skill 副本與 ~/.claude 原檔一致（有原檔時）
   const norm = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
   const pairs = [
     ...['handoff-guard', 'issues-hint'].map((n) => [path.join(SCRIPTS, n + '.cjs'), path.join(REAL, 'hooks', n + '.js')]),
-    [path.join(plugins.PLUGINS_ROOT, 'knowledge', 'claude', 'scripts', 'tech-kb-hint.cjs'), path.join(REAL, 'hooks', 'tech-kb-hint.js')],
+    [path.join(plugins.MARKETPLACE_ROOT, 'knowledge', 'claude', 'scripts', 'tech-kb-hint.cjs'), path.join(REAL, 'hooks', 'tech-kb-hint.js')],
   ];
-  for (const m of plugins.list()) for (const n of m.claude?.manualSkills || []) pairs.push([path.join(plugins.PLUGINS_ROOT, m.id, 'claude', 'skills', n, 'SKILL.md'), path.join(REAL, 'skills', n, 'SKILL.md')]);
-  for (const [copy, orig] of pairs) if (fs.existsSync(orig)) assert.equal(norm(copy), norm(orig), `${path.relative(plugins.PLUGINS_ROOT, copy)} 與 ${orig} 不同步`);
+  for (const m of plugins.list()) for (const n of m.claude?.manualSkills || []) pairs.push([path.join(plugins.MARKETPLACE_ROOT, m.id, 'claude', 'skills', n, 'SKILL.md'), path.join(REAL, 'skills', n, 'SKILL.md')]);
+  for (const [copy, orig] of pairs) if (fs.existsSync(orig)) assert.equal(norm(copy), norm(orig), `${path.relative(plugins.MARKETPLACE_ROOT, copy)} 與 ${orig} 不同步`);
 });
 
 test('externalArgs：依 scope 組參數，移除保留資料、更新不帶 -y，擋掉不合法 id／自家插件／skills-dir 移除', () => {

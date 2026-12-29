@@ -5,12 +5,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXCLUDED as TEST_EXCLUDED } from './test.mjs';
+import { FEATURES_DIR, MARKETPLACE_DIR } from '../v2/core/plugin-roots.js';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const FEATURES_MD = 'docs/AI/features.md';
 export const KEYS = ['id', 'purpose', 'entry', 'data', 'external', 'files', 'tests', 'docs', 'invariants', 'mergeCandidates'];
 export const LABELS = { purpose: '目的', entry: '入口', data: '資料', external: 'app 外讀寫', files: '檔案', tests: '測試', docs: '文件', invariants: '不變量', mergeCandidates: '合併候選' };
-const PLUGINS = 'v2/plugins', MODULES = 'v2/modules';
+const MODULES = 'v2/modules';
 const NONE = '無';
 
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -19,7 +20,7 @@ const rel = (root, f) => path.relative(root, f).split(path.sep).join('/');
 /** 全部宣告：插件在前（照資料夾名排序），核心模組在後（照檔名排序）。每份帶 _src（repo 相對路徑）與 _kind（plugin｜module） */
 export function loadDecls(root = REPO) {
   const out = [];
-  const pdir = path.join(root, PLUGINS);
+  const pdir = path.join(root, FEATURES_DIR);
   for (const d of fs.readdirSync(pdir, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => x.name).sort()) {
     const f = path.join(pdir, d, 'module.json');
     if (fs.existsSync(f)) out.push({ ...readJson(f), _src: rel(root, f), _kind: 'plugin', _dir: d });
@@ -33,7 +34,7 @@ export function loadDecls(root = REPO) {
 }
 
 /** 內建插件 id（鎖檔的鍵） */
-export const builtinPlugins = (root = REPO) => Object.keys(readJson(path.join(root, PLUGINS, 'manifest-lock.json')));
+export const builtinPlugins = (root = REPO) => Object.keys(readJson(path.join(root, MARKETPLACE_DIR, 'manifest-lock.json')));
 /** v2/server/index.js 掛上的 mount* 路由群組（照出現順序） */
 export const serverMounts = (root = REPO) => [...fs.readFileSync(path.join(root, 'v2/server/index.js'), 'utf8').matchAll(/^\s*(mount\w+)\(app\b/gm)].map((m) => m[1]);
 
@@ -50,7 +51,7 @@ export function duplicateMountErrors(decls) {
 export function coverageErrors({ plugins, mounts, decls }) {
   const errs = [];
   const pd = new Set(decls.filter((d) => d._kind === 'plugin').map((d) => d.id));
-  for (const p of plugins) if (!pd.has(p)) errs.push(`缺少插件宣告：${p}（補 v2/plugins/${p}/module.json）`);
+  for (const p of plugins) if (!pd.has(p)) errs.push(`缺少插件宣告：${p}（補 ${FEATURES_DIR}/${p}/module.json）`);
   for (const id of pd) if (!plugins.includes(id)) errs.push(`插件宣告 ${id} 不在 manifest-lock.json 裡`);
   const owners = new Map();
   for (const d of decls) for (const m of mountsOf(d)) owners.set(m, [...(owners.get(m) || []), d._src || d.id]);
@@ -160,7 +161,7 @@ export function renderFeatures(decls) {
   const head = [
     '# 功能清單（由模組宣告產生）',
     '',
-    `- 涵蓋：${plugins.length} 包內建插件（${code('v2/plugins/<id>/module.json')}）、${modules.length} 份核心模組（${code('v2/modules/*.module.json')}）、${owner.length} 組 API 路由（${code('v2/server/index.js')} 的 ${code('mount*')}）的歸屬`,
+    `- 涵蓋：${plugins.length} 包內建插件（${code(`${FEATURES_DIR}/<id>/module.json`)}）、${modules.length} 份核心模組（${code('v2/modules/*.module.json')}）、${owner.length} 組 API 路由（${code('v2/server/index.js')} 的 ${code('mount*')}）的歸屬`,
     `- 這份由 ${code('node tools/features.mjs')} 從宣告產生，不要手改；改宣告後重產，${code('v2/test/features-map.test.js')} 會比對是否同步`,
     `- 宣告格式：英文鍵 ${KEYS.map(code).join('、')}；沒有內容寫「無」。路由歸屬寫在 ${code('entry[].mount')}（${code('{"mount":"mountSpec","at":"v2/server/index.js:411"}')}）`,
     '',

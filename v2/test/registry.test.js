@@ -37,7 +37,7 @@ before(async () => {
 });
 after(async () => { await srv?.shutdown(); plugins.useFakeCli?.(null); try { fs.rmSync(ROOT, { recursive: true, force: true }); } catch { /* */ } });
 const getJ = (p, h = {}) => fetch(base + p, { headers: { ...H, ...h } }).then((r) => r.json());
-const raw = (id) => JSON.parse(fs.readFileSync(path.join(plugins.PLUGINS_ROOT, id, 'plugin.json'), 'utf8'));
+const raw = (id) => JSON.parse(fs.readFileSync(path.join(plugins.FEATURES_ROOT, id, 'plugin.json'), 'utf8'));
 
 test('AC1.1 registry API 從 manifest 讀出 contributes 與 explicit 且不跑 claude', async () => {
   const want = IDS.map((id) => { const m = raw(id); return { id, explicit: m.explicit === true, contributes: m.contributes, ...(Array.isArray(m.agents) && m.agents.length ? { agents: m.agents } : {}) }; });

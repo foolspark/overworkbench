@@ -2,7 +2,7 @@
   "id": "git",
   "purpose": "git 操作 API：資訊欄的分支與狀態、整理 commit、分支頁（狀態與分支屬於核心；只有 /api/git/reorganize 歸 devflow 插件）",
   "entry": [
-    { "mount": "mountGit", "at": "v2/server/index.js:418" }
+    { "mount": "mountGit", "at": "v2/server/index.js:419" }
   ],
   "data": "無",
   "external": [

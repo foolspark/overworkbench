@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { FEATURES_ROOT, MARKETPLACE_ROOT, FEATURES_DIR, MARKETPLACE_DIR, REPO_ROOT } from './plugin-roots.js';
 import * as agents from './agents/index.js';
 import { agentOf, declOn, declGate } from './agents/gate.js';
 const claudeBinReady = () => agents.get('claude').binReady(); // claude 專屬功能：指令路徑從 claude adapter 拿（async，PATH 還在補就先等，#109）
@@ -14,7 +14,7 @@ import { installedManifests, USER_MARKETPLACE, LEGACY_USER_MARKETPLACE } from '.
 import { DATA_DIR } from './paths.js';
 import { parseDetails } from './plugin-details.js';
 
-export const PLUGINS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins');
+export { FEATURES_ROOT, MARKETPLACE_ROOT, FEATURES_DIR, MARKETPLACE_DIR, REPO_ROOT };
 export const MARKETPLACE = 'overworkbench';
 // 舊版登記的名稱。Claude Code 以「登記當下」marketplace.json 的 name 為準，之後改檔名也不變，同一資料夾再 add 也沿用舊名
 // （claude 2.1.294 實測）；所以舊機器沿用 cc-workbench 照常安裝／更新／移除，全新登記才是 overworkbench
@@ -61,16 +61,25 @@ export function frontContribErrors(ms, src) {
 }
 const normContrib = (c) => Object.fromEntries(CONTRIB_KINDS.filter((k) => strList(c?.[k])).map((k) => [k, c[k].map(String)]));
 
-let manifests = null;
-export function list(root = PLUGINS_ROOT) {
-  if (manifests && root === PLUGINS_ROOT) return manifests;
-  const out = [];
+let manifests = null, manifestErrs = [];
+let activeRoot = FEATURES_ROOT; // 掃描根；測試用 useRoot() 換成假的 features 根（AC3.2），null＝回正式根
+export function useRoot(root) { activeRoot = root || FEATURES_ROOT; manifests = null; manifestErrs = []; }
+// manifest 缺漏或 id 不符：不收進清單、stderr 印一行（不靜默略過）；listErrors() 回這些錯誤，start() 看到非空就拒絕啟動
+export function listErrors() { list(); return manifestErrs.map((e) => ({ ...e })); }
+export function list(root = activeRoot) {
+  if (manifests && root === activeRoot) return manifests;
+  const out = [], errs = [];
   let dirs = []; try { dirs = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && ID_RE.test(d.name)); } catch { /* */ }
+  const claudeRoot = root === FEATURES_ROOT ? MARKETPLACE_ROOT : root; // claude/ 在 marketplace 根；注入的假根兩者同處
   for (const d of dirs) {
     const m = readJsonSync(path.join(root, d.name, 'plugin.json'));
-    if (!m || m.id !== d.name) continue;
+    if (!m || m.id !== d.name) {
+      const reason = !m ? 'missing-manifest' : 'id-mismatch';
+      errs.push({ dir: d.name, reason }); console.error(`[plugins] ${d.name}: ${reason}`);
+      continue;
+    }
     const c = m.claude && typeof m.claude.plugin === 'string' ? m.claude : null;
-    const cm = c && readJsonSync(path.join(root, d.name, 'claude', '.claude-plugin', 'plugin.json'));
+    const cm = c && readJsonSync(path.join(claudeRoot, d.name, 'claude', '.claude-plugin', 'plugin.json'));
     const ags = Array.isArray(m.agents) && m.agents.length ? m.agents.map(String) : null;
     const contributes = normContrib(m.contributes);
     if (!contributes.api && strList(m.api)) contributes.api = m.api.map(String); // 舊格式：頂層的 api（測試的假 manifest）
@@ -87,7 +96,7 @@ export function list(root = PLUGINS_ROOT) {
   }
   out.sort((a, b) => a.id.localeCompare(b.id));
   // 使用者包（T-011 B 段，cc-client/packs/）排在內建之後；只有正式清單才併（測試注入的假 root 不併）。撞名的不收（安裝時就會擋）
-  if (root === PLUGINS_ROOT) { for (const p of installedManifests()) if (!out.some((m) => m.id === p.id)) out.push(p); manifests = out; }
+  if (root === activeRoot) { if (root === FEATURES_ROOT) for (const p of installedManifests()) if (!out.some((m) => m.id === p.id)) out.push(p); manifests = out; manifestErrs = errs; }
   return out;
 }
 export const get = (id) => list().find((m) => m.id === id) || null;
@@ -226,11 +235,11 @@ export function installedPlugins({ fresh = false, signal } = {}) {
 async function ensureMarketplace(progress) {
   const r = await cli(['plugin', 'marketplace', 'list', '--json'], 45000);
   if (!Array.isArray(r.j)) throw new Error('無法執行 claude plugin（claude 未安裝或版本太舊）：' + failMsg(r));
-  const { mk, same } = registeredAt(r.j, OWN_NAMES, PLUGINS_ROOT);
+  const { mk, same } = registeredAt(r.j, OWN_NAMES, MARKETPLACE_ROOT);
   if (same) return mk.name;
   if (mk) { progress('repo 位置變了，重新登記 marketplace…'); await cli(['plugin', 'marketplace', 'remove', mk.name, '--json']); }
   progress(`登記本機 marketplace（${MARKETPLACE}）…`);
-  const a = await cli(['plugin', 'marketplace', 'add', PLUGINS_ROOT, '--json']);
+  const a = await cli(['plugin', 'marketplace', 'add', MARKETPLACE_ROOT, '--json']);
   if (!okOf(a)) throw new Error('加入 marketplace 失敗：' + failMsg(a));
   return OWN_NAMES.includes(a.j?.marketplace) ? a.j.marketplace : MARKETPLACE;
 }

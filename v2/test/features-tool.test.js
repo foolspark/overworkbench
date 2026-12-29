@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { syncMountLines, trustMsLines } from '../../tools/features.mjs';
+import { FEATURES_DIR } from '../core/plugin-roots.js';
 
 const TOOL = fileURLToPath(new URL('../../tools/features.mjs', import.meta.url));
 const INV = '對話快照的信任時間：沒有監看 1500ms、有監看 10000ms，由 storeWatch.sync() 切換（v2/server/watchhub.js:2、v2/server/watchhub.js:3；預設值 v2/core/convindex.js:4）';
@@ -14,7 +15,7 @@ const decl = JSON.stringify({ id: 'conversations', purpose: 'x', entry: [], data
 
 function fixture(hub) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-features-tool-'));
-  fs.mkdirSync(path.join(root, 'v2/plugins'), { recursive: true });
+  fs.mkdirSync(path.join(root, FEATURES_DIR), { recursive: true });
   fs.mkdirSync(path.join(root, 'v2/modules'), { recursive: true });
   fs.mkdirSync(path.join(root, 'v2/server'), { recursive: true });
   fs.writeFileSync(path.join(root, 'v2/modules/conversations.module.json'), decl);
@@ -39,7 +40,7 @@ test('AC9.3 合一後帳號 mount 被兩份宣告認領時報錯', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-features-dup-'));
   try {
     fs.mkdirSync(path.join(root, 'v2/modules'), { recursive: true });
-    fs.mkdirSync(path.join(root, 'v2/plugins'), { recursive: true });
+    fs.mkdirSync(path.join(root, FEATURES_DIR), { recursive: true });
     fs.mkdirSync(path.join(root, 'v2/server/routes'), { recursive: true });
     fs.mkdirSync(path.join(root, 'docs/AI'), { recursive: true });
     fs.writeFileSync(path.join(root, 'v2/server/routes/account.js'), 'export default function mount() {}\n');
