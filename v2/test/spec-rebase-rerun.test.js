@@ -45,7 +45,7 @@ after(() => {
 });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const routesMod = () => import('../server/routes/spec.js');
+const routesMod = () => import('../../features/spec/server/spec.js');
 const engineOf = async () => (await routesMod()).specEngineRef.engine;
 const git = (dir, ...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
 const put = (dir, rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };

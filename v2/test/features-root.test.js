@@ -53,7 +53,7 @@ test('AC1.2 搬檔後每包只被 features 根認領一次且保留歷史', () =
 });
 
 // T-038 S4（R2）：專屬路由檔搬進 features/<id>/server/，包與包之間不互相 import
-const ROUTE_HOME = { feedback: 'feedback', grill: 'grill', issues: 'handoff', 'handoff-full': 'handoff', knowledge: 'knowledge', notes: 'notes', quota: 'quota', remote: 'remote' };
+const ROUTE_HOME = { feedback: 'feedback', grill: 'grill', issues: 'handoff', 'handoff-full': 'handoff', knowledge: 'knowledge', notes: 'notes', quota: 'quota', remote: 'remote', spec: 'spec' };
 const walkJs = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkJs(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : [])) : []);
 const relImports = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/(?:from\s+|import\(\s*|new URL\(\s*)'(\.{1,2}\/[^']*)'/g)].map((m) => path.resolve(path.dirname(file), m[1]));
 const pkgOf = (abs) => { const r = path.relative(path.join(REPO, 'features'), abs).split(path.sep); return r[0] && r[0] !== '..' ? r[0] : null; };
@@ -63,16 +63,14 @@ test('AC2.1 專屬路由檔搬進 features/<id>/server、無跨包互引且 moun
     assert.ok(fs.existsSync(path.join(REPO, 'features', id, 'server', `${name}.js`)), `features/${id}/server/${name}.js 存在`);
     assert.ok(!fs.existsSync(path.join(REPO, 'v2/server/routes', `${name}.js`)), `v2/server/routes/${name}.js 已搬走`);
   }
-  assert.ok(fs.existsSync(path.join(REPO, 'v2/server/routes/spec.js')), 'spec.js 留到 S5');
-  // features/<a>/server 的 import 不落在 features/<b>；spec.js 不指向 features/ 以外包的路由檔
+  // features/<a>/server 的 import 不落在 features/<b>
   const serverFiles = fs.readdirSync(path.join(REPO, 'features'), { withFileTypes: true }).filter((d) => d.isDirectory())
     .flatMap((d) => walkJs(path.join(REPO, 'features', d.name, 'server')));
-  assert.equal(serverFiles.length, Object.keys(ROUTE_HOME).length, 'features/*/server 剛好 8 支');
+  assert.equal(serverFiles.length, Object.keys(ROUTE_HOME).length, 'features/*/server 剛好 9 支');
   for (const f of serverFiles) {
     const own = pkgOf(f);
     for (const t of relImports(f)) { const p = pkgOf(t); assert.ok(p === null || p === own, `${path.relative(REPO, f)} import 到 features/${p}`); }
   }
-  for (const t of relImports(path.join(REPO, 'v2/server/routes/spec.js'))) { const p = pkgOf(t); assert.ok(p === null || p === 'spec', `routes/spec.js import 到 features/${p}`); }
   // v2/core 不 import features/
   for (const f of walkJs(path.join(REPO, 'v2/core'))) for (const t of relImports(f)) assert.equal(pkgOf(t), null, `${path.relative(REPO, f)} import features/`);
   // mount 順序與行數不變；features/** 沒有 index.js

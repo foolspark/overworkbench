@@ -30,7 +30,7 @@
 
 - 原始需求照教學報告的個人版流程跑五步（T-015）：分類 → 詳細掃描 → 一次問完 → 草案與審查 → 寫出規格，在目標專案寫 `docs/specs/<編號>_<標題>.md`。步驟 id 是 `classify／scan／ask／plan／spec`，畫面名稱一律中文。
 - 引擎 `core/spec/` 是可注入的 `createEngine({store, runClaude, emit})`；每步一次背景工作（`runBackground('spec')`，誰跑見 `agents-runner.md`；claude 跑時是 `claude -p`，一律 `--restricted --tools Read,Glob,Grep`（分類不給工具）`--strict-mcp-config --no-session-persistence --json-schema`）。
-- 路由 `routes/spec.js`，進度用 WS `{t:'spec', ev}`；紀錄在 `cc-client/spec/runs/<id>/run.json`，移除＝搬進 `cc-client/spec/trash/`。
+- 路由 `features/spec/server/spec.js`，進度用 WS `{t:'spec', ev}`；紀錄在 `cc-client/spec/runs/<id>/run.json`，移除＝搬進 `cc-client/spec/trash/`。
 - 畫面 `web/js/ui/spec.js`（關掉只是收起，流程在伺服器繼續），外部文字一律經 `esc()`、spec 預覽經 `web/js/spec-md.js`。
 - **提示詞開頭的「［步驟 N／名稱］」是假 claude（`test/spec-fake-claude.js`）辨識步驟用的，改名要同步**：同一步有多支提示詞（「［步驟 2／影響分析・入口與呼叫者］」「［步驟 2／影響分析・狀態與資料來源］」「［步驟 2／影響分析・生命週期與例外路徑］」「［步驟 2／影響分析・測試與既有約定］」4 個角度與「［步驟 2／影響分析・合併］」；不帶角度的 `scanPrompt` 保留舊開頭（逐字不變），執行時不再用；影響分析的模型與 effort：表單選 haiku 以外時角度與合併固定 sonnet＋effort high、選 haiku 時角度照表單不帶 effort、合併仍 sonnet high，見 `SCAN_ANGLE_MODEL`）「［步驟 2／事實查核］」「［步驟 2／how／why］」「［步驟 3／追問］」「［步驟 4／大綱］」「［步驟 4／自我審查］」「［步驟 4／修訂］」「［步驟 4／依調整修訂］」「［步驟 5／細分］」「［步驟 5／自我審查］」「［步驟 5／修訂］」），假 claude 用「步驟號／名稱」對到回應（`KEY`），`FAKE_ARGS_LOG`／`FAKE_PROMPT_LOG` 多記 `name`。測試用 `SP_CLAUDE_BIN` 指向假 claude。
 - brief 與決策排序見 `brief.md`。

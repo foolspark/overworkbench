@@ -81,7 +81,7 @@ const oldFields = (run) => ({
   metrics: { follow: null, assumed: 0, escapes: 0, rounds: null, passed: null },
 });
 const withoutDrift = (s) => { const { drift, ...rest } = s; return rest; };
-const routesMod = () => import('../server/routes/spec.js');
+const routesMod = () => import('../../features/spec/server/spec.js');
 const listMod = () => import('../web/js/spec-list-map.js');
 
 // ── 特性測試（改動前就要綠）B12 ──────────────────────────────────

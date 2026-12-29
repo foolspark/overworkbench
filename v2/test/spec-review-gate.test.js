@@ -265,7 +265,7 @@ test('AC5.5 停下時的等待卡', () => {
   const src = fs.readFileSync(path.join(HERE, '..', 'web', 'js', 'ui', 'spec.js'), 'utf8');
   assert.match(src, /act\('review', \{ choice: 'again'/);
   assert.match(src, /act\('review', \{ choice: 'write'/);
-  const route = fs.readFileSync(path.join(HERE, '..', 'server', 'routes', 'spec.js'), 'utf8');
+  const route = fs.readFileSync(path.join(HERE, '..', '..', 'features', 'spec', 'server', 'spec.js'), 'utf8');
   assert.match(route, /action === 'review'/);
 });
 

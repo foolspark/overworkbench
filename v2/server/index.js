@@ -39,7 +39,7 @@ import mountView, { viewHandler } from './routes/view.js';
 import { createViewKeys } from '../core/viewer.js';
 import mountPlugins from './routes/plugins.js';
 import mountFeedback from '../../features/feedback/server/feedback.js';
-import mountSpec from './routes/spec.js';
+import mountSpec from '../../features/spec/server/spec.js';
 import mountGrill from '../../features/grill/server/grill.js';
 import { createWatchHub } from './watchhub.js';
 import { createWsHub } from './wshub.js';

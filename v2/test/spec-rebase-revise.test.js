@@ -53,7 +53,7 @@ after(() => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const lines = (f) => { try { return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
-const routesMod = () => import('../server/routes/spec.js');
+const routesMod = () => import('../../features/spec/server/spec.js');
 const mapMod = () => import('../web/js/spec-rebase-map.js');
 const engineOf = async () => (await routesMod()).specEngineRef.engine;
 

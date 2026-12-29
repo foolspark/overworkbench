@@ -183,7 +183,7 @@ test('AC7.1 交叉審查的題目與決策都標來源', async () => {
   assert.match(md, /\*\*D\d+\*\* Q2〔Gemini〕 第二家補的題/);
   const { askedLabel } = await import('../core/spec/render.js');
   assert.equal(askedLabel({ askedBy: 'gemini' }), '〔Gemini〕');
-  assert.match(fs.readFileSync(path.join(HERE, '..', 'server', 'routes', 'spec.js'), 'utf8'), /askedLabel\(d\)\}\$\{d\.question\}/, '待確認的題目前綴也帶來源');
+  assert.match(fs.readFileSync(path.join(HERE, '..', '..', 'features', 'spec', 'server', 'spec.js'), 'utf8'), /askedLabel\(d\)\}\$\{d\.question\}/, '待確認的題目前綴也帶來源');
 });
 
 test('AC7.3 沒有交叉審查時題目不標來源', async () => {

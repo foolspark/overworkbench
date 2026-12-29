@@ -120,7 +120,7 @@ async function waitPush(id, pred = () => true) {
   for (let i = 0; i < 150; i++) { const ev = events.find((e) => e.type === 'run' && e.run.id === id && pred(e)); if (ev) return ev; await new Promise((r) => setTimeout(r, 20)); }
   return null;
 }
-const routesMod = () => import('../server/routes/spec.js');
+const routesMod = () => import('../../features/spec/server/spec.js');
 const mapMod = () => import('../web/js/spec-rebase-map.js');
 
 // B5（overwrite 進 trash）、B13（調整升版才 syncTicket）由既有 spec-api.test.js／spec-gapsync.test.js 鎖住；這裡的 AC10.1、AC10.2 再看只換基準這條路

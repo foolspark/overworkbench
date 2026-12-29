@@ -56,7 +56,7 @@ test('AC13.2 步驟名與 id 不跟著改', async () => {
   for (const id of Object.keys(NEW)) assert.equal(JSON.parse(read(`../features/${id}/plugin.json`)).id, id, `插件 id ${id}`);
   assert.equal(JSON.parse(read('../features/grill/plugin.json')).claude?.plugin ?? JSON.parse(read('../features/grill/plugin.json')).plugin ?? 'cc-grill', 'cc-grill');
   assert.match(read('../features/grill/plugin.json'), /cc-grill/);
-  assert.match(read('server/routes/spec.js'), /export const SPEC_DIR = path\.join\(DATA_DIR, 'spec'\);/);
+  assert.match(read('../features/spec/server/spec.js'), /export const SPEC_DIR = path\.join\(DATA_DIR, 'spec'\);/);
   assert.match(read('../features/grill/server/grill.js'), /export const GRILL_DIR = path\.join\(DATA_DIR, 'grill'\);/);
   const { BG_JOBS } = await import('../core/bgjobs.js');
   for (const id of Object.keys(NEW)) assert.ok(BG_JOBS[id], `背景工作 id ${id}`);

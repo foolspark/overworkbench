@@ -2,27 +2,27 @@
 // 引擎在 core/spec/；紀錄存 ~/.claude/cc-client/spec/。進度用 WS { t:'spec', ev } 推送。
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR } from '../../core/paths.js';
-import { openNote, revealNote } from '../../core/notes.js';
-import { createStore } from '../../core/spec/store.js';
-import { createEngine, STEPS, suggestTicketId, httpError } from '../../core/spec/pipeline.js';
-import { runClaude } from '../../core/spec/claude.js';
-import { assertBgRunner, bgUnsupported, noteResult, pickOnly } from '../../core/bgjobs.js';
-import { gitInfo, shortHash } from '../../core/spec/git.js';
-import * as gitQ from '../../core/spec/git.js';
-import { detect, canRebase } from '../../core/spec/rebase.js';
-import { normalizeBrief } from '../../core/brief.js';
-import { MODE_LABEL, askedLabel } from '../../core/spec/render.js';
-import { upsertSpecTicket, syncSpecTicket, setStatus as setIssueStatus, readDir as readIssues } from '../../core/issues.js';
-import { gapReplies, allAnswered } from '../../core/spec/gapsync.js';
-import { runMetrics } from '../../web/js/spec-metrics-map.js'; // 純函式，前端也用同一份（T-019）
-import { settings } from '../../core/settings.js';
-import { registry } from '../../core/plugins.js';
-import * as recent from '../../core/spec/recent.js';
-import { readPrefix, writePrefix } from '../../core/spec/prefix.js';
-import { assemble, writeReport, sliceDir } from '../../core/spec/report.js';
-import { ensureSliceAgent } from '../../core/spec/agent.js';
-import { cliPath } from '../../core/spec/cli-path.js';
+import { DATA_DIR } from '../../../v2/core/paths.js';
+import { openNote, revealNote } from '../../../v2/core/notes.js';
+import { createStore } from '../../../v2/core/spec/store.js';
+import { createEngine, STEPS, suggestTicketId, httpError } from '../../../v2/core/spec/pipeline.js';
+import { runClaude } from '../../../v2/core/spec/claude.js';
+import { assertBgRunner, bgUnsupported, noteResult, pickOnly } from '../../../v2/core/bgjobs.js';
+import { gitInfo, shortHash } from '../../../v2/core/spec/git.js';
+import * as gitQ from '../../../v2/core/spec/git.js';
+import { detect, canRebase } from '../../../v2/core/spec/rebase.js';
+import { normalizeBrief } from '../../../v2/core/brief.js';
+import { MODE_LABEL, askedLabel } from '../../../v2/core/spec/render.js';
+import { upsertSpecTicket, syncSpecTicket, setStatus as setIssueStatus, readDir as readIssues } from '../../../v2/core/issues.js';
+import { gapReplies, allAnswered } from '../../../v2/core/spec/gapsync.js';
+import { runMetrics } from '../../../v2/web/js/spec-metrics-map.js'; // 純函式，前端也用同一份（T-019）
+import { settings } from '../../../v2/core/settings.js';
+import { registry } from '../../../v2/core/plugins.js';
+import * as recent from '../../../v2/core/spec/recent.js';
+import { readPrefix, writePrefix } from '../../../v2/core/spec/prefix.js';
+import { assemble, writeReport, sliceDir } from '../../../v2/core/spec/report.js';
+import { ensureSliceAgent } from '../../../v2/core/spec/agent.js';
+import { cliPath } from '../../../v2/core/spec/cli-path.js';
 
 const list = (a) => (Array.isArray(a) ? a : []);
 

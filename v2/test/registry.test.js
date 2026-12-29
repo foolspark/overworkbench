@@ -179,7 +179,7 @@ test('AC2.3 遠端裝置開關 remote、quota 兩個入口都回 403', async () 
 });
 
 // B9 的五個呼叫點：遷移後一律問 registry.switch（不准換成 active）；行為快照在 t011-baseline.test.js
-const SWITCH_SITES = [['../server/wshub.js', 'grill'], ['../server/routes/view.js', 'notes'], ['../../features/handoff/server/issues.js', 'handoff'], ['../server/routes/spec.js', 'handoff'], ['../core/actions.js', null]];
+const SWITCH_SITES = [['../server/wshub.js', 'grill'], ['../server/routes/view.js', 'notes'], ['../../features/handoff/server/issues.js', 'handoff'], ['../../features/spec/server/spec.js', 'handoff'], ['../core/actions.js', null]];
 test('AC2.6 只看開關的伺服器呼叫點語意不變（switch＝switchOn）', () => {
   for (const [f, id] of SWITCH_SITES) {
     const src = fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');

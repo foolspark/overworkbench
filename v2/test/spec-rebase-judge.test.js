@@ -145,7 +145,7 @@ async function withoutRunner(fn) {
     off();
   }
 }
-const routesMod = () => import('../server/routes/spec.js');
+const routesMod = () => import('../../features/spec/server/spec.js');
 const mapMod = () => import('../web/js/spec-rebase-map.js');
 const rebaseMod = () => import('../core/spec/rebase.js');
 
