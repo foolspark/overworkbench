@@ -199,6 +199,8 @@ export function renderOutline(run, o, { meta = {} } = {}) {
       for (const e of escapes) L.push(`  - ${one(e.missing)} → 照建議：${one(e.suggestion) || '—'}（應該在 ${one(e.shouldBeAsked) || '—'} 問到）`);
     }
   }
+  h2('人讀重點');
+  L.push(...digestLines(run, o, { outline: true }));
   h2('目標');
   L.push(one(run.goal?.text || c.goalRestated) || '—');
   const sum = paras(o.summary);
@@ -357,23 +359,29 @@ export function decisionLine(d) {
 }
 
 // 人讀重點：人審 spec 時只讀這段就好。內容全由程式從既有欄位組出（不多一次 AI 呼叫、不會和正文不同步）；
-// 段名不和 card.js parseSpec 讀的段落重複，切片寫成子行、不用「- **S1**」開頭，派工卡與模型建議照舊
-function digestLines(run, spec) {
+// 段名不和 card.js parseSpec 讀的段落重複，切片寫成子行、不用「- **S1**」開頭，派工卡與模型建議照舊。
+// 人拍板的地方是第 4 步大綱，所以大綱也帶（outline：大綱的切片只有標題、AC 只有估計數，目標緊接在下一段就不重複）；
+// 不做什麼只列項目、理由留在正文（T-028 實測 18 條帶理由時這段長到讀不完）；送 AI 審查前用 stripDigest 拿掉
+function digestLines(run, spec, { outline = false } = {}) {
   const c = run.steps?.classify?.out || {};
   const AC = list(spec.acceptance), S = list(spec.slices), oos = list(spec.outOfScope);
   const L = ['> 人審先讀這段：不做什麼、切片的粒度與順序最值得挑，錯在這裡改起來最便宜；細節在後面各段。'];
   const goal = one(c.goalRestated) || one(c.restate);
-  if (goal) L.push(`- 目標：${goal}`);
-  L.push(`- 規模：需求 ${list(spec.requirements).length} 條、驗收條件 ${AC.length} 條、切片 ${S.length} 片`);
-  L.push(oos.length ? '- 不做什麼：' : '- 不做什麼：（無）');
-  for (const o of oos) L.push(`  - ${one(o.text)}${one(o.why) ? `（${one(o.why)}）` : ''}`);
+  if (goal && !outline) L.push(`- 目標：${goal}`);
+  const est = Math.round(Number(spec.acEstimate)) || 0;
+  const acs = outline ? (est ? `驗收條件約 ${est} 條（估計）` : '') : `驗收條件 ${AC.length} 條`;
+  L.push(`- 規模：${[`需求 ${list(spec.requirements).length} 條`, acs, `不做 ${oos.length} 項`, `切片 ${S.length} 片`].filter(Boolean).join('、')}`);
+  L.push(oos.length ? '- 不做什麼（理由見「不做什麼」段）：' : '- 不做什麼：（無）');
+  for (const o of oos) L.push(`  - ${one(o.text)}`);
   L.push(S.length ? '- 切片（照開發順序）：' : '- 切片：（無）');
-  for (const x of S) L.push(`  - ${x.id} ${one(x.title)}（AC ${list(x.acs).length} 條；擋：${list(x.blockedBy).join(', ') || '無'}）`);
+  for (const x of S) L.push(outline ? `  - ${x.id} ${one(x.title)}` : `  - ${x.id} ${one(x.title)}（AC ${list(x.acs).length} 條；擋：${list(x.blockedBy).join(', ') || '無'}）`);
   const assumed = list(run.decisions).filter((d) => d.assumed).length;
   const unsure = list(spec.assumptions).filter((a) => a.confidence === '低' || a.confidence === '待查證').length;
-  if (assumed || unsure) L.push(`- 還沒確認：${[assumed && `${assumed} 題照 AI 建議帶過`, unsure && `${unsure} 條假設信心低或待查證`].filter(Boolean).join('、')}，見「假設與待確認」`);
+  if (assumed || unsure) L.push(`- 還沒確認：${[assumed && `${assumed} 題照 AI 建議帶過`, unsure && `${unsure} 條假設信心低或待查證`].filter(Boolean).join('、')}，見「${outline ? '假設' : '假設與待確認'}」`);
   return L;
 }
+// 送 AI 審查的文件拿掉「人讀重點」：內容和正文重複，審查讀正文就好（省 token，也不讓審查去挑這段）
+export const stripDigest = (md) => (typeof md === 'string' ? md.replace(/\n## 人讀重點\n[\s\S]*?(?=\n## |$)/, '') : md);
 
 // ── 6 Specs & Trace（Markdown）──────────────────────────────────
 // meta：{ version, date, owner, head, dirty, mode, model, draft, history }

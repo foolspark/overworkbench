@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from './schemas.js';
 import * as P from './prompts.js';
-import { lintSpec, lintOutline, renderSpec, renderOutline, confirmMessage, changelogLines } from './render.js';
+import { lintSpec, lintOutline, renderSpec, renderOutline, confirmMessage, changelogLines, stripDigest } from './render.js';
 import { mustAnswer, normalizeQuestions, decide, renumber, orderDecisions, goalDecision } from '../brief.js';
 import { gitInfo, recentLog, traceSource, versionTable, pathHistory, resolveCommit, shortHash } from './git.js';
 import { resolveBase, rewriteBase, judgeOutcome, judgeSummary } from './rebase.js';
@@ -710,7 +710,8 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
       st.revised = false; st.review = null;
       renderDraft(run, full);
       log(run, 'plan', { kind: 'info', text: '自我審查…' });
-      const rp = full ? P.reviewPrompt(run, st.markdown, S.REVIEW4, vt) : P.outlineReviewPrompt(run, st.markdown, S.REVIEW4, vt);
+      const md = stripDigest(st.markdown); // 人讀重點只給人看
+      const rp = full ? P.reviewPrompt(run, md, S.REVIEW4, vt) : P.outlineReviewPrompt(run, md, S.REVIEW4, vt);
       const r0 = await ai(run, 'plan', rp, S.REVIEW4, { tools: 'none', signal }) || {};
       const gaps = gapsOf(run, r0), review = omitGaps(r0);
       for (const k of ['checklist', 'fixes', 'escapes']) review[k] = list(review[k]);
