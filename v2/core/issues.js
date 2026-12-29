@@ -440,7 +440,7 @@ export async function addAsk(dir, id, { text, sub = [] } = {}) {
   return n;
 }
 
-// AC 進度：spec 檔追溯表裡的 [ID ACx.y] 標記＝總數；git log 訊息裡出現過的＝已 commit。
+// AC 進度：spec 檔追溯表裡的 [ID ACx.y] 標記＝總數；git log 訊息裡出現過的，加上本機切片 JSON 回報過的（CC-141）＝已完成。
 // commit 可以一次帶多個（[T-001 AC1.1 AC1.2]、[T-001 AC1.1, AC1.2]）。以 spec 檔 mtime＋HEAD 當快取鍵。
 const acCache = new Map();
 const AC_RE = /AC\d+\.\d+/g;
@@ -451,7 +451,8 @@ export async function acProgress(dir, it, { git = gitOut } = {}) {
   if (path.relative(dir, file).startsWith('..')) return null; // 只讀專案裡的檔
   let st; try { st = await fsp.stat(file); } catch { return { missing: true }; }
   const head = (await git(dir, ['rev-parse', 'HEAD'])).trim();
-  const key = `${file}|${it.id}`, sig = `${st.mtimeMs}|${head}`;
+  const slices = await sliceAcs(path.join(path.dirname(file), `${it.id}_evidence`, 'slices'));
+  const key = `${file}|${it.id}`, sig = `${st.mtimeMs}|${head}|${slices.sig}`;
   const c = acCache.get(key);
   if (c && c.sig === sig) return c.v;
   const tagRe = new RegExp(`\\[${escRe(it.id)}\\s+([^\\]]+)\\]`, 'gi');
@@ -459,7 +460,7 @@ export async function acProgress(dir, it, { git = gitOut } = {}) {
   const md = await fsp.readFile(file, 'utf8');
   const all = pick(md);
   const log = head ? await git(dir, ['log', '--format=%B', '--fixed-strings', `--grep=[${it.id} `, '-n', '500']) : '';
-  const done = [...pick(log)].filter((a) => all.has(a));
+  const done = [...new Set([...pick(log), ...slices.ids])].filter((a) => all.has(a));
   // 每條 AC 在驗什麼：spec「驗收條件」段的「- **AC1.1**（正向）Given … When … Then …」，待辦區展開時列出來，不用回去翻 spec
   const doneSet = new Set(done), items = [];
   for (const m of md.matchAll(/^\s*[-*]\s*\*\*(AC\d+\.\d+)\*\*\s*(?:[（(]([^）)]*)[）)])?\s*(.*)$/gm)) {
@@ -468,6 +469,21 @@ export async function acProgress(dir, it, { git = gitOut } = {}) {
   const v = { total: all.size, done: done.length, doneIds: done.sort(), items };
   acCache.set(key, { sig, v });
   return v;
+}
+// 證據只留本機的專案（CC-141）：只有證據的切片沒有 commit，改看切片 JSON 回報過、判定不是 fail 的 AC；sig 是各檔 mtime，給快取鍵
+async function sliceAcs(dir) {
+  const ids = new Set(), sig = [];
+  let names = [];
+  try { names = (await fsp.readdir(dir)).filter((f) => /^S\w*\.json$/i.test(f)).sort(); } catch { return { ids, sig: '' }; }
+  for (const f of names) {
+    try {
+      const p = path.join(dir, f);
+      sig.push(`${f}:${(await fsp.stat(p)).mtimeMs}`);
+      const j = JSON.parse(await fsp.readFile(p, 'utf8'));
+      for (const a of Array.isArray(j?.acs) ? j.acs : []) if (typeof a?.id === 'string' && a.verdict !== 'fail') ids.add(a.id);
+    } catch { /* 壞掉的切片 JSON 當作沒有 */ }
+  }
+  return { ids, sig: sig.join(',') };
 }
 function gitOut(dir, args) {
   return new Promise((resolve) => {
