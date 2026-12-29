@@ -1,5 +1,6 @@
-// softkeys-map.js — 手機終端輸入（T-001 R11）的純邏輯：不碰 DOM、不 import 其他模組，node 測試直接 import（v2/test/softkeys.test.js）。
+// softkeys-map.js — 手機終端輸入（T-001 R11）的純邏輯：不碰 DOM、只 import 純 *-map.js（action-registry-map.js，序列鍵的位元組表），node 測試直接 import（v2/test/softkeys.test.js）。
 // 畫面與事件在 softkeys.js。
+import { KEY_SEQ, CURSOR_FINAL } from './action-registry-map.js';
 
 // 特殊鍵列的鍵，依顯示順序。icon＝Lucide 圖示名（方向鍵不可用箭頭字元）、label＝文字標籤、
 // aria＝給讀屏的名稱、repeat＝長按連發、last＝固定在最右側、不參與排序（Enter，#56）、keep＝不能隱藏（齒輪鈕：沒有它就沒有入口改回來，#55）。
@@ -30,9 +31,10 @@ export const SOFT_KEYS = [
   { id: 'enter', label: 'Enter', aria: 'Enter（送出、確認）', last: true },
 ];
 
+// 序列表（esc、tab、newline、enter、方向鍵與 Home／End）在 action-registry-map.js 的 KEY_SEQ、CURSOR_FINAL
 // newline＝桌面 Shift+Enter 送的 ESC+CR（tabs.js），claude 當成換行不送出；手機螢幕鍵盤的 Enter 一律是 \r，沒有別的換行方法
-const SEQ = { esc: '\x1b', tab: '\t', newline: '\x1b\r', enter: '\r' };
-const CURSOR = { up: 'A', down: 'B', right: 'C', left: 'D', home: 'H', end: 'F' };
+const SEQ = KEY_SEQ;
+const CURSOR = CURSOR_FINAL;
 // 鍵 → 送進 PTY 的序列，與實體鍵盤經 xterm 送出的相同。appCursor＝終端裡的程式開了 application cursor keys（DECCKM）：
 // 實體方向鍵與 Home／End 這時送 ESC O x 而不是 ESC [ x（xterm 6 同一套規則），鍵列跟著走（claude 的信任提示畫面沒開，實測）。不認得的鍵回空字串。
 // tui＝目前分頁 agent 的 TuiProfile（T-002 #77）：「換行」查 tui.keys.newline（沒有就不送）；tui 為 null＝agent 沒有 profile，也不送（#90）；

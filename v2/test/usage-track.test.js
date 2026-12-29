@@ -140,7 +140,7 @@ function sandbox(code, given) {
   return new Function('scope', `with (scope) { ${code} }`)(scope);
 }
 
-test('AC8.1 前端功能入口一次使用只計一次（含延後面板不重複計），每個 id 都在 USAGE_IDS 白名單', () => {
+test('AC8.1 前端功能入口一次使用只計一次（含延後面板不重複計），每個 id 都在 USAGE_IDS 白名單', async () => {
   const app = read('js/app.js');
   const { entry, layer, unregistered } = collect();
   assert.deepEqual(unregistered, [], '樣板字串沒有登錄展開來源');
@@ -189,9 +189,13 @@ test('AC8.1 前端功能入口一次使用只計一次（含延後面板不重�
   assert.ok(clicks.length >= 10, 'boot() 的 onclick');
   for (const l of clicks) checkEntry(l, 'boot() onclick');
   const cmdsStart = app.indexOf('setCommands([');
-  const cmds = app.slice(cmdsStart, matchClose(app, cmdsStart + 'setCommands('.length)).split('\n').filter((l) => /\{ name: /.test(l));
+  const cmds = app.slice(cmdsStart, matchClose(app, cmdsStart + 'setCommands('.length)).split('\n').filter((l) => /\{ name: |^\s*pc\('/.test(l));
   assert.ok(cmds.length >= 15, 'setCommands 的指令');
-  for (const l of cmds) checkEntry(l, 'setCommands');
+  // 插件指令（pc(...)，T-038 S15）的 track 由 action-registry-map 的 PLUGIN_COMMANDS 提供：行內不重寫 track，registry 裡的 track id 都在白名單
+  for (const l of cmds) { if (/^\s*pc\('/.test(l)) assert.ok(!/\btrack\b/.test(l), `setCommands pc 行不另寫 track：${l.trim()}`); else checkEntry(l, 'setCommands'); }
+  const reg = await import('../web/js/action-registry-map.js');
+  assert.equal(cmds.filter((l) => /^\s*pc\('/.test(l)).length, reg.PLUGIN_COMMANDS.length, '每個插件指令都由 registry 產生');
+  for (const c of reg.PLUGIN_COMMANDS) assert.ok(c.track === null || ALLOWED.has(c.track), `registry 的 ${c.track} 不在 USAGE_IDS`);
   const empty = fnBody(app, /^function renderEmpty\(\)/m);
   const emptyClicks = [...empty.matchAll(/click: /g)].map((m) => exprAt(empty, m.index + m[0].length));
   assert.ok(emptyClicks.length >= 5, 'renderEmpty 的按鈕');

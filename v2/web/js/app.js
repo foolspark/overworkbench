@@ -22,6 +22,7 @@ import { panels, lazyCall } from './lazy.js';
 import { runsToLoad } from './lazy-map.js';
 import { closeAllLayers, menu } from './ui/layer.js';
 import { track } from './track.js';
+import { PLUGIN_COMMANDS } from './action-registry-map.js';
 import { openIssues } from './ui/issues.js';
 import { wireGrill } from './ui/grill.js';
 import { wirePeers, peerMoreItem } from './ui/peers.js';
@@ -226,15 +227,22 @@ const run = (cmd) => { track(CMD_USAGE[cmd]); return ({
   settings: () => openSettings(),
 })[cmd]?.();
 };
+// 插件指令（T-038 R11）：名稱、when 閘控的插件 key、使用計數 id 讀 action-registry-map 的 PLUGIN_COMMANDS；
+// 經 run() 的指令（viaRun）由 run() 記錄，其餘在這裡依 registry 的 track 記一次（沒有 track 的不記）
+const PLUG_BG = new Set(['vibe.vibe', 'spec.spec', 'grill.grill']); // 這幾包用 plug.bg 判斷，其餘用 plug.on
+const pc = (key, fn, { keys, viaRun } = {}) => {
+  const c = PLUGIN_COMMANDS.find((x) => x.run === key);
+  return { name: c.name, ...(keys && { keys }), when: () => (PLUG_BG.has(c.when) ? plug.bg(c.when) : plug.on(c.when)), run: () => { if (!viaRun && c.track) track(c.track); return fn(); } };
+};
 setCommands([
   { name: '新對話', keys: keyHint('Ctrl+Shift+N'), run: () => run('new') },
-  { name: '知識庫', keys: keyHint('Ctrl+Shift+L'), when: () => plug.on('knowledge.kb'), run: () => run('kb') },
-  { name: '待辦清單（各目錄的 ISSUES.md）', when: () => plug.on('handoff.issues'), run: () => run('issues') },
+  pc('knowledge.kb', () => run('kb'), { keys: keyHint('Ctrl+Shift+L'), viaRun: true }),
+  pc('handoff.issues', () => run('issues'), { viaRun: true }),
   { name: '設定：插件管理', run: () => { track('settings.open'); openSettings('插件'); } },
-  { name: '需求簡報（白話需求 → 給 Claude 的需求簡報）', when: () => plug.bg('vibe.vibe'), run: () => { track('vibe.open'); openVibe(); } },
-  { name: '需求規格（原始需求自動跑成規格）', when: () => plug.bg('spec.spec'), run: () => { track('spec.open'); openSpec(); } },
-  { name: '需求問答（輸入主題，逐輪出題、在面板逐題作答）', when: () => plug.bg('grill.grill'), run: () => { track('grill.open'); openGrillRuns(); } },
-  { name: '回報問題／提供意見', when: () => plug.on('feedback.feedback'), run: () => { track('feedback.open'); openFeedback(); } },
+  pc('vibe.vibe', () => openVibe()),
+  pc('spec.spec', () => openSpec()),
+  pc('grill.grill', () => openGrillRuns()),
+  pc('feedback.feedback', () => openFeedback()),
   { name: '設定', run: () => run('settings') },
   { name: '設定：動作管理', run: () => { track('settings.open'); openSettings('動作'); } },
   { name: '設定：Claude 帳號與長效 token', when: () => featureOn('account', 'claude'), run: () => { track('settings.open'); openSettings('Agent', { agent: 'claude', focus: 'account' }); } }, // claude 專屬（#86）；在 Agent 頁的 Claude 列（#120），claude 啟用就列、不看目前分頁
@@ -244,7 +252,7 @@ setCommands([
   { name: '顯示／隱藏對話資訊', keys: keyHint('Ctrl+Shift+I'), run: () => run('toggle-insp') },
   { name: '關閉目前分頁', keys: keyHint('Ctrl+Shift+W'), run: () => run('close-tab') },
   { name: '重新整理對話清單', run: () => loadConvs(true).then(() => toast('已重新整理')) },
-  { name: '重建知識索引（tech-kb INDEX）', when: () => plug.on('knowledge.kb-reindex'), run: () => api.post('/api/knowledge/reindex').then((r) => toast(r.ok ? `索引已更新（${r.count} 篇）` : r.error)) },
+  pc('knowledge.kb-reindex', () => api.post('/api/knowledge/reindex').then((r) => toast(r.ok ? `索引已更新（${r.count} 篇）` : r.error))),
   { name: '在家目錄開新對話（不選目錄）', run: () => startConversation({ cwd: 'home' }) },
 ]);
 
