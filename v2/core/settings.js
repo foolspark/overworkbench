@@ -52,6 +52,7 @@ export function normalizeSettings(s) {
     editBeforeSend: bool(s.editBeforeSend, true),        // 接續選項／交給 Claude 送出前先跳輸入框微調；false＝直接送
     plugins: normalizePlugins(s.plugins),                // 插件開關 { [id]: bool }；沒列到的跟著 pluginBase（見 core/plugins.js）
     pluginBase: oneOf(s.pluginBase, ['full', 'minimal'], null), // null＝尚未判定，伺服器啟動時決定一次
+    ...(typeof s.pluginsTiered === 'boolean' ? { pluginsTiered: s.pluginsTiered } : {}), // 升級遷移旗標（T-038 R7）：只收布林；只由 writeTierMigration 寫，POST /api/settings 一律忽略
   };
 }
 // modelShown（#127）：只收物件，值是 boolean。鍵只用來在前端比對 claude 回報的 ID（不進 argv），所以只擋空白與控制字元、
@@ -121,7 +122,7 @@ function normalizeCreds(c) {
 export function applySettingsPatch(d, patch) {
   if (isObj(patch) && Object.hasOwn(patch, 'toolModel') && isObj(d.agents?.claude)) d.agents.claude = { ...d.agents.claude, toolModel: patch.toolModel };
   for (const [k, v] of Object.entries(isObj(patch) ? patch : {})) {
-    if (k === 'version' || !(k in d)) continue;
+    if (k === 'version' || k === 'pluginsTiered' || !(k in d)) continue;
     if (k !== 'agents') { d[k] = v; continue; }
     // creds 不收（伺服器端的紀錄，只由 core/keystore.js 寫；前端與遠端裝置不能偽造或清掉）
     if (isObj(v)) for (const [id, a] of Object.entries(v)) if (AGENT_ID_RE.test(id) && isObj(a)) { const { creds, ...rest } = a; d.agents[id] = { ...d.agents[id], ...rest }; }
@@ -225,3 +226,10 @@ export const withLegacyState = (s) => ({ ...s, pins: Object.hasOwn(s.pinsByAgent
 
 export const settings = new Store(SETTINGS_FILE, normalizeSettings, withLegacySettings);
 export const state = new Store(STATE_FILE, normalizeState, withLegacyState);
+// 升級遷移的內部寫入（只給伺服器內部呼叫，不接 HTTP）：result 是 migrateTiers 的回傳；一次寫入，寫入失敗會拋出由呼叫端捕捉
+export const writeTierMigration = (result) => settings.update((d) => {
+  if (!result || typeof result !== 'object') return;
+  if (result.plugins) d.plugins = result.plugins;
+  if (result.pluginBase) d.pluginBase = result.pluginBase;
+  if (result.pluginsTiered === true) d.pluginsTiered = true;
+});
