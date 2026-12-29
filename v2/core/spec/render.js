@@ -557,7 +557,7 @@ export const CHANGELOG_TITLE = '變更紀錄';
 export const CHANGELOG_PREV = ['文件和程式不一致', '相關測試', '測試可行性', '專案管線連帶', '結構事實', '定案審查'];
 // meta：{ version, date, history }；history＝{ versions:[{version:'v1', date}], adjustments:[…] }（調整過或只換基準過才有）。
 // history.versions 不存在時初版行用 { v1, run.result.date } 暫代。adjustments 依 kind 分流：
-// 沒有 kind／'調整'／'寫回' 照舊「調整：<前 80 字>（新決策…）」；'重審' 的 rebaseOnly「重審：自 a..b，無漂移」，其他「重審：自 a..b（新決策…）」，full 寫「重審（整份重跑）：」
+// 沒有 kind／'調整'／'寫回' 照舊「調整：<前 80 字>（新決策…）」；'重審' 的 rebaseOnly「重審：自 a..b，無漂移」（照判讀換基準的 judged 寫「判讀無需改條目」），其他「重審：自 a..b（新決策…）」，full 寫「重審（整份重跑）：」
 export function changelogLines(run, meta = {}) {
   const hist = meta.history, v1 = hist ? list(hist.versions)[0] || { version: 'v1', date: run.result?.date } : null;
   const out = [`- ${hist ? v1.version || 'v1' : meta.version || 'v1'} ${(hist ? v1.date : meta.date) || ''} 初版（需求規格；模式：${MODE_LABEL[run.input.mode] || run.input.mode}；模型：${run.input.model || '預設'}）`];
@@ -566,7 +566,7 @@ export function changelogLines(run, meta = {}) {
     const range = !ds.length ? '無新決策' : `新決策 ${ds[0]}${ds.length > 1 ? `–${ds[ds.length - 1]}` : ''}`;
     if (a.kind === '重審') {
       const span = `自 ${String(a.from || '').slice(0, 7)}..${String(a.to || '').slice(0, 7)}`;
-      out.push(a.rebaseOnly ? `- ${a.version} ${a.date} 重審：${span}，無漂移` : `- ${a.version} ${a.date} 重審${a.full ? '（整份重跑）' : ''}：${span}（${range}）`);
+      out.push(a.rebaseOnly ? `- ${a.version} ${a.date} 重審：${span}，${a.judged ? '判讀無需改條目' : '無漂移'}` : `- ${a.version} ${a.date} 重審${a.full ? '（整份重跑）' : ''}：${span}（${range}）`);
       continue;
     }
     const text = one(a.text);

@@ -165,7 +165,7 @@ export function normalizeHashes(list, detect) {
 }
 // 判讀結果 → run.rebase 要寫的欄位 { status: 'done'|'error', judge, ratio, suggest, error }。
 // acIds＝spec 解析出的全部 AC 編號：ratio 的分母是它（不是 items 筆數），沒有 AC 時 ratio=0；items 漏了任何一條 AC 就是 error、不算建議。
-// 推翻決策或 ratio>1/3 建議整份重跑（rerun），否則修訂（revise）；ratio 存原始數值
+// 推翻決策或 ratio>1/3 建議整份重跑（rerun）；每一條都不受影響、也沒有新衝突時建議只換基準（none，不叫 AI 修訂），否則修訂（revise）；ratio 存原始數值
 export function judgeOutcome(out, detect, acIds = []) {
   const bad = judgeShapeError(out);
   if (bad) return { status: 'error', judge: null, ratio: null, suggest: null, error: bad };
@@ -181,7 +181,8 @@ export function judgeOutcome(out, detect, acIds = []) {
   const acs = new Set(acIds);
   const hit = new Set(judge.items.filter((it) => acs.has(it.id) && it.verdict !== '不受影響').map((it) => it.id)).size;
   const ratio = acIds.length ? hit / acIds.length : 0;
-  return { status: 'done', judge, ratio, suggest: judge.overturned.length > 0 || ratio > 1 / 3 ? 'rerun' : 'revise', error: null };
+  const clean = !judge.conflicts.length && judge.items.every((it) => it.verdict === '不受影響');
+  return { status: 'done', judge, ratio, suggest: judge.overturned.length > 0 || ratio > 1 / 3 ? 'rerun' : clean ? 'none' : 'revise', error: null };
 }
 
 // ── 判讀摘要（R17：照判讀修訂與整份重跑共用，當 beginAdjust 的 text）──────────
