@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { runPhases, allTests, EXCLUDED, TEST_DIR } from '../../tools/test.mjs';
+import { runPhases, allTests, EXCLUDED, TEST_DIR, phaseConcurrency, scheduleFiles } from '../../tools/test.mjs';
 import { LAYERS, tierOf } from '../../tools/test-layers.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -155,4 +155,58 @@ test('AC13.2 負載敏感檔只在低平行階段跑且不被略過', async () =
     }
   }
   assert.ok(sensFiles.length >= 4);
+});
+
+// ---- S13（R14）：平行數、慢檔先跑、逐檔耗時清單 ----
+const GB = 1024 * 1024 * 1024;
+
+test('AC14.1 各階段平行數規則與少 CPU、低記憶體、平行數 1 的下限', () => {
+  const cases = [
+    [{ cpu: 16, freeMem: 16 * GB }, { unit: 8, main: 4, loadSensitive: 2 }],
+    [{ cpu: 2, freeMem: 16 * GB }, { unit: 2, main: 2, loadSensitive: 2 }],
+    [{ cpu: 16, freeMem: 16 * GB, flag: 6 }, { unit: 6, main: 6, loadSensitive: 2 }],
+    [{ cpu: 16, freeMem: 16 * GB, env: '1' }, { unit: 1, main: 1, loadSensitive: 1 }],
+    [{ cpu: 16, freeMem: 1.5 * GB }, { unit: 1, main: 1, loadSensitive: 1 }],
+    [{ cpu: 16, freeMem: 16 * GB, flag: 1 }, { unit: 1, main: 1, loadSensitive: 1 }],
+  ];
+  for (const [input, want] of cases) {
+    const got = phaseConcurrency(input);
+    assert.deepEqual(got, want, JSON.stringify(input));
+    for (const v of Object.values(got)) assert.ok(Number.isInteger(v) && v >= 1);
+  }
+  // flag 優先於 env（沿用 533c7cb：--concurrency 先、環境變數次之）
+  assert.equal(phaseConcurrency({ cpu: 16, freeMem: 16 * GB, flag: 3, env: '5' }).main, 3);
+});
+
+test('AC14.2 慢檔先跑的排程順序', async () => {
+  const layers = {
+    'v2/test/a.test.js': { tier: 'e2e' },
+    'v2/test/b.test.js': { tier: 'e2e', slowMs: 500 },
+    'v2/test/c.test.js': { tier: 'e2e', slowMs: 900 },
+    'v2/test/d.test.js': { tier: 'e2e', slowMs: 500 },
+    'v2/test/0.test.js': { tier: 'e2e' },
+  };
+  const files = ['v2/test/a.test.js', 'v2/test/d.test.js', 'v2/test/0.test.js', 'v2/test/b.test.js', 'v2/test/c.test.js'];
+  const want = ['v2/test/c.test.js', 'v2/test/b.test.js', 'v2/test/d.test.js', 'v2/test/0.test.js', 'v2/test/a.test.js'];
+  assert.deepEqual(scheduleFiles(files, layers), want);
+  assert.deepEqual(scheduleFiles([...files].reverse(), layers), want);
+  assert.deepEqual(scheduleFiles(files, layers), scheduleFiles(files, layers));
+  // runPhases 的 main 階段真的照這個順序交給 node --test
+  const { calls, spawn } = fakeSpawn();
+  await runPhases({ files, layers, concurrency: CONC, pass: [], env: {}, isTTY: false, write: () => {}, spawn, findLeftovers: async () => [] });
+  assert.deepEqual(filesOf(calls[0].args), want);
+});
+
+test('AC14.3 量逐檔耗時並產出前 10 名慢檔清單', (t) => {
+  const f = path.join(REPO, 'docs', 'specs', 'T-037_evidence', 'slow-files.txt');
+  if (!fs.existsSync(f)) { t.skip('docs/specs 只在本機（gitignore），待本機驗'); return; }
+  const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
+  assert.match(lines[0], /^# node v?\d+\.\d+\.\d+/);
+  const rows = lines.slice(1, 11).map((l) => l.split('\t'));
+  assert.equal(rows.length, 10);
+  const ms = rows.map(([n, p]) => { assert.match(n, /^\d+$/); assert.ok(p.startsWith('v2/test/')); return Number(n); });
+  assert.deepEqual([...ms].sort((a, b) => b - a), ms);
+  assert.ok(lines.slice(11).some((l) => l.includes('改善')), '要有改善前後一段');
+  // LAYERS 的 slowMs 依這份資料填
+  for (const [n, p] of rows) assert.equal(LAYERS[p]?.slowMs, Number(n), `${p} 的 slowMs`);
 });

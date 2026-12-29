@@ -37,7 +37,38 @@ export function autoConcurrency(free = os.freemem(), cpus = os.availableParallel
   return Math.max(1, Math.min(MAX_CONCURRENCY, cpus, Math.floor((free - RESERVE) / PER_WORKER)));
 }
 
-const IMPORT_RE = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)['"](\.{1,2}\/[^'"]+)['"]/gm;
+export const MAX_UNIT_CONCURRENCY = 8; // 只有 unit 階段（純 in-process、不起 server）可以超過 MAX_CONCURRENCY
+export const MAX_LOAD_SENSITIVE = 2;
+
+/**
+ * 各階段平行數（純函式）。flag＝--concurrency 的數值、env＝CC_TEST_CONCURRENCY 字串（flag 優先於 env，沿用 533c7cb）。
+ * 指定 N：unit＝main＝N，loadSensitive＝min(N, 2)；沒指定：unit＝min(8, cpu, 記憶體公式)、main＝autoConcurrency、loadSensitive＝min(2, main)。
+ */
+export function phaseConcurrency({ cpu = 1, freeMem = 0, flag, env } = {}) {
+  const given = Number(flag) || Number(env) || 0;
+  if (given >= 1) {
+    const n = Math.floor(given);
+    return { unit: n, main: n, loadSensitive: Math.min(n, MAX_LOAD_SENSITIVE) };
+  }
+  const byMem = Math.max(1, Math.floor((freeMem - RESERVE) / PER_WORKER));
+  const main = autoConcurrency(freeMem, cpu);
+  return { unit: Math.max(1, Math.min(MAX_UNIT_CONCURRENCY, cpu, byMem)), main, loadSensitive: Math.min(MAX_LOAD_SENSITIVE, main) };
+}
+
+/** 排程順序（純函式）：有 slowMs 的由大到小、相同依路徑字典序，排在最前；沒有 slowMs 的接在後面依路徑字典序 */
+export function scheduleFiles(files, layers = LAYERS) {
+  const ms = (f) => layers[String(f).replace(/\\/g, '/')]?.slowMs;
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  return [...files].sort((a, b) => {
+    const x = ms(a), y = ms(b);
+    if (x !== undefined && y !== undefined) return y - x || cmp(a, b);
+    if (x !== undefined) return -1;
+    if (y !== undefined) return 1;
+    return cmp(a, b);
+  });
+}
+
+const IMPORT_RE =/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)['"](\.{1,2}\/[^'"]+)['"]/gm;
 const rel = (root, f) => path.relative(root, f).split(path.sep).join('/');
 
 /** 一支測試直接碰到的 repo 檔：自己＋相對 import；只在 v2/test 內的輔助檔繼續往下追（不追進 server，否則起 server 的測試會牽動全部） */
@@ -140,15 +171,13 @@ function main(argv) {
   for (const f of unmapped) console.error(`注意：${f} 對不到任何測試（沒有宣告、沒被 import、測試內文沒提到）`);
   if (opt.list) { if (files.length) console.log(files.map((f) => `${f}\t${tierOf(f)}`).join('\n')); return Promise.resolve(0); }
   if (!files.length) { console.log('沒有要跑的測試'); return Promise.resolve(0); }
-  const n = opt.concurrency || Number(process.env.CC_TEST_CONCURRENCY) || autoConcurrency();
+  const concurrency = phaseConcurrency({ cpu: os.availableParallelism?.() ?? os.cpus().length, freeMem: os.freemem(), flag: opt.concurrency || undefined, env: process.env.CC_TEST_CONCURRENCY });
   const total = allTests().length;
-  console.log(`# 跑 ${files.length}/${total} 支測試檔，平行 ${n}${subset ? '（部分；push 前仍要跑一次完整 npm test）' : ''}`);
+  console.log(`# 跑 ${files.length}/${total} 支測試檔，平行 unit ${concurrency.unit}／main ${concurrency.main}／低平行 ${concurrency.loadSensitive}${subset ? '（部分；push 前仍要跑一次完整 npm test）' : ''}`);
   // 本次 tag：測試子行程帶 CC_PTYHOST_TAG，主機看到就在 argv 多帶 --cc-ptyhost-tag=<tag>；跑完只找這個 tag（T-035 R22）
   const ac = new AbortController();
   const onSigint = () => ac.abort();
   process.once('SIGINT', onSigint);
-  // unit 階段先與主階段同值（可比）；負載敏感階段低平行
-  const concurrency = { unit: n, main: n, loadSensitive: Math.min(n, 2) };
   return runPhases({ files, layers: LAYERS, concurrency, pass: opt.pass, env: process.env, isTTY: Boolean(process.stdout.isTTY), write: (s) => process.stdout.write(s), signal: ac.signal })
     .then((r) => { process.removeListener('SIGINT', onSigint); return r.code; });
 }
@@ -245,7 +274,7 @@ export async function runPhases({ files, layers = LAYERS, concurrency, pass = []
   for (const name of ['unit', 'main', 'loadSensitive']) {
     if (!groups[name].length) continue;
     if (signal?.aborted) { code = code || 130; break; }
-    const args = ['--test', `--test-concurrency=${conc(name)}`, ...reporter, ...pass, ...groups[name]];
+    const args = ['--test', `--test-concurrency=${conc(name)}`, ...reporter, ...pass, ...scheduleFiles(groups[name], layers)];
     const r = await runOne(name, args, { env: childEnv, write, spawn: sp, findLeftovers: find, tag, signal });
     outputs.push(r.output);
     if (r.aborted) { code = 130; break; }
