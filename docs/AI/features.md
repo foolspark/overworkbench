@@ -75,9 +75,9 @@
 - **資料**：各工作目錄的 ISSUES.md 與 ISSUES-archive.md（已結案的歸檔）；claude 的家裡的 handoff/（含 T-026 的 <id>-brief.md；CC-82 之前的 <id>-full.md 不再讀寫）
 - **app 外讀寫**：〔讀寫〕讀寫使用者工作目錄的 ISSUES.md（只限已知專案目錄）（`v2/server/routes/issues.js:43`）；〔寫〕Claude 端 hook（Stop hook 檢查接續報告）經插件安裝進 Claude 的 scope（`v2/plugins/handoff/claude/.claude-plugin/plugin.json`）；〔寫〕SessionStart hook 把已結案的待辦從 ISSUES.md 搬到同目錄 ISSUES-archive.md（已結案達 20 條、非 resume）（`v2/plugins/handoff/claude/scripts/issues-hint.cjs:72`）
 - **檔案**：`v2/server/watchhub.js`；`v2/server/routes/issues.js`；`v2/core/issues.js`；`v2/web/js/ui/issues.js`；`v2/web/js/handoff-map.js`；`v2/web/js/sendto-map.js`；`v2/plugins/handoff/plugin.json`；`v2/web/js/fullho-map.js`；`v2/core/fullho.js`；`v2/server/routes/handoff-full.js`；`v2/web/js/ui/handoff-full.js`；`v2/core/triage.js`；`v2/web/js/triage-map.js`；`v2/web/js/ui/triage.js`；`v2/web/js/issue-line.js`；`tools/gen-hook-parser.mjs`
-- **測試**：`v2/test/issue-line.test.js`；`v2/test/issue-line-single-source.test.js`；`v2/test/triage-id-source.test.js`；`v2/test/api.test.js`；`v2/test/core.test.js`；`v2/test/plugins.test.js`；`v2/test/handoff-map.test.js`；`v2/test/sendto-map.test.js`；`v2/test/fullho-map.test.js`；`v2/test/fullho.test.js`；`v2/test/triage-route.test.js`；`v2/test/triage-ui.test.js`；`v2/test/triage-map.test.js`
+- **測試**：`v2/test/issue-line.test.js`；`v2/test/issue-line-single-source.test.js`；`v2/test/issue-line-docs.test.js`；`v2/test/triage-id-source.test.js`；`v2/test/api.test.js`；`v2/test/core.test.js`；`v2/test/plugins.test.js`；`v2/test/handoff-map.test.js`；`v2/test/sendto-map.test.js`；`v2/test/fullho-map.test.js`；`v2/test/fullho.test.js`；`v2/test/triage-route.test.js`；`v2/test/triage-ui.test.js`；`v2/test/triage-map.test.js`
 - **文件**：`docs/AI/plugins.md`；`docs/AI/handoff-full.md`
-- **不變量**：待辦行格式與 ISSUE_RE／ASK_HEAD_RE 前後端同步（v2/core/issues.js:7、v2/core/issues.js:176，正規式本體在 v2/web/js/issue-line.js，另有 handoff 的兩支 hook）；插件開關一變就 touch 對話快照，觸發重掃（v2/server/index.js 的 handoffOn）；未知目錄的寫入一律拒絕；編號與查詢一律把 ISSUES-archive.md 一起算（歸檔在前、同 id 以 ISSUES.md 為準），不然新編號會撞到已歸檔的條目；詳細接續零注入：只在使用者按「用詳細接續開新對話」時讀存檔寫 brief，絕不往任何終端寫字、沒有背景排程；擷取不帶工具輸出、檔案內容、憑證，也不叫模型（docs/specs/T-026_詳細接續文件.md 的 CC-82、CC-83 變更）
+- **不變量**：待辦行格式與 ISSUE_RE／ASK_HEAD_RE 以 v2/web/js/issue-line.js 為單一來源（core、盤點、前端直接引用；兩支 hook 的內嵌區塊由 tools/gen-hook-parser.mjs 產生），守門測試 v2/test/issue-line.test.js、v2/test/issue-line-single-source.test.js 比對三端一致；插件開關一變就 touch 對話快照，觸發重掃（v2/server/index.js 的 handoffOn）；未知目錄的寫入一律拒絕；編號與查詢一律把 ISSUES-archive.md 一起算（歸檔在前、同 id 以 ISSUES.md 為準），不然新編號會撞到已歸檔的條目；詳細接續零注入：只在使用者按「用詳細接續開新對話」時讀存檔寫 brief，絕不往任何終端寫字、沒有背景排程；擷取不帶工具輸出、檔案內容、憑證，也不叫模型（docs/specs/T-026_詳細接續文件.md 的 CC-82、CC-83 變更）
 - **合併候選**：無
 
 ### knowledge
@@ -365,7 +365,7 @@
 - **檔案**：`v2/core/plugins.js`；`v2/server/routes/plugins.js`；`v2/web/js/registry-map.js`；`v2/test/plugin-lock.js`
 - **測試**：`v2/test/plugins.test.js`；`v2/test/registry.test.js`；`v2/test/plugin-changelog.test.js`；`v2/test/plugin-agents.test.js`
 - **文件**：`docs/AI/plugins.md`
-- **不變量**：改完 hook 要升 claude/.claude-plugin/plugin.json 版號並補 CHANGELOG.md；待辦行格式與 ISSUE_RE／ASK_HEAD_RE 前後端同步；spec 提示詞開頭的「［步驟 N／」是假 claude 辨識步驟用的；改了 plugin.json 要升 App 端版號、補 CHANGELOG、重產 manifest-lock.json（模組宣告放在獨立的 module.json，不進 plugin.json）；遠端裝置打插件 API 一律 403
+- **不變量**：改完 hook 要升 claude/.claude-plugin/plugin.json 版號並補 CHANGELOG.md；待辦行格式與 ISSUE_RE／ASK_HEAD_RE 以 v2/web/js/issue-line.js 為單一來源，hook 內嵌區塊由 tools/gen-hook-parser.mjs 產生，守門測試 v2/test/issue-line-single-source.test.js；spec 提示詞開頭的「［步驟 N／」是假 claude 辨識步驟用的；改了 plugin.json 要升 App 端版號、補 CHANGELOG、重產 manifest-lock.json（模組宣告放在獨立的 module.json，不進 plugin.json）；遠端裝置打插件 API 一律 403
 - **合併候選**：無
 
 ### pty

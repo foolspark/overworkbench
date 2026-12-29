@@ -15,7 +15,7 @@
   "docs": ["docs/AI/plugins.md"],
   "invariants": [
     "改完 hook 要升 claude/.claude-plugin/plugin.json 版號並補 CHANGELOG.md",
-    "待辦行格式與 ISSUE_RE／ASK_HEAD_RE 前後端同步",
+    "待辦行格式與 ISSUE_RE／ASK_HEAD_RE 以 v2/web/js/issue-line.js 為單一來源，hook 內嵌區塊由 tools/gen-hook-parser.mjs 產生，守門測試 v2/test/issue-line-single-source.test.js",
     "spec 提示詞開頭的「［步驟 N／」是假 claude 辨識步驟用的",
     "改了 plugin.json 要升 App 端版號、補 CHANGELOG、重產 manifest-lock.json（模組宣告放在獨立的 module.json，不進 plugin.json）",
     "遠端裝置打插件 API 一律 403"

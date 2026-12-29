@@ -62,7 +62,7 @@ const { ASK_HEAD_RE, ASK_ITEM_RE, SUB_RE, VERIFY_REF_RE, indentOf } = IL;
 const ROUTINE_RE = /(^|[^\w])push(?![\w-])|推送|刪(除)?[^｜]{0,12}分支|branch\s+-[dD]|重開|重新(登入|啟動)|\/compact/i;
 const SELF_AS_EXT_RE = /〔外部\s*[：:]\s*(使用者|用戶|我|你)\s*〕/;
 
-// 驗證題格式（T-005）：與 v2/core/issues.js 的 SUB_RE／verifyBad 同一套判定，改一處要兩處同步（plugins.test.js 有對照測試）
+// 驗證題格式（T-005）：與 v2/core/issues.js 的 SUB_RE／verifyBad 同一套判定（verifyBad 簽名不同，是共用解析器的已知例外，plugins.test.js 有對照測試）
 // 最後一行句尾的選項括號（可接「預設：…」「→ 答案」）：有斜線分隔才算選項
 const OPT_TAIL_RE = /[（(]([^（）()]*[／/][^（）()]*)[）)]\s*(?:預設\s*[：:][^→]*?)?\s*(?:→.*)?$/;
 const subLabel = (s) => { const m = s.match(/^(前置|步驟|預期)\s*(\d*)$/); return m[2] ? `${m[1]} ${Number(m[2])}` : m[1]; };

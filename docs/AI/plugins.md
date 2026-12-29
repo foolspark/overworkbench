@@ -73,6 +73,6 @@
 
 ## 文字格式（解析端要同步）
 
-- **待辦行格式**（`- [狀態] ID 〔負責〕〔類型〕標題｜優先：｜下一步：｜完成：｜等待：｜結論：`，結論解析成 `it.result`）改了要同步 `core/issues.js` 與兩支 hook 的 `ISSUE_RE`；`- 待確認：` 區塊的 `ASK_HEAD_RE` 也是兩處同步。App 只改狀態符號：寫入前重讀、只換那一行、原子寫入、先備份到 `edit-backups`。
+- **待辦行格式**（`- [狀態] ID 〔負責〕〔類型〕標題｜優先：｜下一步：｜完成：｜等待：｜結論：`，結論解析成 `it.result`）的正規式（`ISSUE_RE`）與 `- 待確認：` 區塊的 `ASK_HEAD_RE` 以 `v2/web/js/issue-line.js` 為單一來源：`core/issues.js`、盤點與前端直接引用，兩支 hook 的內嵌區塊由 `node tools/gen-hook-parser.mjs` 產生（改了 issue-line.js 要重跑，並升 Claude 端版號、補 CHANGELOG）；守門測試 `v2/test/issue-line.test.js`、`v2/test/issue-line-single-source.test.js`。App 只改狀態符號：寫入前重讀、只換那一行、原子寫入、先備份到 `edit-backups`。
 - **待辦歸檔**：`issues-hint.cjs` 在新開對話（非 resume）時，已結案（`[x]`／`[-]`）達 20 條就連同底下縮排的子行附加到同目錄 `ISSUES-archive.md`，ISSUES.md 只留未完成項；寫入前再讀一次，內容變了就這次不搬。讀的一方都把兩份合起來看（歸檔在前、同 id 以 ISSUES.md 為準）：hook 的統計與下一個編號、`handoff-guard.cjs` 的同步檢查、`core/issues.js` 的 `readDir`（歸檔項目標 `archived`）與 `readAllText`（spec 的 `suggestTicketId`、`gapCount`、報告 `asksOf` 用）。App 把歸檔項目改回未完成時，整組搬回 ISSUES.md 檔尾；結案狀態之間切換就地改。為什麼：ISSUES.md 長到 21 萬字時，整份讀一次就超過 10 萬 tokens。
 - **知識索引** `tech-kb/INDEX.md`（`- [標題](<檔名>) ｜ 關鍵字 ｜ 摘要`）改格式時，`tech-kb-hint.cjs` 的解析 regex 要同步。
