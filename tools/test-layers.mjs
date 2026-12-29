@@ -113,6 +113,7 @@ export const LAYERS = {
   'v2/test/plugin-agents.test.js': { tier: 'unit' },
   'v2/test/plugin-changelog.test.js': { tier: 'integration' },
   'v2/test/action-owner.test.js': { tier: 'e2e' },
+  'v2/test/action-registry.test.js': { tier: 'unit' },
   'v2/test/plugin-roots.test.js': { tier: 'e2e' },
   'v2/test/plugins.test.js': { tier: 'integration' },
   'v2/test/pty-latepid.test.js': { tier: 'integration' },
