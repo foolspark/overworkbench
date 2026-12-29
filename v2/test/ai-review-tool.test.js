@@ -2,7 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseVerdict, buildPrompt, formatComment } from '../../tools/ai-review.mjs';
+import { join } from 'node:path';
+import { parseVerdict, buildPrompt, formatComment, findOnPath } from '../../tools/ai-review.mjs';
+
+test('findOnPath：跳過空白、相對路徑（含目前目錄），Windows 依 .exe、.cmd 順序找', { skip: process.platform !== 'win32' }, () => {
+  const a = 'C:\\tools\\a', b = 'C:\\tools\\b';
+  const have = new Set([join('.', 'claude.cmd'), join(b, 'claude.cmd'), join(b, 'claude.exe')]);
+  const exists = (p) => have.has(p);
+  assert.equal(findOnPath('claude', { path: `.;;${a};"${b}"`, win: true, exists }), join(b, 'claude.exe'));
+  assert.equal(findOnPath('claude', { path: '.;relative', win: true, exists }), null);
+});
 
 test('parseVerdict：最後一個非空白行是判定才採用，並從內容拿掉', () => {
   assert.deepEqual(parseVerdict('沒問題。\n### 阻擋級問題\n無\n結論代碼：PASS\n\n'), { verdict: 'PASS', review: '沒問題。\n### 阻擋級問題\n無' });
@@ -42,4 +51,11 @@ test('claude 只開讀檔工具：--restricted、--strict-mcp-config、--tools R
   assert.match(src, /const TOOLS = 'Read,Grep,Glob'/);
   assert.match(src, /'--restricted', '--strict-mcp-config', '--tools', TOOLS/);
   assert.doesNotMatch(src, /allowedTools/);
+});
+
+test('claude 用 PATH 上的絕對路徑啟動，子行程不先找目前目錄（worktree 是 PR 的檔案）', () => {
+  const src = readFileSync(new URL('../../tools/ai-review.mjs', import.meta.url), 'utf8');
+  assert.match(src, /const bin = findOnPath\('claude'\)/);
+  assert.match(src, /NoDefaultCurrentDirectoryInExePath: '1'/);
+  assert.doesNotMatch(src, /spawn\('claude'/);
 });

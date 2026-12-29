@@ -6,9 +6,10 @@
 //   不帶編號就列出開放中的 PR 讓你選（預設目前分支的 PR）；--yes 審完直接留言並回報，不再詢問
 // 審查固定在開始時的 head commit：diff 由這裡用 git 算好放進提示，檔案從該 commit 的暫時 worktree 讀，判定也只回報到它。
 // claude 以 --restricted 只開讀檔工具（不吃使用者、專案的設定與 MCP），PR 內容裡的指示改不了本機任何東西。
+// worktree 裡的檔案來自 PR：claude 用 PATH 上的絕對路徑啟動，子行程也關掉「先找目前目錄」，PR 放的 claude.cmd、node.exe 不會被執行。
 import { execFileSync, spawn } from 'node:child_process';
-import { writeFileSync, unlinkSync, mkdtempSync, rmSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { writeFileSync, unlinkSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { join, dirname, isAbsolute } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -50,7 +51,26 @@ export function formatComment(review, sha, verdict) {
   return `## 🤖 本機 AI 審查\n\n${head}${review.trim()}\n\n---\n<sub>審查的 commit：${sha.slice(0, 7)}，由 tools/ai-review.mjs 在本機產生</sub>\n`;
 }
 
+/** 在 PATH 找指令的絕對路徑：只看絕對路徑的目錄、不看目前目錄；Windows 依序試 .exe、.cmd、.bat。找不到回 null */
+export function findOnPath(name, { path = process.env.PATH || '', win = process.platform === 'win32', exists = existsSync } = {}) {
+  const exts = win ? ['.exe', '.cmd', '.bat'] : [''];
+  for (const raw of path.split(win ? ';' : ':')) {
+    const dir = raw.replace(/^"|"$/g, '');
+    if (!dir || !isAbsolute(dir)) continue;
+    for (const ext of exts) {
+      const p = join(dir, name + ext);
+      if (exists(p)) return p;
+    }
+  }
+  return null;
+}
+
 const sh = (cmd, args) => execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim();
+
+/** 問一句；輸入已結束（管線餵完、視窗關閉）就當成直接按 Enter，走預設值（PR 選預設、留言選 N） */
+async function ask(rl, q) {
+  try { return await rl.question(q); } catch { console.log(''); return ''; }
+}
 
 async function pickPr(rl) {
   const list = JSON.parse(sh('gh', ['pr', 'list', '--state', 'open', '--json', 'number,title,headRefName,author']));
@@ -60,17 +80,21 @@ async function pickPr(rl) {
   const def = list.find(p => p.headRefName === cur) || list[0];
   console.log('開放中的 PR：');
   for (const p of list) console.log(`  ${p.number === def.number ? '*' : ' '} #${p.number}  ${p.title}  (${p.headRefName}, ${p.author.login})`);
-  const ans = (await rl.question(`要審哪個 PR？[${def.number}] `)).trim().replace(/^#/, '');
+  const ans = (await ask(rl, `要審哪個 PR？[${def.number}] `)).trim().replace(/^#/, '');
   return ans ? Number(ans) : def.number;
 }
 
 /** 跑本機 claude：提示從 stdin 餵（避免命令列長度與引號問題）；--restricted 加 --tools 只留讀檔工具，--strict-mcp-config 不載 MCP */
 function runClaude(prompt, cwd) {
   return new Promise((resolve, reject) => {
-    const win = process.platform === 'win32';
+    const bin = findOnPath('claude');
+    if (!bin) return reject(new Error('PATH 上找不到 claude'));
     const args = ['-p', '--restricted', '--strict-mcp-config', '--tools', TOOLS];
-    // Windows 上 claude 可能是 .cmd 包裝，要經 shell；參數都不含雙引號，包起來即可
-    const child = spawn('claude', win ? args.map(a => `"${a}"`) : args, { cwd, shell: win, stdio: ['pipe', 'pipe', 'inherit'] });
+    // .cmd／.bat 包裝要經 shell，整串命令自己組好（路徑與參數都不含雙引號，包起來即可）
+    const shell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin);
+    const env = { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' };
+    const opts = { cwd, shell, env, stdio: ['pipe', 'pipe', 'inherit'] };
+    const child = shell ? spawn([bin, ...args].map(a => `"${a}"`).join(' '), opts) : spawn(bin, args, opts);
     let out = '';
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', d => { out += d; });
@@ -85,6 +109,19 @@ async function main() {
   const yes = argv.includes('--yes');
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   let wt = '';
+  // 正常結束、出錯、Ctrl+C、關視窗都清掉暫時 worktree
+  const cleanup = () => {
+    rl.close();
+    if (!wt) return;
+    try { sh('git', ['worktree', 'remove', '--force', wt]); } catch {}
+    rmSync(dirname(wt), { recursive: true, force: true });
+    wt = '';
+  };
+  const onSignal = () => { cleanup(); process.exit(130); };
+  rl.on('SIGINT', onSignal);
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(s, onSignal);
+  // 上次被強制結束留下的 worktree 登錄（資料夾已不在）
+  try { sh('git', ['worktree', 'prune']); } catch {}
   try {
     const arg = argv.find(a => /^#?\d+$/.test(a));
     const pr = arg ? Number(arg.replace('#', '')) : await pickPr(rl);
@@ -105,7 +142,7 @@ async function main() {
     const body = formatComment(review, sha, verdict);
     console.log(body);
     if (!verdict) console.log('注意：審查結果的最後一行不是判定，只會留言、不回報 ai-review-local 狀態。');
-    const go = yes || /^y/i.test((await rl.question(`留言${verdict ? '並回報判定' : ''}到 PR #${pr}？(y/N) `)).trim());
+    const go = yes || /^y/i.test((await ask(rl, `留言${verdict ? '並回報判定' : ''}到 PR #${pr}？(y/N) `)).trim());
     if (!go) { console.log('沒有留言。'); return; }
     const f = join(tmpdir(), `ai-review-${pr}-${Date.now()}.md`);
     writeFileSync(f, body, 'utf8');
@@ -118,11 +155,7 @@ async function main() {
       console.log(`已回報 ai-review-local：${ok ? 'success' : 'failure'}`);
     }
   } finally {
-    rl.close();
-    if (wt) {
-      try { sh('git', ['worktree', 'remove', '--force', wt]); } catch {}
-      rmSync(dirname(wt), { recursive: true, force: true });
-    }
+    cleanup();
   }
 }
 

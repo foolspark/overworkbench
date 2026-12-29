@@ -2,7 +2,7 @@ name: Review Gate
 
 # main ruleset 的必過檢查 review-gate（test、version-guard 是另外兩個必過檢查，這支不管）。以下任一成立就通過：
 #   ① PR 作者是協作者，而且 CodeRabbit 最新一次審查是核准（.coderabbit.yaml 開了 auto_approvals）
-#   ② 有協作者核准
+#   ② 有協作者核准（①② 的核准都只算對 PR 最新 commit 送的，之後再 push 就要重審）
 #   ③ 本機 AI 審查（tools/ai-review.mjs）對 PR 最新 commit 回報的 ai-review-local 是 success
 # 協作者「要求修改」一律擋；都還沒有就是 pending。admin 照常在 ruleset 的 bypass 名單，不經這支。
 # 「協作者」看 GitHub 附在 PR 與審查上的 author_association（TRUSTED 列的值），不另查權限；
@@ -13,9 +13,11 @@ name: Review Gate
 # 只讀 GitHub API、不 checkout PR 的程式碼，所以可以用 pull_request_target（fork 來的 PR 也能寫狀態）。
 # 審查事件由 review-event.yml 接力：fork PR 的 pull_request_review 只拿得到唯讀 token，
 # 經 workflow_run 在 base repo 以寫入權重跑；只採用 GitHub 給的 head_sha，判定全部重查 API。
+# 接力跑的是 PR 裡的 review-event.yml，PR 能改掉它讓要求修改傳不到這裡，所以改到它的 PR 一律 failure、要 admin bypass。
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened]
+    # closed：共用同一個 commit 的 PR 關掉後，剩下的 PR 要重新判定
+    types: [opened, synchronize, reopened, closed]
   workflow_run:
     workflows: [Review Event]
     types: [completed]
@@ -69,16 +71,31 @@ jobs:
           npr=$(echo "$prs" | wc -w)
 
           # 同一 context 的狀態 API 由新到舊排；讀完所有分頁再取第一筆，才不會被其他 context 擠出前 30 筆
-          read -r local_state local_by < <(gh api --paginate "repos/$REPO/commits/$sha/statuses?per_page=100" \
-            | jq -rs '[add[] | select(.context == "ai-review-local")][0] // {} | "\(.state // "") \(.creator.login // "")"')
+          # 查詢一律先存進變數（失敗會讓 set -e 中止、停在 pending），不用 read < <(...)：程序替代裡的失敗不會傳出來
+          statuses=$(gh api --paginate "repos/$REPO/commits/$sha/statuses?per_page=100")
+          read -r local_state local_by <<< "$(echo "$statuses" \
+            | jq -rs '[add[] | select(.context == "ai-review-local")][0] // {} | "\(.state // "") \(.creator.login // "")"')"
 
           fails=(); pends=(); oks=()
           for pr in $prs; do
-            read -r author author_assoc < <(gh api "repos/$REPO/pulls/$pr" --jq '"\(.user.login) \(.author_association)"')
-            # 每位審查者只看最新一次核准、要求修改或撤銷（純留言不算）
+            info=$(gh api "repos/$REPO/pulls/$pr" --jq '"\(.user.login) \(.author_association)"')
+            read -r author author_assoc <<< "$info"
+            # 審查事件靠 review-event.yml 接力，而 pull_request_review 跑的是 PR 裡的版本：PR 動到它就擋，交給 admin bypass
+            files=$(gh api --paginate "repos/$REPO/pulls/$pr/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
+            if grep -Fxq .github/workflows/review-event.yml <<< "$files"; then
+              tag=""
+              if [ "$npr" -gt 1 ]; then tag="#$pr "; fi
+              fails+=("${tag}改到審查接力 review-event.yml，需 admin 合併")
+              echo "#$pr $sha：改到 review-event.yml"
+              continue
+            fi
+            # 每位審查者只看最新一次核准、要求修改或撤銷（純留言不算）；
+            # 核准只算對目前 commit 送的（之後再 push 就要重審，和③一致），要求修改不分 commit 一律擋
             latest=$(gh api --paginate "repos/$REPO/pulls/$pr/reviews?per_page=100" \
-              | jq -s '[add[] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")]
-                       | group_by(.user.login) | map(max_by(.submitted_at)) | map({login: .user.login, assoc: .author_association, state})')
+              | jq -s --arg sha "$sha" '[add[] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")]
+                       | group_by(.user.login) | map(max_by(.submitted_at))
+                       | map({login: .user.login, assoc: .author_association,
+                              state: (if .state == "APPROVED" and .commit_id != $sha then "STALE" else .state end)})')
             coderabbit=$(echo "$latest" | jq -r '.[] | select(.login == "coderabbitai[bot]") | .state')
             approvers=(); blockers=()
             while read -r login assoc state; do
