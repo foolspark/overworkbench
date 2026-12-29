@@ -113,11 +113,15 @@ test('文字一律跳脫，只有 {v:}／{e:}／{k:} 與 `code` 會變成標記'
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt; <span class="hl-u">按鈕</span> <code>x&lt;y</code>'));
 });
 
-test('final.json 的 brief 組成獨立的第一頁「成果摘要」：依分類排序、跳脫、有結果段，沒寫或太長只提醒', () => {
+test('final.json 的 brief 組成獨立的第一頁「成果摘要」：為什麼要做→改了什麼→結果→接下來，依分類排序、跳脫，沒寫或太長只提醒', () => {
   const slices = [{ file: 'S1.json', data: sliceJson(0) }];
-  const brief = { headline: '對話分頁關掉也不會中斷', result: ['全部做完', '啟動快了 {v:2 秒}'], items: [{ tag: '底層', text: '伺服器拆檔' }, '沒有分類的一條', { tag: '新功能', text: '<b>終端</b>獨立 {e:按鈕}' }] };
+  const brief = { why: '關分頁會把對話一起殺掉', headline: '對話分頁關掉也不會中斷', result: ['全部做完', '啟動快了 {v:2 秒}'], next: '遠端裝置之後再做', items: [{ tag: '底層', text: '伺服器拆檔' }, '沒有分類的一條', { tag: '新功能', text: '<b>終端</b>獨立 {e:按鈕}' }] };
   const r = buildReport({ id: ID, plan, slices, final: { conclusion: '完成', brief } });
-  const page = r.html.match(/<section class="page" id="p-brief">([\s\S]*?)<\/section>\n/)?.[1] || '';
+  const page = r.html.match(/<section class="page" id="p-brief">([\s\S]*?)<\/section>\n\n<section class="page" id="p-overview">/)?.[1] || '';
+  assert.deepEqual([...page.matchAll(/<h2>(.*?)<\/h2>/g)].map((m) => m[1]), ['為什麼要做', '這次改了什麼', '結果', '接下來']);
+  assert.match(page, /<h2>為什麼要做<\/h2><p class="lead">關分頁會把對話一起殺掉<\/p>/);
+  assert.match(page, /<h2>接下來<\/h2><p class="lead">遠端裝置之後再做<\/p>/);
+  assert.ok(!buildReport({ id: ID, plan, slices, final: { brief: { ...brief, next: [] } } }).html.includes('<h2>接下來</h2>'), '沒有 next 就不出這段');
   const box = page.match(/<div class="box" id="brief">([\s\S]*?)<\/div>/)?.[1] || '';
   assert.match(r.html, /<nav class="tabs"><button class="tab" data-tab="brief">成果摘要<\/button><button class="tab" data-tab="overview">/, '第一個分頁');
   assert.ok(r.html.indexOf('id="p-brief"') < r.html.indexOf('id="p-overview"'));
@@ -136,7 +140,8 @@ test('final.json 的 brief 組成獨立的第一頁「成果摘要」：依分�
   assert.ok(none.notes.some((n) => n.includes('沒有 brief')), '收尾沒寫 brief 要提醒');
   assert.equal(none.problems.length, buildReport({ id: ID, plan, slices, final: { conclusion: '完成', brief } }).problems.length, '只提醒，不算資料問題');
   assert.ok(buildReport({ id: ID, plan, slices, final: { brief: { ...brief, result: [] } } }).notes.some((n) => n.includes('沒有 result')));
-  const long = buildReport({ id: ID, plan, slices, final: { brief: { headline: 'x', result: 'y', items: Array.from({ length: 7 }, (_, i) => `第 ${i} 條`) } } });
+  assert.ok(buildReport({ id: ID, plan, slices, final: { brief: { ...brief, why: '' } } }).notes.some((n) => n.includes('沒有 why')));
+  const long = buildReport({ id: ID, plan, slices, final: { brief: { why: 'w', headline: 'x', result: 'y', items: Array.from({ length: 7 }, (_, i) => `第 ${i} 條`) } } });
   assert.ok(long.notes.some((n) => n.includes('超過 6 條')));
   assert.ok(!buildReport({ id: ID, plan, slices }).notes.some((n) => n.includes('brief')), '還沒收尾不提醒');
 });

@@ -32,13 +32,13 @@ const esc = (s) => str(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;
 const HL = { v: 'hl-n', e: 'hl-u', k: 'hl-c' };
 const rich = (s) => esc(s).replace(/\{([vek]):([^{}]*)\}/g, (_, k, t) => `<span class="${HL[k]}">${t}</span>`).replace(/`([^`]+)`/g, '<code>$1</code>');
 const multi = (s) => rich(s).replace(/\r?\n/g, '<br>');
-// brief.items 可寫 { tag, text } 或純字串（沒有分類）；依 BRIEF_TAGS 排序，同類保持原順序；result 可寫一句或幾句的陣列
+// brief.items 可寫 { tag, text } 或純字串（沒有分類）；依 BRIEF_TAGS 排序，同類保持原順序；why／result／next 可寫一句或幾句的陣列
+const sentences = (v) => (Array.isArray(v) ? v : [v]).map(str).filter(Boolean);
 const briefOf = (final) => {
   const b = final?.brief || {};
   const items = list(b.items).map((x) => (typeof x === 'string' ? { tag: '', text: x } : { tag: str(x?.tag), text: str(x?.text) })).filter((x) => x.text);
   const rank = (t) => { const i = BRIEF_TAGS.indexOf(t); return i < 0 ? BRIEF_TAGS.length : i; };
-  const result = (Array.isArray(b.result) ? b.result : [b.result]).map(str).filter(Boolean);
-  return { headline: str(b.headline), result, items: items.map((x, i) => ({ ...x, i })).sort((x, y) => rank(x.tag) - rank(y.tag) || x.i - y.i) };
+  return { headline: str(b.headline), why: sentences(b.why), result: sentences(b.result), next: sentences(b.next), items: items.map((x, i) => ({ ...x, i })).sort((x, y) => rank(x.tag) - rank(y.tag) || x.i - y.i) };
 };
 // 切片排序：S2 < S10、S4 < S4a < S4b
 const sliceKey = (s) => { const m = str(s).match(/^S(\d+)(.*)$/i); return m ? [Number(m[1]), m[2]] : [1e9, str(s)]; };
@@ -174,6 +174,7 @@ export function buildReport({ id, plan = null, slices = [], final = null, verify
   if (final) {
     const b = briefOf(final);
     if (!b.headline || !b.items.length) notes.push('final.json 沒有 brief（headline＋items），報告不會有「成果摘要」分頁');
+    else if (!b.why.length) notes.push('final.json 的 brief 沒有 why，「成果摘要」分頁看不到這份 spec 為什麼要做');
     else if (!b.result.length) notes.push('final.json 的 brief 沒有 result，「成果摘要」分頁看不到這次的結果');
     else if (b.items.length > BRIEF_MAX) notes.push(`final.json 的 brief.items 有 ${b.items.length} 條，超過 ${BRIEF_MAX} 條，同類合併成一條`);
   }
@@ -335,12 +336,14 @@ function render(m) {
   ];
   const appPage = `<div class="frow" style="margin-bottom:10px"><button class="chip on" data-ap="all">全部</button>${ap.map(([k, t]) => `<button class="chip" data-ap="${k}">${t}</button>`).join('')}</div>${ap.map(([k, t, body]) => `<section class="box ap" data-ap="${k}"><h2>${t}</h2>${body}</section>`).join('\n')}`;
 
-  // ── 成果摘要：獨立的第一頁，給沒參與開發的人看這份 spec 做了什麼、有什麼結果（不談切片與 AC）──
+  // ── 成果摘要：獨立的第一頁，給沒參與開發的人看這份 spec 為什麼做、做了什麼、有什麼結果、接下來呢（不談切片與 AC）──
   const brief = briefOf(final);
   const hasBrief = !!(brief.headline || brief.items.length);
-  const briefPage = hasBrief ? `<div class="box" id="brief"><h2>這次改了什麼</h2>${brief.headline ? `<p class="lead">${rich(brief.headline)}</p>` : ''}`
+  const paras = (title, ss) => (ss.length ? box(title, ss.map((r) => `<p class="lead">${rich(r)}</p>`).join('')) + '\n' : '');
+  const briefPage = hasBrief ? paras('為什麼要做', brief.why)
+    + `<div class="box" id="brief"><h2>這次改了什麼</h2>${brief.headline ? `<p class="lead">${rich(brief.headline)}</p>` : ''}`
     + (brief.items.length ? `<ul class="dev">${brief.items.map((x) => `<li>${x.tag ? `<span class="tag${BRIEF_CLS[x.tag] ? ' ' + BRIEF_CLS[x.tag] : ''}">${esc(x.tag)}</span>` : ''}<span class="dv">${rich(x.text)}</span></li>`).join('')}</ul>` : '') + '</div>\n'
-    + (brief.result.length ? box('結果', brief.result.map((r) => `<p class="lead">${rich(r)}</p>`).join('')) : '') : '';
+    + paras('結果', brief.result) + paras('接下來', brief.next) : '';
 
   const pend = stats.wait + stats.fail;
   return `<!doctype html>
