@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { StringDecoder } from 'node:string_decoder';
 import { loadDecls } from './features.mjs';
 import { TIERS, tierOf } from './test-layers.mjs';
 import { findLeftovers, leftoverExitCode, listProcesses } from './ptyhost-leftovers.mjs';
@@ -143,15 +144,85 @@ function main(argv) {
   const total = allTests().length;
   console.log(`# 跑 ${files.length}/${total} 支測試檔，平行 ${n}${subset ? '（部分；push 前仍要跑一次完整 npm test）' : ''}`);
   // 本次 tag：測試子行程帶 CC_PTYHOST_TAG，主機看到就在 argv 多帶 --cc-ptyhost-tag=<tag>；跑完只找這個 tag（T-035 R22）
-  const tag = `test-${process.pid}-${Date.now().toString(36)}`;
-  const env = { ...process.env, CC_PTYHOST_TAG: tag, CC_PTY_HOST: process.env.CC_PTY_HOST ?? '0' };
+  return runPhases({ files, concurrency: n, pass: opt.pass, env: process.env, isTTY: Boolean(process.stdout.isTTY), write: (s) => process.stdout.write(s) })
+    .then((r) => r.code);
+}
+
+const ANSI_RE = /\x1b\[[0-9;]*[A-Za-z]/g; // eslint-disable-line no-control-regex
+const INFO_KEYS = ['tests', 'suites', 'pass', 'fail', 'cancelled', 'skipped', 'todo', 'duration_ms'];
+const FAIL_HEAD = '✖ failing tests:';
+
+/**
+ * 合併各階段輸出的摘要（純函式）：每段取最後一組連續的 ℹ 行加總，fail>0 時接上各段該組之後的「✖ failing tests:」內容。
+ * 讓 baseline-cli、evidence-cli 只讀最後一段也拿得到全部計數與失敗名稱。
+ */
+export function mergeReports(phaseOutputs) {
+  const sum = Object.fromEntries(INFO_KEYS.map((k) => [k, 0]));
+  const failing = [];
+  for (const raw of phaseOutputs) {
+    const lines = String(raw).replace(ANSI_RE, '').split(/\r?\n/);
+    let end = -1;
+    for (let i = lines.length - 1; i >= 0; i--) if (lines[i].startsWith('ℹ ')) { end = i; break; }
+    if (end < 0) continue;
+    let start = end;
+    while (start > 0 && lines[start - 1].startsWith('ℹ ')) start--;
+    for (const l of lines.slice(start, end + 1)) {
+      const m = l.match(/^ℹ (\w+) (-?[\d.]+)\s*$/);
+      if (m && m[1] in sum) sum[m[1]] += Number(m[2]);
+    }
+    const h = lines.findIndex((l, i) => i > end && l.startsWith(FAIL_HEAD));
+    if (h >= 0) failing.push(lines.slice(h + 1).join('\n').trim());
+  }
+  sum.duration_ms = Number(sum.duration_ms.toFixed(6));
+  const out = INFO_KEYS.map((k) => `ℹ ${k} ${sum[k]}`);
+  if (sum.fail > 0 && failing.length) out.push('', FAIL_HEAD, '', failing.filter(Boolean).join('\n\n'));
+  return `${out.join('\n')}\n`;
+}
+
+/** 單一階段：擷取子行程輸出逐行轉印，回 { code, output, left } */
+function runOne(name, args, { env, write, spawn: sp, findLeftovers: find, tag }) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--test', `--test-concurrency=${n}`, ...opt.pass, ...files], { cwd: REPO, stdio: 'inherit', env });
-    child.on('exit', async (code, signal) => {
-      const left = await checkLeftovers(tag);
-      resolve(leftoverExitCode(left) || (code ?? (signal ? 1 : 0)));
+    const t0 = Date.now();
+    let output = '';
+    const child = sp(process.execPath, args, { cwd: REPO, stdio: ['inherit', 'pipe', 'pipe'], env });
+    const feed = (stream) => {
+      const dec = new StringDecoder('utf8');
+      let pending = '';
+      const emit = (s) => { output += s; write(s); };
+      stream.on('data', (b) => {
+        pending += dec.write(b);
+        const i = pending.lastIndexOf('\n');
+        if (i >= 0) { emit(pending.slice(0, i + 1)); pending = pending.slice(i + 1); }
+      });
+      return () => { pending += dec.end(); if (pending) { emit(`${pending}\n`); pending = ''; } };
+    };
+    const flushOut = feed(child.stdout);
+    const flushErr = feed(child.stderr);
+    child.on('close', async (code, signal) => {
+      flushOut(); flushErr();
+      write(`# 階段 ${name} ${Math.round(Date.now() - t0)}ms\n`);
+      const left = await find(tag);
+      resolve({ code: leftoverExitCode(left) || (code ?? (signal ? 1 : 0)), output });
     });
   });
+}
+
+/**
+ * 跑測試階段（目前只有一個 main 階段；多階段排程在 S12）。擷取子行程輸出經 write 逐行轉印，最後印合併摘要。
+ * 回 { code, outputs }；spawn、findLeftovers 可注入（測試用假的）。
+ */
+export async function runPhases({ files, concurrency, pass = [], env = process.env, isTTY = false, write = (s) => process.stdout.write(s), spawn: sp = spawn, findLeftovers: find = checkLeftovers } = {}) {
+  const n = typeof concurrency === 'object' && concurrency !== null ? concurrency.main : concurrency;
+  const tag = `test-${process.pid}-${Date.now().toString(36)}`;
+  const childEnv = { ...env, CC_PTYHOST_TAG: tag, CC_PTY_HOST: env.CC_PTY_HOST ?? '0' };
+  if (isTTY && childEnv.FORCE_COLOR === undefined) childEnv.FORCE_COLOR = '1';
+  const ownReporter = pass.some((a) => a.startsWith('--test-reporter'));
+  const reporter = ownReporter ? [] : ['--test-reporter=spec', '--test-reporter-destination=stdout'];
+  const args = ['--test', `--test-concurrency=${n}`, ...reporter, ...pass, ...files];
+  const r = await runOne('main', args, { env: childEnv, write, spawn: sp, findLeftovers: find, tag });
+  const outputs = [r.output];
+  if (!ownReporter) write(`\n${mergeReports(outputs)}`);
+  return { code: r.code, outputs };
 }
 
 export const LEFTOVER_RETRY_MS = 500;
