@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { cloneSkipReason, makeGateClone, NESTED_ENV } from './public-gate-clone.js';
-import { allTests } from '../../tools/test.mjs';
+import { allTests, ALL_TRIGGERS } from '../../tools/test.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const GATE = path.join(REPO, 'tools', 'public-gate');
@@ -392,11 +392,23 @@ test('AC2.1 repo profile 掃全部追蹤檔為 0 筆', async () => {
   assert.equal(r.findings.length, 0, `公開閘門命中 ${r.findings.length} 筆（profile=${r.profile}）：\n` + r.findings.map(formatFinding).join('\n'));
 });
 
+test('AC17.1 新 tools 檔同切片加進 clone paths 與 ALL_TRIGGERS 且公開閘門 0 筆', async () => {
+  const runner = fs.readFileSync(path.join(REPO, 'tools', 'test.mjs'), 'utf8');
+  const imported = [...runner.matchAll(/from\s+'\.\/([\w.-]+\.mjs)'/g)].map((m) => `tools/${m[1]}`);
+  assert.ok(imported.includes('tools/test-layers.mjs'), 'test.mjs 會 import test-layers.mjs');
+  const self = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  const clonePaths = self.split(/\r?\n/).find((l) => l.trimStart().startsWith('const c = makeGateClone({ repo: REPO, paths:'));
+  for (const f of imported) assert.ok(clonePaths.includes(`'${f}'`), `clone paths 要含 ${f}`);
+  assert.ok(ALL_TRIGGERS.has('tools/test-layers.mjs'), 'ALL_TRIGGERS 要含 tools/test-layers.mjs');
+  const { scan } = await loadScan();
+  assert.equal(scan({ root: REPO }).findings.length, 0);
+});
+
 test('AC2.2 追蹤檔出現白名單外網址時 npm test 紅燈', (t) => {
   if (process.env[NESTED_ENV]) return t.skip('巢狀 clone 內不再遞迴');
   const why = cloneSkipReason(REPO);
   if (why) return t.skip(why);
-  const c = makeGateClone({ repo: REPO, paths: ['v2/test/public-gate.test.js', 'v2/test/public-gate-clone.js', 'tools/public-gate/**', 'tools/test.mjs', 'tools/ptyhost-leftovers.mjs', 'tools/features.mjs'] });
+  const c = makeGateClone({ repo: REPO, paths: ['v2/test/public-gate.test.js', 'v2/test/public-gate-clone.js', 'tools/public-gate/**', 'tools/test.mjs', 'tools/test-layers.mjs', 'tools/ptyhost-leftovers.mjs', 'tools/features.mjs'] });
   t.after(c.cleanup);
   const file = 'README.md';
   const p = path.join(c.dir, file);

@@ -6,6 +6,8 @@ import { readFileSync, readdirSync, mkdirSync, writeFileSync, mkdtempSync, rmSyn
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { tierOf } from '../../tools/test-layers.mjs';
 import { EXCLUDED, MAX_CONCURRENCY, PER_WORKER, RESERVE, allTests, autoConcurrency, parseArgs, selectTests } from '../../tools/test.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -33,7 +35,7 @@ test('執行器：平行數看可用記憶體，限制在 1～上限、不超過
 
 test('執行器：參數解析（模組、--changed、--list、平行數，其他交給 node --test）', () => {
   assert.deepEqual(parseArgs(['spec', '--changed', '--list', '--concurrency=2', '--test-name-pattern=x']),
-    { mods: ['spec'], changedRef: 'HEAD', list: true, concurrency: 2, pass: ['--test-name-pattern=x'] });
+    { mods: ['spec'], changedRef: 'HEAD', list: true, concurrency: 2, tier: null, pass: ['--test-name-pattern=x'] });
   assert.equal(parseArgs(['--changed=origin/main']).changedRef, 'origin/main');
 });
 
@@ -80,4 +82,52 @@ test('AC13.1 新 CLI 與測試都已登記', () => {
     const first = readFileSync(join(root, 'v2', 'test', `${t}.test.js`), 'utf8').split(/\r?\n/).find((l) => /^import\s/.test(l));
     assert.match(first, /['"]\.\/fake-env\.js['"]/, `${t} 的第一個 import 不是 fake-env.js`);
   }
+});
+
+// T-037 R9：--tier 篩選（子行程只跑 --list，不啟動 node --test）
+const runList = (...args) => spawnSync(process.execPath, ['tools/test.mjs', ...args, '--list'], { cwd: root, encoding: 'utf8' });
+const listRows = (r) => r.stdout.split(/\r?\n/).filter(Boolean).map((l) => l.split('\t'));
+
+test('AC9.1 --tier 篩選並可與模組 id、--changed 取交集', () => {
+  assert.equal(parseArgs(['--tier=unit']).tier, 'unit');
+  for (const args of [['--tier=unit'], ['spec', '--tier=e2e'], ['--changed=HEAD~1', '--tier=integration']]) {
+    const tier = args.find((a) => a.startsWith('--tier=')).slice(7);
+    const r = runList(...args);
+    assert.equal(r.status, 0, r.stderr);
+    const rows = listRows(r);
+    assert.ok(rows.length > 0 || args.includes('--changed=HEAD~1'), `${args.join(' ')} 要有結果`);
+    for (const [p, t] of rows) { assert.equal(t, tier, `${p} 的層`); assert.equal(tierOf(p), tier); }
+    const base = listRows(runList(...args.filter((a) => !a.startsWith('--tier='))));
+    const want = base.filter(([p]) => tierOf(p) === tier).map(([p]) => p);
+    assert.deepEqual(rows.map(([p]) => p), want, `${args.join(' ')} 要等於不帶 --tier 的選取與該層的交集`);
+  }
+});
+
+test('AC9.2 認不得的層或模組 id 退出碼 2', () => {
+  for (const [args, word] of [[['--tier=foo'], 'foo'], [['no-such-mod'], 'no-such-mod']]) {
+    const r = runList(...args);
+    assert.equal(r.status, 2);
+    assert.ok(r.stderr.includes(word), `stderr 要點名 ${word}：${r.stderr}`);
+    assert.equal(r.stdout.includes('# 跑'), false);
+  }
+});
+
+test('AC9.3 不帶 --tier 時選取集合與標頭照舊', () => {
+  const fx = JSON.parse(readFileSync(join(root, 'v2', 'test', 'fixtures', 't037', 'list-sets.json'), 'utf8'));
+  const now = new Set(allTests(root));
+  for (const [key, args] of [['none', []], ['spec', ['spec']]]) {
+    const r = runList(...args);
+    assert.equal(r.status, 0, r.stderr);
+    const got = new Set(listRows(r).map(([p]) => p));
+    for (const f of fx[key]) assert.ok(got.has(f), `${key}：少了 ${f}`);
+    const old = new Set(fx[key]);
+    for (const f of got) if (!old.has(f)) assert.ok(!fx.none.includes(f), `${key}：多了舊就存在的檔 ${f}`);
+  }
+  const ch = new Set(selectTests({ mods: [], changed: fx.changed.input }).files);
+  for (const f of fx.changed.files) assert.ok(ch.has(f), `changed：少了 ${f}`);
+  for (const f of ch) if (!fx.changed.files.includes(f)) assert.ok(!fx.none.includes(f), `changed：多了 ${f}`);
+  assert.equal(selectTests({ changed: ['tools/test-layers.mjs'] }).all, true);
+  assert.equal(selectTests({ changed: ['tools/test.mjs'] }).files.length, now.size);
+  const hdr = spawnSync(process.execPath, ['tools/test.mjs', '--tier=none-such'], { cwd: root, encoding: 'utf8' });
+  assert.equal(hdr.status, 2);
 });

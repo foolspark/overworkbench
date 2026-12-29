@@ -2,7 +2,8 @@
 //   npm test                        全部（push 前的最後一關；發布流程也跑）
 //   npm test -- spec agents         只跑這些模組宣告的 tests（id 見 docs/AI/features.md）；也可直接給 v2/test/x.test.js
 //   npm test -- --changed[=<ref>]   只跑和改動有關的測試（預設對 HEAD＝未 commit 的改動＋未追蹤檔；--changed=origin/main 連未 push 的 commit）
-//   npm test -- --list              只印出會跑哪些檔，不執行
+//   npm test -- --tier=<unit|integration|e2e>  只跑該層（層清單在 tools/test-layers.mjs），可和模組 id、--changed 疊加取交集
+//   npm test -- --list              只印出會跑哪些檔（每行：路徑 tab 層名），不執行
 //   --concurrency=N 或環境變數 CC_TEST_CONCURRENCY 指定平行數；其他參數（如 --test-name-pattern=...）原樣交給 node --test
 // 改動對測試：模組宣告 files → tests、測試直接 import 的檔（經 v2/test 輔助檔也算）、測試內文提到改動檔的檔名；改到共用設定（ALL_TRIGGERS）就全跑。
 import fs from 'node:fs';
@@ -11,6 +12,7 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadDecls } from './features.mjs';
+import { TIERS, tierOf } from './test-layers.mjs';
 import { findLeftovers, leftoverExitCode, listProcesses } from './ptyhost-leftovers.mjs';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,7 +20,7 @@ export const TEST_DIR = 'v2/test';
 // 刻意不跑的測試檔：['某檔.test.js', '原因']
 export const EXCLUDED = new Map([]);
 // 改到這些檔就全跑（package.json 不算：每次升版都會改到）
-export const ALL_TRIGGERS = new Set(['tools/test.mjs']);
+export const ALL_TRIGGERS = new Set(['tools/test.mjs', 'tools/test-layers.mjs']);
 export const MAX_CONCURRENCY = 4; // 8 最快，但 6 仍會讓開發機負載過高（docs/AI/workflow.md）
 export const PER_WORKER = 800 * 1024 * 1024; // 每個平行的測試檔（含它起的 server／子行程）粗估
 export const RESERVE = 1024 * 1024 * 1024; // 留給系統與其他程式
@@ -105,10 +107,11 @@ export function changedFiles(ref = 'HEAD', root = REPO) {
   return [...new Set([...git(['diff', '--name-only', ref]), ...git(['ls-files', '--others', '--exclude-standard'])])];
 }
 
-/** 解析參數：回 { mods, changedRef, list, concurrency, pass } */
+/** 解析參數：回 { mods, changedRef, list, concurrency, tier, pass } */
 export function parseArgs(argv) {
-  const out = { mods: [], changedRef: null, list: false, concurrency: null, pass: [] };
+  const out = { mods: [], changedRef: null, list: false, concurrency: null, tier: null, pass: [] };
   for (const a of argv) {
+    if (a.startsWith('--tier=')) { out.tier = a.slice('--tier='.length); continue; }
     if (a === '--changed') out.changedRef = 'HEAD';
     else if (a.startsWith('--changed=')) out.changedRef = a.slice('--changed='.length) || 'HEAD';
     else if (a === '--list') out.list = true;
@@ -121,14 +124,20 @@ export function parseArgs(argv) {
 
 function main(argv) {
   const opt = parseArgs(argv);
-  const subset = opt.mods.length > 0 || opt.changedRef !== null;
+  if (opt.tier !== null && !TIERS.includes(opt.tier)) {
+    console.error(`認不得的層：${opt.tier}（可用：${TIERS.join('、')}）`);
+    return Promise.resolve(2);
+  }
+  const subset = opt.mods.length > 0 || opt.changedRef !== null || opt.tier !== null;
+  const selecting = opt.mods.length > 0 || opt.changedRef !== null;
   let files, unmapped = [];
   try {
-    if (subset) ({ files, unmapped } = selectTests({ mods: opt.mods, changed: opt.changedRef ? changedFiles(opt.changedRef) : null }));
+    if (selecting) ({ files, unmapped } = selectTests({ mods: opt.mods, changed: opt.changedRef ? changedFiles(opt.changedRef) : null }));
     else files = allTests();
   } catch (e) { console.error(e.message); return Promise.resolve(2); }
+  if (opt.tier !== null) files = files.filter((f) => tierOf(f) === opt.tier);
   for (const f of unmapped) console.error(`注意：${f} 對不到任何測試（沒有宣告、沒被 import、測試內文沒提到）`);
-  if (opt.list) { console.log(files.join('\n')); return Promise.resolve(0); }
+  if (opt.list) { if (files.length) console.log(files.map((f) => `${f}\t${tierOf(f)}`).join('\n')); return Promise.resolve(0); }
   if (!files.length) { console.log('沒有要跑的測試'); return Promise.resolve(0); }
   const n = opt.concurrency || Number(process.env.CC_TEST_CONCURRENCY) || autoConcurrency();
   const total = allTests().length;
