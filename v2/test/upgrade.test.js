@@ -209,6 +209,12 @@ test('AC11.4 只開 spec 或 grill 時行為不變', async () => {
   const a = src('js/app.js');
   for (const s of ["$('#spec-btn').classList.toggle('hide', !plug.bg('spec.spec-btn'));", "$('#grill-btn').classList.toggle('hide', !plug.bg('grill.grill-btn'));", "$('#grill-btn').onclick = () => { track('grill.open'); openGrillRuns(); };", "$('#spec-btn').onclick = () => { track('spec.open'); openSpec(); };"]) assert.ok(a.includes(s), s);
   // T-034 R8：直接開面板的入口先記使用計數（track）再開，開的仍是同一個面板
-  assert.match(a, /when: \(\) => plug\.bg\('spec\.spec'\), run: \(\) => \{ track\('spec\.open'\); openSpec\(\); \}/);
-  assert.match(a, /when: \(\) => plug\.bg\('grill\.grill'\), run: \(\) => \{ track\('grill\.open'\); openGrillRuns\(\); \}/);
+  // T-038 S15：Ctrl+K 指令改由 pc() 依 action-registry-map 的 PLUGIN_COMMANDS 產生；閘控仍是 plug.bg、track 仍先記再開同一個面板
+  assert.match(a, /const PLUG_BG = new Set\(\[[^\]]*'spec\.spec'[^\]]*'grill\.grill'[^\]]*\]\);/);
+  assert.match(a, /when: \(\) => \(PLUG_BG\.has\(c\.when\) \? plug\.bg\(c\.when\) : plug\.on\(c\.when\)\), run: \(\) => \{ if \(!viaRun && c\.track\) track\(c\.track\); return fn\(\); \}/);
+  assert.match(a, /pc\('spec\.spec', \(\) => openSpec\(\)\),/);
+  assert.match(a, /pc\('grill\.grill', \(\) => openGrillRuns\(\)\),/);
+  const m = src('js/action-registry-map.js');
+  assert.match(m, /run: 'spec\.spec', track: 'spec\.open', when: 'spec\.spec' \}/);
+  assert.match(m, /run: 'grill\.grill', track: 'grill\.open', when: 'grill\.grill' \}/);
 });
