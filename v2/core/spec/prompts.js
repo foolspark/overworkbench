@@ -83,11 +83,11 @@ function overridesBlock(recall) {
   return `\n\n使用者過去的取捨傾向（這個專案最近沒照 AI 建議的作答；給建議時歸納其中的傾向，類似的題照這個傾向建議，但每題仍照當下的優劣判斷）：\n${ov.map((o) => `- ${cut(o.question)}｜AI 建議：${cut(o.recommended) || '（沒有建議）'}｜使用者選：${cut(o.chose)}`).join('\n')}`;
 }
 
-// 規模閘門：AC 數跟開發成本近乎成正比（T-027 92 條 AC 的教訓），上限和 MISSED「規模取捨」同一組數字
-// 條數由 render.js lintSpec 用程式數（不交給 AI 審查判斷，否則和「正向＋邊界案例」檢查會一輪一輪互相推翻）
-// 總數上限不寫進細分與修訂提示詞（CC-100：寫了模型會把上限當目標填滿，T-019 貼齊上限）；超過時修訂才由 hardLimits 帶入
+// 規模參考值：AC 數跟開發成本有關（T-027 92 條 AC 的教訓），參考值和 MISSED「規模取捨」同一組數字
+// 條數由 render.js lintSpec 用程式數，超過只列 ⚠ 提示、不擋（當閘門時修訂會硬併 AC，和「正向＋邊界案例」互相推翻，CC-143）
+// 參考值不寫進細分與修訂提示詞（CC-100：寫了模型會把上限當目標填滿，T-019 貼齊上限）
 export const AC_LIMIT = { S: 10, M: 25, L: 40 }, SLICE_AC_MAX = 8;
-// CC-100：大綱（第 4 步，已含第 3 步拆版決策）估的 AC 條數；舊 run 沒有就回 0，照舊只靠上限
+// CC-100：大綱（第 4 步，已含第 3 步拆版決策）估的 AC 條數，細分拿它當參考量；舊 run 沒有就回 0、不帶
 const acTarget = (run, opts = {}) => {
   const o = opts.outline && typeof opts.outline === 'object' ? opts.outline : run.steps?.plan?.out; // revisePrompt 的 opts.outline 是布林
   const n = Math.round(Number(o?.acEstimate));
@@ -95,6 +95,8 @@ const acTarget = (run, opts = {}) => {
 };
 // AC 要寫得出失敗情況（falsify）：開工前就成立、靠別的切片才成立、只重述需求的 AC 驗不出東西（T-035 S11 先寫的測試沒有紅燈，因為 S2 已經實作了）
 export const FALSIFY = '- 每條 AC 寫失敗情況（falsify）：看到什麼結果就代表沒做到，以及為什麼開工時（基準 commit 上）它會是紅的。下面三種驗不出東西，要改寫、合併或移到對的切片：開工前就已經成立；要靠別的切片的工作才成立（那條 AC 歸那個切片）；只把需求重講一遍、看不出要觀察什麼。';
+// 邊界與失敗寫成 AC 底下的檢查點（checks），AC 條數只算要分開驗的事；原本一條需求至少兩條 AC，中小改動就撞上規模參考值
+const AC_RULE = '- 驗收條件（AC）每條都要能用是／否判定，用 Given／When／Then。每條需求一條正向 AC 驗主要行為，真的要分開驗的另一件事才再加一條；M／L 規模的邊界與失敗情境寫成那條 AC 的檢查點（checks，每點一句「情境 → 預期結果」，kind 填邊界或失敗），不要另開 AC；S 規模、原型確認的 checks 可以是空陣列。編號 AC<需求號>.<序號>，例 R2 → AC2.1。';
 const SCALE = '- AC 照需求實際要驗的事寫，不要為了周全拆細湊條數；同一件事不要拆成多條 AC 重複驗。決策紀錄選了拆成必要版＋加強版時，只寫必要版，加強版的需求列進「不做什麼」並註明另開 ticket。';
 // 切片大小：子代理成本約跟回合數平方成正比（T-027 S5 25 條 AC 一片佔四分之一費用），一片只做一層也讓截圖只出現在 UI 片
 const SLICE = '- 每個切片最多 8 條 AC，而且只做一層（純邏輯與測試／路由與 API／UI 與畫面）；超過就拆成多個切片，照依賴排順序。這條優先於「垂直切片」：一個功能跨多層時依層拆成依序的切片，每片仍要能用測試或畫面獨立驗證。';
@@ -102,7 +104,7 @@ const SLICE = '- 每個切片最多 8 條 AC，而且只做一層（純邏輯與
 const MISSED = `   - 開發環境前提：改動路徑和上面「未 commit 的檔案」重疊、或需求提到 repo 外的檔案時，要問以哪個分支為基準、要不要包含那些修改、repo 外的檔怎麼取得。
    - 範圍與清單：問「要涵蓋哪些」時，先自己列出 repo 裡找到的所有候選（每個資料夾、每類檔案、每個對象各一項，附 file:line），寫進背景或選項；決定擋法、格式、名單時，同一輪一起問初始內容。
    - 現有例外：需求會把新規則套到既有資料或程式時，先查出目前已經不符合的地方（附 file:line），問要怎麼處理。
-   - 規模取捨：先估這份 spec 會有幾條 AC。超過規模上限（S 10 條、M 25 條、L 40 條）時，一定要問要不要拆成「必要版（這次做）＋加強版（另開 ticket）」，選項列出每條需求歸哪一版和各版估的 AC 數；決策紀錄已經定過的不要重問。
+   - 規模取捨：先估這份 spec 會有幾條 AC。超過規模參考值（S 10 條、M 25 條、L 40 條；邊界與失敗是檢查點，不算條數）時，要問要不要拆成「必要版（這次做）＋加強版（另開 ticket）」，選項列出每條需求歸哪一版和各版估的 AC 數；決策紀錄已經定過的不要重問。
    - 只問需求層級的事：需求方拿到的結果、使用者／玩家看到的東西、不能回頭的做法、商業規則與範圍取捨。實作細節（命名、格式的欄位與值域、內部結構、工具怎麼寫、測試寫法、證據放哪）不准問人，之後寫草案時自己決定。`;
 
 // 否定的事實（「沒有」「沒被用到」「全專案都不…」）最容易錯：要搜遍才算數。掃描與追問共用
@@ -409,7 +411,7 @@ ${json({ impacts: s.impacts, tests: s.tests, ...mustOf(s), recentChanges: s.rece
 ${json(run.decisions || [])}${versionsBlock(opts)}
 
 規則：
-- 驗收條件（AC）每條都要能用是／否判定，用 Given／When／Then。每條需求至少一條正向；M／L 規模再加邊界或失敗案例。編號 AC<需求號>.<序號>，例 R2 → AC2.1。
+${AC_RULE}
 - 「不做什麼」一定要寫，每條附一句理由；決策裡決定不做的都要列進來。
 - 舊行為基準線 B1…：影響地圖裡有接觸舊行為的地方，都要有對應的基準線，附 file:line 和驗證方式；每條另寫 guards（守護的檔案，Unity 場景／prefab 加物件路徑或元件）、baseRef（可量的比對基準，量不到寫基準 commit）、guardTests（會比對這些檔的既有測試；還沒有就空陣列），開發時改到 guards 的檔就重跑 guardTests。
 - 全局觀與歷史：做法要對照整體架構文件（CLAUDE.md、docs/AI/INDEX.md 等），和既有架構一致；寫基準線前先對影響路徑跑 git log，弄清楚最近誰、為什麼改過這裡（掃描結果沒有的列進 factGaps）。
@@ -456,7 +458,7 @@ ${json(run.decisions || [])}${versionsBlock(opts)}
 - 主要風險一條一句，寫會讓結果出錯或做不下去的事。
 - 切片 S1…：只寫標題，陣列順序就是開發順序；垂直切片，一個可以獨立完成、獨立驗證的單位。一片只做一層（純邏輯與測試／路由與 API／UI 與畫面），預估超過 8 條 AC 的先拆開（這條優先於「垂直切片」，每片仍要能獨立驗證）。
 - 決策紀錄選了拆成必要版＋加強版時，需求條目和切片只放必要版，加強版的需求列進「不做什麼」並註明另開 ticket。
-- acEstimate：估第 5 步要寫幾條 AC。每條需求一條正向，M／L 規模再加一條邊界或失敗，真的要分開驗的才多算；拆版時只算必要版。照需求實際要驗的事估，不要湊數。
+- acEstimate：估第 5 步要寫幾條 AC。每條需求一條，真的要分開驗的另一件事才多算（邊界與失敗是 AC 底下的檢查點，不算條數）；拆版時只算必要版。照需求實際要驗的事估，不要湊數。
 - 決策優先於掃描結果：某條決策推翻了掃描的前提，被推翻的那部分分析一律作廢，要重新查的事實列進 factGaps。
 - assumptions 只能放 repo 裡查不到的事；讀程式或資產檔就能確認的事，掃描結果有答案的寫成事實，沒有的列進 factGaps。
 ${NO_QUESTIONS}${gapsBlock(run)}${notesBlock(run, 'plan')}${schemaTail(schema)}`;
@@ -537,7 +539,7 @@ export const CHECKLIST = [
   '推測：低信心的推測有標出來、沒有被當成事實照做嗎？讀程式就能確認、這一步又讀不到檔的推測，有標「待查證」並寫查證方式與不成立時的做法，而不是標「低」嗎？',
   '畫面：有畫面的需求，外觀、位置、文字、誰看得到／能操作都對得到決策或現有版面嗎？',
   '實測前置與退路：要真 claude、真外部服務或要登入的 AC，有寫前置條件和做不了時的退路（暫代證據＋轉人工實測）嗎？',
-  '規模：每個切片只做一層（純邏輯與測試／路由與 API／UI 與畫面）嗎？（AC 總數與每片條數由程式檢查，這裡不判）',
+  '規模：每個切片只做一層（純邏輯與測試／路由與 API／UI 與畫面）嗎？（AC 總數只由程式提示、每片條數由程式檢查，這裡不判）',
 ];
 
 // opts.title 換開頭（第 5 步用「［步驟 5／自我審查］」）；opts.notes 帶哪一步的補充（T-016 R5：第 5 步帶 spec 的補充，不符時列成 fix）
@@ -597,7 +599,7 @@ ${json(run.decisions || [])}${a ? `\n\n原本的定稿 spec（第 ${a.n} 次調�
 
 規則：
 - 需求、不做什麼、基準線、切片的標題與順序照大綱；大綱的 assumptions 一起帶進來。影響地圖照大綱的影響範圍寫，每列補上需求編號與證據（file:line）。
-- 驗收條件（AC）每條都要能用是／否判定，用 Given／When／Then。每條需求至少一條正向；M／L 規模再加邊界或失敗案例。編號 AC<需求號>.<序號>，例 R2 → AC2.1。
+${AC_RULE}
 - 每條 AC 建議一個測試名稱，開頭帶 AC 編號。
 ${FALSIFY}
 ${SCALE}${acTarget(run, opts) ? `\n- 大綱估這份約 ${acTarget(run, opts)} 條 AC，照這個量寫；明顯多出來時，先合併重複驗同一件事的 AC。` : ''}
@@ -695,18 +697,9 @@ ${NO_QUESTIONS}${notesBlock(run, 'spec')}${schemaTail(schema)}`;
 }
 
 // 第 5 步修訂（T-022 R1）：只回改動清單（schema PATCH），draft 是帶暫時編號的 spec（patch.js 的 withTempIds）；不給工具（T-020 R3）
-// 第 5 步修訂每一輪都帶的硬限制（不論這輪沒過的是哪一條）：只看到單一條沒過時，修訂會在「拆出邊界 AC → 超過上限 → 併回去 → 缺邊界」之間來回
-// 總數只在程式檢查已判超過時才帶（CC-100），沒超過時只提醒新增 AC 先合併重複的；
-// 有大綱估的條數就拿它當目標、不寫上限數字（T-020 告訴修訂「超過 37 條」，結果停在 39／40，貼齊上限）；程式檢查的規模列也不送（note 帶上限）
-const isScaleItem = (l) => String(l?.item || '').startsWith('AC 總數在規模上限內');
-function hardLimits(draft, lint, size = 'M', target = 0) {
-  const n = Array.isArray(draft?.acceptance) ? draft.acceptance.length : 0, max = AC_LIMIT[size] || AC_LIMIT.M;
-  const over = (Array.isArray(lint) ? lint : []).some((l) => !l.ok && isScaleItem(l));
-  const merge = '這次修訂要合併重複驗同一件事的 AC，或把次要需求移到「不做什麼」（註明另開 ticket）';
-  const total = !over ? '' : target
-    ? `AC 草案現在 ${n} 條，程式檢查判定太多；大綱估這份約 ${target} 條，${merge}，往約 ${target} 條收；`
-    : `AC 草案現在 ${n} 條，超過 ${size} 規模上限 ${max} 條，${merge}，降到 ${max} 條以內；`;
-  return `- 硬限制（程式每一輪都會檢查，改完要同時守住）：${total}每條需求至少一條「正向」AC 和一條「邊界」或「失敗」AC（S 規模、全部原型確認除外），邊界情境不要併進正向 AC；每個切片最多 ${SLICE_AC_MAX} 條 AC。要新增 AC 時，同一次修訂裡先合併其他需求內重複驗同一件事的 AC，不要只顧眼前這條。`;
+// 第 5 步修訂每一輪都帶的硬限制（不論這輪沒過的是哪一條）。AC 總數只提示、不在這裡（CC-143：當硬限制時修訂會為了壓條數硬併 AC）
+function hardLimits() {
+  return `- 硬限制（程式每一輪都會檢查，改完要同時守住）：每條需求至少一條「正向」AC；M／L 規模每條需求至少一個「邊界」或「失敗」檢查點，寫在那條需求的 AC 的 checks 裡，不要另開 AC（S 規模、全部原型確認除外）；每個切片最多 ${SLICE_AC_MAX} 條 AC。`;
 }
 
 export function patchPrompt(run, draft, review, lint, schema, opts = {}) {
@@ -724,7 +717,7 @@ ${json({ fixes: arr(rv.fixes), escapes: arr(rv.escapes), checklist: arr(rv.check
 ${json(draft)}
 
 ${rvBlock}程式檢查沒過的項目：
-${json(arr(lint).filter((l) => !l.ok && !(acTarget(run, opts) && isScaleItem(l))))}
+${json(arr(lint).filter((l) => !l.ok))}
 
 決策紀錄（只能引用 D 編號，「未確認」的列進 assumptions）：
 ${json(run.decisions || [])}${versionsBlock(opts)}
@@ -737,7 +730,7 @@ ${ESCAPE_REVISE}
 - ${NO_READ}（審查照這條判定）。修訂時不要新增要讀檔才能確認的內容，草案裡已寫成事實的照原樣保留。
 ${TO_VERIFY}
 - 其他規則和草案相同：AC 能用是／否判定、每條 AC 都被切片涵蓋、「不做什麼」附理由、接觸舊行為的地方有基準線。
-${hardLimits(draft, lint, opts.size, acTarget(run, opts))}
+${hardLimits()}
 ${NO_QUESTIONS}${notesBlock(run, 'spec')}${schemaTail(schema)}`;
 }
 
