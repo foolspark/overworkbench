@@ -1,0 +1,7 @@
+1. **token**：啟動時隨機 token 注入首頁 meta；`/api` 要帶 `x-cc-token`、`/ws` 要帶 `?token=`；Host 必須是本機、帶 Origin 時須同源（守門：`v2/test/api.test.js`）
+2. **CSP**：首頁帶 CSP，只准連本機（遠端頁面只多准它自己的 wss）；檔案檢視頁的 html／svg 一律 `sandbox allow-scripts`、不給 `allow-same-origin`（守門：`v2/test/api.test.js`、`v2/test/viewer.test.js`）
+3. **遠端閘門**：請求是不是遠端只看它從哪個 listener 進來；閘門在所有路由、靜態檔、token 注入之前，讀不到資料一律拒絕；遠端裝置不能叫主機開東西、打插件 API 一律 403（守門：`v2/test/remote.test.js`）
+4. **憑證不外流**：agent 金鑰只存系統憑證庫、只在啟動 agent 時經 `authEnv` 注入，值不上命令列；額度查詢的 token 只在記憶體（不寫檔、不進 log、不回前端）；`CC_HOME`／`CC_BOOT_TEST` 下憑證庫 fail-closed（守門：`v2/test/quota-core.test.js`、`v2/test/keystore.test.js`、`v2/test/agent-auth.test.js`）
+5. **刪除進回收區**：使用者資料只進系統回收區或歸檔（`conversations.sendToRecycleBin`；其他平台直接拒絕、絕不退回 `rm`）；搬移或刪除對話存檔前先關掉該對話的分頁（守門：`v2/test/core.test.js`）
+6. **測試只碰假的外部世界**：拋棄式 `CC_HOME`＋假指令（清單在 `docs/AI/selftest.md`），會起 server 的測試設 `CC_NO_FIRST_RUN`、`CC_NO_UPDATE_CHECK`；不對真的 tailnet 跑 `tailscale serve`、不讀寫真的憑證庫、不打真的 usage endpoint、不開真的終端、不跑真的登入（守門：`v2/test/fake-world.test.js`）
+7. **公開閘門**：追蹤檔不得有隱私資訊（真實家目錄使用者名稱、白名單外 email、token、私鑰），也不得有白名單外的網址與品牌；白名單在 `tools/public-gate/allowlist.json`，每筆註明用途；行內豁免只能用指定目標的 brand-ok／public-ok 加原因，隱私規則不能豁免；違規 fixture 一律在執行期組字串、寫進暫存資料夾（守門：`v2/test/public-gate.test.js`）
