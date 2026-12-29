@@ -29,7 +29,7 @@ process.env.SP_CLAUDE_BIN = path.join(ROOT, 'bin', 'no-such-claude.cjs');
 fs.writeFileSync(path.join(CC, 'cc-client', 'v2-settings.json'), JSON.stringify({ version: 1, plugins: { handoff: true } }));
 
 const P = await import('../core/paths.js');
-const { triageKey } = await import('../core/triage.js');
+const { triageKey } = await import('../../features/handoff/lib/triage.js');
 const agents = await import('../core/agents/index.js');
 
 // 每個目錄一筆 claude 對話，讓它進 knownDirs 白名單

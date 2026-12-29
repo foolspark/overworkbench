@@ -11,7 +11,7 @@
 - 可再生，直接覆寫、不自動刪。`loadHandoffs()`（`v2/core/conversations.js`）跳過 `-full.md`、`-brief.md`，不會被當成接續報告（R11）；CC-82 之前寫的 `<id>-full.md` 留在磁碟上，不再讀寫。
 - 寫入一律經 `writeTextAtomic`，內容都過 `maskSecrets`（`v2/web/js/fullho-map.js`）。
 
-## 擷取（`v2/core/fullho.js`）
+## 擷取（`features/handoff/lib/fullho.js`）
 
 - `extractFacts(file, { since, dir, cwd, replies, compact })`：逐行串流讀 jsonl。使用者原話（非 `isMeta`／`isCompactSummary`／`toolUseResult`、只收文字區塊、不收 CC-81 之前的注入句 `isFullPrompt`，最後 40 則 × 300 字）、改過的檔（`Edit`／`Write`／`MultiEdit`／`NotebookEdit` 的路徑，去重、最近 50 個）、Bash 指令（最後 30 則 × 200 字）；`replies`＞0 時另收最後幾則 claude 回覆的文字區塊（各 3000 字）；`dir`（路由用 `knownDirsOf` 確認過的已知專案）有給才讀 ISSUES.md 未完成行（最多 20）與 `git.recentOf`（`log --oneline -5`、`status --porcelain` 檔名最多 30，不跑 diff）。
 - `compact: true`：遇到壓縮摘要就記下全文（留最後一份），清掉之前收的原話、檔案、指令、回覆，`since` 改成摘要的時間；回傳的 `compact` 沒壓縮過是 `null`。

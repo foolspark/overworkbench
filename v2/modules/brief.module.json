@@ -7,7 +7,7 @@
   ],
   "data": ["vibe／grill／spec 各自的紀錄裡的 brief 欄位"],
   "external": "無",
-  "files": ["v2/core/brief.js", "v2/core/spec/pipeline.js", "v2/core/grill-run.js", "v2/core/vibe.js", "v2/web/js/upgrade-map.js", "v2/web/js/ui/qcard.js"],
+  "files": ["v2/core/brief.js", "v2/core/spec/pipeline.js", "features/grill/lib/grill-run.js", "v2/core/vibe.js", "v2/web/js/upgrade-map.js", "v2/web/js/ui/qcard.js"],
   "tests": ["v2/test/brief.test.js", "v2/test/upgrade.test.js", "v2/test/spec-brief.test.js"],
   "docs": ["docs/AI/brief.md"],
   "invariants": "無（舊 CLAUDE.md 未列）",

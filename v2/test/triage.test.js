@@ -29,7 +29,7 @@ const fakeTerms = (open = {}, busyIds = []) => ({
 const deadPid = () => { for (let p = 4_000_004; ; p += 4) { try { process.kill(p, 0); } catch (e) { if (e.code === 'ESRCH') return p; } } };
 
 test('AC2.1 快照只收目標目錄 recent 對話並帶齊欄位（路徑正規化比對）', async () => {
-  const { buildSnapshot, triageKey } = await import('../core/triage.js');
+  const { buildSnapshot, triageKey } = await import('../../features/handoff/lib/triage.js');
   const dir = mkdir('work', 'ProjA'), other = mkdir('work', 'ProjB');
   const a = sid(1), b = sid(2), arch = sid(3), o = sid(4);
   const weird = dir.replace(/\\/g, '/').toUpperCase() + '/'; // 大小寫與斜線都和 dir 不同
@@ -59,7 +59,7 @@ test('AC2.1 快照只收目標目錄 recent 對話並帶齊欄位（路徑正規
 });
 
 test('AC2.2 快照只讀活著的 sessions/<pid>.json、從不開 .key、讀不到 sessionId 的檔不對應', async () => {
-  const { buildSnapshot } = await import('../core/triage.js');
+  const { buildSnapshot } = await import('../../features/handoff/lib/triage.js');
   const dir = mkdir('work', 'ProjS'), ch = mkdir('ch-sessions'), ses = mkdir('ch-sessions', 'sessions');
   const a = sid(5), b = sid(6), c = sid(7), dead = deadPid();
   fs.writeFileSync(path.join(ses, `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: a, cwd: dir, startedAt: NOW, status: 'busy' }));
@@ -87,7 +87,7 @@ const ISSUES = [
 ].join('\n');
 
 test('AC3.1 快照待辦含 OPEN 欄位與 ID_RE 拆出的等待鏈、已結案只給 id 狀態、不改 readDir 快取', async () => {
-  const { buildSnapshot } = await import('../core/triage.js');
+  const { buildSnapshot } = await import('../../features/handoff/lib/triage.js');
   const issues = await import('../core/issues.js');
   const dir = mkdir('work', 'ProjI');
   fs.writeFileSync(path.join(dir, 'ISSUES.md'), ISSUES);
@@ -118,14 +118,14 @@ const BASE = [
 ];
 
 test('AC4.1 snapIssues 依 D6 標出驗收候選', async () => {
-  const { snapIssues } = await import('../core/triage.js');
+  const { snapIssues } = await import('../../features/handoff/lib/triage.js');
   const s = await snapIssues(writeIssues('V41', BASE));
   assert.deepEqual(s.open.map((x) => [x.id, x.verify]), [['T-101', true], ['T-102', true], ['T-103', true], ['T-104', false], ['T-105', false]]);
   for (const it of s.open) assert.equal(typeof it.verify, 'boolean');
 });
 
 test('AC4.2 已結案、已回覆、非 wait 的關鍵字都不算候選', async () => {
-  const { snapIssues } = await import('../core/triage.js');
+  const { snapIssues } = await import('../../features/handoff/lib/triage.js');
   const s = await snapIssues(writeIssues('V42', [
     '- [x] T-111 〔Claude〕〔驗證〕已驗｜結論：好',
     '- [ ] T-112 〔Claude〕〔執行〕做 G｜下一步：寫', ...ASK('問題一' + OPT + ' → A', '問題二' + OPT + ' 預設：B｜已自動套用'),
@@ -138,7 +138,7 @@ test('AC4.2 已結案、已回覆、非 wait 的關鍵字都不算候選', async
 });
 
 test('AC5.1 未結案待辦快照與 prompt 固定 11 個欄位、缺值填空字串', async () => {
-  const { snapIssues, buildTriagePrompt } = await import('../core/triage.js');
+  const { snapIssues, buildTriagePrompt } = await import('../../features/handoff/lib/triage.js');
   const s = await snapIssues(writeIssues('V51', [...BASE, '- [x] T-106 〔Claude〕〔執行〕完成｜結論：好']));
   const KEYS = ['asks', 'doneWhen', 'id', 'kind', 'next', 'owner', 'priority', 'status', 'title', 'verify', 'waits'];
   for (const it of s.open) assert.deepEqual(Object.keys(it).sort(), KEYS);
@@ -153,7 +153,7 @@ test('AC5.1 未結案待辦快照與 prompt 固定 11 個欄位、缺值填空�
 });
 
 test('AC5.2 asks 未回覆優先、最多 3 題、每題 120 字截斷', async () => {
-  const { snapIssues } = await import('../core/triage.js');
+  const { snapIssues } = await import('../../features/handoff/lib/triage.js');
   const long = '長'.repeat(200);
   const s = await snapIssues(writeIssues('V52', [
     '- [ ] T-121 〔Claude〕〔執行〕P｜下一步：x', ...ASK('已答一' + OPT + ' → A', '已答二' + OPT + ' → A', '未答一' + OPT, long + OPT, '未答三' + OPT),
@@ -167,7 +167,7 @@ test('AC5.2 asks 未回覆優先、最多 3 題、每題 120 字截斷', async (
 });
 
 test('AC3.2 沒有 ISSUES.md 時待辦回空、等待鏈沒有編號時 waits 為空陣列', async () => {
-  const { buildSnapshot } = await import('../core/triage.js');
+  const { buildSnapshot } = await import('../../features/handoff/lib/triage.js');
   const empty = mkdir('work', 'ProjEmpty');
   const s1 = await buildSnapshot(empty, { convs: [], terms: fakeTerms(), now: NOW, claudeHome: mkdir('ch-empty') });
   assert.deepEqual(s1.issues, { open: [], closed: [] });
@@ -179,7 +179,7 @@ test('AC3.2 沒有 ISSUES.md 時待辦回空、等待鏈沒有編號時 waits �
 });
 
 test('S3 建議：buildSnapshot 的 git 部分直接取 unpushed／recentSubjects／gitInfo（無遠端 repo）', async () => {
-  const { buildSnapshot } = await import('../core/triage.js');
+  const { buildSnapshot } = await import('../../features/handoff/lib/triage.js');
   const w = mkdir('work', 'ProjGit');
   g(w, 'init', '-q');
   for (const m of ['c1', 'c2']) { fs.writeFileSync(path.join(w, 'a.txt'), m); g(w, 'add', '.'); g(w, 'commit', '-qm', m); }

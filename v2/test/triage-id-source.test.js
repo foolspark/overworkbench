@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as TM from '../web/js/triage-map.js';
-import * as CT from '../core/triage.js';
+import * as CT from '../../features/handoff/lib/triage.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel) => fs.readFileSync(path.join(HERE, rel), 'utf8');
@@ -18,7 +18,7 @@ const OLD_ID_RE = /^[A-Za-z][A-Za-z0-9]{0,11}-\d{1,4}$/;
 const OLD_WAIT_ID_G = /(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9]{0,11}-\d{1,4}(?![A-Za-z0-9])/g;
 
 test('AC3.1 盤點 ID 樣式引用共用片段且既有 triage 測試全綠', () => {
-  for (const rel of ['../web/js/triage-map.js', '../core/triage.js']) {
+  for (const rel of ['../web/js/triage-map.js', '../../features/handoff/lib/triage.js']) {
     const src = read(rel);
     assert.match(src, /issue-line\.js'/, `${rel} 要 import issue-line.js`);
     assert.ok(!src.includes('[A-Za-z][A-Za-z0-9]{0,11}'), `${rel} 不得再有 ID 字面`);

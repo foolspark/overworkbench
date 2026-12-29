@@ -6,11 +6,11 @@
     { "what": "頂列 grill-btn", "at": "v2/web/index.html:20" },
     { "what": "對話版一次問完：asks/<終端 id>.json 監看，開分頁時注入 CC_WB_ASK", "at": "v2/server/watchhub.js" }
   ],
-  "data": ["cc-client 的 grill 執行紀錄（v2/core/grill-run.js）", "cc-client/asks/<終端 id>.json（一次問完的題目檔）"],
+  "data": ["cc-client 的 grill 執行紀錄（features/grill/lib/grill-run.js）", "cc-client/asks/<終端 id>.json（一次問完的題目檔）"],
   "external": [
     { "rw": "寫", "what": "Claude 端元件（skill）經插件安裝進 Claude 的 scope", "at": "v2/plugins/grill/claude/.claude-plugin/plugin.json" }
   ],
-  "files": ["v2/server/watchhub.js", "features/grill/server/grill.js", "v2/core/grill.js", "v2/core/grill-run.js", "v2/web/js/ui/grill.js", "v2/web/js/ui/grillrun.js", "features/grill/plugin.json"],
+  "files": ["v2/server/watchhub.js", "features/grill/server/grill.js", "v2/core/grill.js", "features/grill/lib/grill-run.js", "v2/web/js/ui/grill.js", "v2/web/js/ui/grillrun.js", "features/grill/plugin.json"],
   "tests": ["v2/test/grill.test.js", "v2/test/grill-run.test.js", "v2/test/grill-brief.test.js", "v2/test/grill-prefs-api.test.js"],
   "docs": ["docs/AI/plugins.md", "docs/AI/brief.md"],
   "invariants": ["面板版全程不碰對話；對話版只在插件開著時才把題目檔位置（CC_WB_ASK）告訴 claude，看開關不看 declOn", "背景呼叫一律經 core/bgjobs.js 的 runBackground"],

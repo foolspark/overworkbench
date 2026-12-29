@@ -58,7 +58,7 @@ const { BG_JOBS, pickRunner, runBackground } = await import('../core/bgjobs.js')
 const agents = await import('../core/agents/index.js');
 const { normalizeSettings } = await import('../core/settings.js');
 const S = await import('../core/spec/schemas.js');
-const { SCHEMA: GRILL_SCHEMA } = await import('../core/grill-run.js');
+const { SCHEMA: GRILL_SCHEMA } = await import('../../features/grill/lib/grill-run.js');
 const { JobManager } = await import('../core/jobs.js');
 
 const execCalls = () => { try { return fs.readFileSync(EXEC_LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };

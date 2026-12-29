@@ -40,7 +40,7 @@ export const BG_JOBS = Object.freeze(Object.fromEntries([
   // 9 需求 → Spec、10 一次問完（面板版）：結構化輸出＋唯讀讀專案＋即時進度＋附加系統規則；每一步的 tools、逾時由呼叫端給
   { id: 'spec', needs: ['text', 'schema', 'readonly', 'stream', 'system'], tier: 'caller', tools: 'none', claudeArgs: [], timeoutMs: 10 * MIN },
   { id: 'grill', needs: ['text', 'schema', 'readonly', 'stream', 'system'], tier: 'caller', tools: 'none', claudeArgs: [], timeoutMs: 10 * MIN },
-  // 11 工作台盤點（T-031 R9）：輸入只有程式組的快照，結構化輸出建議順序／不確定判定／不一致清單；唯讀、不改檔（core/triage.js 的 runTriage）
+  // 11 工作台盤點（T-031 R9）：輸入只有程式組的快照，結構化輸出建議順序／不確定判定／不一致清單；唯讀、不改檔（features/handoff/lib/triage.js 的 runTriage）
   { id: 'triage', needs: ['text', 'schema', 'readonly'], tier: 'main', tools: 'readonly', claudeArgs: [], timeoutMs: 10 * MIN },
 ].map((j) => [j.id, Object.freeze(j)])));
 

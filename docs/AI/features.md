@@ -59,9 +59,9 @@
 - 宣告：`features/grill/module.json`
 - **目的**：需求問答：照 grilling 設計樹逐輪出題，在面板逐題點選作答直到有共識；另含對話版「一次問完」（Claude 寫題目檔、工作台開面板）
 - **入口**：`mountGrill`（`v2/server/index.js:425`）；頂列 grill-btn（`v2/web/index.html:20`）；對話版一次問完：asks/<終端 id>.json 監看，開分頁時注入 CC_WB_ASK（`v2/server/watchhub.js`）
-- **資料**：cc-client 的 grill 執行紀錄（v2/core/grill-run.js）；cc-client/asks/<終端 id>.json（一次問完的題目檔）
+- **資料**：cc-client 的 grill 執行紀錄（features/grill/lib/grill-run.js）；cc-client/asks/<終端 id>.json（一次問完的題目檔）
 - **app 外讀寫**：〔寫〕Claude 端元件（skill）經插件安裝進 Claude 的 scope（`v2/plugins/grill/claude/.claude-plugin/plugin.json`）
-- **檔案**：`v2/server/watchhub.js`；`features/grill/server/grill.js`；`v2/core/grill.js`；`v2/core/grill-run.js`；`v2/web/js/ui/grill.js`；`v2/web/js/ui/grillrun.js`；`features/grill/plugin.json`
+- **檔案**：`v2/server/watchhub.js`；`features/grill/server/grill.js`；`v2/core/grill.js`；`features/grill/lib/grill-run.js`；`v2/web/js/ui/grill.js`；`v2/web/js/ui/grillrun.js`；`features/grill/plugin.json`
 - **測試**：`v2/test/grill.test.js`；`v2/test/grill-run.test.js`；`v2/test/grill-brief.test.js`；`v2/test/grill-prefs-api.test.js`
 - **文件**：`docs/AI/plugins.md`；`docs/AI/brief.md`
 - **不變量**：面板版全程不碰對話；對話版只在插件開著時才把題目檔位置（CC_WB_ASK）告訴 claude，看開關不看 declOn；背景呼叫一律經 core/bgjobs.js 的 runBackground
@@ -74,7 +74,7 @@
 - **入口**：`mountHandoffFull`（`v2/server/index.js:418`）；`mountIssues`（`v2/server/index.js:417`）；側欄 issues-btn（`v2/web/index.html:43`）；handoff 監看（claude 的家裡的 handoff/）（`v2/server/watchhub.js`）；盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）（`v2/web/js/ui/triage.js`）；側欄右鍵與 CC-72 小卡「用詳細接續開新對話」（`v2/web/js/ui/handoff-full.js`）
 - **資料**：各工作目錄的 ISSUES.md 與 ISSUES-archive.md（已結案的歸檔）；claude 的家裡的 handoff/（含 T-026 的 <id>-brief.md；CC-82 之前的 <id>-full.md 不再讀寫）
 - **app 外讀寫**：〔讀寫〕讀寫使用者工作目錄的 ISSUES.md（只限已知專案目錄）（`features/handoff/server/issues.js:27`）；〔寫〕Claude 端 hook（Stop hook 檢查接續報告）經插件安裝進 Claude 的 scope（`v2/plugins/handoff/claude/.claude-plugin/plugin.json`）；〔寫〕SessionStart hook 把已結案的待辦從 ISSUES.md 搬到同目錄 ISSUES-archive.md（已結案達 20 條、非 resume）（`v2/plugins/handoff/claude/scripts/issues-hint.cjs:72`）
-- **檔案**：`v2/server/watchhub.js`；`features/handoff/server/issues.js`；`v2/server/routes/known-dirs.js`；`v2/core/issues.js`；`v2/web/js/ui/issues.js`；`v2/web/js/handoff-map.js`；`v2/web/js/sendto-map.js`；`features/handoff/plugin.json`；`v2/web/js/fullho-map.js`；`v2/core/fullho.js`；`features/handoff/server/handoff-full.js`；`v2/web/js/ui/handoff-full.js`；`v2/core/triage.js`；`v2/web/js/triage-map.js`；`v2/web/js/ui/triage.js`；`v2/web/js/issue-line.js`；`tools/gen-hook-parser.mjs`
+- **檔案**：`v2/server/watchhub.js`；`features/handoff/server/issues.js`；`v2/server/routes/known-dirs.js`；`v2/core/issues.js`；`v2/web/js/ui/issues.js`；`v2/web/js/handoff-map.js`；`v2/web/js/sendto-map.js`；`features/handoff/plugin.json`；`v2/web/js/fullho-map.js`；`features/handoff/lib/fullho.js`；`features/handoff/server/handoff-full.js`；`v2/web/js/ui/handoff-full.js`；`features/handoff/lib/triage.js`；`v2/web/js/triage-map.js`；`v2/web/js/ui/triage.js`；`v2/web/js/issue-line.js`；`tools/gen-hook-parser.mjs`
 - **測試**：`v2/test/issue-line.test.js`；`v2/test/issue-line-single-source.test.js`；`v2/test/issue-line-docs.test.js`；`v2/test/triage-id-source.test.js`；`v2/test/api.test.js`；`v2/test/core.test.js`；`v2/test/plugins.test.js`；`v2/test/handoff-map.test.js`；`v2/test/sendto-map.test.js`；`v2/test/fullho-map.test.js`；`v2/test/fullho.test.js`；`v2/test/triage-route.test.js`；`v2/test/triage-ui.test.js`；`v2/test/triage-map.test.js`
 - **文件**：`docs/AI/plugins.md`；`docs/AI/handoff-full.md`
 - **不變量**：共用：v2/server/routes/known-dirs.js（knownDirsOf 已知專案白名單）同時被 routes/git.js 用，故留在核心路由目錄、features/handoff 與核心都從那裡 import；待辦行格式與 ISSUE_RE／ASK_HEAD_RE 以 v2/web/js/issue-line.js 為單一來源（core、盤點、前端直接引用；兩支 hook 的內嵌區塊由 tools/gen-hook-parser.mjs 產生），守門測試 v2/test/issue-line.test.js、v2/test/issue-line-single-source.test.js 比對三端一致；插件開關一變就 touch 對話快照，觸發重掃（v2/server/index.js 的 handoffOn）；未知目錄的寫入一律拒絕；編號與查詢一律把 ISSUES-archive.md 一起算（歸檔在前、同 id 以 ISSUES.md 為準），不然新編號會撞到已歸檔的條目；詳細接續零注入：只在使用者按「用詳細接續開新對話」時讀存檔寫 brief，絕不往任何終端寫字、沒有背景排程；擷取不帶工具輸出、檔案內容、憑證，也不叫模型（docs/specs/T-026_詳細接續文件.md 的 CC-82、CC-83 變更）
@@ -100,7 +100,7 @@
 - **入口**：`mountNotes`（`v2/server/index.js:420`）；資訊欄的相關筆記卡片（`v2/web/js/ui/inspector.js`）
 - **資料**：無（只讀對話存檔推出檔案清單；視覺化 html 寫在原檔旁）
 - **app 外讀寫**：〔讀〕讀對話提到的工作目錄檔案（LIST_EXT 限定副檔名）（`v2/core/notes.js`）
-- **檔案**：`features/notes/server/notes.js`；`v2/server/routes/note-list.js`；`v2/core/notes.js`；`v2/core/agents/notescan.js`；`v2/core/visualize.js`；`features/notes/plugin.json`
+- **檔案**：`features/notes/server/notes.js`；`v2/server/routes/note-list.js`；`v2/core/notes.js`；`v2/core/agents/notescan.js`；`features/notes/lib/visualize.js`；`features/notes/plugin.json`
 - **測試**：`v2/test/notes.test.js`；`v2/test/notes-agents.test.js`
 - **文件**：`docs/AI/viewer.md`
 - **不變量**：共用：v2/server/routes/note-list.js（listNotes）同時被檢視頁 routes/view.js 用，故留在核心路由目錄、features/notes 與核心都從那裡 import；證據資料夾（docs/specs/*_evidence/）不列進相關筆記；遠端裝置開檔走 /view/ 簽章網址，不叫主機開東西
@@ -232,7 +232,7 @@
 - **入口**：共用 brief 結構與 BRIEF_ROUND（`v2/core/brief.js`）；升級按鈕的判斷（`v2/web/js/upgrade-map.js`）
 - **資料**：vibe／grill／spec 各自的紀錄裡的 brief 欄位
 - **app 外讀寫**：無
-- **檔案**：`v2/core/brief.js`；`v2/core/spec/pipeline.js`；`v2/core/grill-run.js`；`v2/core/vibe.js`；`v2/web/js/upgrade-map.js`；`v2/web/js/ui/qcard.js`
+- **檔案**：`v2/core/brief.js`；`v2/core/spec/pipeline.js`；`features/grill/lib/grill-run.js`；`v2/core/vibe.js`；`v2/web/js/upgrade-map.js`；`v2/web/js/ui/qcard.js`
 - **測試**：`v2/test/brief.test.js`；`v2/test/upgrade.test.js`；`v2/test/spec-brief.test.js`
 - **文件**：`docs/AI/brief.md`
 - **不變量**：無（舊 CLAUDE.md 未列）

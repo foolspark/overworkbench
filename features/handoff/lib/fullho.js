@@ -5,12 +5,12 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import readline from 'node:readline';
-import * as agents from './agents/index.js';
-import { writeTextAtomic } from './store.js';
-import { safeParse } from './agents/claude/jsonl.js';
-import { isFullPrompt, maskSecrets } from '../web/js/fullho-map.js';
-import * as issues from './issues.js';
-import { recentOf } from './git.js';
+import * as agents from '../../../v2/core/agents/index.js';
+import { writeTextAtomic } from '../../../v2/core/store.js';
+import { safeParse } from '../../../v2/core/agents/claude/jsonl.js';
+import { isFullPrompt, maskSecrets } from '../../../v2/web/js/fullho-map.js';
+import * as issues from '../../../v2/core/issues.js';
+import { recentOf } from '../../../v2/core/git.js';
 
 export const REPLIES = 5; // CC-81：多帶最後幾則 claude 回覆（試過失敗的路、卡點多半只在回覆裡）
 export const SID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i; // 檔名只用 session id（R9，防路徑穿越）

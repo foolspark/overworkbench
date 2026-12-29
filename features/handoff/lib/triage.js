@@ -3,17 +3,17 @@
 // 安全：<CLAUDE_HOME>/sessions/ 同目錄的 <pid>.<hash>.key 是機密——列目錄只收 ^\d+\.json$，且開檔前先確認行程還活著。
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { DATA_DIR, folderOf } from './paths.js';
-import { writeTextAtomic } from './store.js';
-import * as agents from './agents/index.js';
-import { parseLive } from './agents/claude/live.js';
-import * as issuesMod from './issues.js';
-import { unpushed, recentSubjects } from './git.js';
-import { gitInfo } from './spec/git.js';
-import { cacheState } from '../web/js/cachettl-map.js';
-import { classify, orderRows } from '../web/js/triage-map.js';
-import { ID_RE as SHARED_ID_RE } from '../web/js/issue-line.js';
-import { BG_JOBS, runBackground } from './bgjobs.js';
+import { DATA_DIR, folderOf } from '../../../v2/core/paths.js';
+import { writeTextAtomic } from '../../../v2/core/store.js';
+import * as agents from '../../../v2/core/agents/index.js';
+import { parseLive } from '../../../v2/core/agents/claude/live.js';
+import * as issuesMod from '../../../v2/core/issues.js';
+import { unpushed, recentSubjects } from '../../../v2/core/git.js';
+import { gitInfo } from '../../../v2/core/spec/git.js';
+import { cacheState } from '../../../v2/web/js/cachettl-map.js';
+import { classify, orderRows } from '../../../v2/web/js/triage-map.js';
+import { ID_RE as SHARED_ID_RE } from '../../../v2/web/js/issue-line.js';
+import { BG_JOBS, runBackground } from '../../../v2/core/bgjobs.js';
 
 const SESSION_FILE_RE = /^(\d+)\.json$/;
 export const WAIT_ID_G = new RegExp(`(?<![A-Za-z0-9])${SHARED_ID_RE.source.slice(1, -1)}(?![A-Za-z0-9])`, 'g');

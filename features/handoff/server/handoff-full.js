@@ -2,7 +2,7 @@
 //   POST /api/handoff/:id/brief  → 開 job（key handoff-brief:<id>）：壓縮過就用壓縮摘要，否則本機擷取事實（CC-83 不叫模型），寫 <id>-brief.md，零注入
 // 守門：遠端 listener 一律 403（安全底線 3）；id 不是 UUID 一律 400（防路徑穿越）；不是 claude 對話 404。
 // 插件開關與 claude 是否啟用由 apiGate 依 plugin.json 的 contributes.api 擋（關閉時回 off／unsupported）。
-import { SID_RE, runBrief } from '../../../v2/core/fullho.js';
+import { SID_RE, runBrief } from '../lib/fullho.js';
 import { knownDirsOf } from '../../../v2/server/routes/known-dirs.js';
 
 export default function mountHandoffFull(app, ctx) {

@@ -51,7 +51,7 @@ test('AC8.1 既有接續不讀 full／brief 檔', async () => {
   assert.equal(map.has(id), true);
 });
 
-const { extractFacts, factsText, BRIEF_INPUT_MAX, REPLIES } = await import('../core/fullho.js');
+const { extractFacts, factsText, BRIEF_INPUT_MAX, REPLIES } = await import('../../features/handoff/lib/fullho.js');
 const { MASK } = await import('../web/js/fullho-map.js');
 // 假憑證在執行期串接，追蹤檔裡不留完整 token 字面值（T-017 公開閘門 D15）
 const FAKE_GH = 'gh' + 'p_' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -218,7 +218,7 @@ async function routeEnv(lines = SECRET_LINES) {
 }
 
 test('CC-83 詳細接續不叫模型：fullho.js 與路由都不碰背景工作', () => {
-  for (const f of ['../core/fullho.js', '../../features/handoff/server/handoff-full.js']) {
+  for (const f of ['../../features/handoff/lib/fullho.js', '../../features/handoff/server/handoff-full.js']) {
     const src = fs.readFileSync(new URL(f, import.meta.url), 'utf8');
     assert.ok(!/bgjobs|runBackground|startBgJob/.test(src), f);
   }

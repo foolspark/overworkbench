@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as grill from '../../../v2/core/grill.js';
-import { createGrill, httpError } from '../../../v2/core/grill-run.js';
+import { createGrill, httpError } from '../lib/grill-run.js';
 import { createStore } from '../../../v2/core/spec/store.js';
 import { runBackground, assertBgRunner, bgUnsupported, noteResult } from '../../../v2/core/bgjobs.js';
 import { openNote, revealNote } from '../../../v2/core/notes.js';

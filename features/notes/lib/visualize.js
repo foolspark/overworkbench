@@ -2,8 +2,8 @@
 // 背景 claude -p（不注入對話）；md 全文放進提示詞、不開任何工具，html 由 app 寫檔（覆寫前先備份）。
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { runBackground } from './bgjobs.js';
-import { backup } from './knowledge.js';
+import { runBackground } from '../../../v2/core/bgjobs.js';
+import { backup } from '../../../v2/core/knowledge.js';
 
 const MAX_MD = 200 * 1024;
 

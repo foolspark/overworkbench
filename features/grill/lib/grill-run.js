@@ -4,9 +4,9 @@
 // createGrill({ store, runClaude, emit }) 可注入，測試用假 runClaude。
 import fs from 'node:fs';
 import path from 'node:path';
-import { normalize } from './grill.js';
-import { addCost, addTokens } from './spec/cost.js';
-import { normalizeQuestions, decide, renumber, normalizeBrief, BRIEF_ROUND, BRIEF_VERSION } from './brief.js';
+import { normalize } from '../../../v2/core/grill.js';
+import { addCost, addTokens } from '../../../v2/core/spec/cost.js';
+import { normalizeQuestions, decide, renumber, normalizeBrief, BRIEF_ROUND, BRIEF_VERSION } from '../../../v2/core/brief.js';
 
 // 新紀錄（format:'brief'，T-007 R6）與 spec 的 ask 共用同一套作答與決策邏輯；每輪用 BRIEF_ROUND，done 時才採用 brief。
 // 舊紀錄（沒有 format）整條走下面原本的 SCHEMA／buildPrompt／normalize／toMarkdown，不轉檔。

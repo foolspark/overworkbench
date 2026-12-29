@@ -5,7 +5,7 @@ import * as B from '../core/brief.js';
 import { SCAN } from '../core/spec/schemas.js';
 import * as pipeline from '../core/spec/pipeline.js';
 import * as render from '../core/spec/render.js';
-import * as grillRun from '../core/grill-run.js';
+import * as grillRun from '../../features/grill/lib/grill-run.js';
 
 test('AC5.1 brief schema 與題目同形', () => {
   const { BRIEF, QUESTION, BRIEF_ROUND } = B;

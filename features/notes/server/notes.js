@@ -5,7 +5,7 @@ import { renameNote, openNote, revealNote, keyOf } from '../../../v2/core/notes.
 import { state, settings } from '../../../v2/core/settings.js';
 import { listNotes, agentOfConv } from '../../../v2/server/routes/note-list.js';
 import * as agents from '../../../v2/core/agents/index.js';
-import { visualizeNote } from '../../../v2/core/visualize.js';
+import { visualizeNote } from '../lib/visualize.js';
 import { startBgJob, pickRunner, bgUnsupported } from '../../../v2/core/bgjobs.js';
 import { convGate } from '../../../v2/core/plugins.js';
 

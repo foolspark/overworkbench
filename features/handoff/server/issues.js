@@ -9,7 +9,7 @@ import { knownDirsOf } from '../../../v2/server/routes/known-dirs.js';
 import { registry, agentGate } from '../../../v2/core/plugins.js';
 import { agentOf } from '../../../v2/core/agents/gate.js';
 import { projectName, folderOf, safePath, DATA_DIR } from '../../../v2/core/paths.js';
-import * as triage from '../../../v2/core/triage.js';
+import * as triage from '../lib/triage.js';
 import { startBgJob } from '../../../v2/core/bgjobs.js';
 import { compareLast } from '../../../v2/web/js/triage-map.js';
 

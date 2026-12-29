@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createGrill, buildPrompt, toMarkdown, SCHEMA } from '../core/grill-run.js';
+import { createGrill, buildPrompt, toMarkdown, SCHEMA } from '../../features/grill/lib/grill-run.js';
 import { createStore } from '../core/spec/store.js';
 import { BRIEF_ROUND } from '../core/brief.js';
 import { decisionLine } from '../core/spec/render.js';

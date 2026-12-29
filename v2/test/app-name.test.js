@@ -21,7 +21,7 @@ const EXCLUDE = new Set([]);
 // 允許殘留「Claude 工作台」的地方（D2、D6）：提示詞、凍結快照（在 v2/test/，本來就排除）、四包 Claude 端插件描述
 const CLAUDE_ALLOWED = new Set([
   'v2/core/feedback.js',
-  'v2/core/grill-run.js',
+  'features/grill/lib/grill-run.js',
   'v2/plugins/devflow/claude/.claude-plugin/plugin.json',
   'v2/plugins/grill/claude/.claude-plugin/plugin.json',
   'v2/plugins/handoff/claude/.claude-plugin/plugin.json',

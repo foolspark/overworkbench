@@ -269,7 +269,7 @@
   ],
   "changed": {
     "input": [
-      "v2/core/triage.js"
+      "features/handoff/lib/triage.js"
     ],
     "files": [
       "v2/test/api.test.js",

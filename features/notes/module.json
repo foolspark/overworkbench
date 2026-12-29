@@ -9,7 +9,7 @@
   "external": [
     { "rw": "讀", "what": "讀對話提到的工作目錄檔案（LIST_EXT 限定副檔名）", "at": "v2/core/notes.js" }
   ],
-  "files": ["features/notes/server/notes.js", "v2/server/routes/note-list.js", "v2/core/notes.js", "v2/core/agents/notescan.js", "v2/core/visualize.js", "features/notes/plugin.json"],
+  "files": ["features/notes/server/notes.js", "v2/server/routes/note-list.js", "v2/core/notes.js", "v2/core/agents/notescan.js", "features/notes/lib/visualize.js", "features/notes/plugin.json"],
   "tests": ["v2/test/notes.test.js", "v2/test/notes-agents.test.js"],
   "docs": ["docs/AI/viewer.md"],
   "invariants": ["共用：v2/server/routes/note-list.js（listNotes）同時被檢視頁 routes/view.js 用，故留在核心路由目錄、features/notes 與核心都從那裡 import", "證據資料夾（docs/specs/*_evidence/）不列進相關筆記", "遠端裝置開檔走 /view/ 簽章網址，不叫主機開東西"],

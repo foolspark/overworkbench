@@ -48,7 +48,7 @@ test('AC13.2 步驟名與 id 不跟著改', async () => {
   const spec = read('web/js/ui/spec.js');
   assert.ok(spec.includes('分類 → 詳細掃描（只讀現在的程式碼與歷史）→ 一次問完（依答案追問到沒有問題）→ 草案與審查'), 'spec.js 的流程說明');
   assert.ok(spec.includes('送出調整 → 回到一次問完'));
-  const { buildPrompt, buildBriefPrompt } = await import('../core/grill-run.js');
+  const { buildPrompt, buildBriefPrompt } = await import('../../features/grill/lib/grill-run.js');
   const run = { topic: 't', project: '', rounds: [] };
   assert.ok(buildPrompt(run).startsWith('［一次問完］') && buildBriefPrompt(run).startsWith('［一次問完］'), '提示詞標記［一次問完］');
   const P = await import('../core/spec/prompts.js');

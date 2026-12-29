@@ -80,7 +80,7 @@ watch.onChange(key, v|null) ─▶ lives.get(agent).keys: key → 終端 id ─�
 - 前提：PTY 的 pid 就是 claude 自己的 pid。macOS 實測（#145，真的 `@lydell/node-pty` 起 `fake-claude-tui.cjs`，經 shebang `/usr/bin/env node`）：`pty.pid`＝狀態檔名＝檔內 pid。shebang／`exec` 換程式不換 pid。
 - 中間隔了一層會 **fork** 的包裝（Windows 的 npm `.cmd` shim、某些 shell wrapper）時 pid 對不上：檔名不同就讀不到、檔內 pid 不同 `parseLive` 回 null → 沒有 `live`，前端行為與沒有這個功能時相同。Windows 尚未實機驗證。
 - 同目錄的 `<pid>.<hash>.key` 是機密：live 模組只用追蹤中的 pid 組 `<pid>.json`，不列目錄。
-- 盤點快照（T-031，`v2/core/triage.js` 的 `readSessions`／`buildSnapshot`）是另一條獨立的讀取路徑：它**會列** `sessions/`，但只收檔名符合 `^\d+\.json$` 的檔（`.key` 連名字都不配對），開檔前先 `process.kill(pid, 0)` 確認行程還活著（EPERM 視為活著），死掉的不開；內容照樣用 `parseLive(text, {pid})` 解析，取 `sessionId` 對應對話（讀不到 sessionId 的檔不對應任何對話）。分頁開著時盤點分類以 session 檔的 status 優先，其次才是這裡的 `live`。這條路徑只在盤點時讀一次，不 track、不寫入，不影響上面的 pid 追蹤生命週期，`parseLive`／`createLiveWatch` 也不改。
+- 盤點快照（T-031，`features/handoff/lib/triage.js` 的 `readSessions`／`buildSnapshot`）是另一條獨立的讀取路徑：它**會列** `sessions/`，但只收檔名符合 `^\d+\.json$` 的檔（`.key` 連名字都不配對），開檔前先 `process.kill(pid, 0)` 確認行程還活著（EPERM 視為活著），死掉的不開；內容照樣用 `parseLive(text, {pid})` 解析，取 `sessionId` 對應對話（讀不到 sessionId 的檔不對應任何對話）。分頁開著時盤點分類以 session 檔的 status 優先，其次才是這裡的 `live`。這條路徑只在盤點時讀一次，不 track、不寫入，不影響上面的 pid 追蹤生命週期，`parseLive`／`createLiveWatch` 也不改。
 
 ## 測試與自檢
 
