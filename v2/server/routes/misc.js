@@ -36,7 +36,7 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, ptyIn
   // themes.packs：開著的使用者包帶的配色（T-011；跟著包的開關，不跟「配色模板」插件）
   app.get('/api/settings', async (req, res) => { const se = await settings.get(); res.json({ ok: true, settings: se, state: await state.get(), themes: { ...themes, packs: packThemes(se) }, platform: process.platform }); }); // platform：檔案所在那台機器（前端可能是手機）
   app.post('/api/settings', async (req, res) => {
-    const patch = req.body && typeof req.body === 'object' ? req.body : {};
+    let patch = req.body && typeof req.body === 'object' ? req.body : {};
     // 遠端裝置（即使已配對）不能開關「遠端存取」：這道門只能在這台電腦上動
     if (isRemote(req) && 'plugins' in patch && remoteEnabled({ plugins: patch.plugins }) !== remoteEnabled(await settings.get()))
       return res.status(403).json({ ok: false, error: '遠端存取的開關只能在這台電腦上操作' });
@@ -51,6 +51,9 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, ptyIn
     // 登入方式（authMethod，T-002 R17、AC13.6）會決定子行程帶哪一把金鑰：同 bin，只能在這台電腦上改（含「不指定」＝null）
     if (isRemote(req) && patch.agents && typeof patch.agents === 'object' && Object.values(patch.agents).some((a) => a && typeof a === 'object' && 'authMethod' in a))
       return res.status(403).json({ ok: false, error: '登入方式只能在這台電腦上設定' });
+    // 核心級（tier=core，T-038 O-15）使用者不能關：plugins 裡的核心鍵剔除不寫入，其餘照常（上面遠端 403 的判斷用的是原 patch）
+    if (patch.plugins && typeof patch.plugins === 'object' && Object.keys(patch.plugins).some((k) => registry.get(k)?.tier === 'core'))
+      patch = { ...patch, plugins: Object.fromEntries(Object.entries(patch.plugins).filter(([k]) => registry.get(k)?.tier !== 'core')) };
     // agents 逐 id 逐欄位合併，其他鍵照舊整個換掉。啟用規則的不變式（R13、D18：不關掉最後一個、關掉預設 agent 時移到下一個）在 settleAgentSwitch：拒絕就不存檔
     let refused = null;
     const s = await settings.update((d) => { const before = structuredClone(d); applySettingsPatch(d, patch); if ((refused = agents.settleAgentSwitch(before, d))) throw new Error(refused); })

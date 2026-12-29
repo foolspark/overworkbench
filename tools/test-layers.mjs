@@ -141,6 +141,7 @@ export const LAYERS = {
   'v2/test/readme-plugins.test.js': { tier: 'unit' },
   'v2/test/recent-map.test.js': { tier: 'unit' },
   'v2/test/registry.test.js': { tier: 'e2e' },
+  'v2/test/tier-core-lock.test.js': { tier: 'integration' },
   'v2/test/tier-migrate.test.js': { tier: 'integration' },
   'v2/test/tier-server.test.js': { tier: 'e2e' },
   'v2/test/tier.test.js': { tier: 'e2e' },
