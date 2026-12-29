@@ -298,7 +298,7 @@
 - **資料**：cc-client/v2-settings.json；cc-client/v2-state.json；cc-client/paste-images/；cc-client/uploads/；cc-client/usage.json（使用計數：功能入口 id 的次數與最後使用日，只存本機、不外送）；基準量測結果（npm run bench 的 --out 指定的 JSON＋同名 .txt，放 docs/specs/<編號>_evidence/，只存本機、不外送）
 - **app 外讀寫**：〔開〕開外部終端或系統瀏覽器（/api/external、/api/donate/open）（`v2/server/routes/misc.js:154`）
 - **檔案**：`v2/server/routes/misc.js`；`v2/core/settings.js`；`v2/core/store.js`；`v2/core/actions.js`；`v2/core/upload.js`；`v2/core/usage.js`；`v2/web/js/track.js`；`v2/core/donate.js`；`tools/bench.mjs`；`tools/bench-lib.mjs`；`tools/bench-retro.mjs`；`tools/bench-probe.js`；`tools/usage-report.mjs`
-- **測試**：`v2/test/api.test.js`；`v2/test/upload.test.js`；`v2/test/donate.test.js`；`v2/test/agent-settings.test.js`；`v2/test/bench.test.js`；`v2/test/bench-before.test.js`；`v2/test/ptyhost-retro.test.js`；`v2/test/usage.test.js`；`v2/test/usage-api.test.js`；`v2/test/usage-track.test.js`；`v2/test/usage-report.test.js`；`v2/test/readme-plugins.test.js`
+- **測試**：`v2/test/api.test.js`；`v2/test/upload.test.js`；`v2/test/donate.test.js`；`v2/test/agent-settings.test.js`；`v2/test/bench.test.js`；`v2/test/bench-before.test.js`；`v2/test/bench-final.test.js`；`v2/test/ptyhost-retro.test.js`；`v2/test/usage.test.js`；`v2/test/usage-api.test.js`；`v2/test/usage-track.test.js`；`v2/test/usage-report.test.js`；`v2/test/readme-plugins.test.js`
 - **文件**：`docs/AI/agents-enable.md`；`docs/AI/workflow.md`
 - **不變量**：設定與狀態都走 core/store.js 的原子寫入＋序列化＋.bak 退路；上傳上限 100MB 前後端各擋一次；POST /api/settings 守住最後一個 agent、預設與背景 agent 移轉的不變式；基準量測（tools/bench.mjs）只用拋棄式 CC_HOME 與獨立 user-data-dir、不改 electron/main.js；結果只存本機、不外送，輸出前遮蔽家目錄與電腦名稱；使用計數（/api/usage、core/usage.js）只記功能入口 id 與次數、最後使用日，只存本機、不外送；遠端裝置一律 403；結束前 flush 有 2 秒上限、失敗不擋 shutdown
 - **合併候選**：無

@@ -33,6 +33,7 @@ export const LAYERS = {
   'v2/test/archive-route.test.js': { tier: 'e2e' },
   'v2/test/badport.test.js': { tier: 'unit' },
   'v2/test/bench-before.test.js': { tier: 'unit' },
+  'v2/test/bench-final.test.js': { tier: 'integration' },
   'v2/test/bench.test.js': { tier: 'integration' },
   'v2/test/bg-jobs.test.js': { tier: 'e2e' },
   'v2/test/bg-pick.test.js': { tier: 'e2e' },
