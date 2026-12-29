@@ -15,7 +15,7 @@ test('AC3.6 釘選的專案仍在已知專案白名單內', async () => {
   const P = path.join(HOME, 'work', 'pinned'), A = path.join(HOME, 'work', 'recent');
   fs.mkdirSync(path.join(HOME, 'cc-client', 'spec'), { recursive: true });
   fs.writeFileSync(path.join(HOME, 'cc-client', 'spec', 'prefs.json'), JSON.stringify({ pinnedProjects: [P], recentProjects: [A] }));
-  const { knownDirsOf } = await import('../server/routes/issues.js');
+  const { knownDirsOf } = await import('../server/routes/known-dirs.js');
   const map = await knownDirsOf({ convs: async () => [], terms: { list: () => [] } }).knownDirs();
   assert.ok(map.has(path.resolve(P).toLowerCase()), '釘選的專案');
   assert.ok(map.has(path.resolve(A).toLowerCase()), 'B10：recentProjects 照舊');

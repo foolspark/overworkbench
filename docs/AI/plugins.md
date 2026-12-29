@@ -22,7 +22,7 @@
 
 ## 意見回報（`feedback`）
 
-`core/feedback.js`＋`routes/feedback.js`＋`web/js/ui/feedback.js`。收件處是本 repo 的 GitHub Issues（`FEEDBACK_REPO`）。haiku 把白話回報整理成固定格式 JSON（AI 失敗可直接用原文）→ 使用者預覽修改 → 開瀏覽器到預填的 `issues/new` 頁，由使用者自己送出（App 不放金鑰）。標題前綴 `[Bug]`／`[意見]` 分類；附摺疊的環境資訊與原文；所有文字經 `scrub()` 遮掉家目錄與使用者名稱；網址超過 7000 字元改成複製內容請使用者貼上；本機副本在 `cc-client/feedback/`。
+`core/feedback.js`＋`features/feedback/server/feedback.js`＋`web/js/ui/feedback.js`。收件處是本 repo 的 GitHub Issues（`FEEDBACK_REPO`）。haiku 把白話回報整理成固定格式 JSON（AI 失敗可直接用原文）→ 使用者預覽修改 → 開瀏覽器到預填的 `issues/new` 頁，由使用者自己送出（App 不放金鑰）。標題前綴 `[Bug]`／`[意見]` 分類；附摺疊的環境資訊與原文；所有文字經 `scrub()` 遮掉家目錄與使用者名稱；網址超過 7000 字元改成複製內容請使用者貼上；本機副本在 `cc-client/feedback/`。
 
 **日誌檔（CC-65）**：`core/applog.js` 的 `appLog` 在 `server/index.js` 的 `start()` 開頭 `install()`：包住 `console.warn`／`error`（照舊印出，另外寫一份），並記伺服器啟動與 `uncaughtExceptionMonitor`（只旁聽，不攔 `unhandledRejection`）。寫進 `cc-client/logs/app.log`，非同步排隊、失敗就丟掉那一筆；超過 1 MB 輪替成 `app.1.log`、`app.2.log`。寫入前遮罩：這次的 token（`addSecret`）、`?token=`、`x-cc-token`、`Bearer`、`sk-`／`ghp_`／`AIza` 金鑰，再套 `scrub`（家目錄、使用者名稱）。回報預覽有「附上最近的日誌」（預設不勾，`GET /api/feedback/logs` 預覽）；勾了 `submit` 帶 `logs:true`，`composeIssue` 用 `logTail` 附最後 200 行、上限 4000 字的摺疊區塊。守門：`v2/test/applog.test.js`。
 

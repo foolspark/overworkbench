@@ -7,7 +7,7 @@ import fsp from 'node:fs/promises';
 import { registry } from '../../core/plugins.js';
 import { settings } from '../../core/settings.js';
 import { resolveTarget, headersFor, mdPage, within, shellPage, SHELL_CSP } from '../../core/viewer.js';
-import { listNotes } from './notes.js';
+import { listNotes } from './note-list.js';
 
 const MD_MAX = 2 * 1024 * 1024;
 const LIST_TTL = 3000;

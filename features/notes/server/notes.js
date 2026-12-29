@@ -1,29 +1,15 @@
 // 相關筆記：清單、開啟、檔案總管、移除（只從清單拿掉）、重新命名。
 // 能操作的路徑只限「這筆對話目前清單上的項目」，不接受任意路徑。
 import fs from 'node:fs';
-import path from 'node:path';
-import { buildNotes, touchesOf, renameNote, openNote, revealNote, keyOf } from '../../core/notes.js';
-import { state, settings } from '../../core/settings.js';
-import * as agents from '../../core/agents/index.js';
-import { visualizeNote } from '../../core/visualize.js';
-import { startBgJob, pickRunner, bgUnsupported } from '../../core/bgjobs.js';
-import { convGate } from '../../core/plugins.js';
+import { renameNote, openNote, revealNote, keyOf } from '../../../v2/core/notes.js';
+import { state, settings } from '../../../v2/core/settings.js';
+import { listNotes, agentOfConv } from '../../../v2/server/routes/note-list.js';
+import * as agents from '../../../v2/core/agents/index.js';
+import { visualizeNote } from '../../../v2/core/visualize.js';
+import { startBgJob, pickRunner, bgUnsupported } from '../../../v2/core/bgjobs.js';
+import { convGate } from '../../../v2/core/plugins.js';
 
-// 資訊欄其他區塊已顯示的不重複列：接續報告（handoff 檔）；ISSUES.md 在 core/notes.js 排除，相關知識在前端排除
-const HANDOFF_KEY = keyOf(agents.get('claude').home.handoff) + path.sep; // handoff 檔在 claude 的家（#89）
-
-const agentOfConv = (c) => (c && c.agent) || agents.LEGACY_AGENT;
-// 這筆對話目前的清單（含移除、改名）；檢視頁（routes/view.js）也以它為準。
-// 存檔怎麼解析看對話的 agent：claude＝core/notes.js 的 jsonl 解析；其他＝它 store 的 noteTouches（codex、gemini）；都沒有＝空清單。
-// 對話的 agent 沒啟用＝空清單（沒啟用的 agent 的存檔一律不碰；路由另外回 unsupported）
-export async function listNotes(c) {
-  const id = agentOfConv(c);
-  if (!agents.isEnabled(await settings.get(), id)) return [];
-  const collector = id === 'claude' ? undefined : agents.get(id)?.store?.noteTouches;
-  if (id !== 'claude' && typeof collector !== 'function') return [];
-  const n = (await state.get()).notes[c.id] || {};
-  return buildNotes(await touchesOf(c.file, c.projectCwd || c.cwd, collector), n).filter((x) => !x.key.startsWith(HANDOFF_KEY));
-}
+// 這筆對話目前的清單（含移除、改名）在 v2/server/routes/note-list.js（檢視頁 routes/view.js 也以它為準）
 // 插件閘門（manifest 的 agents）＋ 這筆對話的 agent 有啟用：manifest 宣告三家，claude 關掉、codex 開著時 convGate 會放行 claude 的對話，
 // 但不能去讀 claude 的家（R13）
 async function notesGate(c) {

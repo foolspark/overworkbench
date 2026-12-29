@@ -1,5 +1,5 @@
 // v2/core/spec/recent.js — 最近專案與釘選專案（T-008）：回傳要給 store.setPrefs 的 patch。需求規格與需求問答共用。
-// 比對一律 path.resolve(d).toLowerCase()（和 routes/issues.js 的 knownDirs 一樣）。pinnedProjects 是獨立欄位、不算進 8 筆上限。
+// 比對一律 path.resolve(d).toLowerCase()（和 features/handoff/server/issues.js 的 knownDirs 一樣）。pinnedProjects 是獨立欄位、不算進 8 筆上限。
 import path from 'node:path';
 
 export const LIMIT = 8;

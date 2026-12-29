@@ -2,34 +2,18 @@
 // 只認「已知的專案目錄」（對話的 cwd、常用目錄、開著的終端），而且只改既有的 ISSUES.md，不替使用者建檔。
 import fs from 'node:fs';
 import path from 'node:path';
-import * as issues from '../../core/issues.js';
-import { explorer } from '../../core/reveal.js';
-import { settings, state } from '../../core/settings.js';
-import { registry, agentGate } from '../../core/plugins.js';
-import { agentOf } from '../../core/agents/gate.js';
-import { projectName, folderOf, safePath, DATA_DIR } from '../../core/paths.js';
-import * as triage from '../../core/triage.js';
-import { startBgJob } from '../../core/bgjobs.js';
-import { compareLast } from '../../web/js/triage-map.js';
+import * as issues from '../../../v2/core/issues.js';
+import { explorer } from '../../../v2/core/reveal.js';
+import { settings } from '../../../v2/core/settings.js';
+import { knownDirsOf } from '../../../v2/server/routes/known-dirs.js';
+import { registry, agentGate } from '../../../v2/core/plugins.js';
+import { agentOf } from '../../../v2/core/agents/gate.js';
+import { projectName, folderOf, safePath, DATA_DIR } from '../../../v2/core/paths.js';
+import * as triage from '../../../v2/core/triage.js';
+import { startBgJob } from '../../../v2/core/bgjobs.js';
+import { compareLast } from '../../../v2/web/js/triage-map.js';
 
-const SPEC_DIR = path.join(DATA_DIR, 'spec'); // 與 routes/spec.js 同一處
-
-// 已知專案目錄（小寫路徑 → 原路徑）；routes/git.js 也用這份當白名單
-export function knownDirsOf({ convs, terms }) {
-  const knownDirs = async () => {
-    const [list, st] = await Promise.all([convs(), state.get()]);
-    const map = new Map();
-    const add = (d) => { if (d && typeof d === 'string') map.set(path.resolve(d).toLowerCase(), path.resolve(d)); };
-    for (const c of list) add(c.projectCwd);
-    st.favCwds.forEach(add);
-    for (const t of terms.list()) add(t.cwd);
-    // 需求 → Spec 跑過的目標專案（ticket 會寫進那裡的 ISSUES.md，還沒開過對話也要看得到）；釘選的專案（T-008）也算
-    try { const p = JSON.parse(fs.readFileSync(path.join(SPEC_DIR, 'prefs.json'), 'utf8')); [...(p.recentProjects || []), ...(p.pinnedProjects || [])].forEach(add); } catch { /* 沒用過 */ }
-    return map;
-  };
-  const resolveDir = async (d) => (typeof d === 'string' && d ? (await knownDirs()).get(path.resolve(d).toLowerCase()) || null : null);
-  return { knownDirs, resolveDir };
-}
+// 已知專案目錄白名單在 v2/server/routes/known-dirs.js（routes/git.js 也用，跨包共用故抽出）
 
 export default function mount(app, ctx) {
   const { broadcast } = ctx;

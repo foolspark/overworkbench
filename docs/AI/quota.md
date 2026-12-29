@@ -4,7 +4,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/core/quota-map.js`（純邏輯：回應解析、憑證解析、過期判定、預估用完、遮 token）、`v2/core/quota.js`（憑證位置與讀取、打 endpoint、快取與狀態機）、`v2/server/routes/quota.js`、`v2/server/index.js` 的 `createQuota`／`quota.poke()` 兩行、`routes/plugins.js`＋`routes/misc.js` 關閉時的 `quota.reset()`、`v2/web/js/quota-view.js`（顯示文字，純邏輯）、`v2/web/js/ui/quota.js`（卡片）、`v2/plugins/quota/plugin.json`
+- 涵蓋：`v2/core/quota-map.js`（純邏輯：回應解析、憑證解析、過期判定、預估用完、遮 token）、`v2/core/quota.js`（憑證位置與讀取、打 endpoint、快取與狀態機）、`features/quota/server/quota.js`、`v2/server/index.js` 的 `createQuota`／`quota.poke()` 兩行、`routes/plugins.js`＋`routes/misc.js` 關閉時的 `quota.reset()`、`v2/web/js/quota-view.js`（顯示文字，純邏輯）、`v2/web/js/ui/quota.js`（卡片）、`v2/plugins/quota/plugin.json`
 - 測試：`v2/test/quota.test.js`（解析）、`quota-core.test.js`（狀態機）、`quota-api.test.js`（真伺服器＋假憑證指令＋假 endpoint）、`quota-view.test.js`（顯示文字）；假指令 `v2/test/fake-quota-cred.cjs`、`fake-quota-api.cjs`
 - 需求：GitHub issue #57（本文是定案版）
 - codex 版：`parseCodexLimits`（quota-map.js）、`createQuota().getCodex()`、`codex/rollout.js` 的 `lastRateLimits`、`codex/store.js` 的 `rateLimits()`；測試 `quota-codex.test.js`

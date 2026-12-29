@@ -1,11 +1,11 @@
-// v2/server/routes/feedback.js — 意見回報：整理（AI，用完即丟）、環境資訊、送出（存本機副本＋開預填好的 GitHub Issue 頁）。
-import { settings } from '../../core/settings.js';
-import * as plugins from '../../core/plugins.js';
-import { isEnabled } from '../../core/agents/gate.js';
-import { draftFeedback, collectEnv, composeIssue, issueUrl, saveLocal, FEEDBACK_REPO, FEEDBACK_DIR, FB_MAX } from '../../core/feedback.js';
-import { openNote } from '../../core/notes.js';
-import { pickRunner, bgUnsupported, noteResult } from '../../core/bgjobs.js';
-import { appLog } from '../../core/applog.js';
+// features/feedback/server/feedback.js — 意見回報：整理（AI，用完即丟）、環境資訊、送出（存本機副本＋開預填好的 GitHub Issue 頁）。
+import { settings } from '../../../v2/core/settings.js';
+import * as plugins from '../../../v2/core/plugins.js';
+import { isEnabled } from '../../../v2/core/agents/gate.js';
+import { draftFeedback, collectEnv, composeIssue, issueUrl, saveLocal, FEEDBACK_REPO, FEEDBACK_DIR, FB_MAX } from '../../../v2/core/feedback.js';
+import { openNote } from '../../../v2/core/notes.js';
+import { pickRunner, bgUnsupported, noteResult } from '../../../v2/core/bgjobs.js';
+import { appLog } from '../../../v2/core/applog.js';
 
 export default function mount(app, { appRoot }) {
   const env = async () => { const se = await settings.get(); return collectEnv({ appRoot, plugins: plugins.registry.list().filter((m) => plugins.registry.active(se, m)).map((m) => m.id), claudeOn: isEnabled(se, 'claude') }); };

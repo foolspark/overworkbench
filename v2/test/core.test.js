@@ -985,16 +985,43 @@ test('spawnDetached：指令不存在時不拋錯、不留未處理的 error 事
   await new Promise((r) => setImmediate(r)); // 行程還活著才走得到這裡
 });
 
+// 路由檔集合：v2/server/routes/*.js ∪ features/*/server/*.js（不含 features/*/lib）
+const routeScanFiles = () => {
+  const v2 = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const fdir = path.join(v2, '..', 'features');
+  const own = fs.readdirSync(path.join(v2, 'server', 'routes')).map((f) => path.join(v2, 'server', 'routes', f));
+  const feat = fs.existsSync(fdir) ? fs.readdirSync(fdir, { withFileTypes: true }).filter((d) => d.isDirectory())
+    .flatMap((d) => (fs.existsSync(path.join(fdir, d.name, 'server')) ? fs.readdirSync(path.join(fdir, d.name, 'server')).filter((f) => f.endsWith('.js')).map((f) => path.join(fdir, d.name, 'server', f)) : [])) : [];
+  return { own, feat };
+};
 test('路由不直接 spawn；core/notes.js、core/claude.js 的 explorer.exe／wt.exe 走 spawnDetached', () => {
   const v2 = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-  for (const f of fs.readdirSync(path.join(v2, 'server', 'routes'))) {
-    const src = fs.readFileSync(path.join(v2, 'server', 'routes', f), 'utf8');
-    assert.ok(!/\bspawn\(/.test(src), `routes/${f} 不可以直接 spawn（error 沒人聽會讓整個行程結束）`);
+  const { own, feat } = routeScanFiles();
+  for (const f of [...own, ...feat]) {
+    const src = fs.readFileSync(f, 'utf8');
+    assert.ok(!/\bspawn\(/.test(src), `${path.relative(path.join(v2, '..'), f)} 不可以直接 spawn（error 沒人聽會讓整個行程結束）`);
   }
   for (const f of ['notes.js', 'claude.js']) {
     const src = fs.readFileSync(path.join(v2, 'core', f), 'utf8');
     assert.ok(!/\bspawn\(\s*'(explorer|wt)\.exe'/.test(src), `core/${f} 的 explorer.exe／wt.exe 要走 spawnDetached`);
   }
+});
+
+test('AC4.3 路由不可 spawn 掃描擴到 features/*/server 且未放寬', () => {
+  const { own, feat } = routeScanFiles();
+  const rel = (f) => path.relative(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), f).split(path.sep).join('/');
+  assert.ok(feat.length > 0, 'features/*/server/*.js 一個都沒有：掃描會變盲');
+  assert.ok(own.length > 0 && own.every((f) => rel(f).startsWith('v2/server/routes/')));
+  assert.ok(feat.every((f) => /^features\/[^/]+\/server\/[^/]+\.js$/.test(rel(f))), '只收 features/<id>/server/*.js，不含 lib');
+  assert.ok(feat.some((f) => rel(f) === 'features/quota/server/quota.js'), '集合含搬過去的路由檔');
+  // 偵測正規式與 7855689 相同（/\bspawn\(/），也沒有新增例外名單
+  const self = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  const a = self.indexOf('test(\'路由不直接 spawn'), b = self.indexOf('test(\'AC4.3 路由不可 spawn');
+  const block = self.slice(a, b);
+  assert.ok(block.includes('!/\\bspawn\\(/.test(src)'), 'spawn 偵測正規式不變');
+  assert.ok(!/allow|except|skip|ignore|whitelist|白名單|例外/i.test(block), '掃描沒有例外名單');
+  const bad = [...own, ...feat].filter((f) => /\bspawn\(/.test(fs.readFileSync(f, 'utf8'))).map(rel);
+  assert.deepEqual(bad, []);
 });
 
 test('revealNote／openTerminal：非 Windows 不 spawn、行程不當掉', { skip: process.platform === 'win32' }, async () => {

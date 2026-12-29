@@ -9,7 +9,7 @@
   "external": [
     { "rw": "讀", "what": "讀本機 Claude Code 的登入憑證（macOS 鑰匙圈、Windows／Linux 的 .credentials.json），只送到 api.anthropic.com", "at": "v2/core/quota.js" }
   ],
-  "files": ["v2/server/routes/quota.js", "v2/core/quota.js", "v2/core/quota-map.js", "v2/web/js/quota-view.js", "v2/web/js/ui/quota.js", "features/quota/plugin.json"],
+  "files": ["features/quota/server/quota.js", "v2/core/quota.js", "v2/core/quota-map.js", "v2/web/js/quota-view.js", "v2/web/js/ui/quota.js", "features/quota/plugin.json"],
   "tests": ["v2/test/quota.test.js", "v2/test/quota-core.test.js", "v2/test/quota-api.test.js", "v2/test/quota-view.test.js", "v2/test/quota-codex.test.js"],
   "docs": ["docs/AI/quota.md"],
   "invariants": ["沒開時絕不讀憑證、不打 endpoint", "token 只在記憶體（不寫檔、不進 log、不回前端、不放命令列）", "不自動重試"],

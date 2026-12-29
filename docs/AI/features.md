@@ -48,7 +48,7 @@
 - **入口**：`mountFeedback`（`v2/server/index.js:423`）；頂列 fb-btn（`v2/web/index.html:30`）
 - **資料**：cc-client 的回報副本；cc-client/logs/app.log（CC-65 日誌檔，輪替 3 份）
 - **app 外讀寫**：〔開〕用系統瀏覽器開 GitHub Issue 預填頁（不自動送出）（`v2/core/browser.js`）
-- **檔案**：`v2/server/routes/feedback.js`；`v2/core/feedback.js`；`v2/core/applog.js`；`v2/web/js/ui/feedback.js`；`features/feedback/plugin.json`
+- **檔案**：`features/feedback/server/feedback.js`；`v2/core/feedback.js`；`v2/core/applog.js`；`v2/web/js/ui/feedback.js`；`features/feedback/plugin.json`
 - **測試**：`v2/test/api.test.js`；`v2/test/applog.test.js`
 - **文件**：`docs/AI/plugins.md`
 - **不變量**：空內容在呼叫 agent／開瀏覽器前就擋下；環境資訊不含家目錄與使用者名稱；全新安裝也預設打開（manifest 的 defaultOn）；日誌寫入前遮掉家目錄、使用者名稱、這次的 token 與常見金鑰；只有使用者勾選才附進回報
@@ -61,7 +61,7 @@
 - **入口**：`mountGrill`（`v2/server/index.js:425`）；頂列 grill-btn（`v2/web/index.html:20`）；對話版一次問完：asks/<終端 id>.json 監看，開分頁時注入 CC_WB_ASK（`v2/server/watchhub.js`）
 - **資料**：cc-client 的 grill 執行紀錄（v2/core/grill-run.js）；cc-client/asks/<終端 id>.json（一次問完的題目檔）
 - **app 外讀寫**：〔寫〕Claude 端元件（skill）經插件安裝進 Claude 的 scope（`v2/plugins/grill/claude/.claude-plugin/plugin.json`）
-- **檔案**：`v2/server/watchhub.js`；`v2/server/routes/grill.js`；`v2/core/grill.js`；`v2/core/grill-run.js`；`v2/web/js/ui/grill.js`；`v2/web/js/ui/grillrun.js`；`features/grill/plugin.json`
+- **檔案**：`v2/server/watchhub.js`；`features/grill/server/grill.js`；`v2/core/grill.js`；`v2/core/grill-run.js`；`v2/web/js/ui/grill.js`；`v2/web/js/ui/grillrun.js`；`features/grill/plugin.json`
 - **測試**：`v2/test/grill.test.js`；`v2/test/grill-run.test.js`；`v2/test/grill-brief.test.js`；`v2/test/grill-prefs-api.test.js`
 - **文件**：`docs/AI/plugins.md`；`docs/AI/brief.md`
 - **不變量**：面板版全程不碰對話；對話版只在插件開著時才把題目檔位置（CC_WB_ASK）告訴 claude，看開關不看 declOn；背景呼叫一律經 core/bgjobs.js 的 runBackground
@@ -73,11 +73,11 @@
 - **目的**：接續與待辦：對話結尾的「接續」小報告＋各工作目錄的跨對話待辦（ISSUES.md），離開再回來 30 秒看懂停在哪；詳細接續文件（T-026／CC-73、CC-82）：手動「用詳細接續開新對話」時，壓縮過的對話用壓縮摘要，否則本機擷取事實＋最後幾則回覆直接寫檔（CC-83，都不叫模型）
 - **入口**：`mountHandoffFull`（`v2/server/index.js:418`）；`mountIssues`（`v2/server/index.js:417`）；側欄 issues-btn（`v2/web/index.html:43`）；handoff 監看（claude 的家裡的 handoff/）（`v2/server/watchhub.js`）；盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）（`v2/web/js/ui/triage.js`）；側欄右鍵與 CC-72 小卡「用詳細接續開新對話」（`v2/web/js/ui/handoff-full.js`）
 - **資料**：各工作目錄的 ISSUES.md 與 ISSUES-archive.md（已結案的歸檔）；claude 的家裡的 handoff/（含 T-026 的 <id>-brief.md；CC-82 之前的 <id>-full.md 不再讀寫）
-- **app 外讀寫**：〔讀寫〕讀寫使用者工作目錄的 ISSUES.md（只限已知專案目錄）（`v2/server/routes/issues.js:43`）；〔寫〕Claude 端 hook（Stop hook 檢查接續報告）經插件安裝進 Claude 的 scope（`v2/plugins/handoff/claude/.claude-plugin/plugin.json`）；〔寫〕SessionStart hook 把已結案的待辦從 ISSUES.md 搬到同目錄 ISSUES-archive.md（已結案達 20 條、非 resume）（`v2/plugins/handoff/claude/scripts/issues-hint.cjs:72`）
-- **檔案**：`v2/server/watchhub.js`；`v2/server/routes/issues.js`；`v2/core/issues.js`；`v2/web/js/ui/issues.js`；`v2/web/js/handoff-map.js`；`v2/web/js/sendto-map.js`；`features/handoff/plugin.json`；`v2/web/js/fullho-map.js`；`v2/core/fullho.js`；`v2/server/routes/handoff-full.js`；`v2/web/js/ui/handoff-full.js`；`v2/core/triage.js`；`v2/web/js/triage-map.js`；`v2/web/js/ui/triage.js`；`v2/web/js/issue-line.js`；`tools/gen-hook-parser.mjs`
+- **app 外讀寫**：〔讀寫〕讀寫使用者工作目錄的 ISSUES.md（只限已知專案目錄）（`features/handoff/server/issues.js:27`）；〔寫〕Claude 端 hook（Stop hook 檢查接續報告）經插件安裝進 Claude 的 scope（`v2/plugins/handoff/claude/.claude-plugin/plugin.json`）；〔寫〕SessionStart hook 把已結案的待辦從 ISSUES.md 搬到同目錄 ISSUES-archive.md（已結案達 20 條、非 resume）（`v2/plugins/handoff/claude/scripts/issues-hint.cjs:72`）
+- **檔案**：`v2/server/watchhub.js`；`features/handoff/server/issues.js`；`v2/server/routes/known-dirs.js`；`v2/core/issues.js`；`v2/web/js/ui/issues.js`；`v2/web/js/handoff-map.js`；`v2/web/js/sendto-map.js`；`features/handoff/plugin.json`；`v2/web/js/fullho-map.js`；`v2/core/fullho.js`；`features/handoff/server/handoff-full.js`；`v2/web/js/ui/handoff-full.js`；`v2/core/triage.js`；`v2/web/js/triage-map.js`；`v2/web/js/ui/triage.js`；`v2/web/js/issue-line.js`；`tools/gen-hook-parser.mjs`
 - **測試**：`v2/test/issue-line.test.js`；`v2/test/issue-line-single-source.test.js`；`v2/test/issue-line-docs.test.js`；`v2/test/triage-id-source.test.js`；`v2/test/api.test.js`；`v2/test/core.test.js`；`v2/test/plugins.test.js`；`v2/test/handoff-map.test.js`；`v2/test/sendto-map.test.js`；`v2/test/fullho-map.test.js`；`v2/test/fullho.test.js`；`v2/test/triage-route.test.js`；`v2/test/triage-ui.test.js`；`v2/test/triage-map.test.js`
 - **文件**：`docs/AI/plugins.md`；`docs/AI/handoff-full.md`
-- **不變量**：待辦行格式與 ISSUE_RE／ASK_HEAD_RE 以 v2/web/js/issue-line.js 為單一來源（core、盤點、前端直接引用；兩支 hook 的內嵌區塊由 tools/gen-hook-parser.mjs 產生），守門測試 v2/test/issue-line.test.js、v2/test/issue-line-single-source.test.js 比對三端一致；插件開關一變就 touch 對話快照，觸發重掃（v2/server/index.js 的 handoffOn）；未知目錄的寫入一律拒絕；編號與查詢一律把 ISSUES-archive.md 一起算（歸檔在前、同 id 以 ISSUES.md 為準），不然新編號會撞到已歸檔的條目；詳細接續零注入：只在使用者按「用詳細接續開新對話」時讀存檔寫 brief，絕不往任何終端寫字、沒有背景排程；擷取不帶工具輸出、檔案內容、憑證，也不叫模型（docs/specs/T-026_詳細接續文件.md 的 CC-82、CC-83 變更）
+- **不變量**：共用：v2/server/routes/known-dirs.js（knownDirsOf 已知專案白名單）同時被 routes/git.js 用，故留在核心路由目錄、features/handoff 與核心都從那裡 import；待辦行格式與 ISSUE_RE／ASK_HEAD_RE 以 v2/web/js/issue-line.js 為單一來源（core、盤點、前端直接引用；兩支 hook 的內嵌區塊由 tools/gen-hook-parser.mjs 產生），守門測試 v2/test/issue-line.test.js、v2/test/issue-line-single-source.test.js 比對三端一致；插件開關一變就 touch 對話快照，觸發重掃（v2/server/index.js 的 handoffOn）；未知目錄的寫入一律拒絕；編號與查詢一律把 ISSUES-archive.md 一起算（歸檔在前、同 id 以 ISSUES.md 為準），不然新編號會撞到已歸檔的條目；詳細接續零注入：只在使用者按「用詳細接續開新對話」時讀存檔寫 brief，絕不往任何終端寫字、沒有背景排程；擷取不帶工具輸出、檔案內容、憑證，也不叫模型（docs/specs/T-026_詳細接續文件.md 的 CC-82、CC-83 變更）
 - **合併候選**：無
 
 ### knowledge
@@ -87,7 +87,7 @@
 - **入口**：`mountKnowledge`（`v2/server/index.js:414`）；側欄 kb-btn（`v2/web/index.html:42`）；tech-kb 監看與 INDEX 重建（`v2/server/watchhub.js`）
 - **資料**：claude 的家裡的 tech-kb/（技術筆記與 INDEX.md）
 - **app 外讀寫**：〔讀寫〕讀寫 ~/.claude/tech-kb 與讀 ~/.claude 的 skills、專案記憶（claude 沒啟用就不碰）（`v2/core/knowledge.js`）
-- **檔案**：`v2/server/watchhub.js`；`v2/server/routes/knowledge.js`；`v2/core/knowledge.js`；`v2/core/harvest.js`；`v2/web/js/ui/knowledge.js`；`features/knowledge/plugin.json`
+- **檔案**：`v2/server/watchhub.js`；`features/knowledge/server/knowledge.js`；`v2/core/knowledge.js`；`v2/core/harvest.js`；`v2/web/js/ui/knowledge.js`；`features/knowledge/plugin.json`
 - **測試**：`v2/test/core.test.js`；`v2/test/api.test.js`
 - **文件**：`docs/AI/plugins.md`
 - **不變量**：tech-kb/INDEX.md 只在插件啟用且 claude 啟用時維護；save 會先備份並限制在知識庫範圍內
@@ -100,10 +100,10 @@
 - **入口**：`mountNotes`（`v2/server/index.js:420`）；資訊欄的相關筆記卡片（`v2/web/js/ui/inspector.js`）
 - **資料**：無（只讀對話存檔推出檔案清單；視覺化 html 寫在原檔旁）
 - **app 外讀寫**：〔讀〕讀對話提到的工作目錄檔案（LIST_EXT 限定副檔名）（`v2/core/notes.js`）
-- **檔案**：`v2/server/routes/notes.js`；`v2/core/notes.js`；`v2/core/agents/notescan.js`；`v2/core/visualize.js`；`features/notes/plugin.json`
+- **檔案**：`features/notes/server/notes.js`；`v2/server/routes/note-list.js`；`v2/core/notes.js`；`v2/core/agents/notescan.js`；`v2/core/visualize.js`；`features/notes/plugin.json`
 - **測試**：`v2/test/notes.test.js`；`v2/test/notes-agents.test.js`
 - **文件**：`docs/AI/viewer.md`
-- **不變量**：證據資料夾（docs/specs/*_evidence/）不列進相關筆記；遠端裝置開檔走 /view/ 簽章網址，不叫主機開東西
+- **不變量**：共用：v2/server/routes/note-list.js（listNotes）同時被檢視頁 routes/view.js 用，故留在核心路由目錄、features/notes 與核心都從那裡 import；證據資料夾（docs/specs/*_evidence/）不列進相關筆記；遠端裝置開檔走 /view/ 簽章網址，不叫主機開東西
 - **合併候選**：`knowledge`：都在列 md 文件，入口可整合；交給後續 R4 的 spec 逐項核准（D6）
 
 ### quota
@@ -113,7 +113,7 @@
 - **入口**：`mountQuota`（`v2/server/index.js:428`）；資訊欄的額度卡片（wireQuota）（`v2/web/js/ui/quota.js`）
 - **資料**：無（token 與結果只在記憶體）
 - **app 外讀寫**：〔讀〕讀本機 Claude Code 的登入憑證（macOS 鑰匙圈、Windows／Linux 的 .credentials.json），只送到 api.anthropic.com（`v2/core/quota.js`）
-- **檔案**：`v2/server/routes/quota.js`；`v2/core/quota.js`；`v2/core/quota-map.js`；`v2/web/js/quota-view.js`；`v2/web/js/ui/quota.js`；`features/quota/plugin.json`
+- **檔案**：`features/quota/server/quota.js`；`v2/core/quota.js`；`v2/core/quota-map.js`；`v2/web/js/quota-view.js`；`v2/web/js/ui/quota.js`；`features/quota/plugin.json`
 - **測試**：`v2/test/quota.test.js`；`v2/test/quota-core.test.js`；`v2/test/quota-api.test.js`；`v2/test/quota-view.test.js`；`v2/test/quota-codex.test.js`
 - **文件**：`docs/AI/quota.md`
 - **不變量**：沒開時絕不讀憑證、不打 endpoint；token 只在記憶體（不寫檔、不進 log、不回前端、不放命令列）；不自動重試
@@ -126,7 +126,7 @@
 - **入口**：`mountRemote`（`v2/server/index.js:426`）；遠端入口 listener 與閘門（remoteHandler）（`v2/server/index.js`）；設定 → 遠端存取、頂列 pc-btn（切換電腦）（`v2/web/index.html:18`）
 - **資料**：cc-client 的 devices.json（配對過的裝置）
 - **app 外讀寫**：〔寫〕執行 tailscale serve 設定對外埠（只收自己設的）（`v2/core/remote.js`）
-- **檔案**：`v2/server/routes/remote.js`；`v2/core/remote.js`；`v2/web/js/ui/remote.js`；`v2/web/js/remotewizard.js`；`v2/web/js/ui/peers.js`；`v2/web/js/peerlist.js`；`features/remote/plugin.json`
+- **檔案**：`features/remote/server/remote.js`；`v2/core/remote.js`；`v2/web/js/ui/remote.js`；`v2/web/js/remotewizard.js`；`v2/web/js/ui/peers.js`；`v2/web/js/peerlist.js`；`features/remote/plugin.json`
 - **測試**：`v2/test/remote.test.js`；`v2/test/remote-wizard.test.js`
 - **文件**：`docs/AI/remote.md`
 - **不變量**：請求是不是遠端只看它從哪個 listener 進來；閘門在所有路由、靜態檔、token 注入之前，讀不到資料一律拒絕；tailscale serve 一律帶逾時並整組終止；啟動不等 tailscale（背景執行，v2/test/remote.test.js:1450）；遠端裝置打插件 API 一律 403

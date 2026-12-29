@@ -24,7 +24,7 @@
 - 沒有 → `FACTS_NOTE`＋`factsText` 直接寫檔，回 `{ path, source:'facts' }`。不經 `bgjobs`（`fullho.test.js` 守：fullho.js 與路由不 import 背景工作）。
 - 路由 `POST /api/handoff/:id/brief` 經 `jobs.start` 開 job（key `handoff-brief:<id>`，同一對話互斥），WS `job` 推進度。不需要背景 runner，claude 以外的 agent 當背景 agent 也照常可用。
 
-## 路由（`v2/server/routes/handoff-full.js`，`mountHandoffFull`）
+## 路由（`features/handoff/server/handoff-full.js`，`mountHandoffFull`）
 
 - 只有 `POST /api/handoff/:id/brief`。
 - 守門順序：遠端 listener 一律 403 → id 不是 UUID 400 → 不是 claude 對話 404；插件關閉／claude 停用由 `apiGate`（`plugin.json` 的 `contributes.api: ^/api/handoff/`）回 off／unsupported。

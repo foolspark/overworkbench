@@ -1,8 +1,8 @@
 // 遠端存取插件的路由：設定頁用的狀態與配對碼（只給本機入口）＋未配對裝置看到的配對頁與配對交換。
 // 配對頁與配對交換由遠端閘門直接回，不經過 express app：獨立 HTML、不含 token、不引用工作台的任何腳本。
 import { randomBytes } from 'node:crypto';
-import { settings } from '../../core/settings.js';
-import * as remote from '../../core/remote.js';
+import { settings } from '../../../v2/core/settings.js';
+import * as remote from '../../../v2/core/remote.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

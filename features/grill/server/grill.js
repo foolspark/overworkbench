@@ -3,14 +3,14 @@
 // 2. 對話版（/api/grill、done、dismiss）：對話裡的 claude 照 skill grill-board 把題目寫到 CC_WB_ASK，App 開面板作答後送回該終端。
 import fs from 'node:fs';
 import path from 'node:path';
-import * as grill from '../../core/grill.js';
-import { createGrill, httpError } from '../../core/grill-run.js';
-import { createStore } from '../../core/spec/store.js';
-import { runBackground, assertBgRunner, bgUnsupported, noteResult } from '../../core/bgjobs.js';
-import { openNote, revealNote } from '../../core/notes.js';
-import { DATA_DIR } from '../../core/paths.js';
-import { normalizeBrief } from '../../core/brief.js';
-import * as recent from '../../core/spec/recent.js';
+import * as grill from '../../../v2/core/grill.js';
+import { createGrill, httpError } from '../../../v2/core/grill-run.js';
+import { createStore } from '../../../v2/core/spec/store.js';
+import { runBackground, assertBgRunner, bgUnsupported, noteResult } from '../../../v2/core/bgjobs.js';
+import { openNote, revealNote } from '../../../v2/core/notes.js';
+import { DATA_DIR } from '../../../v2/core/paths.js';
+import { normalizeBrief } from '../../../v2/core/brief.js';
+import * as recent from '../../../v2/core/spec/recent.js';
 
 export const GRILL_DIR = path.join(DATA_DIR, 'grill');
 

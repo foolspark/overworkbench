@@ -624,7 +624,7 @@ test('T-008 AC3.3 釘選不在清單的路徑回 400 且不進白名單', async 
   const r = await recent({ dir: Z, action: 'pin' });
   assert.equal(r.status, 400); assert.equal(r.ok, false);
   assert.equal(fs.readFileSync(PREFS, 'utf8'), before);
-  const { knownDirsOf } = await import('../server/routes/issues.js');
+  const { knownDirsOf } = await import('../server/routes/known-dirs.js');
   const map = await knownDirsOf({ convs: async () => [], terms: { list: () => [] } }).knownDirs();
   assert.ok(!map.has(path.resolve(Z).toLowerCase()));
   assert.ok(map.has(path.resolve(A).toLowerCase()));

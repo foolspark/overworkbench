@@ -423,7 +423,7 @@ test('AC4.1 本機產生配對碼 → 遠端用 QR 網址交換 → 拿到 HttpO
 });
 
 test('配對頁輸入框自動排版（純函式）：打完第 4 個字就補上連字號；刪除時不補（才刪得掉）；游標跟著原本那個字', async () => {
-  const { typedCode } = await import('../server/routes/remote.js');
+  const { typedCode } = await import('../../features/remote/server/remote.js');
   const t = (v, c = v.length, del = false) => typedCode(v, c, del);
   assert.deepEqual(t('abc'), { value: 'ABC', caret: 3 });
   assert.deepEqual(t('abcd'), { value: 'ABCD-', caret: 5 }, '打完第 4 個字就補上 -');
@@ -922,7 +922,7 @@ test('電腦清單 API：讀不到 Tailscale 狀態回錯誤訊息；插件關�
 
 test('AC13.1 遠端、未配對、網址沒有配對碼：配對頁顯示這台電腦的名稱與「到那台電腦上掃 QR」的步驟；不含 token、不引用工作台腳本', async () => {
   fs.writeFileSync(TS_OUT, PEERS_STATUS); skew += 11000; await srv.remote.identity(true); // 身分重讀：帶 HostName 的那一份
-  const routes = await import('../server/routes/remote.js');
+  const routes = await import('../../features/remote/server/remote.js');
   for (const p of ['/', remote.PAIR_PATH, '/?from=other']) {
     const r = await req(srv.remote.port, p, UNPAIRED);
     assert.equal(r.status, 200, p);

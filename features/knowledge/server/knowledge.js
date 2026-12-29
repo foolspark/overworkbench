@@ -1,13 +1,13 @@
 // 知識庫：清單、讀寫（存檔前備份、限根目錄）、相關、INDEX、新筆記、開檔位置。
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import * as kb from '../../core/knowledge.js';
-import { explorer } from '../../core/reveal.js';
-import { safePath } from '../../core/paths.js';
-import * as agents from '../../core/agents/index.js';
-import { sanitizeTitle } from '../../core/claude.js';
-import { runBackground, startBgJob } from '../../core/bgjobs.js';
-import { state, settings } from '../../core/settings.js';
+import * as kb from '../../../v2/core/knowledge.js';
+import { explorer } from '../../../v2/core/reveal.js';
+import { safePath } from '../../../v2/core/paths.js';
+import * as agents from '../../../v2/core/agents/index.js';
+import { sanitizeTitle } from '../../../v2/core/claude.js';
+import { runBackground, startBgJob } from '../../../v2/core/bgjobs.js';
+import { state, settings } from '../../../v2/core/settings.js';
 
 const NOTES_DIR = agents.get('claude').home.notes; // 知識庫的「筆記」在 claude 的家（#89）
 
