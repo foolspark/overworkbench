@@ -1,0 +1,79 @@
+name: Review Gate
+
+# main ruleset 的必過檢查 review-gate：以下三者任一成立就通過（ruleset 本身不支援「擇一」，由這支彙總）
+#   1. CodeRabbit 最新一次審查是核准（.coderabbit.yaml 開了 request_changes_workflow）
+#   2. 有人工核准
+#   3. 本機 AI 審查（tools/ai-review.mjs）對 PR 最新 commit 回報的 ai-review-local 是 success
+# 有人工「要求修改」一律擋；都還沒有就是 pending。結果寫成 PR head commit 上的 review-gate 狀態。
+# 只讀 GitHub API、不 checkout PR 的程式碼，所以可以用 pull_request_target（fork 來的 PR 也能寫狀態）。
+# fork PR 的審查事件拿不到寫入權，狀態不會自動更新：維護者到 Actions 手動跑這支、填 PR 編號
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  pull_request_review:
+    types: [submitted, dismissed]
+  status:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR 編號
+        required: true
+
+permissions:
+  pull-requests: read
+  statuses: write
+
+jobs:
+  gate:
+    # 自己寫的 review-gate 狀態也會觸發 status 事件（GITHUB_TOKEN 觸發的不會再起 workflow，這裡再保險一次）
+    if: github.event_name != 'status' || github.event.context != 'review-gate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR_EVENT: ${{ github.event.pull_request.number }}
+          PR_INPUT: ${{ inputs.pr }}
+          SHA_STATUS: ${{ github.event.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # 找出要判定的 PR：status 事件只有 commit，反查以它為 head 的開放 PR
+          if [ "$EVENT" = status ]; then
+            prs=$(gh api "repos/$REPO/commits/$SHA_STATUS/pulls" --jq ".[] | select(.state == \"open\" and .head.sha == \"$SHA_STATUS\") | .number")
+          else
+            prs="${PR_EVENT:-$PR_INPUT}"
+          fi
+          [ -n "$prs" ] || { echo "沒有對應的開放 PR"; exit 0; }
+
+          for pr in $prs; do
+            sha=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
+            # 每位審查者只看最新一次核准或要求修改（純留言不算）
+            latest=$(gh api --paginate "repos/$REPO/pulls/$pr/reviews" \
+              | jq -s '[.[][] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")]
+                       | group_by(.user.login) | map(max_by(.submitted_at)) | map({login: .user.login, type: .user.type, state})')
+            coderabbit=$(echo "$latest" | jq -r '.[] | select(.login == "coderabbitai[bot]") | .state')
+            human_ok=$(echo "$latest" | jq -r '[.[] | select(.type == "User" and .state == "APPROVED") | .login] | join("、")')
+            human_block=$(echo "$latest" | jq -r '[.[] | select(.type == "User" and .state == "CHANGES_REQUESTED") | .login] | join("、")')
+            local_ai=$(gh api "repos/$REPO/commits/$sha/status" --jq '.statuses[] | select(.context == "ai-review-local") | .state')
+
+            # 成立的來源全部列出（不只第一個），事後在 PR 的檢查清單就看得出是靠哪種審查放行
+            passed=()
+            [ "$coderabbit" = APPROVED ] && passed+=("CodeRabbit")
+            [ -n "$human_ok" ] && passed+=("人工（$human_ok）")
+            [ "$local_ai" = success ] && passed+=("本機 AI")
+            if [ -n "$human_block" ]; then
+              state=failure; desc="$human_block 要求修改"
+            elif [ ${#passed[@]} -gt 0 ]; then
+              # IFS 只取第一個位元組，全形頓號要用 printf 串
+              joined=$(printf '%s、' "${passed[@]}"); state=success; desc="通過：${joined%、}"
+            else
+              state=pending; desc="等待 CodeRabbit 核准、人工核准或本機 AI 審查"
+            fi
+            echo "#$pr $sha → $state：$desc（CodeRabbit=${coderabbit:-無} 人工核准=${human_ok:-無} 本機AI=${local_ai:-無}）"
+            # 狀態描述上限 140 字；target_url 連回這次執行的 log
+            gh api "repos/$REPO/statuses/$sha" -f state="$state" -f context=review-gate -f description="${desc:0:140}" \
+              -f target_url="$RUN_URL" > /dev/null
+          done
