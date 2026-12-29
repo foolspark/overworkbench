@@ -113,6 +113,28 @@ test('文字一律跳脫，只有 {v:}／{e:}／{k:} 與 `code` 會變成標記'
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt; <span class="hl-u">按鈕</span> <code>x&lt;y</code>'));
 });
 
+test('final.json 的 brief 是總覽最上面的「這次改了什麼」：依分類排序、跳脫，沒寫或太長只提醒', () => {
+  const slices = [{ file: 'S1.json', data: sliceJson(0) }];
+  const brief = { headline: '對話分頁關掉也不會中斷', items: [{ tag: '底層', text: '伺服器拆檔' }, '沒有分類的一條', { tag: '新功能', text: '<b>終端</b>獨立 {e:按鈕}' }] };
+  const r = buildReport({ id: ID, plan, slices, final: { conclusion: '完成', brief } });
+  const box = r.html.match(/<div class="box" id="brief">([\s\S]*?)<\/div>/)?.[1] || '';
+  assert.ok(r.html.indexOf('id="brief"') < r.html.indexOf('class="glos"'), '放在總覽最前面');
+  assert.match(box, /<p class="lead">對話分頁關掉也不會中斷<\/p>/);
+  assert.deepEqual([...box.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]), [
+    '<span class="tag">新功能</span><span class="dv">&lt;b&gt;終端&lt;/b&gt;獨立 <span class="hl-u">按鈕</span></span>',
+    '<span class="tag">底層</span><span class="dv">伺服器拆檔</span>',
+    '<span class="dv">沒有分類的一條</span>',
+  ]);
+  assert.ok(!r.notes.some((n) => n.includes('brief')));
+  const none = buildReport({ id: ID, plan, slices, final: { conclusion: '完成' } });
+  assert.ok(!none.html.includes('id="brief"'));
+  assert.ok(none.notes.some((n) => n.includes('沒有 brief')), '收尾沒寫 brief 要提醒');
+  assert.equal(none.problems.length, buildReport({ id: ID, plan, slices, final: { conclusion: '完成', brief } }).problems.length, '只提醒，不算資料問題');
+  const long = buildReport({ id: ID, plan, slices, final: { brief: { headline: 'x', items: Array.from({ length: 7 }, (_, i) => `第 ${i} 條`) } } });
+  assert.ok(long.notes.some((n) => n.includes('超過 6 條')));
+  assert.ok(!buildReport({ id: ID, plan, slices }).notes.some((n) => n.includes('brief')), '還沒收尾不提醒');
+});
+
 test('report-cli：找到 spec 紀錄、讀 ISSUES 與 git commit、保留用量區塊，有問題時結束碼 1', () => {
   for (let i = 0; i < SHAPE.length; i++) write(`${ID}_evidence/slices/S${i + 1}.json`, sliceJson(i));
   write(`${ID}_evidence/slices/final.json`, { conclusion: '全部完成', fullTest: { cmd: 'npm test', pass: 10, fail: 0, log: 'full.txt' } });

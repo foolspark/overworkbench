@@ -15,6 +15,9 @@ export const VERDICTS = { pass: '符合', fail: '不符合', wait: '待實測', 
 const MODES = { auto: '自動測試', manual: '實機人工' };
 const GROUPS = { user: '使用者看得到的改變', internal: '內部與營運', gate: '實測、閘門與發版' };
 const STATUS = { done: '完成', partial: '做了一部分', blocked: '卡住' };
+// 更新公告（final.json 的 brief）：條目分類照這個順序排，超過 BRIEF_MAX 條就不像公告了
+const BRIEF_TAGS = ['新功能', '改進', '修正', '底層'];
+const BRIEF_MAX = 6;
 const IMG_RE = /\.(jpe?g|png|webp|gif)$/i;
 const AC_RE = /AC\d+\.\d+/;
 
@@ -28,6 +31,13 @@ const esc = (s) => str(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;
 const HL = { v: 'hl-n', e: 'hl-u', k: 'hl-c' };
 const rich = (s) => esc(s).replace(/\{([vek]):([^{}]*)\}/g, (_, k, t) => `<span class="${HL[k]}">${t}</span>`).replace(/`([^`]+)`/g, '<code>$1</code>');
 const multi = (s) => rich(s).replace(/\r?\n/g, '<br>');
+// brief.items 可寫 { tag, text } 或純字串（沒有分類）；依 BRIEF_TAGS 排序，同類保持原順序
+const briefOf = (final) => {
+  const b = final?.brief || {};
+  const items = list(b.items).map((x) => (typeof x === 'string' ? { tag: '', text: x } : { tag: str(x?.tag), text: str(x?.text) })).filter((x) => x.text);
+  const rank = (t) => { const i = BRIEF_TAGS.indexOf(t); return i < 0 ? BRIEF_TAGS.length : i; };
+  return { headline: str(b.headline), items: items.map((x, i) => ({ ...x, i })).sort((x, y) => rank(x.tag) - rank(y.tag) || x.i - y.i) };
+};
 // 切片排序：S2 < S10、S4 < S4a < S4b
 const sliceKey = (s) => { const m = str(s).match(/^S(\d+)(.*)$/i); return m ? [Number(m[1]), m[2]] : [1e9, str(s)]; };
 const bySlice = (a, b) => { const x = sliceKey(a), y = sliceKey(b); return x[0] - y[0] || x[1].localeCompare(y[1]); };
@@ -159,6 +169,11 @@ export function buildReport({ id, plan = null, slices = [], final = null, verify
   // 報告只提醒（結束碼照舊），擋在 commit-cli 的切片完成那筆（CC-132）：自選做法沒寫成缺口題，使用者看不到要不要改（T-029 回顧）
   const blank = (x) => x === undefined || x === null || x === '';
   const notes = decisions.filter((d) => blank(d.q) && blank(d.gap)).map((d) => `${d.slice}：決策「${str(d.text).slice(0, 40)}」沒有對應缺口題（q／gap 都空），commit-cli --part docs 會擋；spec 沒寫、使用者可能想改的做法要用 ask-cli 加 GAP 題，純實作細節移到 handoff.notes`);
+  if (final) {
+    const b = briefOf(final);
+    if (!b.headline || !b.items.length) notes.push('final.json 沒有 brief（headline＋items），總覽最上面的「這次改了什麼」不會出現');
+    else if (b.items.length > BRIEF_MAX) notes.push(`final.json 的 brief.items 有 ${b.items.length} 條，超過 ${BRIEF_MAX} 條，同類合併成一條`);
+  }
   return { html, problems, stats, notes };
 }
 
@@ -265,7 +280,11 @@ function render(m) {
       + [['新增失敗', cmp.added], ['既有失敗（開工前就失敗）', cmp.existing], ['已修好', cmp.fixed]].map(([t, ks]) => (ks.length ? `<p class="ev">${t}：</p>${ul(ks.map(esc))}` : '')).join('') : '<p class="ev">收尾還沒比對開工前的測試基準線。</p>')
     + `<p class="ev">只靠自動測試驗證的 AC ${cards.filter((c) => c.mode === 'auto').length} 條：通過 ${autoN} 條。</p>`;
   const verifyBody = verify ? `${ul(violations.map((v) => `<b>${esc(v.clause)}</b> ${rich(v.what)} ${vLoc(v)}`), '沒有違反「不做什麼」與「必須不變」')}<p class="ev">看過：${list(verify.checked).map(esc).join('、') || '—'}；細節見附錄「收尾驗收」。</p>` : '<p class="ev">收尾驗收還沒跑。</p>';
-  const overview = `${glos}${conclBox}\n${devBox}\n${progBox}\n${tileBox}\n<div class="cols">${box('自動測試結果總圖', testBody)}${box('收尾驗收', verifyBody)}</div>`;
+  // 更新公告：沒參與開發的人幾秒看完這次改了什麼，放總覽最上面
+  const brief = briefOf(final);
+  const briefBox = brief.headline || brief.items.length ? `<div class="box" id="brief"><h2>這次改了什麼</h2>${brief.headline ? `<p class="lead">${rich(brief.headline)}</p>` : ''}`
+    + (brief.items.length ? `<ul class="dev">${brief.items.map((x) => `<li>${x.tag ? `<span class="tag">${esc(x.tag)}</span>` : ''}<span class="dv">${rich(x.text)}</span></li>`).join('')}</ul>` : '') + '</div>\n' : '';
+  const overview = `${briefBox}${glos}${conclBox}\n${devBox}\n${progBox}\n${tileBox}\n<div class="cols">${box('自動測試結果總圖', testBody)}${box('收尾驗收', verifyBody)}</div>`;
 
   // ── 驗收條件 ──
   const side = sliceList.map((s) => {
