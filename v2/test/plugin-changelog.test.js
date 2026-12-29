@@ -96,3 +96,22 @@ test('AC13.3 只升 handoff 兩個插件的版號，其他版號不動', { skip:
   assert.equal(at('v2/plugins/spec/plugin.json').version, '1.7.0');
   assert.equal(at('v2/plugins/devflow/plugin.json').version, '1.0.3');
 });
+
+// ── T-037 S6：Claude 端 cc-handoff 升 1.0.18，App 端 1.5.0 不動 ──
+test('AC5.1 Claude 端 cc-handoff 升 1.0.18 且 App 端 1.5.0 不動', () => {
+  assert.equal(readJson('../plugins/handoff/claude/.claude-plugin/plugin.json').version, '1.0.18');
+  assert.equal(readJson('../plugins/handoff/plugin.json').version, '1.5.0');
+  const md = fs.readFileSync(path.join(PLUGINS_DIR, 'handoff', 'CHANGELOG.md'), 'utf8');
+  assert.equal(topVersion(md, 'Claude 端（cc-handoff）'), '1.0.18');
+  assert.ok(section(md, 'Claude 端（cc-handoff）', '1.0.18').includes('indentOf'), '1.0.18 段落要提到 indentOf');
+  assert.deepEqual(lockErrors(readManifests(), JSON.parse(fs.readFileSync(LOCK_FILE, 'utf8'))), [], 'manifest-lock 與內容一致');
+});
+
+test('AC5.2 已裝 1.0.17 判為過期、1.0.18 不判過期', async () => {
+  const m = allList().find((x) => x.id === 'handoff');
+  assert.ok(gt(m.claude.version, '1.0.17'), '新版號大於 1.0.17');
+  const { claudeStatus } = await import('../core/plugins.js');
+  const st = (version) => claudeStatus({ listInstalled: async () => [{ id: m.claude.pluginId, enabled: true, version }], commands: [] }).then((r) => r.handoff);
+  assert.equal((await st('1.0.17')).outdated, true);
+  assert.equal((await st('1.0.18')).outdated, false);
+});
