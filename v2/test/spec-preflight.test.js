@@ -115,3 +115,55 @@ test('AC2.4 preflight 工具失敗時結束碼 1', () => {
   assert.equal(r2.code, 1);
   assert.ok(r2.err.length > 0 && !r2.out.includes('通過'));
 });
+
+// 接一個本機的假 origin（bare repo），origin/HEAD 指到 main
+function withOrigin(dir) {
+  const bare = `${dir}-origin.git`;
+  gitIn(path.dirname(dir), 'clone', '-q', '--bare', dir, bare);
+  gitIn(dir, 'remote', 'add', 'origin', bare);
+  gitIn(dir, 'fetch', '-q', 'origin');
+  gitIn(dir, 'remote', 'set-head', 'origin', 'main');
+  return bare;
+}
+
+test('CC-141 preflight 在 main 上開工：從最新 origin/main 開 feat/<編號>，已有就切過去；main 有沒推的 commit 就擋', () => {
+  const { dir, spec } = newRepo(tmp, 'rbr');
+  withOrigin(dir);
+  const r = run(spec);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out.trim(), '通過');
+  assert.match(r.err, /分支：在 main 上開工，已從 origin\/main 開分支 feat\/T-9/);
+  assert.equal(gitIn(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'feat/T-9');
+  const again = run(spec);
+  assert.equal(again.code, 0, again.err);
+  assert.doesNotMatch(again.err, /分支：/, '已在功能分支上不再動');
+
+  gitIn(dir, 'switch', '-q', 'main');
+  assert.match(run(spec).err, /已切到既有分支 feat\/T-9/);
+  gitIn(dir, 'switch', '-q', 'main');
+  commit(dir, '本機直接 commit 到 main', ['other/x.txt']);
+  const blocked = run(spec);
+  assert.equal(blocked.code, 1);
+  assert.match(blocked.err, /本機 main 有 1 筆還沒推的 commit/);
+  assert.equal(gitIn(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+});
+
+test('CC-141 preflight 基準 commit 不在目前分支的歷史上：換成和 origin/main 的分岔點並改寫 spec 檔頭', () => {
+  const { dir, spec } = newRepo(tmp, 'rbase');
+  gitIn(dir, 'switch', '-q', '-c', 'old');
+  commit(dir, '舊 main 上的 commit', ['other/old.txt']);
+  const old = gitIn(dir, 'rev-parse', 'HEAD');
+  gitIn(dir, 'switch', '-q', 'main');
+  withOrigin(dir);
+  const fork = gitIn(dir, 'rev-parse', '--short=7', 'HEAD');
+  gitIn(dir, 'switch', '-q', '-c', 'feat/T-9');
+  fs.writeFileSync(spec, `${specText(old)}下次先跑 \`git log ${old}..HEAD -- src/\`\n`);
+  commit(dir, '做一片 [T-9 AC1.1]', ['src/x.js']);
+  const r = run(spec);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out.trim(), '通過');
+  assert.match(r.err, new RegExp(`基準 commit：${old} 不在目前分支的歷史上.*已換成分岔點 ${fork}`));
+  const text = fs.readFileSync(spec, 'utf8');
+  assert.ok(text.includes(`基準 commit：\`${fork}\``) && text.includes(`git log ${fork}..HEAD`), text);
+  assert.ok(!text.includes(old));
+});

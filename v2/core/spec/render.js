@@ -122,6 +122,10 @@ export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, hea
     const { fail, warn } = checkVersions(spec, versions);
     add(!fail.length, '寫死的版號符合基準 commit', [...fail, ...warn].join('；'), !fail.length && warn.length > 0);
   }
+  if (list(versions).some((v) => v?.releaseOnly)) {
+    const bumps = releaseBumps(spec, versions);
+    add(!bumps.length, '沒有要功能 PR 升版號的 AC', bumps.length ? `${bumps.join('；')}；CI 的 version-guard 擋功能 PR 改版號，版號由 release PR 升，這類 AC 刪掉或改成驗「版號不變」` : '');
+  }
   // 掃描後 HEAD 前進了（問答拖久、期間別的票 commit）：只提醒，不擋（D8）
   if (heads?.scan && heads?.write && heads.scan !== heads.write) add(true, '掃描和寫檔時的基準 commit 相同', `掃描時 HEAD 是 ${heads.scan}，寫檔時是 ${heads.write}；版號表和檔頭的基準 commit 以寫檔時為準`, true);
   return out;
@@ -244,6 +248,24 @@ export function versionDiffs(spec, versions) {
   }
   return out;
 }
+// CC-141：標 releaseOnly 的檔（CI 有 version-guard 時的根目錄 package.json）版號只由 release PR 升；AC 寫了比基準新的版號＝要功能 PR 升版。
+// 同一筆 AC 也提到其他版號檔時，等於或高於那些檔的版號當作它們的升版目標，不算
+export function releaseBumps(spec, versions) {
+  const table = list(versions).filter((v) => v && v.file && /^\d+\.\d+\.\d+$/.test(String(v.version)));
+  const at = (v, t) => new RegExp(`(?<![\\w./-])${esc(v.file)}(?![\\w/-]|\\.\\w)`).test(t) || (v.name && new RegExp(`(?<![\\w./-])${esc(v.name)}(?![\\w-])`).test(t));
+  const out = [];
+  for (const v of table.filter((x) => x.releaseOnly)) {
+    for (const a of list(spec.acceptance)) {
+      const t = rowText(a);
+      if (!at(v, t)) continue;
+      const others = table.filter((o) => o !== v && at(o, t));
+      const up = [...new Set(t.match(VER_RE) || [])].filter((x) => cmpVer(x, v.version) > 0 && !others.some((o) => cmpVer(x, o.version) >= 0));
+      if (up.length) out.push(`${a.id}：${v.file} 寫到 ${up.join('、')}（基準 commit 是 ${v.version}）`);
+    }
+  }
+  return out;
+}
+
 // lintSpec／lintOutline 用的訊息（輸出和拆函式之前逐字相同，B9）
 function checkVersions(spec, versions) {
   const fail = [], warn = [];
@@ -428,6 +450,7 @@ export function renderSpec(run, spec, { lint = [], review = null, meta = {}, for
   L.push(`${t} → R → AC → 切片 → commit → 測試。開發時每筆 commit 標題寫「<類型>(<範圍>): [S<n>] 短說明」（30 字內），「為什麼」寫在內文、內文結尾帶 \`[${t} AC…]\`。`);
   // commit 粒度與 web/js/ui/spec.js 的 devPrompt／autoDevPrompt 同一套（rules.test.js 鎖關鍵字串）
   L.push('', `commit 以切片為單位、每個切片兩筆：先一筆程式＋測試（feat／fix／test），再一筆該切片的證據、切片 JSON 和報告更新（docs，標題寫「[S<n>] 證據與報告 [${t} AC…]」，AC 標記接在標題尾端）；只有文件的切片一筆就好；切片太大要拆時照「同一個動作」拆（同一種改法改了多個檔是一筆），不照檔案拆；報告和證據的補修不單獨 commit，併進它所屬的那一筆；回顧文件和最終報告是收尾的一筆；驗收後同一輪回饋的修正併成一筆。`);
+  L.push('', `docs/specs 被 .gitignore 忽略的專案證據只留本機：每片只有程式那一筆（commit-cli 的 --part docs 會自動略過），證據、報告和回顧文件都不 commit。不在 main（遠端預設分支）上 commit：開工前檢查在 main 上會自動切到 feat/${t} 分支；全部切片做完後用 pr-cli 產 PR 標題與描述草稿（docs/specs/${t}_PR.md），回報時附上草稿路徑，push 與開 PR 由人執行。`);
   if (one(spec.commitExample)) L.push('', `例：\`${one(spec.commitExample)}\``);
   L.push('', '| 需求 | 驗收條件 | 切片 | commit 標記 | 測試 | 狀態 |', '|---|---|---|---|---|---|');
   for (const r of traceRows(spec, t)) L.push(`| ${r.req} | ${r.ac} | ${r.slices.join(', ') || '—'} | \`${r.tag}\` | ${cell(r.test)} | ${r.status} |`);
@@ -470,13 +493,13 @@ export function renderSpec(run, spec, { lint = [], review = null, meta = {}, for
   h2('證據、TDD 與回顧（開發時用）');
   L.push('每個切片做完回報時，每個 AC 都要附證據路徑，不能只說做完了。', '',
     '- 所有程式碼一律 TDD：先寫會失敗的測試、跑出紅燈，再實作到綠燈；紅燈的測試輸出存進證據。',
-    `- 證據存在目標專案的 \`docs/specs/${t}_evidence/\` 並 commit。畫面類附實際結果的截圖或影片，優先順序是單張截圖＞連續截圖＞影片（需要連續動作時才用連續截圖）；非畫面類（API、核心、CLI）把測試輸出或指令輸出存成文字檔。`,
+    `- 證據存在目標專案的 \`docs/specs/${t}_evidence/\` 並 commit（docs/specs 被 .gitignore 忽略的專案只留本機、不 commit）。畫面類附實際結果的截圖或影片，優先順序是單張截圖＞連續截圖＞影片（需要連續動作時才用連續截圖）；非畫面類（API、核心、CLI）把測試輸出或指令輸出存成文字檔。`,
     '- 不是靠自動測試驗證的 AC（實機、人工、AI 自驗、線上實測），不論是不是畫面類，一律要擷取證據圖片：畫面類截實際結果，非畫面類截操作當下的畫面、log 或工具輸出，只有文字紀錄不算有證據；人實測的題，AI 能自己重現（例如 adb、雙 Editor）就自己擷取，不能的請人回覆時附圖，圖存進證據資料夾才算符合。',
     '- 所有證據一律用低解析度、可以破壞性壓縮的格式（jpg／webp），能看清即可；工具只能產出 png 時也接受 png，單檔一律 ≤ 2 MB。',
     '- 拿證據的方法，以及壓縮和清理空間的方式，照專案 CLAUDE.md 的宣告。',
     `- 截圖先存進 \`docs/specs/${t}_evidence/\`（或從暫存資料夾搬進去）再用 Read 看圖核對；證據資料夾不會列進資訊欄的相關筆記，報告 html 會自動列出。`,
     '- 自行驗證：截圖前先照驗證題的步驟自己驗證預期（非畫面類先跑驗證題的指令或測試確認輸出），截圖後用 Read 看圖，逐條對照預期。不符合就自己回頭找問題修，最多自己修 3 次，每次的假設、改法和結果都寫進回顧文件的自行修復紀錄（全自動模式也寫進最終報告）；3 次還不符合時，一般模式停下回報，全自動模式標「不符合」、附最後一張證據後繼續。不符合的原因是 spec 缺口時，spec 缺口不修，照缺口規則處理。',
-    `- 最後一個切片做完時，寫回顧文件 \`docs/specs/${t}_回顧.md\` 並 commit，分五段：困難與解法、重試過的方法、踩過的坑、自行修復紀錄、流程優化建議（寫成可以拿來改規則或流程的具體建議）。`,
+    `- 最後一個切片做完時，寫回顧文件 \`docs/specs/${t}_回顧.md\` 並 commit（docs/specs 被 .gitignore 忽略的專案只留本機、不 commit），分五段：困難與解法、重試過的方法、踩過的坑、自行修復紀錄、流程優化建議（寫成可以拿來改規則或流程的具體建議）。`,
     '- 最後一個切片做完時，列出開發過程留下的暫時檔（臨時腳本、暫存資料、未 commit 的實驗檔），提示使用者移除，不要自己刪；AC 測試和 _evidence 保留。');
 
   const devEnd = L.length;

@@ -7,6 +7,8 @@
 // 讀 docs/specs/<編號>_evidence/slices/<S>.json，先檢查暫存區、再比對漏掉／多出，通過才 git add（literal pathspec）＋commit。
 // 失敗（漏掉／多出／暫存區有他檔／add 或 commit 失敗）一律不留暫存區殘留，結束碼 1。
 // 也擋：handoff.files 元素不是 { path } 物件；docs／all 時 decisions 有沒帶 gap／q 的自選做法。漏掉不算：別片未提交的 handoff.files／tempFiles、本片 notMine。
+// 證據只留本機（CC-141）：docs/specs 被 .gitignore 忽略時每片只有程式那一筆——--part docs 直接略過、回成功；--part all 只收證據以外的檔，
+// 沒有就略過；decisions 的缺口題檢查改在程式那筆做。--why 裡自己寫的 [<編號> AC…] 先拿掉，由工具補一次。
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -21,6 +23,13 @@ function fail(msg) { console.error(msg); process.exit(1); }
 function git(top, args) {
   return execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: top, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 }
+
+// 路徑被 .gitignore 忽略（已追蹤的檔不算忽略）；git 失敗當作沒忽略，照原本每片兩筆
+export function isIgnored(top, rel) {
+  try { execFileSync('git', ['check-ignore', '-q', '--', rel], { cwd: top, stdio: 'ignore' }); return true; } catch { return false; }
+}
+const SKIP = '略過：docs/specs 被 .gitignore 忽略，證據、切片 JSON 和報告只留本機，';
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const PARTS = ['code', 'docs', 'all'];
 const TITLE_RE = /^([a-z]+)(?:\(([^)]+)\))?(!?): (.+)$/;
@@ -68,7 +77,9 @@ export function commitSlice(top, id, slice, opts = {}) {
   if (!rawTitle) return { code: 1, out, err: `--part ${part} 要帶 --title "<類型>(<範圍>): 短說明"` };
   const t = sliceTitle(rawTitle, slice);
   if (t.err) return { code: 1, out, err: t.err };
-  const why = str(opts.why).trim() || (part === 'docs' ? `${slice} 的證據、切片 JSON 與報告更新。` : '');
+  const evIgnored = isIgnored(top, sliceFile);
+  if (evIgnored && part === 'docs') return { code: 0, out: [`${SKIP}這一片只有程式那一筆`], err: '' };
+  const why = str(opts.why).replace(new RegExp(`\\s*\\[${esc(id)} [^\\]]*\\]`, 'g'), '').trim() || (part === 'docs' ? `${slice} 的證據、切片 JSON 與報告更新。` : '');
   if (!why) return { code: 1, out, err: `--part ${part} 要帶 --why "<為什麼>"（寫在內文）` };
   // 證據與報告那筆的 AC 標記接在標題尾端（git log --oneline 看得到），其他的寫在內文結尾
   const subject = part === 'docs' ? `${t.title} ${marker}` : t.title;
@@ -89,9 +100,9 @@ export function commitSlice(top, id, slice, opts = {}) {
   const isDocs = (p) => p.startsWith(`${evDir}/`) || lc(p) === lc(report);
   const mustAll = [...new Set(list(data.handoff?.files).map((f) => normPath(str(f?.path))).filter(Boolean))];
   const mustCode = mustAll.filter((p) => !isDocs(p));
-  const must = part === 'code' ? mustCode : part === 'docs' ? mustAll.filter(isDocs) : mustAll;
+  const must = part === 'code' || evIgnored ? mustCode : part === 'docs' ? mustAll.filter(isDocs) : mustAll;
   const temps = new Set(list(data.tempFiles).map((p) => lc(normPath(str(p)))).filter(Boolean));
-  const withEvidence = part !== 'code';
+  const withEvidence = part !== 'code' && !evIgnored;
   // 不算本片漏掉的改動（T-020 S5～S7 被擋）：切片 JSON 還沒提交的別片列的 handoff.files／tempFiles，和本片 notMine 宣告的檔（使用者放的輸入檔等）
   const others = new Set(list(data.notMine).map((p) => lc(normPath(str(p)))).filter(Boolean));
   try {
@@ -109,12 +120,13 @@ export function commitSlice(top, id, slice, opts = {}) {
   }
 
   // 切片完成（切片 JSON 跟著這筆提交）：自選做法沒寫成缺口題，使用者看不到要不要改；只提醒時 4 份 spec 照樣漏（CC-132）
-  if (withEvidence) {
+  if (withEvidence || evIgnored) {
     const blank = (x) => x === undefined || x === null || x === '';
     const loose = list(data.decisions).map((d, i) => (blank(d?.q) && blank(d?.gap) ? `decisions 第 ${i + 1} 筆沒有缺口題號：${str(d?.text).slice(0, 40)}` : '')).filter(Boolean);
     if (loose.length) return { code: 1, out: loose, err: 'spec 沒寫、使用者可能想改的做法先用 ask-cli 加 GAP 題，把題號寫進該筆的 gap（例 "GAP-3"）；純實作細節不要放 decisions，改寫進 handoff.notes' };
   }
 
+  if (evIgnored && part === 'all' && !mustCode.length) return { code: 0, out: [`${SKIP}這一片沒有要 commit 的檔`], err: '' };
   if (part === 'code' && !mustCode.length) return { code: 1, out, err: 'handoff.files 沒有證據資料夾以外的檔；只有文件的切片用 --part all' };
   if (part === 'docs') {
     const pending = mustCode.filter((p) => !temps.has(lc(p)) && isChanged(p));

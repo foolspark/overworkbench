@@ -387,7 +387,7 @@ const DEPTH = {
 function versionsBlock(opts = {}) {
   const v = opts.versions || [];
   if (!v.length) return '';
-  return `\n\n基準 commit 版號表（${opts.head || 'HEAD'}；程式讀 package.json／plugin.json 的 version。AC、基準線、影響地圖寫死的版號要和它一致，程式會檢查）：\n${v.map((x) => `- ${x.file}：${x.version}${x.name ? `（${x.name}）` : ''}`).join('\n')}`;
+  return `\n\n基準 commit 版號表（${opts.head || 'HEAD'}；程式讀 package.json／plugin.json 的 version。AC、基準線、影響地圖寫死的版號要和它一致，程式會檢查）：\n${v.map((x) => `- ${x.file}：${x.version}${x.name ? `（${x.name}）` : ''}${x.releaseOnly ? '（只由 release PR 升版：CI 的 version-guard 擋功能 PR 改它，不要寫升它版號的 AC）' : ''}`).join('\n')}`;
 }
 export function planPrompt(run, schema, opts = {}) {
   const c = run.steps.classify.out, s = run.steps.scan.out;
