@@ -1,19 +1,25 @@
-# CodeRabbit 自動審查設定（GitHub App）；它的核准是 review-gate 放行條件之一（見 .github/workflows/review-gate.yml）
+# CodeRabbit 自動審查設定（GitHub App，V3 格式，和後台設定一致）
+# 它的核准是 review-gate 放行條件①（見 .github/workflows/review-gate.yml）
+version: 3
+inheritance: true
 language: zh-TW
 reviews:
-  profile: chill
-  # 回報 CodeRabbit 狀態：審查中 pending、審完 success；審查出錯時給 failure，必過檢查才不會讓沒審到的 PR 混過去
-  commit_status: true
-  fail_commit_status: true
-  # 有可處理的問題就送「要求修改」，修好再核准（官方標示 Pro 以上功能，開源方案是否包含待實測）
-  request_changes_workflow: true
-  auto_review:
-    enabled: true
-    drafts: false
-knowledge_base:
-  code_guidelines:
-    enabled: true
-    # 安全底線與模組不變量
-    filePatterns:
-      - CLAUDE.md
-      - docs/AI/features.md
+  behavior:
+    # 沒有阻擋級問題就核准、有就要求修改；Major 以上才算阻擋（對齊本機 AI 審查：違反安全底線、會出錯、會讓測試失敗）
+    auto_approvals:
+      enabled: true
+      min_blocking_severity: major
+    # 審查準則：安全底線與模組不變量
+    code_guidelines:
+      filePatterns:
+        - files: CLAUDE.md
+          applyTo: "**"
+        - files: docs/AI/features.md
+          applyTo: "**"
+    # 審查出錯時狀態給 failure，不讓沒審到的 PR 混過去
+    status:
+      fail_on_error: true
+  output:
+    # 摘要放在 walkthrough 留言，不改寫 PR 描述
+    summary:
+      placement: walkthrough

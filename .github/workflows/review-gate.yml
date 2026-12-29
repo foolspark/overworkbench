@@ -1,20 +1,24 @@
 name: Review Gate
 
 # main ruleset 的必過檢查 review-gate（test、version-guard 是另外兩個必過檢查，這支不管）。以下任一成立就通過：
-#   ① PR 作者是協作者，而且 CodeRabbit 最新一次審查是核准（.coderabbit.yaml 開了 request_changes_workflow）
+#   ① PR 作者是協作者，而且 CodeRabbit 最新一次審查是核准（.coderabbit.yaml 開了 auto_approvals）
 #   ② 有協作者核准
 #   ③ 本機 AI 審查（tools/ai-review.mjs）對 PR 最新 commit 回報的 ai-review-local 是 success
 # 協作者「要求修改」一律擋；都還沒有就是 pending。admin 照常在 ruleset 的 bypass 名單，不經這支。
 # 「協作者」看 GitHub 附在 PR 與審查上的 author_association（TRUSTED 列的值），不另查權限；
 # ③ 不必看身份：GitHub 規定要有寫入權才能寫 commit 狀態，非協作者寫不進 ai-review-local。
-# 結果寫成 PR head commit 上的 review-gate 狀態，描述列出所有成立的條件，連回這次執行的 log。
+# 結果寫成 commit 上的 review-gate 狀態，描述列出所有成立的條件，連回這次執行的 log。
+# 狀態綁在 commit 上：同一個 commit 是多個開放 PR 的 head 時一起判定，failure 優先、其次 pending，全過才 success。
+# 每次先把狀態改回 pending 再判定，中途查詢失敗就停在 pending（擋住），不會留下舊的 success。
 # 只讀 GitHub API、不 checkout PR 的程式碼，所以可以用 pull_request_target（fork 來的 PR 也能寫狀態）。
-# fork PR 的審查事件拿不到寫入權，狀態不會自動更新：維護者到 Actions 手動跑這支、填 PR 編號
+# 審查事件由 review-event.yml 接力：fork PR 的 pull_request_review 只拿得到唯讀 token，
+# 經 workflow_run 在 base repo 以寫入權重跑；只採用 GitHub 給的 head_sha，判定全部重查 API。
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
-  pull_request_review:
-    types: [submitted, dismissed]
+  workflow_run:
+    workflows: [Review Event]
+    types: [completed]
   status:
   workflow_dispatch:
     inputs:
@@ -25,6 +29,11 @@ on:
 permissions:
   pull-requests: read
   statuses: write
+
+# 同一個 commit 的判定排隊執行（後到的取代還在等的），避免舊執行晚寫入、蓋掉新結果
+concurrency:
+  group: review-gate-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.event.sha || inputs.pr }}
+  cancel-in-progress: false
 
 env:
   # 算作協作者的 author_association，逗號分隔；repo 若搬到組織底下要加 MEMBER
@@ -40,30 +49,35 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-          PR_EVENT: ${{ github.event.pull_request.number }}
+          SHA_EVENT: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.event.sha }}
           PR_INPUT: ${{ inputs.pr }}
-          SHA_STATUS: ${{ github.event.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           trusted() { [[ ",$TRUSTED," == *",$1,"* ]]; }
           # 全形頓號串接（IFS 只取第一個位元組，要用 printf）
           join() { local s; s=$(printf '%s、' "$@"); echo "${s%、}"; }
+          post() { gh api "repos/$REPO/statuses/$sha" -f state="$1" -f context=review-gate -f description="${2:0:140}" -f target_url="$RUN_URL" > /dev/null; }
 
-          # 找出要判定的 PR：status 事件只有 commit，反查以它為 head 的開放 PR
-          if [ "$EVENT" = status ]; then
-            prs=$(gh api "repos/$REPO/commits/$SHA_STATUS/pulls" --jq ".[] | select(.state == \"open\" and .head.sha == \"$SHA_STATUS\") | .number")
-          else
-            prs="${PR_EVENT:-$PR_INPUT}"
-          fi
-          [ -n "$prs" ] || { echo "沒有對應的開放 PR"; exit 0; }
+          sha="$SHA_EVENT"
+          if [ -z "$sha" ]; then sha=$(gh api "repos/$REPO/pulls/$PR_INPUT" --jq .head.sha); fi
+          post pending "重新判定中"
 
+          # 以這個 commit 為 head 的開放 PR 全部一起判定
+          prs=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq ".[] | select(.head.sha == \"$sha\") | .number")
+          [ -n "$prs" ] || { echo "$sha 沒有對應的開放 PR，狀態停在 pending"; exit 0; }
+          npr=$(echo "$prs" | wc -w)
+
+          # 同一 context 的狀態 API 由新到舊排；讀完所有分頁再取第一筆，才不會被其他 context 擠出前 30 筆
+          read -r local_state local_by < <(gh api --paginate "repos/$REPO/commits/$sha/statuses?per_page=100" \
+            | jq -rs '[add[] | select(.context == "ai-review-local")][0] // {} | "\(.state // "") \(.creator.login // "")"')
+
+          fails=(); pends=(); oks=()
           for pr in $prs; do
-            read -r sha author author_assoc < <(gh api "repos/$REPO/pulls/$pr" --jq '"\(.head.sha) \(.user.login) \(.author_association)"')
+            read -r author author_assoc < <(gh api "repos/$REPO/pulls/$pr" --jq '"\(.user.login) \(.author_association)"')
             # 每位審查者只看最新一次核准、要求修改或撤銷（純留言不算）
-            latest=$(gh api --paginate "repos/$REPO/pulls/$pr/reviews" \
-              | jq -s '[.[][] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")]
+            latest=$(gh api --paginate "repos/$REPO/pulls/$pr/reviews?per_page=100" \
+              | jq -s '[add[] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")]
                        | group_by(.user.login) | map(max_by(.submitted_at)) | map({login: .user.login, assoc: .author_association, state})')
             coderabbit=$(echo "$latest" | jq -r '.[] | select(.login == "coderabbitai[bot]") | .state')
             approvers=(); blockers=()
@@ -75,9 +89,6 @@ jobs:
                 CHANGES_REQUESTED) blockers+=("$login") ;;
               esac
             done < <(echo "$latest" | jq -r '.[] | "\(.login) \(.assoc) \(.state)"')
-            # 同一 context 的狀態 API 由新到舊排，第一筆就是最新的回報
-            read -r local_state local_by < <(gh api "repos/$REPO/commits/$sha/statuses" \
-              --jq '[.[] | select(.context == "ai-review-local")][0] // {} | "\(.state // "") \(.creator.login // "")"')
 
             passed=()
             if trusted "$author_assoc" && [ "$coderabbit" = APPROVED ]; then
@@ -86,18 +97,23 @@ jobs:
             if [ ${#approvers[@]} -gt 0 ]; then passed+=("② $(join "${approvers[@]}") 核准"); fi
             if [ "$local_state" = success ]; then passed+=("③ $local_by 本機 AI 審查通過"); fi
 
+            # 同一個 commit 有多個 PR 時，描述前面標 PR 編號
+            tag=""
+            if [ "$npr" -gt 1 ]; then tag="#$pr "; fi
             if [ ${#blockers[@]} -gt 0 ]; then
-              state=failure; desc="$(join "${blockers[@]}") 要求修改"
+              fails+=("${tag}$(join "${blockers[@]}") 要求修改")
             elif [ ${#passed[@]} -gt 0 ]; then
-              state=success; desc="通過：$(join "${passed[@]}")"
+              oks+=("${tag}通過：$(join "${passed[@]}")")
             elif trusted "$author_assoc"; then
-              state=pending; desc="等待 CodeRabbit 核准、協作者核准或本機 AI 審查"
+              pends+=("${tag}等待 CodeRabbit 核准、協作者核准或本機 AI 審查")
             else
-              state=pending; desc="等待協作者核准或本機 AI 審查"
+              pends+=("${tag}等待協作者核准或本機 AI 審查")
             fi
-            echo "#$pr $sha → $state：$desc"
-            echo "  作者=$author($author_assoc) CodeRabbit=${coderabbit:-無} 核准=${approvers[*]:-無} 要求修改=${blockers[*]:-無} 本機AI=${local_state:-無}(${local_by:-無})"
-            # 狀態描述上限 140 字
-            gh api "repos/$REPO/statuses/$sha" -f state="$state" -f context=review-gate -f description="${desc:0:140}" \
-              -f target_url="$RUN_URL" > /dev/null
+            echo "#$pr $sha：作者=$author($author_assoc) CodeRabbit=${coderabbit:-無} 核准=${approvers[*]:-無} 要求修改=${blockers[*]:-無} 本機AI=${local_state:-無}(${local_by:-無})"
           done
+
+          if [ ${#fails[@]} -gt 0 ]; then state=failure; desc=$(join "${fails[@]}")
+          elif [ ${#pends[@]} -gt 0 ]; then state=pending; desc=$(join "${pends[@]}")
+          else state=success; desc=$(join "${oks[@]}"); fi
+          echo "$sha → $state：$desc"
+          post "$state" "$desc"
