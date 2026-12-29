@@ -121,8 +121,8 @@ test('final.json 的 brief 是總覽最上面的「這次改了什麼」：依�
   assert.ok(r.html.indexOf('id="brief"') < r.html.indexOf('class="glos"'), '放在總覽最前面');
   assert.match(box, /<p class="lead">對話分頁關掉也不會中斷<\/p>/);
   assert.deepEqual([...box.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]), [
-    '<span class="tag">新功能</span><span class="dv">&lt;b&gt;終端&lt;/b&gt;獨立 <span class="hl-u">按鈕</span></span>',
-    '<span class="tag">底層</span><span class="dv">伺服器拆檔</span>',
+    '<span class="tag b-new">新功能</span><span class="dv">&lt;b&gt;終端&lt;/b&gt;獨立 <span class="hl-u">按鈕</span></span>',
+    '<span class="tag b-base">底層</span><span class="dv">伺服器拆檔</span>',
     '<span class="dv">沒有分類的一條</span>',
   ]);
   assert.ok(!r.notes.some((n) => n.includes('brief')));

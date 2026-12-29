@@ -17,6 +17,7 @@ const GROUPS = { user: '使用者看得到的改變', internal: '內部與營運
 const STATUS = { done: '完成', partial: '做了一部分', blocked: '卡住' };
 // 更新公告（final.json 的 brief）：條目分類照這個順序排，超過 BRIEF_MAX 條就不像公告了
 const BRIEF_TAGS = ['新功能', '改進', '修正', '底層'];
+const BRIEF_CLS = { 新功能: 'b-new', 改進: 'b-imp', 修正: 'b-fix', 底層: 'b-base' }; // 範本裡各一種底色
 const BRIEF_MAX = 6;
 const IMG_RE = /\.(jpe?g|png|webp|gif)$/i;
 const AC_RE = /AC\d+\.\d+/;
@@ -283,7 +284,7 @@ function render(m) {
   // 更新公告：沒參與開發的人幾秒看完這次改了什麼，放總覽最上面
   const brief = briefOf(final);
   const briefBox = brief.headline || brief.items.length ? `<div class="box" id="brief"><h2>這次改了什麼</h2>${brief.headline ? `<p class="lead">${rich(brief.headline)}</p>` : ''}`
-    + (brief.items.length ? `<ul class="dev">${brief.items.map((x) => `<li>${x.tag ? `<span class="tag">${esc(x.tag)}</span>` : ''}<span class="dv">${rich(x.text)}</span></li>`).join('')}</ul>` : '') + '</div>\n' : '';
+    + (brief.items.length ? `<ul class="dev">${brief.items.map((x) => `<li>${x.tag ? `<span class="tag${BRIEF_CLS[x.tag] ? ' ' + BRIEF_CLS[x.tag] : ''}">${esc(x.tag)}</span>` : ''}<span class="dv">${rich(x.text)}</span></li>`).join('')}</ul>` : '') + '</div>\n' : '';
   const overview = `${briefBox}${glos}${conclBox}\n${devBox}\n${progBox}\n${tileBox}\n<div class="cols">${box('自動測試結果總圖', testBody)}${box('收尾驗收', verifyBody)}</div>`;
 
   // ── 驗收條件 ──
