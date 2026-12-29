@@ -97,7 +97,7 @@ test('AC4.1 產生器內嵌解析器到兩支 hook 且冪等、hook 行為與匯
     const text = fs.readFileSync(path.join(SCRIPTS, h), 'utf8');
     assert.equal((text.match(/>>> 自動產生、勿手改/g) || []).length, 1, h);
     assert.ok(text.includes('node tools/gen-hook-parser.mjs'), h);
-    assert.ok(G.compareBlock(text), `${h} 的內嵌區塊與正本一致`);
+    assert.equal(G.compareBlock(text), null, `${h} 的內嵌區塊與正本一致`);
     assert.ok(!/\bISSUE_RE\b/.test(text), `${h} 不再有自己的 ISSUE_RE`);
     assert.ok(text.includes('IL.LINE_RE'), h);
     const mods = [...text.matchAll(/require\('([^']+)'\)/g)].map((m) => m[1]);
@@ -117,7 +117,7 @@ test('AC4.1 產生器內嵌解析器到兩支 hook 且冪等、hook 行為與匯
       const once = fs.readFileSync(f, 'utf8');
       assert.deepEqual(G.run([f]), [], '第二次不改任何檔');
       assert.equal(fs.readFileSync(f, 'utf8'), once);
-      assert.ok(G.compareBlock(once));
+      assert.equal(G.compareBlock(once), null);
       if (eol === '\r\n') assert.ok(!/[^\r]\n/.test(once), 'CRLF 目標全程 CRLF');
       assert.equal(once.replace(/\r\n/g, '\n'), orig.replace(/\r\n/g, '\n'), '重產結果與現行 hook 相同');
     }

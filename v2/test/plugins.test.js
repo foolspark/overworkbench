@@ -221,6 +221,9 @@ test('AC4.3 hook 與 parseIssues 對同一組案例的格式判定一致', async
     vq(9, 'AC3.2 切頁', ['- 步驟 1：打開設定頁（驗證預期 1、3）', '- 預期 1：a', `- 預期 2：b${VOPT}`]),
     vq(10, 'AC3.2 切頁', ['- 步驟 1：打開設定頁（驗證預期 1）', '- 預期 1：a', `- 預期 2：b${VOPT} → 符合`]),
     vq(11, 'AC1.1 切分支', ['- 步驟 1：先切到分支', '  再按 F5（驗證預期 1）', `- 預期 1：看到首頁${VOPT}`])];
+  // T-037：hook 內嵌段與共用解析器（v2/web/js/issue-line.js）一致，判定才會一致
+  const G = await import('../../tools/gen-hook-parser.mjs');
+  for (const h of ['handoff-guard.cjs', 'issues-hint.cjs']) assert.equal(G.compareBlock(fs.readFileSync(path.join(SCRIPTS, h), 'utf8')), null, `${h} 內嵌段與共用解析器一致`);
   const doc = issueDoc([['T-9', cases]]);
   const core = parseIssues(doc)[0].asks.map((q) => q.bad);
   const hook = verifyAsks(doc).get('T-9').map((q) => q.bad);

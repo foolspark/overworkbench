@@ -32,9 +32,17 @@ export function extractBlock(text) {
   return t.slice(a, b + END.length);
 }
 
-export const compareBlock = (text, block = render()) => extractBlock(text) === lf(block);
+// 比對內嵌區塊與正本（雙方都先把 \r\n 正規化成 \n）：一致回 null，不一致回錯誤訊息字串
+export function compareBlock(text, block = render()) {
+  const have = extractBlock(text);
+  if (have === null) return `找不到內嵌區塊，請執行 ${REGEN_CMD}`;
+  if (have !== lf(block)) return `內嵌區塊與 v2/web/js/issue-line.js 不一致（不要手改區塊），請執行 ${REGEN_CMD}`;
+  return null;
+}
 
 // 把區塊寫進目標檔文字（有標記就換掉，沒有就插在最後一個頂層 require 之後）；換行沿用目標檔
+export const apply = (text, block = render()) => embed(text, block);
+
 export function embed(text, block = render()) {
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const out = lf(block).replace(/\n/g, eol);
