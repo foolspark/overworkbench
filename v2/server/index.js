@@ -8,7 +8,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { SETTINGS_FILE } from '../core/paths.js';
-import { apiGate, registry, listErrors } from '../core/plugins.js';
+import { apiGate, registry, listErrors, ensureTiers } from '../core/plugins.js';
 import { TermManager, loadPtySpawn, termInfo, BUSY_WITHIN_MS } from '../core/pty.js';
 import { resolvePtyMode, startPtyHost, createDeferredPty } from '../ptyhost/client.js';
 import { adoptHost } from '../ptyhost/adopt.js';
@@ -130,12 +130,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   }
   bootTimings.firstRun = Math.round((performance.now() - firstRunT) * 10) / 10;
   const settingsT = performance.now();
-  // manifest 標 defaultOn 的（例：意見回報）全新安裝也先打開，讓別人找得到回報管道
-  if (!(await settings.get()).pluginBase) await settings.update((d) => {
-    d.pluginBase = existed ? 'full' : 'minimal';
-    if (!existed) for (const m of registry.list()) if (m.defaultOn && typeof d.plugins[m.id] !== 'boolean') d.plugins[m.id] = true;
-    if (firstRun) applyFirstRun(d, firstRun); // 直接寫（不經 settleAgentSwitch）：零啟用要寫得進去
-  }).catch(() => {});
+  await ensureTiers({ fail: testHooks?.failTierWrite, also: firstRun ? (d) => applyFirstRun(d, firstRun) : null }); // 升級遷移／全新安裝判定（T-038 R7）；寫入失敗退回舊規則、下次補做；首次偵測的 agent 啟用同一次寫入（不經 settleAgentSwitch：零啟用要寫得進去）
   absorbTrash().catch(() => {}); // 沒有回收區：舊版 trash/ 內的對話收進歸檔
   pruneCtx().catch(() => {});
   // 外部 agent 的指令與版本（AC1.4）：啟動時對「已啟用」的查一次（結果快取，之後只在設定頁手動重新檢查時重查）；沒啟用的不執行它的指令

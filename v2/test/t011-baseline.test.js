@@ -77,7 +77,7 @@ test('T-011 基準：閘控相關回應在各組設定下與遷移前快照相�
   }
   await setSe((d) => { d.plugins = Object.fromEntries(IDS.map((id) => [id, true])); });
   out.allTrue = await capture();
-  await setSe((d) => { d.pluginBase = 'minimal'; d.plugins = {}; });
+  await setSe((d) => { d.pluginBase = 'minimal'; d.plugins = {}; d.pluginsTiered = false; }); // T-038 S10：server 啟動已遷移（pluginsTiered:true）；舊規則的 minimal 要關掉 tier 才算
   out.minimal = await capture();
   // B9：grill、notes、handoff、spec 開關為 true，但 claude 關掉（declOn 為 false）
   await setSe((d) => { d.pluginBase = 'full'; d.plugins = { grill: true, notes: true, handoff: true, spec: true }; d.agents.claude.enabled = false; });

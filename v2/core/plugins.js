@@ -13,6 +13,8 @@ import { createFlights, queryTimeout, runTracked } from './cliquery.js';
 import { installedManifests, USER_MARKETPLACE, LEGACY_USER_MARKETPLACE } from './packs.js';
 import { DATA_DIR } from './paths.js';
 import { parseDetails } from './plugin-details.js';
+import { migrateTiers } from './plugin-tier.js';
+import { settings, writeTierMigration } from './settings.js';
 
 export { FEATURES_ROOT, MARKETPLACE_ROOT, FEATURES_DIR, MARKETPLACE_DIR, REPO_ROOT };
 export const MARKETPLACE = 'overworkbench';
@@ -104,6 +106,17 @@ export function list(root = activeRoot) {
   // 使用者包（T-011 B 段，cc-client/packs/）排在內建之後；只有正式清單才併（測試注入的假 root 不併）。撞名的不收（安裝時就會擋）
   if (root === activeRoot) { if (root === FEATURES_ROOT) for (const p of installedManifests()) if (!out.some((m) => m.id === p.id)) out.push(p); manifests = out; manifestErrs = errs; }
   return out;
+}
+// 升級遷移（T-038 R7）：把舊規則的有效開關凍結成明確布林；全新安裝（pluginsTiered 沒設且 pluginBase 沒判定）寫 pluginsTiered＋pluginBase:'full'。
+// 一次內部寫入；寫入失敗不拋出（回 { migrated:false, error }），行為退回舊規則、下次啟動補做。also＝同一次寫入再套的草稿修改；fail＝測試注入寫入失敗
+export async function ensureTiers({ also, fail } = {}) {
+  try {
+    const result = migrateTiers(await settings.get(), { manifests: list().map((m) => ({ id: m.id, tier: m.tier })) });
+    if (!result) return { migrated: false };
+    if (fail) throw new Error('injected write failure');
+    await writeTierMigration(result, also || undefined);
+    return { migrated: true };
+  } catch (e) { return { migrated: false, error: String(e?.message || e) }; }
 }
 export const get = (id) => list().find((m) => m.id === id) || null;
 // 執行中重新載入（T-011 R1）：清掉快取、下次 list() 重讀 manifest；apiGate 每個請求都向 list() 取規則，不必重啟伺服器

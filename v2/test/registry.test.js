@@ -105,16 +105,22 @@ const bootSettings = (home) => {
   return JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, CC_HOME: home }, encoding: 'utf8', timeout: 60000 }));
 };
 
-test('AC2.2 全新安裝只開 defaultOn 的插件', () => {
+test('AC2.2 全新安裝改為建議級全開（T-038 S10：pluginBase:full＋pluginsTiered），既有安裝凍結成明確布林', () => {
   const fresh = path.join(ROOT, 'fresh');
   const a = bootSettings(fresh);
-  assert.equal(a.pluginBase, 'minimal');
-  assert.deepEqual(a.plugins, { feedback: true });
+  assert.equal(a.pluginBase, 'full');
+  assert.deepEqual(a.plugins, {}, '全新安裝不寫 plugins，建議級靠 tier 開、選用級（quota、remote）不開');
+  // 只有無關設定、沒判定過 pluginBase：同樣算全新安裝（不看設定檔存不存在）
   const old = path.join(ROOT, 'old'); fs.mkdirSync(path.join(old, 'cc-client'), { recursive: true });
   fs.writeFileSync(path.join(old, 'cc-client', 'v2-settings.json'), JSON.stringify({ theme: 'dark' }));
   const b = bootSettings(old);
   assert.equal(b.pluginBase, 'full');
   assert.deepEqual(b.plugins, {});
+  // 既有安裝（pluginBase 已判定）：沒有明確值的包凍結成布林，quota、remote 關
+  const up = path.join(ROOT, 'up'); fs.mkdirSync(path.join(up, 'cc-client'), { recursive: true });
+  fs.writeFileSync(path.join(up, 'cc-client', 'v2-settings.json'), JSON.stringify({ pluginBase: 'full' }));
+  const c = bootSettings(up);
+  assert.equal(c.plugins.feedback, true); assert.equal(c.plugins.quota, false); assert.equal(c.plugins.remote, false);
 });
 
 test('AC2.4 apiGate 先判 off 再判 unsupported，且回應形狀不變', async () => {

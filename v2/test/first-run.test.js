@@ -121,11 +121,11 @@ function boot({ claude, codex, gemini, settings, noFirstRun = false }) {
   return { ...JSON.parse(line.slice(7)), log, written };
 }
 
-test('AC9.9：全新安裝、claude 與 gemini 找不到、假 codex 版本合格 → 只啟用 codex，defaultAgent／backgroundAgent 皆 codex，pluginBase:minimal 照舊', () => {
+test('AC9.9：全新安裝、claude 與 gemini 找不到、假 codex 版本合格 → 只啟用 codex，defaultAgent／backgroundAgent 皆 codex，pluginBase:full、pluginsTiered:true（T-038）', () => {
   const r = boot({ claude: 'missing', codex: FAKE_CODEX, gemini: 'missing' });
   assert.deepEqual(r.agents, { claude: false, codex: true, gemini: false });
   assert.equal(r.defaultAgent, 'codex'); assert.equal(r.backgroundAgent, 'codex'); assert.equal(r.default, 'codex');
-  assert.equal(r.pluginBase, 'minimal');
+  assert.equal(r.pluginBase, 'full'); assert.equal(r.written.pluginsTiered, true);
   assert.deepEqual([r.written.agents.claude.enabled, r.written.agents.codex.enabled, r.written.agents.gemini.enabled], [false, true, false], '寫進設定檔');
   assert.equal(r.claudeDetect.required, false); assert.equal(r.claudeDetect.enabled, false);
   assert.equal(r.claudeDetect.result.reason, 'missing', '首次偵測的結果留在快取，設定頁的 Claude 列直接用');
@@ -135,7 +135,7 @@ test('AC9.9：三個都找不到 → 全部 false（零啟用）、/api/agents d
   const r = boot({ claude: 'missing', codex: 'missing', gemini: 'missing' });
   assert.deepEqual(r.agents, { claude: false, codex: false, gemini: false });
   assert.equal(r.default, null);
-  assert.equal(r.pluginBase, 'minimal');
+  assert.equal(r.pluginBase, 'full'); assert.equal(r.written.pluginsTiered, true);
 });
 
 test('AC9.9：codex 版本太舊不算有；claude 找得到且 --version 成功就啟用（不設最低版本），排第一', { skip: !POSIX && '假指令是 #!/bin/sh 腳本' }, () => {
@@ -153,10 +153,10 @@ test('AC9.9：設定檔已存在（沒有 agents 鍵）→ 不偵測（假指令
   assert.equal(r.claudeDetect.result, null, 'claude 的 detect（GET）不執行 claude');
 });
 
-test('CC_NO_FIRST_RUN：全新安裝也不偵測、當成既有使用者的 agent 預設（claude 啟用）；pluginBase 仍照「設定檔不存在＝minimal」', { skip: !POSIX && '假指令是 #!/bin/sh 腳本' }, () => {
+test('CC_NO_FIRST_RUN：全新安裝也不偵測、當成既有使用者的 agent 預設（claude 啟用）；pluginBase 為 full（T-038 全新安裝）', { skip: !POSIX && '假指令是 #!/bin/sh 腳本' }, () => {
   const r = boot({ claude: 'log:2.0.0 (Claude Code)', codex: 'log:codex-cli 0.170.0', gemini: 'missing', noFirstRun: true });
   assert.deepEqual(r.agents, { claude: true, codex: false, gemini: false });
-  assert.equal(r.pluginBase, 'minimal');
+  assert.equal(r.pluginBase, 'full'); assert.equal(r.written.pluginsTiered, true);
   assert.deepEqual(r.log, []);
 });
 

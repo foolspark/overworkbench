@@ -227,9 +227,11 @@ export const withLegacyState = (s) => ({ ...s, pins: Object.hasOwn(s.pinsByAgent
 export const settings = new Store(SETTINGS_FILE, normalizeSettings, withLegacySettings);
 export const state = new Store(STATE_FILE, normalizeState, withLegacyState);
 // 升級遷移的內部寫入（只給伺服器內部呼叫，不接 HTTP）：result 是 migrateTiers 的回傳；一次寫入，寫入失敗會拋出由呼叫端捕捉
-export const writeTierMigration = (result) => settings.update((d) => {
+// also（選用）：同一次寫入再套的草稿修改（首次啟動偵測的 agent 啟用，避免分兩次寫）
+export const writeTierMigration = (result, also) => settings.update((d) => {
   if (!result || typeof result !== 'object') return;
   if (result.plugins) d.plugins = result.plugins;
   if (result.pluginBase) d.pluginBase = result.pluginBase;
   if (result.pluginsTiered === true) d.pluginsTiered = true;
+  if (typeof also === 'function') also(d);
 });
