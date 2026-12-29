@@ -15,6 +15,10 @@ export const VERDICTS = { pass: '符合', fail: '不符合', wait: '待實測', 
 const MODES = { auto: '自動測試', manual: '實機人工' };
 const GROUPS = { user: '使用者看得到的改變', internal: '內部與營運', gate: '實測、閘門與發版' };
 const STATUS = { done: '完成', partial: '做了一部分', blocked: '卡住' };
+// 更新公告（final.json 的 brief）：條目分類照這個順序排，超過 BRIEF_MAX 條就不像公告了
+const BRIEF_TAGS = ['新功能', '改進', '修正', '底層'];
+const BRIEF_CLS = { 新功能: 'b-new', 改進: 'b-imp', 修正: 'b-fix', 底層: 'b-base' }; // 範本裡各一種底色
+const BRIEF_MAX = 6;
 const IMG_RE = /\.(jpe?g|png|webp|gif)$/i;
 const AC_RE = /AC\d+\.\d+/;
 
@@ -28,6 +32,14 @@ const esc = (s) => str(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;
 const HL = { v: 'hl-n', e: 'hl-u', k: 'hl-c' };
 const rich = (s) => esc(s).replace(/\{([vek]):([^{}]*)\}/g, (_, k, t) => `<span class="${HL[k]}">${t}</span>`).replace(/`([^`]+)`/g, '<code>$1</code>');
 const multi = (s) => rich(s).replace(/\r?\n/g, '<br>');
+// brief.items 可寫 { tag, text } 或純字串（沒有分類）；依 BRIEF_TAGS 排序，同類保持原順序；why／result／next 可寫一句或幾句的陣列
+const sentences = (v) => (Array.isArray(v) ? v : [v]).map(str).filter(Boolean);
+const briefOf = (final) => {
+  const b = final?.brief || {};
+  const items = list(b.items).map((x) => (typeof x === 'string' ? { tag: '', text: x } : { tag: str(x?.tag), text: str(x?.text) })).filter((x) => x.text);
+  const rank = (t) => { const i = BRIEF_TAGS.indexOf(t); return i < 0 ? BRIEF_TAGS.length : i; };
+  return { headline: str(b.headline), why: sentences(b.why), result: sentences(b.result), next: sentences(b.next), items: items.map((x, i) => ({ ...x, i })).sort((x, y) => rank(x.tag) - rank(y.tag) || x.i - y.i) };
+};
 // 切片排序：S2 < S10、S4 < S4a < S4b
 const sliceKey = (s) => { const m = str(s).match(/^S(\d+)(.*)$/i); return m ? [Number(m[1]), m[2]] : [1e9, str(s)]; };
 const bySlice = (a, b) => { const x = sliceKey(a), y = sliceKey(b); return x[0] - y[0] || x[1].localeCompare(y[1]); };
@@ -159,6 +171,13 @@ export function buildReport({ id, plan = null, slices = [], final = null, verify
   // 報告只提醒（結束碼照舊），擋在 commit-cli 的切片完成那筆（CC-132）：自選做法沒寫成缺口題，使用者看不到要不要改（T-029 回顧）
   const blank = (x) => x === undefined || x === null || x === '';
   const notes = decisions.filter((d) => blank(d.q) && blank(d.gap)).map((d) => `${d.slice}：決策「${str(d.text).slice(0, 40)}」沒有對應缺口題（q／gap 都空），commit-cli --part docs 會擋；spec 沒寫、使用者可能想改的做法要用 ask-cli 加 GAP 題，純實作細節移到 handoff.notes`);
+  if (final) {
+    const b = briefOf(final);
+    if (!b.headline || !b.items.length) notes.push('final.json 沒有 brief（headline＋items），報告不會有「成果摘要」分頁');
+    else if (!b.why.length) notes.push('final.json 的 brief 沒有 why，「成果摘要」分頁看不到這份 spec 為什麼要做');
+    else if (!b.result.length) notes.push('final.json 的 brief 沒有 result，「成果摘要」分頁看不到這次的結果');
+    else if (b.items.length > BRIEF_MAX) notes.push(`final.json 的 brief.items 有 ${b.items.length} 條，超過 ${BRIEF_MAX} 條，同類合併成一條`);
+  }
   return { html, problems, stats, notes };
 }
 
@@ -316,6 +335,15 @@ function render(m) {
   ];
   const appPage = `<div class="frow" style="margin-bottom:10px"><button class="chip on" data-ap="all">全部</button>${ap.map(([k, t]) => `<button class="chip" data-ap="${k}">${t}</button>`).join('')}</div>${ap.map(([k, t, body]) => `<section class="box ap" data-ap="${k}"><h2>${t}</h2>${body}</section>`).join('\n')}`;
 
+  // ── 成果摘要：獨立的第一頁，給沒參與開發的人看這份 spec 為什麼做、做了什麼、有什麼結果、接下來呢（不談切片與 AC）──
+  const brief = briefOf(final);
+  const hasBrief = !!(brief.headline || brief.items.length);
+  const paras = (title, ss) => (ss.length ? box(title, ss.map((r) => `<p class="lead">${rich(r)}</p>`).join('')) + '\n' : '');
+  const briefPage = hasBrief ? paras('為什麼要做', brief.why)
+    + `<div class="box" id="brief"><h2>這次改了什麼</h2>${brief.headline ? `<p class="lead">${rich(brief.headline)}</p>` : ''}`
+    + (brief.items.length ? `<ul class="dev">${brief.items.map((x) => `<li>${x.tag ? `<span class="tag${BRIEF_CLS[x.tag] ? ' ' + BRIEF_CLS[x.tag] : ''}">${esc(x.tag)}</span>` : ''}<span class="dv">${rich(x.text)}</span></li>`).join('')}</ul>` : '') + '</div>\n'
+    + paras('結果', brief.result) + paras('接下來', brief.next) : '';
+
   const pend = stats.wait + stats.fail;
   return `<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -326,8 +354,9 @@ ${theme.js}</script></head>
 <body>
 <header><div class="hrow"><h1>${esc(title)}｜${devDone && final ? '最終版' : '開發中'}</h1><div class="tools"><input id="q" type="search" placeholder="搜尋 AC、內容、測試名（Esc 清除）">
 <button class="btn" onclick="toggleTheme()">淺色／深色</button></div></div>
-<nav class="tabs"><button class="tab" data-tab="overview">總覽</button><button class="tab" data-tab="acs">驗收條件<span class="n" id="cnt-acs">${stats.total}</span></button><button class="tab" data-tab="todo">實測題對照<span class="n${pend ? ' hot' : ''}">${pend}</span></button><button class="tab" data-tab="appx">附錄</button></nav></header>
+<nav class="tabs">${hasBrief ? '<button class="tab" data-tab="brief">成果摘要</button>' : ''}<button class="tab" data-tab="overview">總覽</button><button class="tab" data-tab="acs">驗收條件<span class="n" id="cnt-acs">${stats.total}</span></button><button class="tab" data-tab="todo">實測題對照<span class="n${pend ? ' hot' : ''}">${pend}</span></button><button class="tab" data-tab="appx">附錄</button></nav></header>
 
+${hasBrief ? `<section class="page" id="p-brief">\n${briefPage}</section>\n` : ''}
 <section class="page" id="p-overview">
 ${overview}
 </section>

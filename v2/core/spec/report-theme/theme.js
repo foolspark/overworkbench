@@ -42,12 +42,14 @@ function goVerdict(v){clearAll();F.verdict=v;showTab('acs');apply();scrollTo({to
 function openSlice(s){showTab('acs');F.slice=s;F.ac=null;const g=$('.sg[data-slice="'+s+'"]');if(g){g.open=true;g.scrollIntoView({block:'nearest'})}apply();scrollTo({top:0})}
 function openAc(id){const c=document.getElementById(id);if(!c||!c.classList.contains('ac'))return false;showTab('acs');F.ac=id;
   const g=$('.sg[data-slice="'+c.dataset.slice+'"]');g.open=true;$('.acl[data-ac="'+id+'"]').scrollIntoView({block:'nearest'});apply();scrollTo({top:0});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');return true}
-function route(){const h=decodeURIComponent(location.hash.slice(1));if(!h)return showTab('overview');
+// 首頁：有成果摘要就先看它，沒有（舊報告、還沒收尾）照舊看總覽
+const home=()=>showTab(document.getElementById('p-brief')?'brief':'overview')
+function route(){const h=decodeURIComponent(location.hash.slice(1));if(!h)return home();
   const p=Object.fromEntries(h.split('&').map(x=>x.split('=')));
   if(p.ac)return openAc(p.ac);if(p.slice)return openSlice(p.slice);
   if(p.verdict)return goVerdict(p.verdict);
   if(p.tab){showTab(p.tab);if(p.tab==='acs')apply();return}
-  if(/^AC[\d.]+$/.test(h)&&openAc(h))return;showTab('overview')}
+  if(/^AC[\d.]+$/.test(h)&&openAc(h))return;home()}
 function readMode(b){const on=!document.body.classList.contains('read');document.body.classList.toggle('read',on);$$('#p-acs details.x').forEach(d=>d.open=on);b.classList.toggle('on',on)}
 function zoom(src){const lb=$('#lb');lb.querySelector('img').src=src;lb.style.display='flex'}
 // 側欄圓點、切片標記、總覽色塊、待辦數字都從卡片判定重算，避免和卡片不同步
