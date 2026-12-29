@@ -15,6 +15,7 @@ import { actionsFor } from '../tui-map.js';
 import { actionEditorGroups, needsAgentText, agentScopeText } from '../agents-map.js';
 import { PAGES, PAGE_IDS, resolvePage } from '../agentpage-map.js';
 import { track } from '../track.js';
+import { tierGroups } from '../registry-map.js';
 import { agentsPage } from './agentpage.js';
 import { slowGet, abortSlow } from './slowget.js';
 import { save, sel, chk } from './setform.js';
@@ -332,12 +333,13 @@ async function pluginsPage(b, redraw, go, { fresh = false } = {}) {
     return h('div.plug', { class: p.on ? 'on' : '' },
       h('div.ph', h('span.pi', icon(p.icon)), h('b', p.name), h('span.dim', p.version && `v${p.version}`),
         need ? h('span.plug-need.dim', need) : null, // '' 會變成空的文字節點：只用 claude 時這一列的 DOM 與改動前相同
-        h('label.pt', { title: locked ? WIZ_TEXT.remoteToggle : need || null }, Object.assign(chk(p.on, async (v) => { const x = await api.post('/api/plugins/toggle', { id: p.id, on: v }); toast(x.ok ? `${p.name}：${v ? '已啟用' : '已停用'}` : x.error, { err: !x.ok }); }), { disabled: locked || !!need }), ' 啟用')),
+        h('label.pt', { title: locked ? WIZ_TEXT.remoteToggle : need || null }, Object.assign(chk(p.on, async (v) => { const x = await api.post('/api/plugins/toggle', { id: p.id, on: v }); toast(x.ok ? `${p.name}：${v ? '已啟用' : '已停用'}` : x.error, { err: !x.ok }); }), { disabled: locked || !!need || p.tier === 'core' }), ' 啟用')), // 核心級：開關停用（伺服器也擋）
       h('div.pd', p.desc), h('div.plug-scope.dim', agentScopeText(S.agents, p)),
-      h('div', h('b', 'App 端　'), h('span.dim', p.explicit ? '隨 repo 內建，預設關閉；開關立即生效' : '隨 repo 內建，開關立即生效')), h('ul', p.features.map((x) => h('li', x))),
+      // 功能清單與 Claude 端安裝列收在預設收合的 details 裡：每包一列（T-038 O-15）
+      h('details.plug-more', h('summary', '功能與 Claude 端'),
+        h('div', h('b', 'App 端　'), h('span.dim', p.explicit ? '隨 repo 內建，預設關閉；開關立即生效' : '隨 repo 內建，開關立即生效')), h('ul', p.features.map((x) => h('li', x))), claudeRow),
       p.id === 'remote' && h('div.plug-opt', h('button', { on: { click: () => go('遠端存取') } }, withIcon('settings', WIZ_TEXT.openPage))), // 步驟、配對、裝置清單都在那一頁
-      p.id === 'tabcolor' && h('label.plug-opt', chk(S.settings.tabColorFill, (v) => save({ tabColorFill: v })), ' 顏色填滿分頁標籤', h('span.dim', '（關閉＝只有上框色條）')),
-      claudeRow);
+      p.id === 'tabcolor' && h('label.plug-opt', chk(S.settings.tabColorFill, (v) => save({ tabColorFill: v })), ' 顏色填滿分頁標籤', h('span.dim', '（關閉＝只有上框色條）')));
   };
   // 使用者插件包（T-011）：和內建卡片並列、標「使用者」；開關照內建（伺服器同步 Claude 端 enable／disable），Git 來源可更新，都可移除
   const packCardEl = (p, need) => {
@@ -354,12 +356,16 @@ async function pluginsPage(b, redraw, go, { fresh = false } = {}) {
   };
   // 分頁：內建／使用者包／其他 Claude Code 插件／找插件（後兩個 claude 專屬）；切換只換顯示，不重抓
   const builtin = r.list.filter((p) => !p.user), user = r.list.filter((p) => p.user);
+  const groups = tierGroups(builtin);
   const tabs = [
     ['builtin', `內建插件（${builtin.length}）`, () => [
-      h('div.plug.core', h('div.ph', h('span.pi', icon('blocks')), h('b', '核心'), h('span.dim', '最小啟動，不能關閉')), h('ul', CORE_FEATURES.map((x) => h('li', x)))),
-      ...builtin.map(card),
-      h('div.dim', { style: { marginTop: '10px', lineHeight: 1.7 } }, mk && `Claude 端是 Claude Code 官方 plugin，從本機 marketplace「${r.marketplace}」（${r.root}）安裝；搬了 repo 位置後按安裝或更新會自動重新登記。`,
-        r.base === 'minimal' ? '這是全新安裝：沒開過的插件預設關閉。' : '從舊版升級：沒開過的插件預設啟用。')]],
+      // 三區：核心（CORE_FEATURES 固定列出，不看 registry；再列 tier=core 的插件，開關停用）／建議（預設開）／選用（收合，預設關閉）
+      h('div.plug-zone', { dataset: { tier: 'core' } }, h('h3', '核心'),
+        h('div.plug.core', h('div.ph', h('span.pi', icon('blocks')), h('b', '核心'), h('span.dim', '最小啟動，不能關閉')), h('ul', CORE_FEATURES.map((x) => h('li', x)))),
+        ...groups.core.map(card)),
+      h('div.plug-zone', { dataset: { tier: 'recommended' } }, h('h3', `建議（${groups.recommended.length}）`, h('span.dim', '　預設開啟，可以關')), ...groups.recommended.map(card)),
+      h('details.plug-zone', { dataset: { tier: 'optional' } }, h('summary', `選用（${groups.optional.length}）`, h('span.dim', '　預設關閉，要用再開')), ...groups.optional.map(card)),
+      h('div.dim', { style: { marginTop: '10px', lineHeight: 1.7 } }, mk && `Claude 端是 Claude Code 官方 plugin，從本機 marketplace「${r.marketplace}」（${r.root}）安裝；搬了 repo 位置後按安裝或更新會自動重新登記。`)]],
     ['user', `使用者包（${user.length}）`, () => [
       h('div.plug-opt.pack-install', h('button', { on: { click: () => installPackDialog() } }, withIcon('plus', '安裝插件包（測試功能）')), h('span.dim', '　本機資料夾或 Git 網址；只收動作、配色與 Claude 端 skills／hooks，安裝前會列出每條 hook 的指令')),
       ...(user.length ? user.map(card) : [h('div.dim', '還沒有安裝使用者插件包')])]],

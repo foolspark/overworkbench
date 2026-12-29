@@ -791,6 +791,10 @@ input.ag-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .plug-legend .l-on { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border-color: var(--accent); }
 .plug-legend .l-off { background: var(--panel); }
 .plug-legend .l-none { background: transparent; border-style: dashed; }
+.plug-zone { margin: 0 0 14px; }
+.plug-zone > h3, .plug-zone > summary { margin: 14px 0 6px; font-size: 14px; font-weight: 600; cursor: default; }
+.plug-zone > summary { cursor: pointer; }
+.plug-more > summary { cursor: pointer; font-size: 12px; color: var(--dim); margin: 2px 0 4px; }
 .plug .ph { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .plug .ph .pi { font-size: 18px; }
 .plug .ph .pt { margin-left: auto; display: flex; align-items: center; gap: 4px; cursor: pointer; }

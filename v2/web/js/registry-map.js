@@ -41,3 +41,11 @@ export function fitsOf(reg, info, settings, key, agent) {
   if (reg && item) { const m = find(reg, id); if (!m || !declared(m, item)) return false; }
   return pluginFits(info, id, agent, settings);
 }
+
+/** 設定頁插件分頁的三區分組：依 tier 分成 core／recommended／optional；null、非陣列回三組空陣列；
+ * 沒有或不認得的 tier 一律落在 optional（和 registry 為 null 時一律當 explicit 的規則一致） */
+export function tierGroups(list) {
+  const g = { core: [], recommended: [], optional: [] };
+  for (const p of Array.isArray(list) ? list : []) g[p?.tier === 'core' || p?.tier === 'recommended' ? p.tier : 'optional'].push(p);
+  return g;
+}
