@@ -245,20 +245,25 @@ const frontSrc = () => walk(path.join(V2, 'web', 'js')).map((f) => fs.readFileSy
 // 前端問 registry 的 key：plug.on／bg／fits／switch('<包 id>[.<入口 id>]')
 const frontKeys = () => [...new Set([...frontSrc().matchAll(/plug\.(on|bg|fits|switch)\('([a-z][a-z0-9-]*)(?:\.([a-z0-9-]+))?'/g)].map((m) => `${m[1]} ${m[2]}${m[3] ? '.' + m[3] : ''}`))];
 
-test('AC1.2 閘控呼叫全部經過 registry（靜態掃描）', () => {
+const forbidScan = (files) => {
   const allow = new Set([path.join(V2, 'core', 'plugins.js'), path.join(V2, 'web', 'js', 'registry-map.js')]);
   const bad = [];
-  const featFiles = walk(path.join(V2, '..', 'features'));
-  assert.ok(featFiles.some((f) => f.includes(`${path.sep}server${path.sep}`)), 'features/*/server 有檔可掃（空殼不放行）');
-  for (const f of [...['web/js', 'server', 'core'].flatMap((d) => walk(path.join(V2, d))), ...featFiles]) {
+  for (const f of files) {
     if (allow.has(f)) continue;
     fs.readFileSync(f, 'utf8').split(/\r?\n/).forEach((ln, i) => {
       if (!FORBID.test(ln)) return;
-      // store.js：只准有舊名轉接函式的定義本身（export const pluginOn = …）與轉接之間的互相呼叫
+      // store.js：只準有舊名轉接函式的定義本身（export const pluginOn = …）與轉接之間的互相呼叫
       if (f.endsWith(path.join('web', 'js', 'store.js')) && /^export const (pluginSwitch|pluginOn|bgPlugOn|pluginFitsAgent) = /.test(ln)) return;
       bad.push(`${path.relative(V2, f)}:${i + 1}: ${ln.trim().slice(0, 120)}`);
     });
   }
+  return bad;
+};
+
+test('AC1.2 閘控呼叫全部經過 registry（靜態掃描）', () => {
+  const featFiles = walk(path.join(V2, '..', 'features'));
+  assert.ok(featFiles.some((f) => f.includes(`${path.sep}server${path.sep}`)), 'features/*/server 有檔可掃（空殼不放行）');
+  const bad = forbidScan([...['web/js', 'server', 'core'].flatMap((d) => walk(path.join(V2, d))), ...featFiles]);
   assert.deepEqual(bad, []);
   // 前端用到的每個 key 都寫在 manifest 的 contributes；宣告的入口在前端都找得到（AC1.4 的前端那一半）
   const reg = registry.info();
@@ -330,4 +335,13 @@ test('AC3.3 全開時入口清單與遷移前快照相同', () => {
     assert.equal(fe.bgOf(reg, ag, se, key, 'claude'), true, key);
     assert.equal(fe.bgOf(reg, { ...ag, bgJobs: { ...ag.bgJobs, [key.split('.')[0]]: ['no-such-capability'] } }, se, key, 'claude'), false, `${key} 沒有 runner`);
   }
+});
+
+test('AC1.2 掃描對含禁用舊閘控呼叫的假 features 檔回報錯誤', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-v2-reg-feat-'));
+  try {
+    const f = path.join(dir, 'fake.js');
+    fs.writeFileSync(f, "if (pluginOn('notes')) {}\n");
+    assert.equal(forbidScan([f]).length, 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
