@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseSpec } from './card.js';
-import { impactPaths, inScope, normPath, gitPaths } from './scope.js';
+import { parseSpec } from './toolchain/card.js';
+import { impactPaths, inScope, normPath, gitPaths } from './toolchain/scope.js';
 
 const list = (x) => (Array.isArray(x) ? x : x == null || x === '' ? [] : [x]);
 const str = (x) => (x == null ? '' : String(x));

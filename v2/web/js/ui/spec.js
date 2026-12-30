@@ -675,9 +675,9 @@ function autoDevPrompt(r, meta) {
   // 交棒門檻 10 萬：實測子代理看不到準確上下文用量，自己估會偏低 15～40%
   // CC-89：T-017 主對話 191 次呼叫、最高 248k——整份讀 spec（約 4 萬）、自己更新報告與 ISSUES.md、自己 commit、重跑測試、記帳本、
   // 子代理背景測試的通知、報告守門誤擋，都搬給子代理或省掉；主對話每個切片只剩派工與一次硬證據驗收
-  // CC-95 ②：派工卡由工作台指令從 spec 切出（core/spec/card.js），子代理不再整份讀 spec；指令路徑由伺服器執行期給（/api/spec/meta 的 cardCli）
+  // CC-95 ②：派工卡由工作台指令從 spec 切出（core/spec/toolchain/card.js），子代理不再整份讀 spec；指令路徑由伺服器執行期給（/api/spec/meta 的 cardCli）
   const cardCli = meta?.cardCli || '<工作台安裝目錄>/v2/core/spec/card-cli.js';
-  // CC-95 ⑥：切片與收尾子代理用工作台裝的自訂類型（core/spec/agent.js），名稱由伺服器執行期給（/api/spec/meta 的 sliceAgent）；裝不了時不寫這句、照舊用預設類型
+  // CC-95 ⑥：切片與收尾子代理用工作台裝的自訂類型（core/spec/toolchain/agent.js），名稱由伺服器執行期給（/api/spec/meta 的 sliceAgent）；裝不了時不寫這句、照舊用預設類型
   const agentType = meta?.sliceAgent ? `每次派工（含收尾子代理）都在 Agent 工具寫 subagent_type: "${meta.sliceAgent}"：這是工作台裝的切片子代理，只帶 Read、Grep、Glob、Bash、PowerShell、Edit、Write，不載 skill 清單，啟動比一般子代理少約 1 萬 tokens；回報找不到這個類型時才改用預設類型。` : "";
   // CC-97：收尾前派一個驗收子代理，只比對 diff 是否違反「不做什麼」與「必須不變」；機械檢查已在 finish-cli，卡片由 verify-cli 切出
   const verifyCli = meta?.verifyCli || '<工作台安裝目錄>/v2/core/spec/verify-cli.js';

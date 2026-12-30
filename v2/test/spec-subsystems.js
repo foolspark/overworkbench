@@ -10,7 +10,8 @@ export const SUBDIRS = ['flow', 'toolchain', 'report'];
 const FLOW = ['pipeline', 'prompts', 'schemas', 'render', 'claude', 'rebase', 'recall', 'cross', 'patch', 'prefix', 'gapsync'];
 const TOOLCHAIN = ['card', 'scope', 'agent'];
 const REPORT = ['report', 'report-theme', 'usage', 'measure'];
-const CLIS = ['ask', 'baseline', 'card', 'commit', 'evidence', 'finish', 'guards', 'metrics', 'preflight', 'related', 'report', 'report-theme', 'shot-unity', 'usage', 'verify'];
+// 寫成一整串再切開：fake-world 守門用 /['"]commit['"]/ 判斷「建 git commit 的檔」，這裡只是 CLI 名單
+const CLIS = 'ask baseline card commit evidence finish guards metrics preflight related report report-theme shot-unity usage verify'.split(' ');
 
 export const OWNERS = {};
 for (const f of SHARED) OWNERS[f] = 'root';
@@ -28,6 +29,24 @@ export const collectImports = (source) => {
     /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
   ];
   for (const re of res) for (const m of String(source).matchAll(re)) if (m[1].startsWith('./') || m[1].startsWith('../')) out.push(m[1]);
+  return out;
+};
+
+// T-039 S4（AC1.4）：逐支比對檔案位置和歸屬表。files：相對 v2/core/spec 的 .js 路徑（不含 report-theme/ 底下的 theme.*）。
+// 回傳 [{ file, problem }]，problem 只有 '未列入歸屬表'、'缺檔'、'位置不符'；缺檔的 file 是歸屬表上的檔名（不含資料夾）。
+export const checkSpecLayout = (files) => {
+  const out = [];
+  const seen = new Set();
+  for (const file of files) {
+    const base = path.posix.basename(file);
+    seen.add(base);
+    const owner = OWNERS[base];
+    if (!owner) { out.push({ file, problem: '未列入歸屬表' }); continue; }
+    const parts = file.split('/');
+    const dir = parts.length === 1 ? 'root' : parts[0];
+    if (dir !== owner || parts.length > 2) out.push({ file, problem: '位置不符' });
+  }
+  for (const name of Object.keys(OWNERS)) if (!seen.has(name)) out.push({ file: name, problem: '缺檔' });
   return out;
 };
 

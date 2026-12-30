@@ -1,4 +1,4 @@
-// v2/core/spec/card.js — 全自動開發的派工卡（CC-95 ②）：從 spec md 切出一個切片要用的段落，子代理不再整份讀或 grep spec。
+// v2/core/spec/toolchain/card.js — 全自動開發的派工卡（CC-95 ②）：從 spec md 切出一個切片要用的段落，子代理不再整份讀或 grep spec。
 // 卡片內容：該片 AC 全文、相關需求與影響地圖列、引用到的 B／D 條目、全域約束（不做什麼全文＋所有「必須不變」標題）、
 // 相關事實（結構事實／專案管線連帶／測試可行性／相關測試）、前面切片的交接（S<n>.json 的 handoff，C），
 // 以及依影響地圖 file:line 在派工當下切出的相關函式摘錄（B，行號照 git diff 從基準 commit 位移）。
@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadSlices } from './report/report.js';
+import { loadSlices } from '../report/report.js';
 
 const str = (v) => (v === undefined || v === null ? '' : String(v));
 const ID_RE = (p) => new RegExp(`(?<![A-Za-z0-9])(${p}\\d+)(?![\\d.])`, 'g');
@@ -276,9 +276,9 @@ function shotUnityLines(id) {
 
 const TOOL_KEYS =['preflightCli', 'evidenceCli', 'relatedCli', 'askCli', 'commitCli', 'finishCli', 'guardsCli', 'shotUnityCli', 'reportCli'];
 const TOOL_FILES = { preflightCli: 'preflight-cli.js', evidenceCli: 'evidence-cli.js', relatedCli: 'related-cli.js', askCli: 'ask-cli.js', commitCli: 'commit-cli.js', finishCli: 'finish-cli.js', guardsCli: 'guards-cli.js', shotUnityCli: 'shot-unity-cli.js', reportCli: 'report-cli.js' };
-/** 工具絕對路徑：meta.tools 有就用，沒有的用 card.js 所在資料夾組 */
+/** 工具絕對路徑：meta.tools 有就用，沒有的用 v2/core/spec 根目錄（card.js 的上一層）組 */
 export function toolPaths(tools) {
-  const dir = path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g, '/');
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..').replace(/\\/g, '/');
   return Object.fromEntries(TOOL_KEYS.map((k) => [k, (tools && tools[k]) || `${dir}/${TOOL_FILES[k]}`]));
 }
 

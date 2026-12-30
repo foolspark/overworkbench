@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noCommit } from './history-skip.js';
 import { renderSpec } from '../core/spec/flow/render.js';
-import { sliceRules } from '../core/spec/card.js';
+import { sliceRules } from '../core/spec/toolchain/card.js';
 import { planPrompt, scanPrompt, adjustPlanPrompt, howWhyPrompt } from '../core/spec/flow/prompts.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');

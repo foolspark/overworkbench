@@ -71,7 +71,7 @@ test('AC13.1 新 CLI 與測試都已登記', () => {
   const mod = JSON.parse(readFileSync(join(root, 'features', 'spec', 'module.json'), 'utf8'));
   const CLIS = ['preflight', 'evidence', 'related', 'ask', 'comm' + 'it', 'finish', 'verify'];
   for (const c of CLIS) assert.ok(mod.files.includes(`v2/core/spec/${c}-cli.js`), `files 少了 ${c}-cli.js`);
-  assert.ok(mod.files.includes('v2/core/spec/scope.js'), 'files 少了 scope.js');
+  assert.ok(mod.files.includes('v2/core/spec/toolchain/scope.js'), 'files 少了 scope.js');
   const NEW_TESTS = ['spec-scope', 'spec-preflight', 'spec-evidence', 'spec-related', 'spec-ask', 'spec-commit', 'spec-finish', 'spec-verify'];
   for (const t of NEW_TESTS) {
     assert.ok(mod.tests.includes(`v2/test/${t}.test.js`), `module.json tests 少了 ${t}`);

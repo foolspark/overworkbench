@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { writeCard, toolPaths } from './card.js';
+import { writeCard, toolPaths } from './toolchain/card.js';
 
 const args = process.argv.slice(2);
 const i = args.indexOf('--acs');

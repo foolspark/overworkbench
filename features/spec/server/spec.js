@@ -21,7 +21,7 @@ import { registry } from '../../../v2/core/plugins.js';
 import * as recent from '../../../v2/core/spec/recent.js';
 import { readPrefix, writePrefix } from '../../../v2/core/spec/flow/prefix.js';
 import { assemble, writeReport, sliceDir } from '../../../v2/core/spec/report/report.js';
-import { ensureSliceAgent } from '../../../v2/core/spec/agent.js';
+import { ensureSliceAgent } from '../../../v2/core/spec/toolchain/agent.js';
 import { cliPath } from '../../../v2/core/spec/cli-path.js';
 
 const list = (a) => (Array.isArray(a) ? a : []);

@@ -1,4 +1,4 @@
-// node --test v2/test/spec-scope.test.js — T-029 S1：core/spec/scope.js 影響地圖路徑解析，並和 Stop hook 的 scopeCreep 比對等價。
+// node --test v2/test/spec-scope.test.js — T-029 S1：core/spec/toolchain/scope.js 影響地圖路徑解析，並和 Stop hook 的 scopeCreep 比對等價。
 // hook 檔尾只匯出 parse、scopeCreep（沒匯出 impactPaths），所以在拋棄式 git repo 用 scopeCreep 間接比對。
 import './fake-env.js';
 import { test, before, after } from 'node:test';
@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { impactPaths, inScope, normPath, gitPaths, matchGitPath } from '../core/spec/scope.js';
+import { impactPaths, inScope, normPath, gitPaths, matchGitPath } from '../core/spec/toolchain/scope.js';
 import { touchedPaths } from '../core/spec/flow/render.js';
 
 const require = createRequire(import.meta.url);

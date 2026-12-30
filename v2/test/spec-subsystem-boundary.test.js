@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { OWNERS, SHARED, collectImports, scanSpecBoundary } from './spec-subsystems.js';
+import { OWNERS, SHARED, collectImports, scanSpecBoundary, checkSpecLayout } from './spec-subsystems.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SPEC_DIR = path.join(REPO, 'v2', 'core', 'spec');
@@ -193,6 +193,59 @@ test('AC1.3 需求流程模組位於 flow/ 且流程計數不變', async () => {
   const scope = ['v2', 'features', 'tools', 'electron', 'package.json', 'bin'];
   const g = spawnSync('git', ['grep', '-nE', re, '--', ...scope,':!v2/test/spec-subsystem-boundary.test.js', ':!v2/plugins/handoff/claude/scripts/issues-hint.cjs',':!v2/test/spec-rebase-detect.fixtures.js', ':!v2/test/spec-rebase-detect.test.js', ':!v2/test/spec-card.test.js'], { cwd: REPO, encoding: 'utf8' });
   assert.equal(g.stdout.trim(), '', `仍有舊路徑引用：\n${g.stdout}`);
+
+  // B21：根目錄 15 支 *-cli.js 仍可載入
+  const clis = fs.readdirSync(SPEC_DIR).filter((f) => f.endsWith('-cli.js'));
+  assert.equal(clis.length, 15);
+  for (const c of clis) {
+    const r = spawnSync(process.execPath, [path.join(SPEC_DIR, c), '--help'], { encoding: 'utf8', timeout: 20000, cwd: REPO, input: '' });
+    const err = `${r.stderr || ''}${r.stdout || ''}`;
+    assert.equal(/ERR_MODULE_NOT_FOUND|Cannot find module|requested module/.test(err), false, `${c} 載入失敗：${err.slice(0, 300)}`);
+  }
+});
+
+// ── T-039 S4（AC1.4）：工具鏈模組搬進 toolchain/，位置和歸屬表逐支一致 ─────
+test('AC1.4 v2/core/spec 每支檔案位置與歸屬表逐支一致', () => {
+  // 失敗檢查點（假輸入）：多一支根目錄 x.js、少了 flow/pipeline.js、card.js 放在根目錄
+  const good = Object.entries(OWNERS).map(([n, o]) => (o === 'root' ? n : `${o}/${n}`));
+  assert.equal(good.length, 40);
+  assert.deepEqual(checkSpecLayout(good), []);
+  assert.ok(checkSpecLayout([...good, 'x.js']).some((r) => r.file === 'x.js' && r.problem === '未列入歸屬表'));
+  assert.ok(checkSpecLayout(good.filter((f) => f !== 'flow/pipeline.js')).some((r) => r.file === 'pipeline.js' && r.problem === '缺檔'));
+  assert.ok(checkSpecLayout(good.map((f) => (f === 'toolchain/card.js' ? 'card.js' : f))).some((r) => r.file === 'card.js' && r.problem === '位置不符'));
+  assert.ok(checkSpecLayout(good.map((f) => (f === 'toolchain/card.js' ? 'flow/card.js' : f))).some((r) => r.file === 'flow/card.js' && r.problem === '位置不符'));
+
+  // 正向：真實目錄回傳 []，表上 40 支都在
+  const real = realFiles();
+  assert.deepEqual(checkSpecLayout(real), []);
+  assert.equal(real.length, 40);
+  for (const n of ['card.js', 'scope.js', 'agent.js']) {
+    assert.ok(fs.existsSync(path.join(SPEC_DIR, 'toolchain', n)), `toolchain/${n} 應存在`);
+    assert.equal(fs.existsSync(path.join(SPEC_DIR, n)), false, `根目錄不該留 ${n}`);
+  }
+  assert.deepEqual(real.filter((f) => f.startsWith('toolchain/')).sort(), ['toolchain/agent.js', 'toolchain/card.js', 'toolchain/scope.js']);
+  const imports = {};
+  for (const f of real) imports[f] = collectImports(fs.readFileSync(path.join(SPEC_DIR, f), 'utf8'));
+  assert.deepEqual(scanSpecBoundary({ files: real, imports }), []);
+  assert.ok(imports['toolchain/card.js'].includes('../report/report.js'), 'toolchain→report 允許且 card 指向 report/');
+
+  // 邊界：搬動檔案裡用 import.meta.url／__dirname 定位的只有這三支，各有守護斷言（report-theme：AC1.2；card：AC2.1；agent：AC2.2）
+  const dirs = ['v2/core/spec/toolchain', 'v2/core/spec/report', 'v2/core/spec/flow'];
+  const g = spawnSync('git', ['grep', '-lE', 'import\\.meta\\.url|__dirname', '--', ...dirs], { cwd: REPO, encoding: 'utf8' });
+  assert.deepEqual(g.stdout.trim().split('\n').sort(), ['v2/core/spec/report/report-theme.js', 'v2/core/spec/toolchain/agent.js', 'v2/core/spec/toolchain/card.js']);
+
+  // 失敗檢查點：repo 範圍找不到 card／scope／agent 的舊路徑引用（假輸入樣本除外）
+  const re = 'core/spec/(card|scope|agent)\\.js';
+  const roots = ['v2', 'features', 'tools', 'electron', 'package.json', 'bin'];
+  const g2 = spawnSync('git', ['grep', '-nE', re, '--', ...roots, ':!v2/test/spec-subsystem-boundary.test.js', ':!v2/test/spec-scope.test.js', ':!v2/test/spec-rebase-detect.fixtures.js', ':!v2/test/spec-rebase-detect.test.js'], { cwd: REPO, encoding: 'utf8' });
+  assert.equal(g2.stdout.trim(), '', `仍有舊路徑引用：\n${g2.stdout}`);
+
+  // module.json files 指向新路徑
+  const mod = JSON.parse(fs.readFileSync(path.join(REPO, 'features/spec/module.json'), 'utf8')).files;
+  for (const n of ['card', 'scope', 'agent']) {
+    assert.ok(mod.includes(`v2/core/spec/toolchain/${n}.js`), `module.json files 含 toolchain/${n}.js`);
+    assert.equal(mod.includes(`v2/core/spec/${n}.js`), false, `module.json files 不該留舊路徑 ${n}`);
+  }
 
   // B21：根目錄 15 支 *-cli.js 仍可載入
   const clis = fs.readdirSync(SPEC_DIR).filter((f) => f.endsWith('-cli.js'));

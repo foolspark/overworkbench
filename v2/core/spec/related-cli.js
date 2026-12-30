@@ -5,8 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { parseSpec, guardList, guardHits } from './card.js';
-import { gitPaths, normPath } from './scope.js';
+import { parseSpec, guardList, guardHits } from './toolchain/card.js';
+import { gitPaths, normPath } from './toolchain/scope.js';
 
 const DEFAULT_DIRS = ['v2/test', 'test', 'tests'];
 const SKIP = new Set(['.git', 'node_modules', 'Library', 'Temp', 'obj', 'bin', 'Logs', '.uloop', '.claude']);
