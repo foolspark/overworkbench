@@ -192,11 +192,27 @@ export default function mount(app, { broadcast }) {
   }
 
   // issueStatus：目標專案 ISSUES.md 同編號那一行的狀態（todo／doing／wait／done／cancel；沒有那一行是 null）
+  // T-039 AC4.1：清單成本（流程＝run.calls 加總；開發段＝devCost 各切片＋主對話＋收尾＋未歸屬；值只有整數、字串、null）
+  const num = (n) => (Number.isFinite(n) ? n : 0);
+  const costSummary = (r) => {
+    const calls = Array.isArray(r.calls) ? r.calls : null, dc = r.devCost && typeof r.devCost === 'object' ? r.devCost : null;
+    const flow = calls && !r.tokensUnknown;
+    const dev = dc && dc.agent === 'claude' ? [...list(dc.slices), dc.main, dc.finish, dc.unassigned].filter(Boolean) : null;
+    return {
+      flowTotal: flow ? calls.reduce((s, c) => s + num(c?.input) + num(c?.cacheWrite) + num(c?.cacheRead) + num(c?.output), 0) : null,
+      flowOutput: flow ? calls.reduce((s, c) => s + num(c?.output), 0) : null,
+      devTotal: dev ? dev.reduce((s, b) => s + num(b.total), 0) : null,
+      devOutput: dev ? dev.reduce((s, b) => s + num(b.output), 0) : null,
+      rounds: Number.isInteger(dc?.rounds) ? dc.rounds : null,
+      at: typeof dc?.at === 'string' ? dc.at : null,
+    };
+  };
   const summary = (r, issueStatus = null, drift = null) => ({
     id: r.id, createdAt: r.createdAt, updatedAt: r.updatedAt, status: r.status, waiting: r.waiting,
     ticketId: r.input.ticketId, title: r.steps.classify?.out?.title || r.input.raw.slice(0, 30), project: r.input.project, mode: r.input.mode,
     file: r.result?.file || null, version: r.result?.version || null, adjusting: r.adjusting?.n || null,
     dev: r.dev?.at || null, issueStatus, metrics: runMetrics(r), // T-019：清單上方的指標彙總用
+    cost: costSummary(r),
     ...(drift ? { drift } : {}), // T-027 R7：落後欄位
   });
   // 每個專案只讀一次 ISSUES.md（issues.js 以 mtime 快取）；同編號有多行時取第一行

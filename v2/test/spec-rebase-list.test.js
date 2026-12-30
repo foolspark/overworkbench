@@ -80,7 +80,7 @@ const oldFields = (run) => ({
   project: run.input.project, mode: 'auto', file: run.result.file, version: 'v1', adjusting: null, dev: run.dev?.at || null, issueStatus: null,
   metrics: { follow: null, assumed: 0, escapes: 0, rounds: null, passed: null },
 });
-const withoutDrift = (s) => { const { drift, ...rest } = s; return rest; };
+const withoutDrift = (s) => { const { drift, cost, ...rest } = s; return rest; }; // cost 是 T-039 S11 新增的鍵，既有欄位比對時一併拿掉
 const routesMod = () => import('../../features/spec/server/spec.js');
 const listMod = () => import('../web/js/spec-list-map.js');
 
@@ -92,6 +92,35 @@ test('B12 列表摘要既有欄位與值不變', async () => {
   assert.ok(s, '列表裡有這筆');
   assert.deepEqual(Object.keys(withoutDrift(s)), OLD_KEYS);
   assert.deepEqual(withoutDrift(s), oldFields(run));
+});
+
+// ── T-039 AC4.1：列表摘要的 cost ─────────────────────────────────
+const COST_KEYS = ['at', 'devOutput', 'devTotal', 'flowOutput', 'flowTotal', 'rounds'];
+const bucket = (n) => ({ calls: 1, input: n, cacheWrite: n, cacheRead: n, output: n, total: 4 * n });
+test('AC4.1 runs 清單 summary 多帶 cost 且既有欄位不變', async () => {
+  const dir = repo('ac41');
+  const base = headOf(dir);
+  const call = (input, cacheWrite, cacheRead, output) => ({ step: 's', input, cacheWrite, cacheRead, output });
+  // (a) run.calls 兩筆（合計 1+2+3+4 + 10+20+30+40＝110、輸出 44）；devCost slices 1 與 2、main、finish、unassigned
+  const a = writeRun(dir, base, ['src/a.js'], {
+    calls: [call(1, 2, 3, 4), call(10, 20, 30, 40)],
+    devCost: { at: '2026-12-20T00:00:00.000Z', rounds: 2, sessions: ['x', 'y'], agent: 'claude', complete: true, slices: [{ id: 'S1', ...bucket(1) }, { id: 'S2', ...bucket(2) }], main: bucket(3), finish: bucket(4), unassigned: bucket(5) },
+  });
+  const b = writeRun(dir, base, ['src/a.js']);
+  const c = writeRun(dir, base, ['src/a.js'], { tokensUnknown: true, calls: [call(1, 1, 1, 1)] });
+  const d = writeRun(dir, base, ['src/a.js'], { calls: [], devCost: { at: '2026-12-21T00:00:00.000Z', rounds: 1, agent: 'codex', complete: true, slices: [], main: bucket(1), finish: bucket(1), unassigned: bucket(1) } });
+  const [sa, sb, sc, sd] = [await listed(a.id), await listed(b.id), await listed(c.id), await listed(d.id)];
+  for (const [s, run] of [[sa, a], [sb, b], [sc, c], [sd, d]]) {
+    assert.deepEqual(Object.keys(s.cost).sort(), COST_KEYS, '六個鍵固定');
+    const { cost, drift, ...rest } = s;
+    assert.deepEqual(rest, oldFields(run), '拿掉 cost 後既有欄位逐鍵相同');
+    assert.deepEqual(Object.keys(rest), OLD_KEYS);
+    for (const v of Object.values(cost)) assert.ok(v === null || typeof v === 'string' || Number.isInteger(v));
+  }
+  assert.deepEqual(sa.cost, { flowTotal: 110, flowOutput: 44, devTotal: 4 * (1 + 2 + 3 + 4 + 5), devOutput: 15, rounds: 2, at: '2026-12-20T00:00:00.000Z' });
+  assert.deepEqual(sb.cost, { flowTotal: null, flowOutput: null, devTotal: null, devOutput: null, rounds: null, at: null });
+  assert.deepEqual(sc.cost, { flowTotal: null, flowOutput: null, devTotal: null, devOutput: null, rounds: null, at: null }, 'tokensUnknown → 流程為 null');
+  assert.deepEqual(sd.cost, { flowTotal: 0, flowOutput: 0, devTotal: null, devOutput: null, rounds: 1, at: '2026-12-21T00:00:00.000Z' }, '空 calls 為 0；非 claude 的開發段為 null');
 });
 
 // ── AC7：列表摘要的 drift 與快取 ─────────────────────────────────
