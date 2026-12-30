@@ -171,6 +171,7 @@ export const LAYERS = {
   'v2/test/spec-adjfull.test.js': { tier: 'e2e', slowMs: 38264 },
   'v2/test/spec-api.test.js': { tier: 'e2e', slowMs: 67942 },
   'v2/test/spec-ask.test.js': { tier: 'integration' },
+  'v2/test/spec-lint-base.test.js': { tier: 'integration' },
   'v2/test/spec-baseline.test.js': { tier: 'integration' },
   'v2/test/spec-brief.test.js': { tier: 'e2e' },
   'v2/test/spec-calls.test.js': { tier: 'e2e' },

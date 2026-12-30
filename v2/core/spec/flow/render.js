@@ -1,4 +1,5 @@
 // v2/core/spec/flow/render.js — 純函式：spec 檢查（lint）、Markdown 輸出、確認訊息。不碰檔案、不呼叫 AI。
+import { execFileSync } from 'node:child_process';
 import { CHECKLIST, AC_LIMIT, SLICE_AC_MAX } from './prompts.js';
 import { mustAnswer } from '../../brief.js';
 
@@ -43,7 +44,7 @@ export function quadrant(scan) {
 export { mustAnswer };
 
 // ── 檢查：程式判定得了的結構問題（AI 審查之外的第二道）────────────────
-export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, heads } = {}) {
+export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, heads, base, cwd } = {}) {
   const out = [];
   const add = (ok, item, note = '', warn = false) => out.push({ ok, warn, item, note });
   const R = list(spec.requirements), AC = list(spec.acceptance), B = list(spec.baseline), S = list(spec.slices);
@@ -124,8 +125,31 @@ export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, hea
   }
   // 掃描後 HEAD 前進了（問答拖久、期間別的票 commit）：只提醒，不擋（D8）
   if (heads?.scan && heads?.write && heads.scan !== heads.write) add(true, '掃描和寫檔時的基準 commit 相同', `掃描時 HEAD 是 ${heads.scan}，寫檔時是 ${heads.write}；版號表和檔頭的基準 commit 以寫檔時為準`, true);
+  // T-039 R5：AC 條文不寫死行號、引用的檔案要在基準 commit 裡；兩條都只是 warn（fail 會多跑一輪自我審查）
+  const addWarn = (item) => out.push({ ok: true, warn: true, level: 'warn', item, note: '' });
+  const acTexts = (a) => [a.given, a.when, a.then, a.falsify, ...list(a.checks).map((c) => c && c.text)].map((t) => String(t ?? ''));
+  for (const a of AC) if (acTexts(a).some((t) => AC_LINE_RE.test(t))) addWarn(`AC 寫死行號：${a.id}`);
+  if (base && cwd) {
+    const newPaths = list(spec.impactMap).map((m) => String(m?.where ?? ''));
+    const inBase = (p) => {
+      try { execFileSync('git', ['-C', cwd, 'cat-file', '-e', `${base}:${p}`], { stdio: 'ignore' }); return true; } catch { return false; }
+    };
+    let isRepo = true;
+    try { execFileSync('git', ['-C', cwd, 'rev-parse', '--git-dir'], { stdio: 'ignore' }); } catch { isRepo = false; }
+    if (isRepo) {
+      for (const a of AC) {
+        const files = [...new Set(acTexts(a).flatMap((t) => t.match(AC_FILE_RE) || []))];
+        for (const f of files) {
+          if (newPaths.some((w) => w.includes(`${f}（新）`))) continue;
+          if (!inBase(f)) addWarn(`AC 引用的檔案不在基準 commit：${a.id} ${f}`);
+        }
+      }
+    }
+  }
   return out;
 }
+const AC_LINE_RE = /[\w./-]+\.\w+:\d+/;
+const AC_FILE_RE = /(?:[\w.-]+\/)*[\w.-]+\.(?:js|mjs|cjs|json|md|css|html)\b/g;
 
 // ── 大綱檢查（T-016 R1）：規則沿用 lintSpec，但不要求 AC 與切片細節 ─────────
 export function lintOutline(o, { size = 'M', decisions = [], scan, versions } = {}) {

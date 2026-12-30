@@ -318,3 +318,38 @@ test('AC16.3 舊紀錄與寫回照舊輸出調整', () => {
   ]) } });
   assert.deepEqual(changelog(md), [V1, '- v1.1 2026-11-19 調整：舊紀錄沒有 kind（無新決策）', '- v1.2 2026-11-21 調整：寫回待辦回覆：GAP-2、GAP-3（新決策 D9）']);
 });
+
+// ── T-039 S14（R5）：AC 寫死行號與基準查證 ──
+import { detailPrompt } from '../core/spec/flow/prompts.js';
+const warnsOf = (l, head) => l.filter((x) => String(x.item).startsWith(head));
+
+test('AC5.1 lintSpec 以 warn 標出 AC 寫死行號', () => {
+  const base = lintSpec(spec());
+  const s = spec();
+  s.acceptance[0].then = 'foo.js:123 回傳 1';
+  s.acceptance[0].falsify = 'bar.js:9 也不對';
+  s.acceptance[0].checks = [{ kind: '邊界', text: 'baz.js:7' }];
+  s.impactMap[0].where = 'foo.js:123';
+  s.baseline[0].where = 'foo.js:123';
+  const w = warnsOf(lintSpec(s), 'AC 寫死行號：');
+  assert.equal(w.length, 1, '同一條 AC 多處行號只出一條');
+  assert.equal(w[0].item, 'AC 寫死行號：AC1.1');
+  assert.equal(w[0].warn, true);
+  assert.equal(w[0].level, 'warn');
+  assert.equal(w[0].ok, true, '不能是 fail 等級（會多跑一輪自我審查）');
+  assert.equal(lintSpec(s).length, base.length + 1, '既有項目數量不變');
+  assert.deepEqual(lintSpec(s).filter((x) => !String(x.item).startsWith('AC 寫死行號')), base);
+});
+test('AC5.1 只寫檔名、沒有 :行號 → 不 warn', () => {
+  const s = spec();
+  s.acceptance[0].then = 'foo.js 回傳 1';
+  assert.equal(warnsOf(lintSpec(s), 'AC 寫死行號：').length, 0);
+});
+
+test('AC5.3 第 5 步提示詞要求 AC 範例只引用掃描事實', () => {
+  const run = { input: { raw: 'x' }, steps: { classify: { out: { restate: 'r', requirements: [] } }, scan: { out: { size: 'M' } }, plan: { out: {} } }, decisions: [] };
+  const p = detailPrompt(run, {}, {});
+  assert.ok(p.startsWith('［步驟 5／'));
+  assert.ok(p.includes('只能引用掃描結果'));
+  assert.ok(p.includes('不寫死行號'));
+});

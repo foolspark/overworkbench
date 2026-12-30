@@ -761,7 +761,7 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
       const g = await baseFor(run, run.input.project);
       const versions = g.full ? await versionTable(run.input.project, g.full) : [];
       const heads = { scan: run.git?.head, write: g.head };
-      const lintOf = (sp) => lintSpec(sp, { size: sizeOf(run), decisions: run.decisions, scan: run.steps.scan.out, versions, heads });
+      const lintOf = (sp) => lintSpec(sp, { size: sizeOf(run), decisions: run.decisions, scan: run.steps.scan.out, versions, heads, ...(g.full ? { base: g.full, cwd: run.input.project } : {}) });
       const vt = { versions, head: g.head };
       // 交叉審查暫停後接回（T-014 R8）：從存下的那一輪（spec、前面各輪、主 AI 的審查、提示詞）接著做
       const saved = st.cross; delete st.cross;
