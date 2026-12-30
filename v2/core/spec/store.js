@@ -92,6 +92,25 @@ export function createStore(dataDir) {
       const lines = (escapes || []).map((e) => JSON.stringify({ date, runId: run.id, ticket: run.input?.ticketId || '', project: run.input?.project || '', missing: String(e?.missing || ''), suggestion: String(e?.suggestion || ''), shouldBeAsked: String(e?.shouldBeAsked || '') }));
       if (lines.length) fs.appendFileSync(path.join(dataDir, 'escapes.jsonl'), lines.join('\n') + '\n');
     },
+    // 開發段違反項（T-039 R7）：寫 dev-escapes.jsonl（和 escapes.jsonl 同資料夾，不回流提示詞）；
+    // 依 run、clause、file、line、what 去重（含同批內），只附加新的，回傳實際寫入筆數
+    appendDevEscapes(rows) {
+      const f = path.join(dataDir, 'dev-escapes.jsonl');
+      const key = (e) => JSON.stringify([e?.run, e?.clause, e?.file, e?.line, e?.what]);
+      const seen = new Set();
+      try { for (const l of fs.readFileSync(f, 'utf8').split(/\r?\n/)) { if (!l.trim()) continue; try { seen.add(key(JSON.parse(l))); } catch { /* 壞行略過 */ } } } catch { /* 沒檔 */ }
+      const at = new Date().toISOString();
+      const lines = [];
+      for (const r of Array.isArray(rows) ? rows : []) {
+        if (!r || typeof r !== 'object') continue;
+        const k = key(r);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        lines.push(JSON.stringify({ ...r, at }));
+      }
+      if (lines.length) { fs.mkdirSync(dataDir, { recursive: true }); fs.appendFileSync(f, lines.join('\n') + '\n'); }
+      return lines.length;
+    },
     // 同專案最新的 n 件漏問（T-019 R3，新的在前）；專案路徑比對不分大小寫、不管斜線方向
     recentEscapes(project, n = 10) {
       const key = (p) => String(p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();

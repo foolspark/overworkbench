@@ -22,6 +22,19 @@ if (!id || !rep) fail('用法：node usage-cli.js --id <編號> --report <報告
 const regressions = count('--regressions'), gapsArg = count('--gaps');
 const report = path.resolve(rep);
 if (!fs.existsSync(report)) fail(`找不到報告：${report}`);
+// T-039 R7：先把驗收違反項寫進 dev-escapes.jsonl（在找對話之前，找不到對話也照寫）；報告在 <專案>/docs/specs/ 底下
+const store = createStore(path.join(DATA_DIR, 'spec'));
+const projectDir = path.resolve(path.dirname(report), '..', '..');
+try {
+  const vf = path.join(path.dirname(report), `${id}_evidence`, 'slices', 'verify.json');
+  const vio = fs.existsSync(vf) ? JSON.parse(fs.readFileSync(vf, 'utf8')).violations : null;
+  if (Array.isArray(vio) && vio.length) {
+    const sr0 = findSpecRun(store.listRuns(), id, projectDir);
+    const runId = sr0?.id || `${projectDir}:${id}`;
+    const n = store.appendDevEscapes(vio.filter((v) => v && typeof v === 'object').map((v) => ({ run: runId, project: sr0?.input?.project || projectDir, id, at: '', clause: v.clause, file: v.file, line: v.line, what: v.what, why: v.why, confidence: v.confidence })));
+    console.log(`已寫入 dev-escapes.jsonl：${n} 筆新違反項`);
+  }
+} catch (e) { console.error(`（dev-escapes 沒寫入：${e.message}）`); }
 const run = findRun(id, { projectsDir: agents.get('claude').home.projects /* claude 的家（#89） */, archiveDir: ARCHIVE_CONV_DIR, report });
 if (!run) fail(`找不到 ${id} 的全自動開發對話（第一句是「請照 … 全自動開發 ${id}：」、有子代理、工作目錄是報告所在專案的對話）`);
 const d = collectRun(run);
@@ -30,8 +43,7 @@ console.log(`已寫入 ${path.basename(report)}：主對話 ${d.main.calls} 次�
 
 // CC-99 回填：spec 紀錄用對話的工作目錄（主專案）＋編號找
 const project = cwdOf(run.file);
-const store = createStore(path.join(DATA_DIR, 'spec'));
-const sr = project && findSpecRun(store.listRuns(), id, project);
+const sr =project && findSpecRun(store.listRuns(), id, project);
 if (!sr) console.log(`（沒有找到 ${id} 的需求規格執行紀錄，開發結果沒有回填）`);
 else {
   const { calls, cacheWrite, cacheRead, output, total, activeMs, wallMs } = d.total;

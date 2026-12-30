@@ -445,3 +445,87 @@ test('AC3.4 usage-cli 檔頭註解記下收尾用量口徑', () => {
   const head = fs.readFileSync(CLI, 'utf8').split('\n').slice(0, 15).join('\n');
   assert.match(head, /收尾與驗收段不含執行 usage-cli 之後的收尾用量/);
 });
+
+// ---- T-039 S17：收尾把 verify.json 違反項寫進 dev-escapes.jsonl ----
+const vio = (n, extra = {}) => ({ clause: `B${n}`, file: `src/f${n}.js`, line: n, what: `改了 ${n}`, why: `違反 ${n}`, confidence: 'high', ...extra });
+const writeVerify = (id, violations) => {
+  const dir = path.join(project, 'docs', 'specs', `${id}_evidence`, 'slices');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'verify.json'), JSON.stringify({ model: 'opus', checked: ['B1'], violations, notes: [] }));
+};
+const devEsc = () => path.join(home, 'cc-client', 'spec', 'dev-escapes.jsonl');
+const escF = () => path.join(home, 'cc-client', 'spec', 'escapes.jsonl');
+const readRows = () => (fs.existsSync(devEsc()) ? fs.readFileSync(devEsc(), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const mkRep = (id) => { const f = path.join(project, 'docs', 'specs', `${id}_報告.html`); fs.writeFileSync(f, `<html><body>${MARK_START}${MARK_END}</body></html>`); return f; };
+
+test('AC7.1 usage-cli 收尾把 verify.json 違反項寫進 dev-escapes.jsonl', () => {
+  makeRun(path.join(projects, 'C--proj'), 'sess-T-70', 'T-70');
+  const runDir = path.join(home, 'cc-client', 'spec', 'runs', 'r-t70');
+  fs.mkdirSync(runDir, { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'run.json'), JSON.stringify({ id: 'r-t70', createdAt: '2026-12-01', status: 'done', input: { ticketId: 'T-70', project }, steps: {} }));
+  writeVerify('T-70', [vio(1), vio(2)]);
+  const rep = mkRep('T-70');
+  const escBefore = fs.existsSync(escF()) ? fs.readFileSync(escF(), 'utf8') : null;
+  const before = readRows().length;
+  const r = cli(['--id', 'T-70', '--report', rep]);
+  assert.equal(r.status, 0, r.stderr);
+  const rows = readRows().slice(before);
+  assert.equal(rows.length, 2);
+  for (const [i, row] of rows.entries()) {
+    assert.equal(row.run, 'r-t70');
+    assert.equal(row.project, project);
+    assert.equal(row.id, 'T-70');
+    assert.ok(!Number.isNaN(Date.parse(row.at)));
+    for (const k of ['clause', 'file', 'line', 'what', 'why', 'confidence']) assert.equal(row[k], vio(i + 1)[k], k);
+  }
+  assert.equal(fs.existsSync(escF()) ? fs.readFileSync(escF(), 'utf8') : null, escBefore, 'escapes.jsonl 不變');
+});
+
+test('AC7.1 檢查點：找不到對話 → 結束碼 1，dev-escapes 照寫；找不到 spec run → run＝<專案>:<編號>', () => {
+  writeVerify('T-71X', [vio(3)]);
+  const rep = mkRep('T-71X');
+  const before = readRows().length;
+  const r = cli(['--id', 'T-71X', '--report', rep]);
+  assert.equal(r.status, 1);
+  const rows = readRows().slice(before);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].run, `${project}:T-71X`);
+  assert.equal(rows[0].id, 'T-71X');
+});
+
+test('AC7.1 檢查點：沒有 verify.json 或 violations 是空的 → 不寫、不報錯', () => {
+  makeRun(path.join(projects, 'C--proj'), 'sess-T-72', 'T-72');
+  const rep = mkRep('T-72');
+  const before = readRows().length;
+  const r = cli(['--id', 'T-72', '--report', rep]);
+  assert.equal(r.status, 0, r.stderr);
+  writeVerify('T-72', []);
+  const r2 = cli(['--id', 'T-72', '--report', rep]);
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.equal(readRows().length, before);
+});
+
+test('AC7.2 dev-escapes 重跑不重複寫入', async () => {
+  makeRun(path.join(projects, 'C--proj'), 'sess-T-73', 'T-73');
+  writeVerify('T-73', [vio(1), vio(2)]);
+  const rep = mkRep('T-73');
+  const base = readRows().length;
+  assert.equal(cli(['--id', 'T-73', '--report', rep]).status, 0);
+  assert.equal(readRows().length - base, 2);
+  assert.equal(cli(['--id', 'T-73', '--report', rep]).status, 0);
+  assert.equal(readRows().length - base, 2, '重跑不增加');
+  writeVerify('T-73', [vio(1), vio(2), vio(3)]);
+  assert.equal(cli(['--id', 'T-73', '--report', rep]).status, 0);
+  assert.equal(readRows().length - base, 3, '新增一筆才多一行');
+
+  // appendDevEscapes 直接呼叫：回傳實際寫入筆數；只換 why 視為同一筆
+  const { createStore } = await import('../core/spec/store.js');
+  const st = createStore(path.join(home, 'cc-client', 'spec'));
+  const row = { run: 'R', project: 'P', id: 'T-1', ...vio(9) };
+  assert.equal(st.appendDevEscapes([row, row]), 1, '同批內重複也只寫一筆');
+  assert.equal(st.appendDevEscapes([{ ...row, why: '換說法' }]), 0);
+  assert.equal(st.appendDevEscapes([{ ...row, line: 10 }]), 1);
+  assert.ok(!Number.isNaN(Date.parse(readRows().at(-1).at)));
+  // recentEscapes 不讀 dev-escapes
+  assert.deepEqual(st.recentEscapes('P'), []);
+});
