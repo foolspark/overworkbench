@@ -233,6 +233,7 @@ export function sliceRules(id, sid) {
   return [
     '- 範圍：只做這張卡的切片與 AC。開工前先跑 preflight，照結束碼處理：0 通過；2 重疊時，列出的檔全是本片切片 JSON 的 handoff.files 或證據路徑就當成上次中斷、直接接續，其他重疊不改任何檔就交回；任何情況都不准 stash、checkout、reset。',
     '- TDD：先寫會失敗的測試、跑出紅燈，再實作到綠燈；紅燈、綠燈都用 evidence 指令跑並存檔。',
+    '- 同片：同一行為的測試、守護型測試和它守的實作放在同一片，不拆到不同切片；守護型測試（本來就會過、用來鎖住不能破的行為）不必先紅，證據改用 evidence-cli 的 --guard <理由> 存。',
     '- 測試：只跑這個切片相關的測試檔（related 列出的：檔名或類別名命中的，含引用本片動過的場景／prefab 檔名的守護測試，並固定帶上公開閘門測試；列出的全部都要跑，不要自己刪減），完整 npm test 整輪只跑一次、交給收尾子代理。測試和長指令一律在前景跑，Bash 工具明寫 timeout: 600000，不用 run_in_background，也不用 until／sleep 輪詢；不用 python3；改程式檔一律用 Write／Edit，不用 heredoc／node -e 寫含反斜線的內容（Edit 對不上多半是 CRLF，縮小比對範圍再改）；暫存檔放 .git/cc-tmp/<切片編號>/，不用系統 Temp。子代理等不到背景通知，所以這幾條由 cc-slice 的守門 hook 機械強制：沒帶 timeout 自動補、背景執行與輪詢、git stash／checkout／reset／restore、拿掉測試 skip、heredoc／node -e 把反斜線寫進程式檔、碰系統 Temp 會被擋下；被擋就照它給的原因改做法，不要換寫法繞過。平台相依、在這台機器 skip 的測試不拿掉 skip 硬跑，標「待 CI 驗」寫進 watch。',
     '- 讀檔：大檔先用 Grep 找位置，再用 offset／limit 讀需要的段落，不整份讀。',
     `- 證據：存在 ${ev}；畫面類附實際結果截圖（單張＞連續截圖＞影片），非畫面類存測試或指令輸出；不是靠自動測試驗證的 AC 一律要擷取證據圖片；jpg／webp 低解析度，單檔 ≤ 2 MB。截圖前先照驗證題步驟確認預期，截圖後用 Read 看圖逐條對照；Unity 專案用上面的拍照清單一次拍完。子代理不能再開子代理。`,

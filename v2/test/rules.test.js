@@ -662,3 +662,28 @@ test('AC3.8 autoDevPrompt 與派工卡含 description 命名約定', () => {
   // 第一句仍被 devmark 認得
   assert.match(auto, /^請照 \S+ 全自動開發 \S+?：/);
 });
+
+// ── T-039 S16：守護型測試同片規則（R6、AC6.4）──
+// 獨立一組，不加進 TDD_KEYS，也不進 devPrompt（devprompt-73f8f0b fixture 逐字比對）
+const GUARD_KEYS = ['守護型測試', '和它守的實作放在同一片', '--guard <理由>'];
+test('AC6.4 GUARD_KEYS 同片規則出現在 render、autoDevPrompt、sliceRules', () => {
+  const render = renderWith(), auto = autoOf('withRow'), rules = sliceRules('T-9', 'S2').join('\n');
+  const outs = { renderSpec: render, autoDevPrompt: auto, sliceRules: rules };
+  for (const [n, t] of Object.entries(outs)) {
+    assert.deepEqual(missingKeys(t, GUARD_KEYS), [], n);
+    // 失敗檢查點：任一句拿掉都會被抓到
+    for (const k of GUARD_KEYS) assert.deepEqual(missingKeys(t.split(k).join(''), GUARD_KEYS), [k], `${n} 拿掉「${k}」`);
+  }
+  // SLICE 規則（planPrompt 帶）含同片規則
+  const plan = planPrompt({ input: { ticketId: 'T-1', raw: 'x', source: {} }, notes: [], steps: { classify: { out: {} }, scan: { out: { size: 'M', clarity: '清楚', costOfError: '貴' } }, plan: {} }, decisions: [] }, {});
+  assert.ok(plan.includes('和它守的實作放在同一片'), 'SLICE 規則');
+  assert.ok(render.includes('同一行為的測試、守護型測試和它守的實作放在同一片'));
+  // 邊界：互不為子字串；TDD_KEYS 原封不動
+  for (const a of GUARD_KEYS) for (const b of GUARD_KEYS) if (a !== b) assert.ok(!a.includes(b), `「${b}」是「${a}」的子字串`);
+  assert.deepEqual(TDD_KEYS, ['先寫會失敗的測試', '紅燈', '綠燈', '紅燈的測試輸出存進證據']);
+  // 失敗檢查點：devPrompt 不得帶 GUARD_KEYS（AC11.3 fixture 逐字）
+  for (const r of [promptR().withRow, promptR().noRow]) {
+    const d = loadPrompt('devPrompt')(r);
+    for (const k of GUARD_KEYS) assert.ok(!d.includes(k), `devPrompt 不該含「${k}」`);
+  }
+});
