@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadSlices } from './report.js';
+import { loadSlices } from './report/report.js';
 
 const str = (v) => (v === undefined || v === null ? '' : String(v));
 const ID_RE = (p) => new RegExp(`(?<![A-Za-z0-9])(${p}\\d+)(?![\\d.])`, 'g');

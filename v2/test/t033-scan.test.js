@@ -13,7 +13,7 @@ import { createEngine, normalizeMerged, concatScans, orderSingleAngle, stripSing
 import { runClaude } from '../core/spec/claude.js';
 import { SCAN_ANGLES } from '../core/spec/prompts.js';
 import * as S from '../core/spec/schemas.js';
-import { callsOf, CALL_COLS } from '../core/spec/measure.js';
+import { callsOf, CALL_COLS } from '../core/spec/report/measure.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let tmp, project, store, engine, argsLog, promptLog;

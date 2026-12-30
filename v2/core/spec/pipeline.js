@@ -308,7 +308,7 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
     const t0 = Date.now();
     const kind = (String(prompt).match(/^［步驟 (\d)／([^］]*)］/) || []).slice(1).join('／') || stepId;
     const asked = model || run.input.model;
-    // CC-99 量測：每次呼叫（含失敗、取消）記進 run.calls；它不隨重跑清掉，重做的花費與重試次數才看得到（彙總在 core/spec/measure.js）
+    // CC-99 量測：每次呼叫（含失敗、取消）記進 run.calls；它不隨重跑清掉，重做的花費與重試次數才看得到（彙總在 core/spec/report/measure.js）
     const measure = (r, err) => (run.calls ||= []).push({
       at: new Date(t0).toISOString(), ms: Date.now() - t0, step: stepId, kind, ...(agent ? { agent } : {}), tools,
       model: r?.model || asked || 'default', effort: effort || 'default', promptChars: String(prompt).length,

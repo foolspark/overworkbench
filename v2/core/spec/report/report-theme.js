@@ -1,4 +1,4 @@
-// v2/core/spec/report-theme.js — 開發報告的版面範本（樣式＋互動 JS）與走樣檢查。
+// v2/core/spec/report/report-theme.js — 開發報告的版面範本（樣式＋互動 JS）與走樣檢查。
 // 版面以使用者定案的報告 html 為準（12-11 逐輪確認的那一份）：樣式與 JS 由 report-theme-cli.js 抽成 report-theme/theme.css、theme.js，
 // report.js 組報告時嵌進去；產生的報告也帶同樣的 <style id="cc-report-css">／<script id="cc-report-js">，改好的報告可以再抽回來。
 // 走樣檢查：範本 CSS 用到的 class、JS 會找的 id 與 class，產生器的輸出都要有，不然樣式套不上、互動會壞（CC-95 之後的教訓：版面只照文字規格重寫，外觀跑掉沒人擋）。

@@ -1,4 +1,4 @@
-// v2/core/spec/usage.js — 全自動開發一輪的用量統計，寫進 <編號>_報告.html 的固定區塊（CC-93）。
+// v2/core/spec/report/usage.js — 全自動開發一輪的用量統計，寫進 <編號>_報告.html 的固定區塊（CC-93）。
 // 一輪＝第一句是 autoDevPrompt「請照 … 全自動開發 <id>：」的那個對話（devmark.parse 認），子代理＝該對話的 subagents，不用時間推定。
 // 算法同 ~/.claude/cc-client/autodev-stats/stats.mjs（長期統計，兩邊數字要一致）：usage 以 message.id 去重；
 // 牆鐘＝第一筆到最後一筆紀錄；實際耗時＝相鄰紀錄間隔加總，單一間隔超過 IDLE_CAP 只算 IDLE_CAP（排除等人、卡住的 shell）。
@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { parse } from './devmark.js';
+import { parse } from '../devmark.js';
 
 export const IDLE_CAP = 10 * 60000;
 export const MARK_START = '<!-- cc-usage:start -->';

@@ -1,4 +1,4 @@
-// node --test v2/test/spec-report-theme.test.js — 開發報告的版面範本（core/spec/report-theme.js＋report-theme-cli.js）。
+// node --test v2/test/spec-report-theme.test.js — 開發報告的版面範本（core/spec/report/report-theme.js＋report-theme-cli.js）。
 // 守住：產生器輸出用到範本的每個 class 與 id（走樣檢查）、報告嵌的範本抽得回來、--from 只寫到 CC_REPORT_THEME_DIR 指的暫存資料夾。
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
 import { test, after } from 'node:test';
@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { extractTheme, cssClasses, jsRefs, themeDrift, sampleReport, readTheme } from '../core/spec/report-theme.js';
+import { extractTheme, cssClasses, jsRefs, themeDrift, sampleReport, readTheme } from '../core/spec/report/report-theme.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'spec', 'report-theme-cli.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-report-theme-'));

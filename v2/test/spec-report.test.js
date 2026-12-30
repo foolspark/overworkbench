@@ -1,4 +1,4 @@
-// node --test v2/test/spec-report.test.js — CC-95 ①：開發報告由程式從切片 JSON 組出（core/spec/report.js＋report-cli.js）。
+// node --test v2/test/spec-report.test.js — CC-95 ①：開發報告由程式從切片 JSON 組出（core/spec/report/report.js＋report-cli.js）。
 // 假資料照 T-019 的形狀（14 片、40 條 AC、實測題、缺口決策題、證據檔），內容全是假的；專案放拋棄式資料夾、spec 紀錄放拋棄式 CC_HOME。
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
 import { test, before, after } from 'node:test';
@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildReport, loadSlices, assemble, sliceDir } from '../core/spec/report.js';
-import { MARK_START, MARK_END } from '../core/spec/usage.js';
+import { buildReport, loadSlices, assemble, sliceDir } from '../core/spec/report/report.js';
+import { MARK_START, MARK_END } from '../core/spec/report/usage.js';
 import { DATA_DIR } from '../core/paths.js';
 import { createStore } from '../core/spec/store.js';
 

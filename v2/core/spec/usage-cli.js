@@ -7,9 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ARCHIVE_CONV_DIR, DATA_DIR } from '../paths.js';
 import * as agents from '../agents/index.js';
-import { findRun, collectRun, usageSection, writeUsage, cwdOf } from './usage.js';
+import { findRun, collectRun, usageSection, writeUsage, cwdOf } from './report/usage.js';
 import { createStore } from './store.js';
-import { findSpecRun, gapCount, applyOutcome } from './measure.js';
+import { findSpecRun, gapCount, applyOutcome } from './report/measure.js';
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };

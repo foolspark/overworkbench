@@ -1,4 +1,4 @@
-// node --test v2/test/spec-usage.test.js — CC-93：全自動開發報告的用量統計（core/spec/usage.js＋usage-cli.js）。
+// node --test v2/test/spec-usage.test.js — CC-93：全自動開發報告的用量統計（core/spec/report/usage.js＋usage-cli.js）。
 // 假的對話存檔放在拋棄式 CC_HOME：projects/<專案>/<session>.jsonl＋<session>/subagents，另一份放在歸檔區。
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME
 import { test, before, after } from 'node:test';
@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { measure, findRun, collectRun, usageSection, writeUsage, MARK_START, MARK_END } from '../core/spec/usage.js';
+import { measure, findRun, collectRun, usageSection, writeUsage, MARK_START, MARK_END } from '../core/spec/report/usage.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'spec', 'usage-cli.js');
 let tmp, home, projects, archive, project;

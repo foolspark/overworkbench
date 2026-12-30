@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildVerifyCard, VERIFY_FILE } from '../core/spec/verify-cli.js';
-import { buildReport, loadSlices } from '../core/spec/report.js';
+import { buildReport, loadSlices } from '../core/spec/report/report.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'spec', 'verify-cli.js');
 const ID = 'T-9';

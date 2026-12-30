@@ -7,8 +7,8 @@
 import path from 'node:path';
 import { DATA_DIR } from '../paths.js';
 import { createStore } from './store.js';
-import { findSpecRun } from './measure.js';
-import { assemble, rootsOf, writeReport, VERDICTS } from './report.js';
+import { findSpecRun } from './report/measure.js';
+import { assemble, rootsOf, writeReport, VERDICTS } from './report/report.js';
 
 const file = process.argv[2];
 if (!file || !/_報告\.html$/i.test(file)) { console.error('用法：node report-cli.js <docs/specs/<編號>_報告.html>'); process.exit(1); }

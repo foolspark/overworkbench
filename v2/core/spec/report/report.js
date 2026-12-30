@@ -1,4 +1,4 @@
-// v2/core/spec/report.js — spec 開發報告 <編號>_報告.html 由程式組出（CC-95 ①）。
+// v2/core/spec/report/report.js — spec 開發報告 <編號>_報告.html 由程式組出（CC-95 ①）。
 // 開發子代理每個切片只寫 docs/specs/<編號>_evidence/slices/S<n>.json（收尾另寫 final.json），跑 report-cli.js 組 html，不手寫 html。
 // 資料來源：spec 執行紀錄的 steps.spec.out（AC、切片、基準線）＋切片 JSON＋ISSUES.md 那一行的待確認＋git log 的 [<編號> AC…] commit。
 // 卡片外層帶 data-ac／data-verdict／data-q（handoff 插件 spec-report-guard.cjs 讀），證據用相對路徑（<編號>_evidence/…）引用。
@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { MARK_START, MARK_END } from './usage.js';
-import { parseIssues, readAllText } from '../issues.js';
+import { parseIssues, readAllText } from '../../issues.js';
 import { readTheme } from './report-theme.js';
 
 export const SLICE_DIR = 'slices';
@@ -319,7 +319,7 @@ function render(m) {
   const pend = stats.wait + stats.fail;
   return `<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- 這份報告由工作台 report-cli.js 從 ${esc(id)}_evidence/slices/*.json 組出，不要手改；要改內容改 JSON 再重跑指令。版面範本在工作台 v2/core/spec/report-theme/ -->
+<!-- 這份報告由工作台 report-cli.js 從 ${esc(id)}_evidence/slices/*.json 組出，不要手改；要改內容改 JSON 再重跑指令。版面範本在工作台 v2/core/spec/report/report-theme/ -->
 <title>${esc(title)}</title><style id="cc-report-css">
 ${theme.css}</style><script id="cc-report-js">
 ${theme.js}</script></head>

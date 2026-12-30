@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { OWNERS, SHARED, collectImports, scanSpecBoundary } from './spec-subsystems.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -106,4 +107,51 @@ test('AC1.1 collectImports：靜態、export from、動態 import() 都收，動
   assert.ok(dyn.includes('../toolchain/card.js'));
   const r = scanSpecBoundary({ files: ['report/x.js', 'toolchain/card.js'], imports: { 'report/x.js': dyn } });
   assert.deepEqual(r, [{ file: 'report/x.js', spec: '../toolchain/card.js', rule: 'cross' }]);
+});
+
+// ── T-039 S2（AC1.2）：報告模組搬進 report/ ─────────────────────────────
+test('AC1.2 報告模組位於 report/ 且根目錄無殘留、CLI 皆可載入', () => {
+  for (const n of ['report.js', 'report-theme.js', 'usage.js', 'measure.js']) {
+    assert.ok(fs.existsSync(path.join(SPEC_DIR, 'report', n)), `report/${n} 應存在`);
+    assert.equal(fs.existsSync(path.join(SPEC_DIR, n)), false, `根目錄不該留 ${n}`);
+  }
+  for (const n of ['theme.css', 'theme.js']) assert.ok(fs.existsSync(path.join(SPEC_DIR, 'report', 'report-theme', n)), `report/report-theme/${n}`);
+  assert.equal(fs.existsSync(path.join(SPEC_DIR, 'report-theme')), false, '根目錄不該留 report-theme/');
+  // 歸屬表 owner 是 report 的檔，實際位置逐支一致
+  const real = realFiles();
+  for (const [name, owner] of Object.entries(OWNERS)) if (owner === 'report') assert.ok(real.includes(`report/${name}`), `${name} 應在 report/`);
+  assert.deepEqual(real.filter((f) => f.startsWith('report/')).sort(), ['report/measure.js', 'report/report-theme.js', 'report/report.js', 'report/usage.js']);
+  const imports = {};
+  for (const f of real) imports[f] = collectImports(fs.readFileSync(path.join(SPEC_DIR, f), 'utf8'));
+  assert.deepEqual(scanSpecBoundary({ files: real, imports }), []);
+
+  // THEME_DIR 解析到 report/report-theme，讀得到 theme.css／theme.js；CC_REPORT_THEME_DIR 仍以它為準
+  const url = pathToFileURL(path.join(SPEC_DIR, 'report', 'report-theme.js')).href;
+  const probe = (extra) => {
+    const env = { ...process.env, ...extra };
+    if (!extra) delete env.CC_REPORT_THEME_DIR;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import(${JSON.stringify(url)}).then((m) => console.log(JSON.stringify({ dir: m.THEME_DIR })))`], { encoding: 'utf8', env });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout.trim().split('\n').pop()).dir;
+  };
+  const dir = probe(null);
+  assert.equal(path.resolve(dir), path.join(SPEC_DIR, 'report', 'report-theme'));
+  assert.ok(fs.existsSync(path.join(dir, 'theme.css')) && fs.existsSync(path.join(dir, 'theme.js')));
+  const custom = path.join(REPO, 'no-such-theme-dir');
+  assert.equal(path.resolve(probe({ CC_REPORT_THEME_DIR: custom })), custom);
+
+  // B21：根目錄 15 支 *-cli.js 用 node 載入都不丟 ERR_MODULE_NOT_FOUND（只看載入錯誤，不要求結束碼）
+  const clis = fs.readdirSync(SPEC_DIR).filter((f) => f.endsWith('-cli.js'));
+  assert.equal(clis.length, 15);
+  for (const c of clis) {
+    const r = spawnSync(process.execPath, [path.join(SPEC_DIR, c), '--help'], { encoding: 'utf8', timeout: 20000, cwd: REPO, input: '' });
+    const err = `${r.stderr || ''}${r.stdout || ''}`;
+    assert.equal(/ERR_MODULE_NOT_FOUND|Cannot find module|requested module/.test(err), false, `${c} 載入失敗：${err.slice(0, 300)}`);
+  }
+  const ck = spawnSync(process.execPath, [path.join(SPEC_DIR, 'report-theme-cli.js'), '--check'], { encoding: 'utf8', cwd: REPO });
+  // 走樣清單為空：結束碼 0、只印通過那一行，沒有「- 範本 CSS…（N）」清單列
+  assert.equal(ck.status, 0);
+  assert.ok(ck.stdout.includes('走樣檢查通過'));
+  assert.equal(/^- /m.test(ck.stdout), false);
+  assert.ok(fs.readFileSync(path.join(SPEC_DIR, 'report', 'report.js'), 'utf8').includes('v2/core/spec/report/report-theme/'));
 });

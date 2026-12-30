@@ -1,8 +1,8 @@
-// v2/core/spec/measure.js — 需求規格的量測彙總（CC-99，純函式＋回填）：每次 AI 呼叫（run.calls，pipeline 的 ai() 記）→ 每步彙總 → 整份 run 彙總，
+// v2/core/spec/report/measure.js — 需求規格的量測彙總（CC-99，純函式＋回填）：每次 AI 呼叫（run.calls，pipeline 的 ai() 記）→ 每步彙總 → 整份 run 彙總，
 // 加上開發結束後回填的結果（run.outcome：規格缺口數、回歸數），匯出 csv 做跨 run 比較（metrics-cli.js）。給日後省 token、提升品質、降低耗時的優化用。
 // CC-99 之前的紀錄沒有 run.calls：退回各步的 steps.*.calls（只有 in／out，快取分項、模型等記 null），被重跑清掉的呼叫找不回來。
 import path from 'node:path';
-import { parseIssues, readAllText } from '../issues.js';
+import { parseIssues, readAllText } from '../../issues.js';
 
 const list = (a) => (Array.isArray(a) ? a : []);
 const STEP_IDS = ['classify', 'scan', 'ask', 'plan', 'spec'];
