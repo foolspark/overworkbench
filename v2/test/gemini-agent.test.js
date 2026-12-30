@@ -201,7 +201,7 @@ test('AC3.3：gemini 分頁有「壓縮」並送 /compress、「內容用量」�
   assert.deepEqual(ids.filter((id) => id.startsWith('g-')), ['g-mode', 'g-compress', 'g-clear', 'g-stats', 'g-model', 'g-memory', 'g-tools', 'g-mcp']);
   assert.ok(!ids.some((id) => ['b-advisor', 'b-effort', 'b-compact', 'b-rename'].includes(id)), '不列 claude 的目錄');
   assert.ok(!a.list.some((x) => x.skill), '沒有 Skills');
-  assert.deepEqual(a.pins, ['g-mode', 'g-compress', 'g-clear', 'g-stats', 'b-terminal']); // b-terminal：App 型動作「開 Terminal」
+  assert.deepEqual(a.pins, ['g-mode', 'g-compress', 'g-clear', 'g-stats', 'b-terminal', 'b-relay']);
   assert.equal(a.agent, 'gemini'); assert.equal(a.tui, gemini.tui);
   const by = Object.fromEntries(M.actionsFor(a.list, a.tui).map((x) => [x.id, x]));
   assert.equal(by['g-compress'].text, '/compress'); assert.equal(by['g-compress'].name, '壓縮對話');

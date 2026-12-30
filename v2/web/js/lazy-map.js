@@ -9,6 +9,7 @@ export const LAZY_PANELS = Object.freeze({
   grillrun: './ui/grillrun.js',
   feedback: './ui/feedback.js',
   knowledge: './ui/knowledge.js',
+  relay: './ui/relay.js',
   triage: './ui/triage.js', // T-031 盤點面板（待辦標題列、側欄專案右鍵）
 });
 

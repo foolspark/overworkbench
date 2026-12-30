@@ -186,7 +186,7 @@ test('AC4.4：舊 state 的 pins 啟動後變成 pinsByAgent.claude 同一份順
 test('ActionCatalog：claude adapter 的 catalog 沿用改動前的 b-* id 與順序、defaultPins 與舊 DEFAULT_PINS 相同；deep freeze', async () => {
   const { catalog } = agents.get('claude');
   assert.deepEqual(catalog.actions.map((a) => a.id), ['b-mode', 'b-compact', 'b-clear', 'b-context', 'b-model', 'b-rename', 'b-effort', 'b-advisor']);
-  assert.deepEqual([...catalog.defaultPins], ['b-mode', 'b-compact', 'b-clear', 'b-wrap', 'b-kb-extract', 'b-resume-handoff', 'b-terminal']); // b-terminal：App 型動作「開 Terminal」（docs/AI/terminal.md）
+  assert.deepEqual([...catalog.defaultPins], ['b-mode', 'b-compact', 'b-clear', 'b-wrap', 'b-kb-extract', 'b-resume-handoff', 'b-terminal', 'b-relay']);
   assert.ok(Object.isFrozen(catalog) && Object.isFrozen(catalog.actions) && Object.isFrozen(catalog.actions[0]) && Object.isFrozen(catalog.defaultPins));
   assert.ok(catalog.actions.every((a) => a.group === '對話' && (a.key || a.cmd) && !a.text), '目錄項是 canonical（key／cmd），文字查 TuiProfile');
   const { BUILTIN_ACTIONS, APP_ACTIONS, DEFAULT_PINS } = await import('../core/actions.js');
@@ -230,13 +230,13 @@ test('端到端：POST /api/settings 逐欄位合併（新對話的 --model 由 
     r = await call('/api/settings', { agents: { claude: { toolModel: 'haiku' } }, toolModel: 'sonnet' });
     assert.equal(r.settings.agents.claude.toolModel, 'haiku', '同一次也送了新位置時新位置優先');
     // 啟動時 addNewPins 把新的內建動作補進已存過的釘選一次（migrate.js）
-    assert.deepEqual((await call('/api/actions')).pins, ['u-1', 'b-mode', 'b-terminal']);
+    assert.deepEqual((await call('/api/actions')).pins, ['u-1', 'b-mode', 'b-terminal', 'b-relay']);
     assert.equal((await call('/api/actions')).agent, 'claude');
     r = await call('/api/state', { pinsByAgent: { codex: ['b-explain'] } });
-    assert.deepEqual(r.state.pinsByAgent, { claude: ['u-1', 'b-mode', 'b-terminal'], codex: ['b-explain'] }, '別的 agent 的不動');
+    assert.deepEqual(r.state.pinsByAgent, { claude: ['u-1', 'b-mode', 'b-terminal', 'b-relay'], codex: ['b-explain'] }, '別的 agent 的不動');
     r = await call('/api/state', { pins: ['b-clear'] });
-    assert.deepEqual(r.state.pinsByAgent.claude, ['u-1', 'b-mode', 'b-terminal'], '舊的 pins 鍵不再收');
+    assert.deepEqual(r.state.pinsByAgent.claude, ['u-1', 'b-mode', 'b-terminal', 'b-relay'], '舊的 pins 鍵不再收');
     await call('/api/actions/delete', { id: 'u-1' });
-    assert.deepEqual((await call('/api/settings')).state.pinsByAgent, { claude: ['b-mode', 'b-terminal'], codex: ['b-explain'] });
+    assert.deepEqual((await call('/api/settings')).state.pinsByAgent, { claude: ['b-mode', 'b-terminal', 'b-relay'], codex: ['b-explain'] });
   } finally { await srv.shutdown(); }
 });

@@ -104,6 +104,17 @@
      "builtin": true
     },
     {
+     "id": "b-relay",
+     "icon": "send",
+     "name": "傳給…",
+     "app": "relay",
+     "group": "工具",
+     "desc": "把選取的文字或最後一則回覆，傳給另一個開著的對話",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
      "id": "skill-demo",
      "name": "demo",
      "text": "/demo",
@@ -119,7 +130,8 @@
     "b-mode",
     "b-compact",
     "b-clear",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "tui": {
     "keys": {
@@ -262,6 +274,17 @@
      "builtin": true
     },
     {
+     "id": "b-relay",
+     "icon": "send",
+     "name": "傳給…",
+     "app": "relay",
+     "group": "工具",
+     "desc": "把選取的文字或最後一則回覆，傳給另一個開著的對話",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
      "id": "skill-demo",
      "name": "demo",
      "text": "/demo",
@@ -277,7 +300,8 @@
     "b-mode",
     "b-compact",
     "b-clear",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "tui": {
     "keys": {
@@ -482,6 +506,17 @@
      "builtin": true
     },
     {
+     "id": "b-relay",
+     "icon": "send",
+     "name": "傳給…",
+     "app": "relay",
+     "group": "工具",
+     "desc": "把選取的文字或最後一則回覆，傳給另一個開著的對話",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
      "id": "skill-demo",
      "name": "demo",
      "text": "/demo",
@@ -500,7 +535,8 @@
     "b-wrap",
     "b-kb-extract",
     "b-resume-handoff",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "tui": {
     "keys": {
@@ -703,6 +739,17 @@
      "builtin": true
     },
     {
+     "id": "b-relay",
+     "icon": "send",
+     "name": "傳給…",
+     "app": "relay",
+     "group": "工具",
+     "desc": "把選取的文字或最後一則回覆，傳給另一個開著的對話",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
      "id": "skill-demo",
      "name": "demo",
      "text": "/demo",
@@ -721,7 +768,8 @@
     "b-wrap",
     "b-kb-extract",
     "b-resume-handoff",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "tui": {
     "keys": {
@@ -877,6 +925,17 @@
      "builtin": true
     },
     {
+     "id": "b-relay",
+     "icon": "send",
+     "name": "傳給…",
+     "app": "relay",
+     "group": "工具",
+     "desc": "把選取的文字或最後一則回覆，傳給另一個開著的對話",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
      "id": "skill-demo",
      "name": "demo",
      "text": "/demo",
@@ -893,7 +952,8 @@
     "b-compact",
     "b-clear",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "tui": {
     "keys": {
@@ -1047,6 +1107,17 @@
      "builtin": true
     },
     {
+     "id": "b-relay",
+     "icon": "send",
+     "name": "傳給…",
+     "app": "relay",
+     "group": "工具",
+     "desc": "把選取的文字或最後一則回覆，傳給另一個開著的對話",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
      "id": "skill-demo",
      "name": "demo",
      "text": "/demo",
@@ -1063,7 +1134,8 @@
     "b-compact",
     "b-clear",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "tui": {
     "keys": {
@@ -1263,6 +1335,17 @@
      "app": "terminal",
      "group": "工具",
      "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-relay",
+     "icon": "send",
+     "name": "傳給…",
+     "app": "relay",
+     "group": "工具",
+     "desc": "把選取的文字或最後一則回覆，傳給另一個開著的對話",
      "agents": [],
      "submit": true,
      "builtin": true
@@ -1500,6 +1583,17 @@
      "app": "terminal",
      "group": "工具",
      "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-relay",
+     "icon": "send",
+     "name": "傳給…",
+     "app": "relay",
+     "group": "工具",
+     "desc": "把選取的文字或最後一則回覆，傳給另一個開著的對話",
      "agents": [],
      "submit": true,
      "builtin": true
@@ -1744,6 +1838,17 @@
      "builtin": true
     },
     {
+     "id": "b-relay",
+     "icon": "send",
+     "name": "傳給…",
+     "app": "relay",
+     "group": "工具",
+     "desc": "把選取的文字或最後一則回覆，傳給另一個開著的對話",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
      "id": "u-1",
      "name": "建置",
      "text": "npm run build",
@@ -1970,6 +2075,17 @@
      "app": "terminal",
      "group": "工具",
      "desc": "在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）",
+     "agents": [],
+     "submit": true,
+     "builtin": true
+    },
+    {
+     "id": "b-relay",
+     "icon": "send",
+     "name": "傳給…",
+     "app": "relay",
+     "group": "工具",
+     "desc": "把選取的文字或最後一則回覆，傳給另一個開著的對話",
      "agents": [],
      "submit": true,
      "builtin": true

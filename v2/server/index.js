@@ -566,7 +566,8 @@ export async function start({ port = Number(process.env.PORT) || 4848, open = fa
           const d = String(m.d || '');
           if (isUserInput(d)) takeOver(c, m.id); // xterm 的自動回覆（焦點、游標位置…）不算操作
           terms.write(m.id, d);
-        } else if (m.t === 'claim') takeOver(c, m.id);
+        } else if (m.t === 'relay') send(ws, { t: 'relayed', ref: m.ref, id: m.id, refused: terms.relay(m.id, String(m.d || '')) });
+        else if (m.t === 'claim') takeOver(c, m.id);
         else if (m.t === 'size') {
           // 只有 owner 的版面決定 PTY 尺寸；其他前端送來的丟掉（它們的版面變化不可以動到 PTY）
           const t = terms.get(m.id);

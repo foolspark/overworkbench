@@ -16,5 +16,5 @@ export const CATALOG = deepFreeze({
     { id: 'x-diff', icon: 'git-branch', name: '顯示 git diff', cmd: 'diff', group: '對話', desc: '/diff：列出工作目錄的 git 變更（含未追蹤檔）' },
   ],
   // 只放 codex 自己的動作：App 動作有的屬於插件，可能只適用 claude（#86）
-  defaultPins: ['x-mode', 'x-compact', 'x-clear', 'x-status', 'x-review', 'b-terminal'],
+  defaultPins: ['x-mode', 'x-compact', 'x-clear', 'x-status', 'x-review', 'b-terminal', 'b-relay'],
 });

@@ -143,6 +143,13 @@ export class TermManager {
     if (t.newWatch) this._watchInput(t, d); // 綁定的快照要在 PTY 收到這次 Enter 之前拍（#83）
     t.pty.write(d); if (t.kind !== 'shell') this._trackLine(t, d); return true; // Terminal 沒有 agent 指令可追
   }
+  relay(id, d) {
+    const t = this.terms.get(id);
+    if (!t || !t.alive || t.kind === 'shell') return 'gone';
+    if (t.live?.status === 'waiting') return 'waiting';
+    this.write(id, d);
+    return null;
+  }
   // 回傳記錄的尺寸有沒有變（server 用來決定要不要通知接著這個終端的前端）
   resize(id, cols, rows) {
     const t = this.terms.get(id); if (!t || !t.alive) return false;

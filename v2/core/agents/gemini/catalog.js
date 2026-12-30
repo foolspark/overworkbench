@@ -16,5 +16,5 @@ export const CATALOG = deepFreeze({
     { id: 'g-mcp', icon: 'blocks', name: 'MCP 伺服器', cmd: 'mcp', group: '對話', desc: '/mcp：已設定的 MCP 伺服器與工具' },
   ],
   // 只放 gemini 自己的動作（App 動作有的屬於插件，可能只適用 claude，#86）
-  defaultPins: ['g-mode', 'g-compress', 'g-clear', 'g-stats', 'b-terminal'],
+  defaultPins: ['g-mode', 'g-compress', 'g-clear', 'g-stats', 'b-terminal', 'b-relay'],
 });

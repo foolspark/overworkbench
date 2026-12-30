@@ -14,7 +14,7 @@ const AGENT_PREF_MAP = [['newConvModel', 'model'], ['newConvEffort', 'effort'], 
 
 // 新的內建動作要出現在「已經存過釘選」的動作列上（沒存過的 agent 用 adapter 的 defaultPins，本來就有）：
 // 每個 id 只補一次，接在該 agent 現有釘選的最後；補過記在 state.pinsAdded，使用者之後拿掉就不再補回。
-export const NEW_PINS = ['b-terminal'];
+export const NEW_PINS = ['b-terminal', 'b-relay'];
 export function applyNewPins(s, ids = NEW_PINS) {
   const todo = ids.filter((id) => !s.pinsAdded.includes(id));
   if (!todo.length) return false;

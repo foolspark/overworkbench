@@ -1,6 +1,6 @@
 # 功能清單（由模組宣告產生）
 
-- 涵蓋：12 包內建插件（`v2/plugins/<id>/module.json`）、22 份核心模組（`v2/modules/*.module.json`）、18 組 API 路由（`v2/server/index.js` 的 `mount*`）的歸屬
+- 涵蓋：12 包內建插件（`v2/plugins/<id>/module.json`）、23 份核心模組（`v2/modules/*.module.json`）、18 組 API 路由（`v2/server/index.js` 的 `mount*`）的歸屬
 - 這份由 `node tools/features.mjs` 從宣告產生，不要手改；改宣告後重產，`v2/test/features-map.test.js` 會比對是否同步
 - 宣告格式：英文鍵 `id`、`purpose`、`entry`、`data`、`external`、`files`、`tests`、`docs`、`invariants`、`mergeCandidates`；沒有內容寫「無」。路由歸屬寫在 `entry[].mount`（`{"mount":"mountSpec","at":"v2/server/index.js:411"}`）
 
@@ -393,6 +393,19 @@
 - **測試**：`v2/test/tui-profile.test.js`；`v2/test/paste.test.js`；`v2/test/textinput.test.js`；`v2/test/shellpath-server.test.js`
 - **文件**：`docs/AI/agents-tui.md`；`docs/AI/agents-session.md`
 - **不變量**：注入作用在真實對話：動 /clear、/compact 這類注入邏輯，先用拋棄式對話或 CC_HOME 假資料試；/clear 重綁在 server：Enter 時整行是 newSessionCommands 之一就快照，新 session 用快照差集判定，不看 mtime；spawn 前先 existsSync(cwd)：不存在的 cwd 會讓 node-pty 在 worker 非同步拋錯而讓整個 App 崩潰；所有進 PTY 的輸入走同一個咽喉；貼上去重只比對來自剪貼簿或帶 bracketed-paste 標記的輸入；inject() 送出前保留草稿（先送 \x13 再隔 60ms 送文字）；node-pty 載入失敗時 server 照樣啟動，hasPty 與 hello 回報沒有 PTY；有傳 ptySpawn 時優先用它；方向鍵是 escape 序列、IME 組字也是多字元，不可拿「多字元」當貼上判斷；capture 階段的 paste 事件攔截是第二層保險（觸控裝置由它接手系統的貼上，#62）；非 claude 認得的圖片（HEIC 等）由 tabs.js 的 toClaudeImage 在瀏覽器端轉 JPEG、長邊縮到 2048 再上傳；Ctrl+C 有選取時複製、沒選取時送 SIGINT；左鍵圈選放開即複製；xterm 會丟掉同一下鍵 keydown 沒送出字、之後才來的 insertText（#51）：createDropGuard 補送，keydown 掛 pane 的 capture、input 掛 textarea 的 bubble；組字中一律不補；網址帶 ?inputlog=1 看真機事件順序；快捷鍵避開 claude TUI 用到的組合（Ctrl+B、Ctrl+T、Ctrl+W、Esc）；Esc 只在有圖層或選單時才攔
+- **合併候選**：無
+
+### relay
+
+- 宣告：`v2/modules/relay.module.json`
+- **目的**：「傳給…」：把選取的文字或這個對話的最後一則回覆，傳到另一個開著的對話（任何 agent 之間都可以），使用者只選對話、不碰 session ID 與指令
+- **入口**：動作 b-relay（app:'relay'）（`v2/core/actions.js`）；前端 openRelay（`v2/web/js/ui/relay.js`）；WS relay → relayed（`v2/server/index.js`）；TermManager.relay（`v2/core/pty.js`）
+- **資料**：無
+- **app 外讀寫**：無
+- **檔案**：`v2/web/js/relay-map.js`；`v2/web/js/ui/relay.js`；`v2/core/pty.js`
+- **測試**：`v2/test/relay.test.js`
+- **文件**：`docs/AI/relay.md`
+- **不變量**：目標在等使用者授權或回答時絕不寫入任何位元組（Enter 會直接按下同意），前端與 TermManager.relay 各擋一次；狀態不明時只填入、不送出，由使用者看過畫面後自己按 Enter；不可把「不知道」當成閒置；只由使用者按下「傳送」觸發，agent 不能自己傳
 - **合併候選**：無
 
 ### sidebar
