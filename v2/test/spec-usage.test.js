@@ -365,6 +365,82 @@ test('AC3.4 邊界：收尾子代理 jsonl 只寫到一半 → 已落地的照�
   assert.equal(c.finish.total, 5551);
 });
 
+test('AC3.5 usage-cli 回填 run.devCost 可重跑且不動其他鍵', () => {
+  const d = path.join(projects, 'C--proj');
+  makeRun(d, 'sess-T-50-a', 'T-50', { mainStart: 0 });
+  const sub = path.join(d, 'sess-T-50-a', 'subagents');
+  jsonl(path.join(sub, 'agent-a3.jsonl'), [{ type: 'user', timestamp: at(9), isSidechain: true }, asst(10, 'a3-1', usage(10, 20, 30), 'claude-sonnet-5-5', { isSidechain: true })]);
+  fs.writeFileSync(path.join(sub, 'agent-a3.meta.json'), JSON.stringify({ description: 'T-50 S2 第二片' }));
+  const runDir = path.join(home, 'cc-client', 'spec', 'runs', 'r-t50');
+  fs.mkdirSync(runDir, { recursive: true });
+  const outcome = { at: '2026-11-30T00:00:00.000Z', gaps: 4, regressions: 1, dev: { calls: 1, cacheWrite: 0, cacheRead: 0, output: 0, total: 1, activeMs: 0, wallMs: 0 } };
+  const rf = path.join(runDir, 'run.json');
+  fs.writeFileSync(rf, JSON.stringify({ id: 'r-t50', createdAt: '2026-12-01', status: 'done', input: { ticketId: 'T-50', project }, steps: {}, outcome, foo: { keep: [1, 2] } }));
+  const rep = path.join(project, 'docs', 'specs', 'T-50_報告.html');
+  fs.writeFileSync(rep, `<html><body>${MARK_START}${MARK_END}</body></html>`);
+  const read = () => JSON.parse(fs.readFileSync(rf, 'utf8'));
+  const noAt = (c) => { const { at: _a, ...rest } = c; return rest; };
+
+  const r1 = cli(['--id', 'T-50', '--report', rep, '--regressions', '1']);
+  assert.equal(r1.status, 0, r1.stderr);
+  const a = read();
+  assert.ok(a.devCost, '寫入 run.devCost');
+  assert.deepEqual(a.devCost.slices.map((s) => s.id), ['S1', 'S2']);
+  assert.equal(a.devCost.rounds, 1);
+  assert.equal(a.devCost.complete, true);
+  assert.ok(a.devCost.finish.calls > 0 && a.devCost.main.calls > 0);
+  assert.deepEqual(a.foo, { keep: [1, 2] }, '未知頂層鍵保留');
+  const calls1 = collectRun(findRun('T-50', dirs(rep)));
+  for (const k of ['at', 'gaps', 'regressions', 'dev']) assert.ok(k in a.outcome, `outcome 有 ${k}`);
+  assert.equal(a.outcome.regressions, 1);
+  assert.equal(a.outcome.dev.calls, calls1.total.calls, 'outcome.dev 仍照 applyOutcome 回填（只算最後一輪）');
+  assert.match(r1.stdout, new RegExp(`主對話 ${calls1.main.calls} 次呼叫`));
+
+  const r2 = cli(['--id', 'T-50', '--report', rep, '--regressions', '1']);
+  assert.equal(r2.status, 0, r2.stderr);
+  const b = read();
+  assert.deepStrictEqual(noAt(b.devCost), noAt(a.devCost), '覆寫不累加：拿掉 at 後兩次相同');
+  assert.ok(!Number.isNaN(Date.parse(b.devCost.at)) && new Date(b.devCost.at).toISOString() === b.devCost.at, 'at 是 ISO 8601');
+  assert.ok(Date.parse(b.devCost.at) >= Date.parse(a.devCost.at), '第二次的 at 不早於第一次');
+  assert.deepEqual(b.foo, { keep: [1, 2] });
+
+  // 邊界：新增第二輪後再跑 → rounds=2；報告 cc-usage 區塊仍只算最後一輪
+  makeRun(d, 'sess-T-50-b', 'T-50', { mainStart: 300 });
+  const r3 = cli(['--id', 'T-50', '--report', rep]);
+  assert.equal(r3.status, 0, r3.stderr);
+  const c = read();
+  assert.equal(c.devCost.rounds, 2);
+  assert.deepEqual(c.devCost.sessions, ['sess-T-50-a', 'sess-T-50-b']);
+  assert.match(r3.stdout, /主對話 2 次呼叫/, '報告只算最後一輪（主對話 2 次，不是兩輪相加）');
+
+  // usage-cli 寫 devCost 時不呼叫 mergeDevCost（原始碼斷言）
+  assert.ok(!/mergeDevCost/.test(fs.readFileSync(CLI, 'utf8').replace(/\/\/.*$/gm, '')));
+});
+
+test('AC3.5 檢查點：找不到對話 → 結束碼 1、不寫 devCost；找不到 spec run → 結束碼 0、不寫 devCost', () => {
+  const runDir = path.join(home, 'cc-client', 'spec', 'runs', 'r-t51x');
+  fs.mkdirSync(runDir, { recursive: true });
+  const rf = path.join(runDir, 'run.json');
+  const body = JSON.stringify({ id: 'r-t51x', createdAt: '2026-12-01', status: 'done', input: { ticketId: 'T-51X', project }, steps: {} });
+  fs.writeFileSync(rf, body);
+  const rep = path.join(project, 'docs', 'specs', 'T-51X_報告.html');
+  fs.writeFileSync(rep, `<html><body>${MARK_START}${MARK_END}</body></html>`);
+  const r = cli(['--id', 'T-51X', '--report', rep]);
+  assert.equal(r.status, 1);
+  assert.equal(fs.readFileSync(rf, 'utf8'), body, '找不到對話：run 不動');
+  assert.ok(!fs.readFileSync(rep, 'utf8').includes('統計至'), '不寫報告');
+  // 有對話、沒有 spec run
+  makeRun(path.join(projects, 'C--proj'), 'sess-T-51', 'T-51');
+  const rep2 = path.join(project, 'docs', 'specs', 'T-51_報告.html');
+  fs.writeFileSync(rep2, `<html><body>${MARK_START}${MARK_END}</body></html>`);
+  const before = fs.readdirSync(path.join(home, 'cc-client', 'spec', 'runs')).sort();
+  const r2 = cli(['--id', 'T-51', '--report', rep2]);
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.match(r2.stdout, /沒有找到 T-51 的需求規格執行紀錄/);
+  assert.deepEqual(fs.readdirSync(path.join(home, 'cc-client', 'spec', 'runs')).sort(), before);
+  assert.equal(fs.readFileSync(rf, 'utf8'), body, '找不到 spec run：別的 run 不動、沒有 devCost');
+});
+
 test('AC3.4 usage-cli 檔頭註解記下收尾用量口徑', () => {
   const head = fs.readFileSync(CLI, 'utf8').split('\n').slice(0, 15).join('\n');
   assert.match(head, /收尾與驗收段不含執行 usage-cli 之後的收尾用量/);

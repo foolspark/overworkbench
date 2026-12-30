@@ -45,6 +45,12 @@ export function createStore(dataDir) {
   return {
     dataDir,
     newId: () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12) + '-' + randomUUID().slice(0, 6),
+    // 整份存檔前保留磁碟上的 devCost（T-039 AC3.6）：磁碟有就設到 run.devCost、回傳同一個 run；沒有或讀不到就原樣回傳；不寫檔
+    mergeDevCost(run) {
+      const disk = /^[\w-]+$/.test(String(run?.id)) ? readJson(runFile(run.id), null) : null;
+      if (disk && disk.devCost !== undefined) run.devCost = disk.devCost;
+      return run;
+    },
     saveRun(run) {
       fs.mkdirSync(path.dirname(runFile(run.id)), { recursive: true });
       run.updatedAt = new Date().toISOString();

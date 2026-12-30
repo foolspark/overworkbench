@@ -273,7 +273,12 @@ export async function baseFor(run, project = run?.input?.project) {
 export function createEngine({ store, runClaude, emit = () => {} }) {
   const active = new Map(); // runId → AbortController
 
-  const save = (run) => { store.saveRun(run); emit({ type: 'run', run }); };
+  // 引擎唯一的存檔出口（T-039 AC3.6）：整份存檔前先保留磁碟上的 devCost（usage-cli 會在引擎之外寫它）；opts.noSync＝推播帶 noSync，opts.silent＝只存不推播
+  const save = (run, opts = {}) => {
+    store.mergeDevCost?.(run);
+    store.saveRun(run);
+    if (!opts.silent) emit({ type: 'run', run, ...(opts.noSync ? { noSync: true } : {}) });
+  };
   const log = (run, stepId, e) => {
     const st = run.steps[stepId];
     st.log.push({ t: Date.now(), ...e, ...(typeof e.text === 'string' ? { text: stripAnsi(e.text) } : {}) });
@@ -1085,7 +1090,7 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
   // ── 重審判讀（T-027 R22）────────────────────────────────────────
   // 判讀不經過 run.status 和步驟機制：run.status 維持 done，進度寫進 run.rebase，佔用 active（AbortController 標 judge）防止重入。
   // 推播一律帶 noSync：判讀不改版本，不觸發 ISSUES.md 同步
-  const push = (run) => { store.saveRun(run); emit({ type: 'run', run, noSync: true }); };
+  const push = (run) => save(run, { noSync: true });
   const judging = (id) => !!active.get(id)?.judge;
   // 殘留的 running（判讀的行程已經不在，例如伺服器重啟）改成 error 寫回並廣播一次；回傳同一個 run
   function healRebase(run) {
@@ -1273,8 +1278,7 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
       st.markdown = text;
       run.result = { ...run.result, head };
       run.adjustments = [...list(run.adjustments), rec];
-      store.saveRun(run);
-      emit({ type: 'run', run, noSync: true });
+      save(run, { noSync: true });
       return run;
     },
     // 更正目標（T-007 R3、D3、D16、D20、D24、D25）：存 run.goal（最後一次為準）並寫成 GOAL 決策；
@@ -1377,7 +1381,7 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
         if (run.status !== 'running') continue;
         for (const s of STEPS) if (run.steps[s.id].status === 'running') Object.assign(run.steps[s.id], { status: 'error', error: '伺服器重新啟動，這一步被中斷了，按「重試」再跑一次' });
         run.status = 'error'; run.error = '伺服器重新啟動，流程被中斷';
-        store.saveRun(run);
+        save(run, { silent: true });
       }
     },
   };

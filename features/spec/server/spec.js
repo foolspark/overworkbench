@@ -121,12 +121,12 @@ export default function mount(app, { broadcast }) {
         acCount: list(spec.acceptance).length, asks, unpassed: run.steps.spec.passed === false,
       });
       run.result.issue = r.skipped ? { skipped: r.skipped } : { id: r.id, created: r.created, file: r.file };
-      store.saveRun(run);
+      store.mergeDevCost(run); store.saveRun(run);
       pushRun(run);
       if (!r.skipped) broadcast({ t: 'changed', what: 'issues' });
     } catch (e) {
       run.result.issue = { error: String(e.message || e) };
-      store.saveRun(run);
+      store.mergeDevCost(run); store.saveRun(run);
     } finally { logging.delete(run.id); }
   }
   // 調整升版後同步那一行（T-018 R1）：版本欄＋這次調整新產生的未確認題；result.issue.version 記同步過的版本，同一版只做一次
@@ -145,12 +145,12 @@ export default function mount(app, { broadcast }) {
       }
       const { skipped, ...keep } = iss;
       run.result.issue = { ...keep, version: v, ...(r.skipped ? { skipped: r.skipped } : {}) };
-      store.saveRun(run);
+      store.mergeDevCost(run); store.saveRun(run);
       pushRun(run);
       if (!r.skipped) broadcast({ t: 'changed', what: 'issues' });
     } catch (e) {
       run.result.issue = { ...iss, version: v, error: String(e.message || e) };
-      store.saveRun(run);
+      store.mergeDevCost(run); store.saveRun(run);
     } finally { logging.delete(run.id); }
   }
   // 補寫：插件關著時跑完的 spec 沒記 ticket，之後打開插件要補上（啟動時與開 🧭 列清單時檢查；spec 檔已刪的不補）
@@ -389,7 +389,7 @@ export default function mount(app, { broadcast }) {
       if (run.status !== 'done' || engine.active.has(id) || logging.has(id)) throw httpError(409, '只有已完成、沒有在執行的 spec 才能標成開發中');
       if (!run.dev) {
         run.dev = { at: new Date().toISOString() };
-        store.saveRun(run);
+        store.mergeDevCost(run); store.saveRun(run);
         pushRun(run);
       }
       return {};

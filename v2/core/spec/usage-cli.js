@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ARCHIVE_CONV_DIR, DATA_DIR } from '../paths.js';
 import * as agents from '../agents/index.js';
-import { findRun, collectRun, usageSection, writeUsage, cwdOf } from './report/usage.js';
+import { findRun, findRuns, buildDevCost, collectRun, usageSection, writeUsage, cwdOf } from './report/usage.js';
 import { createStore } from './store.js';
 import { findSpecRun, gapCount, applyOutcome } from './report/measure.js';
 
@@ -36,6 +36,8 @@ if (!sr) console.log(`（沒有找到 ${id} 的需求規格執行紀錄，開發
 else {
   const { calls, cacheWrite, cacheRead, output, total, activeMs, wallMs } = d.total;
   const o = applyOutcome(sr, { gaps: gapsArg ?? gapCount(project, id) ?? undefined, regressions, dev: { calls, cacheWrite, cacheRead, output, total, activeMs, wallMs } });
+  // T-039 AC3.5：run.devCost 每次由所有輪重算、整個覆寫（可重跑不翻倍）；這裡是 devCost 的寫入者，不呼叫 store 的保留函式
+  sr.devCost = buildDevCost(findRuns(project, id, { projectsDir: agents.get('claude').home.projects, archiveDir: ARCHIVE_CONV_DIR }), new Date().toISOString());
   store.saveRun(sr);
   console.log(`已回填 spec 紀錄 ${sr.id}：規格缺口 ${o.gaps ?? '—'}、回歸 ${o.regressions ?? '—'}`);
 }
