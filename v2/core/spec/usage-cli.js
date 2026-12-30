@@ -1,8 +1,8 @@
 // v2/core/spec/usage-cli.js — 把全自動開發這一輪的用量統計寫進報告（CC-93），並回填到這張單的 spec 執行紀錄（CC-99）。
 // 用法：node <工作台>/v2/core/spec/usage-cli.js --id <編號> --report <報告 html 路徑（相對目前資料夾或絕對）> [--regressions <回歸數>] [--gaps <規格缺口數>]
-// autoDevPrompt 叫收尾子代理在最終 commit 前跑、之後每輪回饋 commit 前再跑；路徑由 routes/spec.js 在執行期組出（/api/spec/meta 的 usageCli）。
+// autoDevPrompt 叫收尾子代理在最終 commit 前跑、之後每輪回饋 commit 前再跑；路徑由 features/spec/server/spec.js 在執行期組出（/api/spec/meta 的 usageCli）。
 // 回填（run.outcome）：缺口數沒給就數 ISSUES.md 那一行的 GAP- 待確認、回歸數沒給就沿用上次，另記開發這一輪的用量合計；找不到 spec 紀錄只印提示、不算失敗。
-// 放在 v2/ 底下而不是 tools/：打包只帶 v2/**，安裝版也要跑得到。對話存檔位置跟著 CC_HOME（core/paths.js）。
+// 放在 v2/ 底下而不是 tools/：打包帶 v2/** 與 features/**，安裝版也要跑得到。對話存檔位置跟著 CC_HOME（core/paths.js）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { ARCHIVE_CONV_DIR, DATA_DIR } from '../paths.js';

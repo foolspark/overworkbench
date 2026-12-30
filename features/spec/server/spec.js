@@ -1,5 +1,5 @@
-// v2/server/routes/spec.js — 需求 → Spec：原始需求跑六步流程，產出 6 Specs & Trace 寫進目標專案 docs/specs/。
-// 引擎在 core/spec/；紀錄存 ~/.claude/cc-client/spec/。進度用 WS { t:'spec', ev } 推送。
+// features/spec/server/spec.js —需求 → Spec：原始需求跑六步流程，產出 6 Specs & Trace 寫進目標專案 docs/specs/。
+// 引擎在 core/spec/（flow/ 需求流程、toolchain/ 工具鏈、report/ 報告；共用層與 *-cli.js 在根目錄）；紀錄存 ~/.claude/cc-client/spec/。進度用 WS { t:'spec', ev } 推送。
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from '../../../v2/core/paths.js';

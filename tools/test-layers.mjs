@@ -226,6 +226,7 @@ export const LAYERS = {
   'v2/test/t033-angles.test.js': { tier: 'integration' },
   'v2/test/t033-docs.test.js': { tier: 'e2e' },
   'v2/test/t038-docs-sync.test.js': { tier: 'integration' },
+  'v2/test/t039-docs-sync.test.js': { tier: 'integration' },
   'v2/test/t033-merge.test.js': { tier: 'integration' },
   'v2/test/t033-scan.test.js': { tier: 'e2e' },
   'v2/test/termmirror.test.js': { tier: 'unit' },

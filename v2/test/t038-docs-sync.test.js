@@ -27,7 +27,9 @@ test('AC12.1 模組宣告、features.md 與文件位置敘述同步', () => {
   }
   assert.ok(read('features/handoff/module.json').includes('共用：'), 'handoff 標共用');
   assert.ok(read('features/notes/module.json').includes('共用：'), 'notes 標共用');
-  assert.ok(read('features/spec/module.json').includes('待第 5 張'), 'spec 引擎標待第 5 張');
+  const specInv = read('features/spec/module.json');
+  assert.ok(specInv.includes('三子系統'), 'spec 引擎描述三子系統');
+  assert.ok(!specInv.includes('待第 5 張'), 'spec 不再標待第 5 張');
   // 文件不再寫舊位置，改寫 features/<id>/ 與「Claude 端留在 v2/plugins」
   for (const p of ['CLAUDE.md', 'README.md', 'docs/AI/plugins.md', 'docs/AI/INDEX.md', 'docs/AI/workflow.md']) {
     const t = read(p);

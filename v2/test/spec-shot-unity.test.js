@@ -726,5 +726,5 @@ test('AC14.2 第 8 條 invariant 列入拍照執行器、版號不變', () => {
   const decls = loadDecls();
   assert.equal(syncError(decls, rd(FEATURES_MD)), null, 'features.md 已重產');
   assert.ok(rd(FEATURES_MD).includes('拍照清單 JSON 與操作 UI 的 .cs 算資料'));
-  assert.equal(JSON.parse(rd('features/spec/plugin.json')).version, '1.8.0'); // T-038 S8 因 tier 由 1.7.0 升 minor
+  assert.equal(JSON.parse(rd('features/spec/plugin.json')).version, '1.9.0'); // T-039 S5 升 1.9.0
 });
