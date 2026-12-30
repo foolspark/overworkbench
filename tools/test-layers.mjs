@@ -110,6 +110,7 @@ export const LAYERS = {
   'v2/test/paste.test.js': { tier: 'unit' },
   'v2/test/peer-watch.test.js': { tier: 'unit' },
   'v2/test/feature-boundary.test.js': { tier: 'unit' },
+  'v2/test/spec-subsystem-boundary.test.js': { tier: 'integration' },
   'v2/test/features-root.test.js': { tier: 'integration' },
   'v2/test/plugin-agents.test.js': { tier: 'unit' },
   'v2/test/plugin-changelog.test.js': { tier: 'integration' },
