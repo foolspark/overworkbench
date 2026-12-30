@@ -154,6 +154,58 @@ export function collectRun({ file, subDir }) {
   return { main, agents, total, subTotal, opusPct: subTotal ? Math.round((opus / subTotal) * 100) : null };
 }
 
+// 子代理 description → 歸屬（T-039 AC3.3）：'S<n>'（可有單號前綴、S4a／S4b 歸 S4）、'finish'（收尾／驗收開頭）、'main'、'unassigned'
+export function sliceKey(description, isMain = false) {
+  if (isMain) return 'main';
+  const d = typeof description === 'string' ? description : '';
+  const m = d.match(/^(?:[A-Z]+-\d+\s+)?S(\d+)[a-z]?\b/);
+  if (m) return `S${m[1]}`;
+  if (/^(?:收尾|驗收)/.test(d.replace(/^[A-Z]+-\d+\s+/, ''))) return 'finish';
+  return 'unassigned';
+}
+
+const COLS = ['calls', 'input', 'cacheWrite', 'cacheRead', 'output'];
+const zero = () => ({ calls: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, total: 0 });
+const addInto = (a, x) => { for (const k of COLS) a[k] += x[k] || 0; a.total = a.input + a.cacheWrite + a.cacheRead + a.output; return a; };
+const byNum = (a, b) => Number(a.slice(1)) - Number(b.slice(1));
+
+// items: [{ name, isMain?, calls, input, cacheWrite, cacheRead, output }] → { slices:{S1:{…}}, main, finish, unassigned }
+export function groupBySlice(items) {
+  const out = { slices: {}, main: zero(), finish: zero(), unassigned: zero() };
+  for (const it of items) {
+    const k = sliceKey(it.name, !!it.isMain);
+    addInto(k[0] === 'S' ? (out.slices[k] ||= zero()) : out[k], it);
+  }
+  return out;
+}
+
+// 多輪彙總成 run.devCost（T-039 AC3.4）。rounds 是 findRuns 的回傳；純函式，只讀檔不寫檔。
+// 缺子代理 jsonl、meta 讀不懂、沒有 subagents 資料夾 → complete=false，其餘照算；jsonl 最後一行寫到一半由 parseLines 略過。
+export function buildDevCost(rounds, now) {
+  const items = [];
+  let complete = true;
+  for (const r of rounds) {
+    try { items.push({ isMain: true, ...measure(readRecs(r.mainFile).filter((x) => !x.isSidechain)) }); } catch { complete = false; }
+    let names;
+    try { names = fs.readdirSync(r.subagentDir); } catch { complete = false; continue; }
+    const metas = names.filter((n) => n.endsWith('.meta.json'));
+    for (const n of names.filter((x) => x.endsWith('.jsonl'))) if (!metas.includes(n.replace(/\.jsonl$/, '.meta.json'))) { complete = false; items.push({ name: '', ...measure(readRecs(path.join(r.subagentDir, n))) }); }
+    for (const f of metas) {
+      let meta;
+      try { meta = JSON.parse(fs.readFileSync(path.join(r.subagentDir, f), 'utf8')); } catch { complete = false; continue; }
+      const jf = path.join(r.subagentDir, f.replace(/\.meta\.json$/, '.jsonl'));
+      if (!fs.existsSync(jf)) { complete = false; continue; }
+      items.push({ name: meta?.description, ...measure(readRecs(jf)) });
+    }
+  }
+  const g = groupBySlice(items);
+  return {
+    at: now, rounds: rounds.length, sessions: rounds.map((r) => r.sessionId), agent: 'claude', complete,
+    slices: Object.keys(g.slices).sort(byNum).map((id) => ({ id, ...g.slices[id] })),
+    main: g.main, finish: g.finish, unassigned: g.unassigned,
+  };
+}
+
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (n) => Number(n || 0).toLocaleString('en-US');
 const mins = (ms) => (ms / 60000).toFixed(1);

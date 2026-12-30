@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { measure, findRun, findRuns, collectRun, usageSection, writeUsage, MARK_START, MARK_END } from '../core/spec/report/usage.js';
+import { measure, findRun, findRuns, collectRun, sliceKey, groupBySlice, buildDevCost, usageSection, writeUsage, MARK_START, MARK_END } from '../core/spec/report/usage.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'spec', 'usage-cli.js');
 let tmp, home, projects, archive, project;
@@ -260,4 +260,112 @@ test('AC3.2 邊界：開場 user 行沒有 timestamp → startedAt 取檔案 mti
   assert.equal(r.startedAtSource, 'mtime');
   assert.equal(r.startedAt, fs.statSync(f).mtime.toISOString());
   assert.notEqual(r.startedAt, undefined);
+});
+
+// T-039 AC3.3：子代理 description → 切片歸屬（容許單號前綴）
+test('AC3.3 sliceKey 依 description 歸屬切片、收尾與驗收、主對話、未歸屬', () => {
+  const cases = [
+    ['T-9 S2 核心 & 測試', 'S2'], ['S4a 修正', 'S4'], ['S4b', 'S4'], ['S12 面板', 'S12'], ['CC-130 S1 x', 'S1'],
+    ['收尾與最終報告', 'finish'], ['T-9 驗收 AC', 'finish'], ['驗收', 'finish'], ['Setup 工具', 'unassigned'],
+    ['S10 x', 'S10'], ['S1 x', 'S1'], ['', 'unassigned'], [undefined, 'unassigned'], [null, 'unassigned'],
+  ];
+  for (const [d, want] of cases) assert.equal(sliceKey(d), want, String(d));
+  assert.equal(sliceKey('任意', true), 'main');
+  assert.equal(sliceKey(undefined, true), 'main');
+  assert.equal(sliceKey('S10 x'), 'S10', '不是 S1');
+  assert.equal(sliceKey('T-9 S2 核心 & 測試'), sliceKey('S2 核心 & 測試'), '帶不帶單號同一切片');
+});
+
+test('AC3.3 groupBySlice 用 sliceKey 分組並加總', () => {
+  const z = { calls: 1, input: 1, cacheWrite: 2, cacheRead: 3, output: 4, total: 10 };
+  const g = groupBySlice([{ name: 'T-9 S2 a', ...z }, { name: 'S2 修正', ...z }, { name: 'S10 x', ...z }, { name: '收尾', ...z }, { name: 'Setup', ...z }, { name: 'main', isMain: true, ...z }]);
+  assert.equal(g.slices.S2.total, 20);
+  assert.equal(g.slices.S2.calls, 2);
+  assert.equal(g.slices.S10.total, 10);
+  assert.equal(g.finish.total, 10);
+  assert.equal(g.unassigned.total, 10);
+  assert.equal(g.main.total, 10);
+});
+
+// T-039 AC3.4：buildDevCost
+const ZERO = { calls: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, total: 0 };
+const pick = (x) => ({ calls: x.calls, input: x.input, cacheWrite: x.cacheWrite, cacheRead: x.cacheRead, output: x.output, total: x.total });
+const NOW = '2026-12-31T00:00:00.000Z';
+const runsOf = (id) => findRuns(project, id, { projectsDir: projects, archiveDir: archive });
+test('AC3.4 buildDevCost 多輪加總與 complete 判定', () => {
+  const d = path.join(projects, 'C--proj');
+  makeRun(d, 'sess-T-40-a', 'T-40', { mainStart: 0 });
+  makeRun(d, 'sess-T-40-b', 'T-40', { mainStart: 300 });
+  const rounds = runsOf('T-40');
+  assert.equal(rounds.length, 2);
+  const c = buildDevCost(rounds, NOW);
+  assert.equal(c.at, NOW);
+  assert.equal(c.rounds, 2);
+  assert.deepEqual(c.sessions, ['sess-T-40-a', 'sess-T-40-b']);
+  assert.equal(c.agent, 'claude');
+  assert.equal(c.complete, true);
+  assert.deepEqual(c.slices.map((s) => s.id), ['S1']);
+  const s1 = c.slices[0];
+  assert.deepEqual(pick(s1), { calls: 4, input: 4, cacheWrite: 600, cacheRead: 14000, output: 140, total: 14744 }, 'S1 兩輪加總');
+  assert.deepEqual(pick(c.main), { calls: 4, input: 4, cacheWrite: 600, cacheRead: 6000, output: 60, total: 6664 });
+  assert.deepEqual(pick(c.finish), { calls: 2, input: 2, cacheWrite: 1000, cacheRead: 10000, output: 100, total: 11102 });
+  assert.deepEqual(c.unassigned, ZERO, '沒有未歸屬仍存在、全 0');
+  for (const x of [s1, c.main, c.finish, c.unassigned]) {
+    assert.equal(x.total, x.input + x.cacheWrite + x.cacheRead + x.output);
+    for (const k of Object.keys(ZERO)) assert.ok(Number.isInteger(x[k]));
+  }
+});
+
+test('AC3.4 邊界：切片依數字遞增排序（S2 在 S10 前）；沒有 finish 也有零值鍵；串流重複 id 取最大值', () => {
+  const d = path.join(projects, 'C--proj');
+  makeRun(d, 'sess-ord', 'T-41');
+  const sub = path.join(d, 'sess-ord', 'subagents');
+  fs.rmSync(path.join(sub, 'agent-a2.jsonl')); fs.rmSync(path.join(sub, 'agent-a2.meta.json'));
+  for (const [n, desc] of [['b10', 'T-41 S10 x'], ['b2', 'S2 y']]) {
+    jsonl(path.join(sub, `agent-${n}.jsonl`), [asst(1, `${n}-1`, usage(0, 0, 5), 'm', { isSidechain: true }), asst(2, `${n}-1`, usage(0, 0, 9), 'm', { isSidechain: true })]);
+    fs.writeFileSync(path.join(sub, `agent-${n}.meta.json`), JSON.stringify({ description: desc }));
+  }
+  const c = buildDevCost(runsOf('T-41'), NOW);
+  assert.deepEqual(c.slices.map((s) => s.id), ['S1', 'S2', 'S10']);
+  assert.equal(c.slices[1].output, 9, '重複 message.id 取最大值');
+  assert.equal(c.slices[1].calls, 1);
+  assert.deepEqual(c.finish, ZERO);
+  assert.equal(c.complete, true);
+});
+
+test('AC3.4 失敗：子代理 jsonl 缺檔、meta 讀不懂、某輪沒有 subagents 資料夾 → complete=false，其餘照算', () => {
+  const d = path.join(projects, 'C--proj');
+  makeRun(d, 'sess-miss', 'T-42');
+  fs.rmSync(path.join(d, 'sess-miss', 'subagents', 'agent-a2.jsonl'));
+  let c = buildDevCost(runsOf('T-42'), NOW);
+  assert.equal(c.complete, false);
+  assert.equal(c.slices[0].total, 7372, '其餘照算');
+  assert.deepEqual(c.finish, ZERO);
+  makeRun(d, 'sess-badmeta', 'T-43');
+  fs.writeFileSync(path.join(d, 'sess-badmeta', 'subagents', 'agent-a2.meta.json'), '{壞掉');
+  c = buildDevCost(runsOf('T-43'), NOW);
+  assert.equal(c.complete, false);
+  assert.equal(c.slices[0].total, 7372);
+  makeRun(d, 'sess-nosub', 'T-44');
+  const [r] = runsOf('T-44');
+  fs.rmSync(r.subagentDir, { recursive: true, force: true });
+  c = buildDevCost([r], NOW);
+  assert.equal(c.complete, false);
+  assert.equal(c.main.calls, 2, '主對話照算');
+  assert.deepEqual(c.slices, []);
+});
+
+test('AC3.4 邊界：收尾子代理 jsonl 只寫到一半 → 已落地的照算進 finish，complete 不變 false', () => {
+  const d = path.join(projects, 'C--proj');
+  makeRun(d, 'sess-half', 'T-45');
+  fs.appendFileSync(path.join(d, 'sess-half', 'subagents', 'agent-a2.jsonl'), '{"type":"assistant","message":{"id":"cut","usage":{"input_tok'); // 最後一行寫到一半
+  const c = buildDevCost(runsOf('T-45'), NOW);
+  assert.equal(c.complete, true);
+  assert.equal(c.finish.calls, 1);
+  assert.equal(c.finish.total, 5551);
+});
+
+test('AC3.4 usage-cli 檔頭註解記下收尾用量口徑', () => {
+  const head = fs.readFileSync(CLI, 'utf8').split('\n').slice(0, 15).join('\n');
+  assert.match(head, /收尾與驗收段不含執行 usage-cli 之後的收尾用量/);
 });
