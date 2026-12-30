@@ -61,3 +61,48 @@ test('AC1.7 文件與檔頭註解描述三子系統位置', () => {
   // 登記在 test-layers
   assert.ok(read('tools/test-layers.mjs').includes("'v2/test/t039-docs-sync.test.js'"));
 });
+
+// ── T-039 S18：不做段、待確認（ISSUES.md）與回顧（AC8.1）──
+const SPEC_MD = 'docs/specs/T-039_spec 拆三子系統與成本進面板.md';
+const RETRO_MD = 'docs/specs/T-039_回顧.md';
+const exists = (p) => fs.existsSync(path.join(REPO, p));
+/** 待確認五筆的關鍵字：D21、D18、main 線 devCost 查證、收尾口徑、AC4.6 */
+const ASK_KEYS = ['D21', 'D18', 'run.devCost', '口徑', 'AC4.6'];
+const missingKeys = (text) => ASK_KEYS.filter((k) => !text.includes(k));
+/** 取 markdown 的「## 標題」段落（到下一個 ## 為止）；title 是正規式片段 */
+const section = (md, title) => { const m = md.match(new RegExp('^## ' + title + '[^\\n]*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))', 'm')); return m ? m[1] : ''; };
+const NOT_DO = ['#10', '#11', '#12', 'O-01～O-05', 'O-07', 'O-09', 'O-16', 'T-040～T-042', 'O-23～O-26'];
+
+test('AC8.1 ISSUES.md、回顧與不做段列出待確認與後續歸屬', () => {
+  // ISSUES.md（只放本期待確認；缺關鍵項就紅）
+  assert.ok(exists('ISSUES.md'), 'repo 根目錄有 ISSUES.md');
+  const issues = read('ISSUES.md');
+  const rows = issues.split('\n').filter((l) => /^- \[.\] /.test(l));
+  assert.ok(rows.length > 0 && rows.every((l) => l.includes('T-039')), 'ISSUES.md 只放本期（T-039）條目');
+  const asks = issues.split('\n').filter((l) => /^ {4}\d+\. /.test(l));
+  assert.ok(asks.length >= 5, `待確認至少五筆（目前 ${asks.length}）`);
+  assert.deepEqual(missingKeys(issues), [], 'ISSUES.md 含 D21、D18、devCost 查證、口徑、AC4.6');
+  assert.ok(issues.includes('假設與待確認') && issues.includes('T-039_回顧.md'), 'ISSUES.md 引用 spec 待確認段與回顧');
+  // 失敗檢查點：缺 D21 → 檢查函式回報 D21
+  assert.deepEqual(missingKeys(issues.replaceAll('D21', 'D__')), ['D21']);
+  // main 線 devCost 的查證結果要寫出結論，不只是提到
+  assert.match(issues, /run\.devCost[^\n]*(保留|不保留)/, '寫了 devCost 保留與否的查證結果');
+
+  // 回顧（本機沒有就略過，例如 CI）
+  if (exists(RETRO_MD)) {
+    const ask = section(read(RETRO_MD), '[^\\n]*待確認');
+    assert.deepEqual(missingKeys(ask), [], '回顧待確認段含同樣五筆');
+    assert.ok(ask.includes('ISSUES.md'), '回顧待確認段引用 ISSUES.md');
+  }
+  // spec（本機才有）：待確認段引用 ISSUES.md；不做段每一項註明留給誰
+  if (exists(SPEC_MD)) {
+    const spec = read(SPEC_MD);
+    assert.ok(section(spec, '假設與待確認').includes('ISSUES.md'), 'spec 待確認段引用 ISSUES.md');
+    const notDo = section(spec, '不做什麼');
+    for (const k of NOT_DO) {
+      const line = notDo.split('\n').find((l) => l.startsWith('- ') && new RegExp(k + '(?!\\d)').test(l));
+      assert.ok(line, `不做段含 ${k}`);
+      assert.match(line, /留給：/, `不做段的 ${k} 註明留給誰`);
+    }
+  }
+});
