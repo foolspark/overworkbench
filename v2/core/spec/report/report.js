@@ -126,7 +126,7 @@ export function buildReport({ id, plan = null, slices = [], final = null, verify
   const cards = allAcs.map((ac) => {
     const d = dev.get(ac), def = acDef.get(ac) || {};
     const evidence = evList(d?.evidence).map(evRel);
-    for (const k of ['red', 'green']) if (d?.[k]) evidence.push(evRel(d[k]));
+    for (const k of ['red', 'green', 'guard']) if (d?.[k]) evidence.push(evRel(d[k]));
     const files = [...new Set(evidence)];
     const missing = files.filter((f) => !exists(f));
     for (const f of missing) problems.push(`${ac}：證據檔不存在 ${f}`);
@@ -140,6 +140,7 @@ export function buildReport({ id, plan = null, slices = [], final = null, verify
       ac, verdict, mode, noImg, q: q === undefined || q === null || q === '' ? '' : str(q), slice: d?.slice || sliceOfAc.get(ac), parent: sliceOfAc.get(ac),
       kind: str(def.kind), plain: str(d?.plain) || str(def.then), given: str(def.given), when: str(def.when), then: str(def.then),
       tests: list(d?.tests).map(str).concat(def.test && !list(d?.tests).length ? [str(def.test)] : []), files, imgs, missing,
+      guard: d?.guard ? evRel(d.guard) : '', guardReason: d?.guard ? str(d.guardReason).trim() : '',
       red: d?.red ? evRel(d.red) : '', green: d?.green ? evRel(d.green) : '', detail: str(d?.detail), waitFor: str(d?.waitFor), commits: list(commits[ac]),
     };
   });
@@ -177,7 +178,7 @@ function card(c, s) {
   const cls = CLS[c.verdict], sl = `${esc(c.slice)}${s?.title ? ' ' + esc(s.title) : ''}`;
   const hd = `<span class="id">${esc(c.ac)}</span>${c.q ? `<span class="qn">第 ${esc(c.q)} 題</span>` : ''}`
     + `<span class="tag ${c.mode === 'auto' ? 'k-auto' : 'k-man'}">${c.mode === 'auto' ? '自動測試' : '實機／人工'}</span>`
-    + `${c.kind ? `<span class="tag">${esc(c.kind)}</span>` : ''}<span class="tag" title="切片 ${esc(c.slice)}">${sl}</span>`
+    + `${c.kind ? `<span class="tag">${esc(c.kind)}</span>` : ''}${c.guard ? `<span class="tag">守護型${c.guardReason ? `：${esc(c.guardReason)}` : ''}</span>` : ''}<span class="tag" title="切片 ${esc(c.slice)}">${sl}</span>`
     + `${c.noImg ? '<span class="tag noimg">缺證據圖</span>' : ''}<span class="vd ${cls}">${VERDICTS[c.verdict]}</span>`;
   const steps = [
     c.given ? `前提：${rich(c.given)}` : '', c.when ? `動作：${rich(c.when)}` : '', c.then ? `預期：${rich(c.then)}` : '',

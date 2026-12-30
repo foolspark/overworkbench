@@ -169,3 +169,18 @@ test('CC-120 報告附完整測試比對基準線的結果：新增／既有／�
   write(`${ID}_evidence/fulltest-compare.json`, compare);
   try { assert.ok(assemble(reportFile(), plan).html.includes('t/b.test.js › 新壞的')); } finally { fs.rmSync(path.join(specs, `${ID}_evidence`, 'fulltest-compare.json')); }
 });
+
+test('AC6.3 報告卡片標出守護型與理由', async () => {
+  const { themeDrift, readTheme } = await import('../core/spec/report/report-theme.js');
+  const p = { title: 'x', slices: [{ id: 'S1', title: 'a', acs: ['AC1.1'], blockedBy: [] }], acceptance: [{ id: 'AC1.1', kind: '正向', given: 'g', when: 'w', then: 't', test: 'T' }], baseline: [] };
+  const s = (extra) => [{ file: 'S1.json', data: { slice: 'S1', title: 'a', status: 'done', acs: [{ id: 'AC1.1', verdict: 'pass', mode: 'auto', plain: 'p', green: 'S1_green.txt', ...extra }] } }];
+  const plain = buildReport({ id: 'T-80', plan: p, slices: s({}), exists: () => true }).html;
+  const g = buildReport({ id: 'T-80', plan: p, slices: s({ guard: 'S1_guard.txt', guardReason: '守的是既有排序' }), exists: () => true });
+  assert.deepEqual(g.problems, []);
+  assert.match(g.html, /<span class="tag[^"]*">守護型：守的是既有排序<\/span>/);
+  assert.ok(g.html.includes('S1_guard.txt'));
+  assert.ok(!plain.includes('守護型'), '沒有 guard 的卡片不標');
+  const d = themeDrift({ ...readTheme(), html: g.html });
+  assert.deepEqual(d.jsIds, []);
+  assert.deepEqual(d.css, themeDrift({ ...readTheme(), html: plain }).css, '守護型卡片沒有多出範本沒有的 class');
+});

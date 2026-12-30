@@ -245,3 +245,38 @@ test('AC12.2 evidence uloop 帶雜訊照解析、沒測試或編譯失敗時紅�
   assert.equal(run(repo, ['T-9', 'S4', '--red', '--', ...argv]).code, 0);
   assert.equal(run(repo, ['T-9', 'S4', '--green', '--', ...argv]).code, 1);
 });
+
+test('AC6.1 evidence-cli --guard 不論成敗都記錄守護型證據與理由', () => {
+  // 通過的那次
+  const repo = newRepo();
+  fakeJs(repo, 'ok.js', spec(2, 2, 0));
+  let r = run(repo, ['T-9', 'S3', '--guard', '  守的是既有排序  ', '--', 'node', 'ok.js']);
+  assert.equal(r.code, 0, r.err);
+  const f = path.join(ev(repo), 'S3_guard.txt');
+  let m = readMeta(f);
+  assert.equal(m.kind, 'guard'); assert.equal(m.reason, '守的是既有排序'); assert.equal(m.phase, 'guard');
+  assert.deepEqual([m.exitCode, m.tests, m.pass, m.fail], [0, 2, 2, 0]);
+  // 失敗的那次：非 0、stderr 說明、證據仍寫出且記成未通過
+  fakeJs(repo, 'bad.js', spec(2, 1, 1), 1);
+  r = run(repo, ['T-9', 'S4', '--guard', '守的是既有排序', '--', 'node', 'bad.js']);
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /守護型測試沒有通過/);
+  m = readMeta(path.join(ev(repo), 'S4_guard.txt'));
+  assert.equal(m.kind, 'guard'); assert.equal(m.reason, '守的是既有排序');
+  assert.deepEqual([m.exitCode, m.pass, m.fail], [1, 1, 1]);
+  // 沒給理由或只有空白：非 0、印用法、不寫證據
+  for (const reason of [null, '   ']) {
+    const args = reason === null ? ['T-9', 'S5', '--guard', '--', 'node', 'ok.js'] : ['T-9', 'S5', '--guard', reason, '--', 'node', 'ok.js'];
+    r = run(repo, args);
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, /用法/);
+    assert.ok(!fs.existsSync(path.join(ev(repo), 'S5_guard.txt')), '不寫證據');
+  }
+  // --green 與 --guard 不能同時
+  assert.notEqual(run(repo, ['T-9', 'S5', '--green', '--guard', 'x', '--', 'node', 'ok.js']).code, 0);
+  // --red／--green 的訊息和結束碼不變
+  r = run(repo, ['T-9', 'S6', '--red', '--', 'node', 'ok.js']);
+  assert.equal(r.code, 1); assert.match(r.err, /紅燈階段測試沒有失敗/);
+  r = run(repo, ['T-9', 'S6', '--green', '--', 'node', 'bad.js']);
+  assert.equal(r.code, 1); assert.match(r.err, /綠燈階段測試沒有全過/);
+});

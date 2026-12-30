@@ -50,6 +50,14 @@ export function finish(top, specAbs) {
   const metaTime = (rel) => {
     try { const t = Date.parse(JSON.parse(fs.readFileSync(path.join(top, `${rel}.meta.json`), 'utf8')).time); return Number.isFinite(t) ? t : null; } catch { return null; }
   };
+  // guard 證據旁檔：不是 kind:'guard' 回 null（不豁免）；通過＝結束碼 0 且沒有失敗數（和 --green 同一套欄位）
+  const guardState = (rel) => {
+    try {
+      const m = JSON.parse(fs.readFileSync(path.join(top, `${rel}.meta.json`), 'utf8'));
+      if (m?.kind !== 'guard') return null;
+      return { ok: m.exitCode === 0 && !(Number(m.fail) > 0) };
+    } catch { return null; }
+  };
   const gitTime = (rel) => {
     try {
       const out = git(top, ['--literal-pathspecs', 'log', '--diff-filter=A', '--format=%ct', '--', rel]).split(/\r?\n/).map((s) => Number(s.trim())).filter((x) => Number.isFinite(x) && x > 0);
@@ -60,8 +68,16 @@ export function finish(top, specAbs) {
   for (const ac of [...acs.keys()].sort(byNum)) {
     const a = acs.get(ac);
     const red = str(a.red).trim(), green = str(a.green).trim();
-    if (!red && !green) continue;
-    if (!red) { bad.push(`${ac}：缺紅燈`); continue; }
+    if (!red && !green && !str(a.guard).trim()) continue;
+    if (!red) {
+      // 守護型豁免（S15）：只免紅燈；guard 旁檔要是 kind:'guard' 且通過，綠燈照舊必須有
+      const gd = str(a.guard).trim();
+      const g = gd ? guardState(evRel(gd)) : null;
+      if (!g) { bad.push(`${ac}：缺紅燈`); continue; }
+      if (!g.ok) { bad.push(`${ac}：守護型測試未通過`); continue; }
+      if (!green) bad.push(`${ac}：缺綠燈`);
+      continue;
+    }
     if (!green) { bad.push(`${ac}：缺綠燈`); continue; }
     const rr = evRel(red), gg = evRel(green);
     let tr = metaTime(rr), tg = metaTime(gg);

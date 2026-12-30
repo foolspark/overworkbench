@@ -1,5 +1,6 @@
 // v2/core/spec/evidence-cli.js — 紅綠燈證據（T-029 R3）。
-// 用法：node evidence-cli.js <編號> <S> --red|--green [--label x] -- <測試指令…>
+// 用法：node evidence-cli.js <編號> <S> --red|--green|--guard <理由> [--label x] -- <測試指令…>
+// --guard：守護型測試（守既有行為、本來就會過，沒有紅燈）；不論成敗都寫證據（<S>_guard.txt，meta 有 kind:'guard'、reason），沒通過時結束碼非 0
 // 在 git repo 根目錄以 argv 陣列執行被包指令，stdout／stderr 依到達順序合併，原樣（只換家目錄為 <HOME>）存進
 // docs/specs/<編號>_evidence/<S>[_<label>]_red|green.txt（整份輸出是 JSON 時改 .json），另寫同名 .meta.json 旁檔。
 // 計數解析是 PARSERS 清單（認 node --test spec 格式與 TAP；S11 要加 uloop 就在這裡 push 一個 { name, parse }）。
@@ -121,10 +122,15 @@ function parseArgs(args) {
   const i = args.indexOf('--');
   const head = i < 0 ? args : args.slice(0, i);
   const cmd = i < 0 ? [] : args.slice(i + 1);
-  const pos = []; let phase = null; let label = null;
+  const pos = []; let phase = null; let label = null; let reason = null;
   for (let k = 0; k < head.length; k++) {
     const a = head[k];
-    if (a === '--red' || a === '--green') { if (phase) return { error: '--red 與 --green 只能擇一' }; phase = a.slice(2); }
+    if (a === '--guard') {
+      if (phase) return { error: '--red、--green、--guard 只能擇一' };
+      phase = 'guard'; reason = String(head[++k] ?? '').trim();
+      if (!reason || reason.startsWith('--')) return { error: '--guard 後面要接理由（不能是空白）' };
+    }
+    else if (a === '--red' || a === '--green') { if (phase) return { error: phase === 'guard' ? '--red、--green、--guard 只能擇一' : '--red 與 --green 只能擇一' }; phase = a.slice(2); }
     else if (a === '--label') { label = head[++k]; if (!label) return { error: '--label 後面要接名稱' }; }
     else if (a.startsWith('--')) return { error: `不認得的參數 ${a}` };
     else pos.push(a);
@@ -134,14 +140,14 @@ function parseArgs(args) {
   if (!cmd.length) return { error: '-- 後面沒有測試指令' };
   if (label !== null && /[\\/]/.test(label)) return { error: '--label 不能含路徑分隔' };
   if (/[\\/]/.test(pos[0]) || /[\\/]/.test(pos[1])) return { error: '<編號>、<S> 不能含路徑分隔' };
-  return { id: pos[0], slice: pos[1], phase, label, cmd };
+  return { id: pos[0], slice: pos[1], phase, label, cmd, reason };
 }
 
 const fail = (msg) => { console.error(msg); process.exit(1); };
 
 async function main() {
   const a = parseArgs(process.argv.slice(2));
-  if (a.error) fail(`${a.error}\n用法：node evidence-cli.js <編號> <S> --red|--green [--label x] -- <測試指令…>`);
+  if (a.error) fail(`${a.error}\n用法：node evidence-cli.js <編號> <S> --red|--green|--guard <理由> [--label x] -- <測試指令…>`);
   let top;
   try { top = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }).trim(); } catch (e) { fail(`不是 git repo：${String(e.stderr || e.message).trim()}`); }
   const dir = path.join(top, 'docs', 'specs', `${a.id}_evidence`);
@@ -176,6 +182,7 @@ async function main() {
   const file = base(a.phase, ext);
   fs.writeFileSync(file, text);
   const meta = { phase: a.phase, time: new Date().toISOString(), exitCode: done.code, tests: counts ? counts.tests : null, pass: counts ? counts.pass : null, fail: counts ? counts.fail : null };
+  if (a.phase === 'guard') { meta.kind = 'guard'; meta.reason = a.reason; } // 守護型：不論成敗都留證據，finish-cli 只認 kind:'guard'
   fs.writeFileSync(`${file}.meta.json`, `${JSON.stringify(meta, null, 2)}\n`);
 
   const rel = path.relative(top, file).replace(/\\/g, '/');
@@ -189,16 +196,16 @@ async function main() {
     if (ua.noTests === true || ua.tests === 0) fail('uloop 沒有執行任何測試（NoTestsFound 或 TestCount 是 0）');
     const failing = ua.hasFailures === true || (ua.fail !== null && ua.fail > 0) || ua.success === false;
     if (a.phase === 'red') { if (!(ua.tests !== null && ua.tests > 0 && ua.fail !== null && ua.fail > 0)) fail('紅燈階段 uloop 要 TestCount 大於 0 且 FailedCount 大於 0'); }
-    else if (failing) fail('綠燈階段 uloop 有失敗（HasFailures／FailedCount／Success）');
+    else if (failing) fail(a.phase === 'guard' ? '守護型測試沒有通過（uloop 有失敗）' : '綠燈階段 uloop 有失敗（HasFailures／FailedCount／Success）');
     return;
   }
   if (counts && counts.tests === 0) { ok = false; why = '測試數是 0'; }
   else if (counts) {
     ok = a.phase === 'red' ? counts.fail > 0 : (counts.fail === 0 && counts.pass === counts.tests && done.code === 0);
-    if (!ok) why = a.phase === 'red' ? '紅燈階段測試沒有失敗' : '綠燈階段測試沒有全過';
+    if (!ok) why = a.phase === 'red' ? '紅燈階段測試沒有失敗' : a.phase === 'guard' ? '守護型測試沒有通過' : '綠燈階段測試沒有全過';
   } else {
     ok = a.phase === 'red' ? done.code !== 0 : done.code === 0;
-    if (!ok) why = a.phase === 'red' ? '紅燈階段被包指令結束碼是 0（認不得計數，只看結束碼）' : '綠燈階段被包指令結束碼不是 0（認不得計數，只看結束碼）';
+    if (!ok) why = a.phase === 'red' ? '紅燈階段被包指令結束碼是 0（認不得計數，只看結束碼）' : a.phase === 'guard' ? '守護型測試沒有通過（被包指令結束碼不是 0）' : '綠燈階段被包指令結束碼不是 0（認不得計數，只看結束碼）';
   }
   if (!ok) fail(why);
 }
