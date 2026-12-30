@@ -1,4 +1,4 @@
-// v2/core/spec/patch.js — 第 5 步修訂只回改動（T-022）：暫時編號、合併改動清單、補回弄丟的條目。純函式，不改傳入的物件、不碰檔案。
+// v2/core/spec/flow/patch.js — 第 5 步修訂只回改動（T-022）：暫時編號、合併改動清單、補回弄丟的條目。純函式，不改傳入的物件、不碰檔案。
 const list = (a) => (Array.isArray(a) ? a : []);
 const one = (s) => String(s ?? '').trim();
 const clone = (v) => JSON.parse(JSON.stringify(v));

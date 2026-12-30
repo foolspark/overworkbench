@@ -10,7 +10,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { noFile } from './history-skip.js';
 import { toolPaths, parseSpec, parseWhere, guardList, guardHits, buildCard, parseHunks, mapLine, blockRange, excerptsFor, cardPath, writeCard, modelHint } from '../core/spec/card.js';
-import { renderSpec } from '../core/spec/render.js';
+import { renderSpec } from '../core/spec/flow/render.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'spec', 'card-cli.js');
 const GUARDS = path.join(path.dirname(CLI), 'guards-cli.js');

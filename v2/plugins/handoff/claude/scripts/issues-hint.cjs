@@ -76,7 +76,7 @@ function archiveClosed(dir, file, text) {
   return { text: keepText, count: cut.count };
 }
 
-// 專案編號前綴（CC-49）：docs/specs/.ticket-prefix 有合格的前綴時，下一號照這個前綴編；算法與 v2/core/spec/prefix.js＋pipeline.js 的
+// 專案編號前綴（CC-49）：docs/specs/.ticket-prefix 有合格的前綴時，下一號照這個前綴編；算法與 v2/core/spec/flow/prefix.js＋pipeline.js 的
 // suggestTicketId 相同（同前綴的 spec 檔名分大小寫、ISSUES.md 的「- [.] 前綴-n」不分大小寫，取最大號加 1、至少 3 位）；取號掃描是共用解析器的已知例外，由 plugins.test.js 對照。
 // 沒設定、空檔或格式不合回 null，照舊取出現最多的前綴。
 const PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,11}$/;

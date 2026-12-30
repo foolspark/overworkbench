@@ -31,8 +31,8 @@ const agents = await import('../core/agents/index.js');
 const { makeVibe } = await import('../core/vibe.js');
 const { createGrill } = await import('../../features/grill/lib/grill-run.js');
 const { createStore } = await import('../core/spec/store.js');
-const { createEngine } = await import('../core/spec/pipeline.js');
-const { runClaude } = await import('../core/spec/claude.js');
+const { createEngine } = await import('../core/spec/flow/pipeline.js');
+const { runClaude } = await import('../core/spec/flow/claude.js');
 
 let srv, base, H;
 const post = async (p, body = {}) => { const r = await fetch(base + p, { method: 'POST', headers: H, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };

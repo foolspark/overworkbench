@@ -10,11 +10,11 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createStore, UPGRADED } from '../core/spec/store.js';
-import { createEngine, newRun, STEPS, DEFAULT_ASK_ROUNDS, roundPass, MAX_SPEC_REVIEWS, spentMs, stripAnsi } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
-import { followupPrompt, envBlock, MAX_GAP_SCANS, SCAN_ANGLES } from '../core/spec/prompts.js';
+import { createEngine, newRun, STEPS, DEFAULT_ASK_ROUNDS, roundPass, MAX_SPEC_REVIEWS, spentMs, stripAnsi } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
+import { followupPrompt, envBlock, MAX_GAP_SCANS, SCAN_ANGLES } from '../core/spec/flow/prompts.js';
 import { pathHistory, gitInfo } from '../core/spec/git.js';
-import * as S from '../core/spec/schemas.js';
+import * as S from '../core/spec/flow/schemas.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let tmp, project, store, engine, argsLog, promptLog;
@@ -135,7 +135,7 @@ test('衝突題選舊、選新、選融合都能送出，決策記下選的那�
 });
 
 test('舊紀錄的衝突沒有 after／merge：照舊寫成一句、只有兩個選項、不帶 diff', async () => {
-  const { conflictQuestions } = await import('../core/spec/pipeline.js');
+  const { conflictQuestions } = await import('../core/spec/flow/pipeline.js');
   const [q] = conflictQuestions([{ decision: '匯出一律即時下載', source: 'T-001 D3', req: 'R3', change: '整年改背景' }]);
   assert.match(q.question, /舊決策衝突：「匯出一律即時下載」（T-001 D3）。整年改背景——/);
   assert.equal(q.diff, undefined);

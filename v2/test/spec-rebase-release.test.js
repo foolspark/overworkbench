@@ -15,14 +15,14 @@ const NEW_TESTS = ['spec-rebase-base', 'spec-rebase-detect', 'spec-rebase-list',
 
 test('AC20.1 module.json 與 features.md 同步', () => {
   const m = json('features/spec/module.json');
-  for (const f of ['v2/core/spec/rebase.js', 'v2/web/js/spec-rebase-map.js']) assert.ok(m.files.includes(f), `files 含 ${f}`);
+  for (const f of ['v2/core/spec/flow/rebase.js', 'v2/web/js/spec-rebase-map.js']) assert.ok(m.files.includes(f), `files 含 ${f}`);
   for (const t of NEW_TESTS) assert.ok(m.tests.includes(t), `tests 含 ${t}`);
   const decls = loadDecls();
   const spec = decls.filter((d) => d.id === 'spec');
   assert.deepEqual(testErrors(spec), [], '新測試檔都存在而且列進 npm test');
   assert.deepEqual(evidenceErrors(spec), [], '證據路徑都存在');
   assert.equal(syncError(decls, read(FEATURES_MD)), null, 'docs/AI/features.md 已重產');
-  assert.ok(read(FEATURES_MD).includes('`v2/core/spec/rebase.js`'));
+  assert.ok(read(FEATURES_MD).includes('`v2/core/spec/flow/rebase.js`'));
 });
 
 test('AC20.2 spec 插件升 1.7.0', () => {

@@ -1,4 +1,4 @@
-// v2/core/spec/prefix.js — 專案編號前綴（CC-49）：存在目標專案的 docs/specs/.ticket-prefix（一行文字），隨 repo 走、hook 也讀得到。
+// v2/core/spec/flow/prefix.js — 專案編號前綴（CC-49）：存在目標專案的 docs/specs/.ticket-prefix（一行文字），隨 repo 走、hook 也讀得到。
 // 格式沿用 ISSUES.md 編號的前綴部分（v2/core/issues.js 的 ID_RE）：英文字母開頭、最多 12 個英數字；一律存成大寫。
 // 沒有檔、空檔或格式不合都當成「沒設定」（建議編號照舊 T-）。issues-hint.cjs 有同一套讀法，改一處要兩處同步。
 import fs from 'node:fs';

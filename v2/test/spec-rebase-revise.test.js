@@ -150,7 +150,7 @@ function adjustFixture() {
 const VT = { head: 'abc1234', versions: [{ file: 'package.json', version: '0.16.1', name: 'x' }] };
 
 test('AC15.2 一般調整提示詞不受重審影響', async () => {
-  const P = await import('../core/spec/prompts.js');
+  const P = await import('../core/spec/flow/prompts.js');
   const now = { ask: P.adjustAskPrompt(adjustFixture(), SCHEMA), plan: P.adjustPlanPrompt(adjustFixture(), SCHEMA, VT) };
   if (process.env.SNAP_UPDATE === '1') fs.writeFileSync(SNAP, JSON.stringify(now, null, 1) + '\n');
   const snap = JSON.parse(fs.readFileSync(SNAP, 'utf8'));

@@ -1,8 +1,8 @@
 // node --test v2/test/spec-*.test.js— 純函式：lint、確認訊息、Markdown 輸出
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lintSpec, lintOutline, confirmMessage, renderSpec, traceRows, touchedPaths, mustAnswer } from '../core/spec/render.js';
-import { extractJson } from '../core/spec/claude.js';
+import { lintSpec, lintOutline, confirmMessage, renderSpec, traceRows, touchedPaths, mustAnswer } from '../core/spec/flow/render.js';
+import { extractJson } from '../core/spec/flow/claude.js';
 import { mdToHtml } from '../web/js/spec-md.js';
 
 const spec = () => ({
@@ -175,7 +175,7 @@ test('AC4.3 單行或空 summary 輸出與舊版相同（# 開頭照 AC4.2 跳�
 });
 
 test('AC4.4 PLAN schema 的 summary 描述要求分段', async () => {
-  const { PLAN } = await import('../core/spec/schemas.js');
+  const { PLAN } = await import('../core/spec/flow/schemas.js');
   const d = PLAN.properties.summary;
   assert.equal(d.type, 'string');
   assert.match(d.description, /2～4 段/);

@@ -1,6 +1,6 @@
-// v2/core/spec/render.js — 純函式：spec 檢查（lint）、Markdown 輸出、確認訊息。不碰檔案、不呼叫 AI。
+// v2/core/spec/flow/render.js — 純函式：spec 檢查（lint）、Markdown 輸出、確認訊息。不碰檔案、不呼叫 AI。
 import { CHECKLIST, AC_LIMIT, SLICE_AC_MAX } from './prompts.js';
-import { mustAnswer } from '../brief.js';
+import { mustAnswer } from '../../brief.js';
 
 const one = (s) => String(s ?? '').replace(/\s*\r?\n\s*/g, ' ').trim();
 // 假設的信心標籤：待查證＝第 5 步讀不到檔的推測，開工時讀檔確認（不問人、不擋定案）

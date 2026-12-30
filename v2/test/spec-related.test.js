@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { renderSpec } from '../core/spec/render.js';
+import { renderSpec } from '../core/spec/flow/render.js';
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'spec');
 const RELATED = path.join(DIR, 'related-cli.js');

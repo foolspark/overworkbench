@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { STEPS } from '../core/spec/pipeline.js';
+import { STEPS } from '../core/spec/flow/pipeline.js';
 import { FEATURES_ROOT } from '../core/plugin-roots.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');

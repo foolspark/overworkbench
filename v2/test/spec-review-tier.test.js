@@ -10,12 +10,12 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../core/spec/store.js';
-import { createEngine, roundPass, downgradeScan } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
-import { CHECKLIST, reviewPrompt, revisePrompt, patchPrompt } from '../core/spec/prompts.js';
-import { renderSpec } from '../core/spec/render.js';
+import { createEngine, roundPass, downgradeScan } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
+import { CHECKLIST, reviewPrompt, revisePrompt, patchPrompt } from '../core/spec/flow/prompts.js';
+import { renderSpec } from '../core/spec/flow/render.js';
 import { roundText } from '../web/js/spec-metrics-map.js';
-import * as S from '../core/spec/schemas.js';
+import * as S from '../core/spec/flow/schemas.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(HERE, '..', '..');
@@ -199,7 +199,7 @@ test('AC3.1 第 5 步審查與修訂不給工具', async () => {
 
 // ── CC-63 細分不讀檔省 token ─────────────────────────────
 test('AC2.1 細分提示詞要求推測寫查證與退路', async () => {
-  const P = await import('../core/spec/prompts.js');
+  const P = await import('../core/spec/flow/prompts.js');
   const run = { input: { raw: 'x', source: {}, ticketId: 'T-1' }, steps: { classify: { out: {} }, scan: { out: {} }, plan: { out: {} } }, decisions: [] };
   const p = P.detailPrompt(run, {}, {});
   assert.ok(!p.includes('你可以讀程式碼確認細節'));

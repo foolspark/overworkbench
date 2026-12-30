@@ -455,7 +455,7 @@ test('插件關閉時 API 一律回未啟用', async () => {
 
 // ── T-007 S2：舊紀錄相容 ─────────────────────────────────
 test('AC11.1 舊 spec 紀錄能開啟與重跑', async () => {
-  const { renderSpec, lintSpec } = await import('../core/spec/render.js');
+  const { renderSpec, lintSpec } = await import('../core/spec/flow/render.js');
   const fx = fs.readFileSync(path.join(HERE, 'fixtures', 'spec-run-old.json'), 'utf8');
   const old = JSON.parse(fx.split('__PROJ__').join(JSON.stringify(PROJ).slice(1, -1)));
   for (const k of ['goalRestated']) assert.ok(!(k in old.steps.classify.out));

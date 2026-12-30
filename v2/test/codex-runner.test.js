@@ -57,7 +57,7 @@ const R = await import('../core/agents/codex/runner.js');
 const { BG_JOBS, pickRunner, runBackground } = await import('../core/bgjobs.js');
 const agents = await import('../core/agents/index.js');
 const { normalizeSettings } = await import('../core/settings.js');
-const S = await import('../core/spec/schemas.js');
+const S = await import('../core/spec/flow/schemas.js');
 const { SCHEMA: GRILL_SCHEMA } = await import('../../features/grill/lib/grill-run.js');
 const { JobManager } = await import('../core/jobs.js');
 

@@ -1,8 +1,8 @@
-// v2/core/spec/claude.js — 「需求 → Spec」的背景工作入口：runClaude(opts) ＝ runBackground('spec', …)，預設帶 spec 的系統規則。
+// v2/core/spec/flow/claude.js — 「需求 → Spec」的背景工作入口：runClaude(opts) ＝ runBackground('spec', …)，預設帶 spec 的系統規則。
 // spawn 不在這裡：claude -p 的 stream-json＋--json-schema＋--restricted 那套 argv 在 claude adapter 的 runner（agents/claude/runner.js，#113），
 // SP_CLAUDE_BIN（測試用假 claude）也由 runner 處理。
-import { runBackground } from '../bgjobs.js';
-export { extractJson } from '../agents/claude/runner.js';
+import { runBackground } from '../../bgjobs.js';
+export { extractJson } from '../../agents/claude/runner.js';
 
 export const SYSTEM_APPEND = [
   '你是「需求 → Spec」自動流程裡的一個步驟，由程式呼叫，不是在和人對話。',

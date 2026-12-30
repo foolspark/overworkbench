@@ -1,5 +1,5 @@
-// v2/core/spec/schemas.js — 每個 AI 步驟的結構化輸出（傳給 claude --json-schema，也附在提示詞裡當退路）
-import { QUESTION } from '../brief.js';
+// v2/core/spec/flow/schemas.js — 每個 AI 步驟的結構化輸出（傳給 claude --json-schema，也附在提示詞裡當退路）
+import { QUESTION } from '../../brief.js';
 const str = (description) => ({ type: 'string', ...(description ? { description } : {}) });
 const arr = (items, description) => ({ type: 'array', items, ...(description ? { description } : {}) });
 const obj = (properties, required = Object.keys(properties)) => ({ type: 'object', properties, required });
@@ -160,7 +160,7 @@ const PLAN_FIELDS = {
 export const PLAN = obj(PLAN_FIELDS);
 
 // 第 5 步修訂與編號修補只回改動（T-022 R1）：每段只放要新增或要改的條目，程式合併回原 spec，沒提到的原樣保留。
-// 不做什麼、影響地圖、假設沒有編號，送審時程式加暫時編號 X／M／H（core/spec/patch.js）
+// 不做什麼、影響地圖、假設沒有編號，送審時程式加暫時編號 X／M／H（core/spec/flow/patch.js）
 const withId = (o, p) => ({ ...o, items: { ...o.items, properties: { id: str(`照草案的 ${p} 編號；新增的寫空字串`), ...o.items.properties }, required: ['id', ...o.items.required] } });
 const keep = (d) => str(`${d}；不改就空字串`);
 export const PATCH = obj({
@@ -207,7 +207,7 @@ export const REVIEW = obj({
 export const OUTLINE4 = obj({ ...OUTLINE.properties, factGaps: FACT_GAPS });
 export const REVIEW4 = obj({ ...REVIEW.properties, factGaps: FACT_GAPS });
 
-// 重審判讀（T-027 R12）：逐條判讀、被推翻的決策、新衝突。verdict 與結構由 core/spec/rebase.js 的 judgeOutcome 再嚴格驗一次，
+// 重審判讀（T-027 R12）：逐條判讀、被推翻的決策、新衝突。verdict 與結構由 core/spec/flow/rebase.js 的 judgeOutcome 再嚴格驗一次，
 // commits 由程式正規化（小寫、前 7 碼、只留清單內的）
 const HASHES = arr(str('commit 的 7 碼 hash，只能從提示詞的 commit 清單挑'), '證據 commit；沒有就空陣列');
 export const REBASE_JUDGE = obj({

@@ -1,10 +1,10 @@
-// v2/core/spec/rebase.js — 未開發 spec 的漂移重審（T-027）。
+// v2/core/spec/flow/rebase.js — 未開發 spec 的漂移重審（T-027）。
 // S1：解析凍結時的基準 commit（resolveBase）。依序看 run.result.head → 磁碟 spec 檔頭 → steps.spec.markdown 檔頭，
 // 不用 run.git.head（那是掃描當下的 HEAD）。解析出的 hash 先展開成完整 hash 再用 cat-file -e 確認；拿不到一律回 hash:null、不丟錯。
 // S2：程式偵測（detect，不叫 AI）與能否重審（canRebase）。
 import fs from 'node:fs';
-import * as G from './git.js';
-import { isGitRepo, resolveCommit, commitExists } from './git.js';
+import * as G from '../git.js';
+import { isGitRepo, resolveCommit, commitExists } from '../git.js';
 import { splitWhere, touchedPaths, versionDiffs, CHANGELOG_TITLE, CHANGELOG_PREV } from './render.js';
 
 // 判讀與判讀摘要的上限（R12、R17）。這三個是實作預設、不是需求定案：日後校準只改這裡的常數

@@ -118,10 +118,10 @@ test('AC6.2 內嵌段與正本一致（不計換行）、手改報錯、只有�
 // ---- AC6.3 副本掃描 ----
 // 已知例外：語意和共用解析器不同，D7 決定不併入。pattern 必須仍出現在 file 裡，過期例外會報錯。
 const EXCEPTIONS = [
-  { file: 'v2/core/spec/prefix.js', pattern: 'PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,11}$/', why: '票號前綴（不含編號）的檢查，不是待辦行' },
+  { file: 'v2/core/spec/flow/prefix.js', pattern: 'PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,11}$/', why: '票號前綴（不含編號）的檢查，不是待辦行' },
   { file: 'v2/web/js/spec-prefix-map.js', pattern: 'PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,11}$/', why: '前端票號前綴的檢查，與 prefix.js 同語意' },
   { file: 'v2/plugins/handoff/claude/scripts/issues-hint.cjs', pattern: 'PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,11}$/', why: 'hook 單檔自足，自己檢查前綴設定檔內容' },
-  { file: 'v2/core/spec/pipeline.js', pattern: '\\\\[.\\\\]\\\\s*${pre}-(\\\\d+)', why: '取號掃描：任意狀態字元、只認 `-` 列點、前綴固定（D7 不併入）' },
+  { file: 'v2/core/spec/flow/pipeline.js', pattern: '\\\\[.\\\\]\\\\s*${pre}-(\\\\d+)', why: '取號掃描：任意狀態字元、只認 `-` 列點、前綴固定（D7 不併入）' },
   { file: 'v2/plugins/handoff/claude/scripts/issues-hint.cjs', pattern: '\\\\[.\\\\]\\\\s*${pre}-(\\\\d+)', why: 'prefixNext 的取號掃描，語意同 pipeline.js:209（D7 不併入）' },
   { file: 'v2/plugins/handoff/claude/scripts/handoff-guard.cjs', pattern: 'function verifyBad', why: '驗證題檢查的簽名與 core verifyBad 不同（D7 不併入）' },
   { file: 'v2/core/issues.js', pattern: 'export function verifyBad', why: '驗證題檢查，簽名不同於 hook 版（D7 不併入）' },

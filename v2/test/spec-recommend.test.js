@@ -6,11 +6,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as B from '../core/brief.js';
-import { conflictQuestions } from '../core/spec/pipeline.js';
-import { HOWWHY } from '../core/spec/schemas.js';
+import { conflictQuestions } from '../core/spec/flow/pipeline.js';
+import { HOWWHY } from '../core/spec/flow/schemas.js';
 import { createStore } from '../core/spec/store.js';
-import { recallOf } from '../core/spec/recall.js';
-import { followupPrompt, howWhyPrompt } from '../core/spec/prompts.js';
+import { recallOf } from '../core/spec/flow/recall.js';
+import { followupPrompt, howWhyPrompt } from '../core/spec/flow/prompts.js';
 import { recLine, qCard } from '../web/js/ui/qcard.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-rec-'));

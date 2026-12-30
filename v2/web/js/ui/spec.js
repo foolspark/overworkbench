@@ -615,20 +615,20 @@ function rel(r) { const f = r.result.file, p = r.input.project; return f.startsW
 function devPrompt(r, meta) {
   const id = r.input.ticketId, row = r.result?.issue?.id ? `ISSUES.md 裡 ${id} 那一行` : '';
   const gap = row ? `，同時寫進${row}的「待確認」區塊（方案寫成句尾括號裡的「A …／B …」選項，有推薦就在括號後接「預設：代號｜理由：一句話」）並把狀態改成 [?]` : '';
-  // 驗證題規則與 core/spec/render.js 追溯鏈段落同一套（rules.test.js 鎖關鍵字串）
+  // 驗證題規則與 core/spec/flow/render.js 追溯鏈段落同一套（rules.test.js 鎖關鍵字串）
   const rule = '（硬性格式：一題只放一個 AC，相關基準線寫進該題的預期；題目行寫「ACx.y 一句白話」、不放步驟，底下縮排一層寫子行「- 前置：」（可省略）、「- 步驟 1：」…「- 步驟 n：」（一行一個動作）、「- 預期 1：」…「- 預期 n：」（從 1 連續編號，只有一行也寫「預期 1」）；做完就能看到某個預期的那一步句尾加「（驗證預期 1）」（一步驗多個寫「（驗證預期 1、2）」，準備動作不標），每個預期都要有步驟驗證；每一子行的內文不超過 80 字（只算標籤後的內文，不含句尾選項、「（驗證預期 n）」和「→ 答案」）；（符合／不符合／沒測到）放在最後一行預期的句尾；AI 自己驗證通過的題，在選項括號後面直接接「→ 符合（AI 自驗：證據檔相對路徑）」，待辦清單會收成已回覆、不算在要人回覆的題數裡，人要推翻時按改答案；AI 驗不了的才留空等人回覆）';
   const test = row ? `寫成${row}的待確認${rule}` : `在回覆裡逐題列出${rule}`;
-  // 證據規則與 core/spec/render.js「證據、TDD 與回顧」段落同一套（rules.test.js 鎖關鍵字串）
+  // 證據規則與 core/spec/flow/render.js「證據、TDD 與回顧」段落同一套（rules.test.js 鎖關鍵字串）
   const ev = `每個切片做完回報時，每個 AC 都要附證據路徑，不能只說做完了：證據存在 docs/specs/${id}_evidence/ 並 commit；畫面類附實際結果的截圖或影片，優先順序是單張截圖＞連續截圖＞影片（需要連續動作時才用連續截圖），非畫面類把測試輸出或指令輸出存成文字檔；不是靠自動測試驗證的 AC（實機、人工、AI 自驗、線上實測），不論是不是畫面類，一律要擷取證據圖片：畫面類截實際結果，非畫面類截操作當下的畫面、log 或工具輸出，只有文字紀錄不算有證據；人實測的題，AI 能自己重現（例如 adb、雙 Editor）就自己擷取，不能的請人回覆時附圖，圖存進證據資料夾才算符合；所有證據一律用低解析度、可以破壞性壓縮的格式（jpg／webp），能看清即可，工具只能產出 png 時也接受 png，單檔一律 ≤ 2 MB；拿證據、壓縮和清理空間的方法照專案 CLAUDE.md 的宣告，專案沒有宣告拿證據的方法時，畫面類用低解析度截圖、非畫面類存測試輸出，並在回報時問我要不要補宣告；截圖先存進 docs/specs/${id}_evidence/（或從暫存資料夾搬進去）再用 Read 看圖核對；證據資料夾不會列進資訊欄的相關筆記，報告 html 會自動列出。`;
   const tdd = '所有程式碼一律 TDD：先寫會失敗的測試、跑出紅燈，再實作到綠燈；紅燈的測試輸出存進證據。';
   const pf = '每個切片開工前先做開工前檢查（照 spec 的「開工前檢查」段落）：git log <基準 commit>..HEAD -- <影響路徑>、git status --porcelain（含未追蹤檔）、git worktree list，再對其他每個 worktree 跑 git -C <worktree> status --porcelain 和 git log <基準 commit>..<該分支> --name-only -- <影響路徑>；指令跑失敗或路徑看起來不對時，以影響地圖的「碰到的地方」為準重新組路徑再跑，不能當成檢查通過。';
   // T-029 R11：只多這一句（D10：一般開發不全面改用工具）；其餘句子與基準 73f8f0b 逐字相同（rules.test.js AC11.3）
   const pfTool = `也可以跑 node "${meta?.preflightCli || '<工作台安裝目錄>/v2/core/spec/preflight-cli.js'}" ${rel(r)} 做開工前檢查（結束碼 0 通過、2 有重疊）。`;
-  // T-010 R6：重疊判定與 worktree 估成本，和 core/spec/render.js、autoDevPrompt 同一套（rules.test.js 鎖字串）
+  // T-010 R6：重疊判定與 worktree 估成本，和 core/spec/flow/render.js、autoDevPrompt 同一套（rules.test.js 鎖字串）
   const overlap = '只有影響地圖「碰到的地方」路徑底下的未 commit／未追蹤檔才算重疊；其他未追蹤檔（例如要匯入的來源素材）只列出來、不擋。影響範圍有未 commit 的修改，或其他 worktree 的 git -C status 或 git log --name-only 碰到影響路徑時，在改任何檔案之前停下回報重疊的檔案，附三個建議：等、改到 worktree、先做不重疊的切片，由我決定。開 worktree 前先跑 git status --porcelain --ignored，估要複製的未追蹤或被忽略資料夾（例如 Unity 的 Library）和要不要開第二個 Editor，停下回報時附上估的 worktree 成本。';
-  const retro = `最後一個切片做完時，寫回顧文件 docs/specs/${id}_回顧.md 並 commit，分五段：困難與解法、重試過的方法、踩過的坑、自行修復紀錄、流程優化建議（寫成可以拿來改規則或流程的具體建議）。最後一個切片做完時，列出開發過程留下的暫時檔（臨時腳本、暫存資料、未 commit 的實驗檔），提示使用者移除，不要自己刪；AC 測試和 _evidence 保留。`; // T-010 R7：暫時檔提示和 core/spec/render.js 同一句
+  const retro = `最後一個切片做完時，寫回顧文件 docs/specs/${id}_回顧.md 並 commit，分五段：困難與解法、重試過的方法、踩過的坑、自行修復紀錄、流程優化建議（寫成可以拿來改規則或流程的具體建議）。最後一個切片做完時，列出開發過程留下的暫時檔（臨時腳本、暫存資料、未 commit 的實驗檔），提示使用者移除，不要自己刪；AC 測試和 _evidence 保留。`; // T-010 R7：暫時檔提示和 core/spec/flow/render.js 同一句
   const self = '截圖前先照驗證題的步驟自己驗證預期（非畫面類先跑驗證題的指令或測試確認輸出），截圖後用 Read 看圖，逐條對照預期；不符合就自己回頭找問題修，最多自己修 3 次，每次的假設、改法和結果都寫進回顧文件的自行修復紀錄；3 次還不符合就停下回報，附最後一張證據和每次修復的紀錄。不符合的原因是 spec 缺口時，spec 缺口不修，照缺口規則處理。';
-  // 結案規則和 core/spec/render.js「規格缺口回報」段落、autoDevPrompt 同一套（rules.test.js 鎖字串）
+  // 結案規則和 core/spec/flow/render.js「規格缺口回報」段落、autoDevPrompt 同一套（rules.test.js 鎖字串）
   const close = row ? `全部切片做完、以及之後每次人回覆實測題後，都要檢查能不能結案：每條 AC 都符合、要人實測的題也都回覆「符合」時，把${row}改成 [x]，行尾補「｜結論：一句話」（寫 AC 符合數和每個缺口怎麼定案，例如「4 個缺口都照預設 A」）。缺口題不擋結案：人回覆過的照答案，沒回覆的（含已自動套用的）照預設定案，沒有預設的才要等人回覆；人事後要推翻時再把那一行改回 [?]。還有要人實測或不符合的題時維持 [?]，下一步只寫要回覆的那幾題（例如「實測後回覆第 5、6 題」），照預設定案的缺口不算在要回覆的題數裡。改成 [x] 的那一輪結束時，Stop hook 會檢查證據鏈（每條 AC 都有帶標記的 commit、報告每條 AC 都有卡片、報告引用的證據檔都在而且已 commit、回顧文件已寫、spec 相關檔沒有未 commit 的修改），不完整會擋下並列出缺什麼，補齊再結案。` : '';
   // CC-95 ①：報告 html 由工作台指令從切片 JSON 組出（core/spec/report/report.js），子代理不手寫 html、不截圖核對版面；指令路徑由伺服器執行期給（/api/spec/meta 的 reportCli）
   const rcli = meta?.reportCli || '<工作台安裝目錄>/v2/core/spec/report-cli.js';
@@ -649,7 +649,7 @@ function autoDevPrompt(r, meta) {
   const pcli = meta?.preflightCli || '<工作台安裝目錄>/v2/core/spec/preflight-cli.js';
   const pfTool = `每個切片開工前先做開工前檢查，照派工卡的工具：在 repo 根跑 node "${pcli}" ${rel(r)}（派工卡「工具呼叫方式」第一行也有這個指令），照結束碼處理。結束碼 0（輸出「通過」）：檢查通過，不必再跑手動 git 指令。結束碼 2（輸出「重疊：」加檔名）：先看列出的檔是否全部是本片切片 JSON 的 handoff.files 或證據路徑；是就當成上次中斷留下的、直接接續；不是或判不出時，照下面的重疊句處理（只算影響地圖路徑底下的檔，重疊就改到 worktree，不能當成通過）。任何情況都不准 stash、checkout、reset。其他結束碼：才退回 spec 的「開工前檢查」段落手動跑 git 指令，這時要用影響地圖的全部路徑，不能只用 spec 段落截成 8 條的那幾條；連 spec 都讀不到時不能當成通過，要改到新的 worktree 做。手動的 git 指令如下。`;
   const tools = '紅燈和綠燈的證據照派工卡的工具，用 evidence-cli 跑測試並存檔；規格缺口的待確認題用 ask-cli 加進 ISSUES.md、改狀態也用它；切片 JSON 照派工卡的「切片 JSON 骨架」寫；最後用 commit-cli 做切片 commit，每片兩筆：先 --part code 程式＋測試，再 --part docs 證據與報告（短標題用 --title、「為什麼」用 --why 帶入）；寫完報告後可跑 finish-cli 先自查收尾條件。工具的絕對路徑與參數都寫在派工卡的「工具呼叫方式」。';
-  const retro = `最後一個切片做完時，寫回顧文件 docs/specs/${id}_回顧.md 並 commit，分五段：困難與解法、重試過的方法、踩過的坑、自行修復紀錄、流程優化建議（寫成可以拿來改規則或流程的具體建議）。最後一個切片做完時，列出開發過程留下的暫時檔（臨時腳本、暫存資料、未 commit 的實驗檔），提示使用者移除，不要自己刪；AC 測試和 _evidence 保留。`; // T-010 R7：暫時檔提示和 core/spec/render.js 同一句
+  const retro = `最後一個切片做完時，寫回顧文件 docs/specs/${id}_回顧.md 並 commit，分五段：困難與解法、重試過的方法、踩過的坑、自行修復紀錄、流程優化建議（寫成可以拿來改規則或流程的具體建議）。最後一個切片做完時，列出開發過程留下的暫時檔（臨時腳本、暫存資料、未 commit 的實驗檔），提示使用者移除，不要自己刪；AC 測試和 _evidence 保留。`; // T-010 R7：暫時檔提示和 core/spec/flow/render.js 同一句
   // 證據圖由開發子代理負責、不經主對話（CC-89）：有固定拍照工具時自己跑一次指令，沒有時自己照專案的截圖方式拍（CC-95 A：
   // 子代理不能再開子代理，切片子代理 cc-slice 也沒有 Agent 工具；主對話派拍照子代理的 B 每切片多 2～3 次主對話呼叫，已排除）
   // T-030 R12：Unity 分支插在原句前，原句逐字保留當作其他專案的分支；路徑照 meta?.shotUnityCli || 預留路徑（函式不能引用外部常數）

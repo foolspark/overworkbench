@@ -9,8 +9,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../core/spec/store.js';
-import { createEngine } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
+import { createEngine } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
 import { normalizeBrief, orderDecisions } from '../core/brief.js';
 // 和 spec-fake-claude.js 的 BRIEF_DUP_Q 同一句（不 import：那支是 CLI，載入就會監聽 stdin）
 const BRIEF_DUP_Q = '匯出的檔名要不要帶日期？';

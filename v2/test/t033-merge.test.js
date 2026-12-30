@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { normalizeMerged, concatScans, orderSingleAngle, stripSingleAngle, applyFactChecks } from '../core/spec/pipeline.js';
-import { factCheckPrompt } from '../core/spec/prompts.js';
-import * as S from '../core/spec/schemas.js';
+import { normalizeMerged, concatScans, orderSingleAngle, stripSingleAngle, applyFactChecks } from '../core/spec/flow/pipeline.js';
+import { factCheckPrompt } from '../core/spec/flow/prompts.js';
+import * as S from '../core/spec/flow/schemas.js';
 import { baseRun, baseScanOut, withFlag } from './t033-angles.fixture.js';
 
 const FC_BASE = fs.readFileSync(fileURLToPath(new URL('./fixtures/t033-factcheck-prompt-483e6b3.txt', import.meta.url)), 'utf8');

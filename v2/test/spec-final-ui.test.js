@@ -132,7 +132,7 @@ test('AC7.1 草案與審查卡片標明以修訂後的大綱為準', async () =>
   const wait = between(src, 'function waitPanel(', 'function updateLeft(');
   const cont = wait.slice(0, wait.indexOf('const qs = waitQs(r)'));
   assert.ok(cont.includes('細分') && !cont.includes('修訂一次再寫出規格'), '等你面板說明改成細分');
-  const { STEPS } = await import('../core/spec/pipeline.js');
+  const { STEPS } = await import('../core/spec/flow/pipeline.js');
   assert.ok(STEPS.find((s) => s.id === 'plan').sub.includes('大綱'));
   assert.ok(STEPS.find((s) => s.id === 'spec').sub.includes('細分'));
 });

@@ -1,4 +1,4 @@
-// v2/core/spec/recall.js — 回流（T-019 R2、R3）：同專案最近幾份回顧文件的「流程優化建議」，給掃描（影響分析）與追問的提示詞。
+// v2/core/spec/flow/recall.js — 回流（T-019 R2、R3）：同專案最近幾份回顧文件的「流程優化建議」，給掃描（影響分析）與追問的提示詞。
 // 只讀檔，不呼叫 AI；漏問紀錄由 store.recentEscapes 讀。沒有紀錄就回空字串／空陣列，提示詞和改動前逐字相同。
 import fs from 'node:fs';
 import path from 'node:path';

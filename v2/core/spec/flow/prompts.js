@@ -1,4 +1,4 @@
-// v2/core/spec/prompts.js — 各步驟的提示詞。
+// v2/core/spec/flow/prompts.js — 各步驟的提示詞。
 // 每段開頭的「［步驟 N／…］」標記也給測試用的假 claude 辨識步驟，改名時 v2/test/spec-fake-claude.js 要一起改。
 // rebase.js → render.js → 這個檔是循環引用：這裡只在函式裡用到常數，render.js 也只轉出 CHECKLIST，載入順序不影響
 import { REBASE_TITLES_MAX, REBASE_FILES_MAX } from './rebase.js';
@@ -735,7 +735,7 @@ ${NO_QUESTIONS}${notesBlock(run, 'spec')}${schemaTail(schema)}`;
 }
 
 // 重審判讀（T-027 R12）：spec 凍結之後的漂移 commit 標題與改到的檔（不帶 diff）、全部 commit 標題、spec 的需求／AC／基準線／影響地圖／決策、
-// 程式偵測結果 → 逐條判讀。上限常數在 core/spec/rebase.js；影響地圖沒有編號，這裡依順序標 M1…（只給 AI 對照用）。不給工具
+// 程式偵測結果 → 逐條判讀。上限常數在 core/spec/flow/rebase.js；影響地圖沒有編號，這裡依順序標 M1…（只給 AI 對照用）。不給工具
 export function rebaseJudgePrompt(run, detect, schema) {
   const sp = run.steps?.spec?.out || {};
   const arr = (a) => (Array.isArray(a) ? a : []);

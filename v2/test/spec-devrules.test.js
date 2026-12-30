@@ -6,11 +6,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CHECKLIST, planPrompt, reviewPrompt } from '../core/spec/prompts.js';
-import { PLAN } from '../core/spec/schemas.js';
+import { CHECKLIST, planPrompt, reviewPrompt } from '../core/spec/flow/prompts.js';
+import { PLAN } from '../core/spec/flow/schemas.js';
 import { createStore } from '../core/spec/store.js';
-import { createEngine } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
+import { createEngine } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let tmp;

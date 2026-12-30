@@ -8,10 +8,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../core/spec/store.js';
-import { createEngine } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
-import { CHECKLIST } from '../core/spec/prompts.js';
-import { mergeReviews } from '../core/spec/cross.js';
+import { createEngine } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
+import { CHECKLIST } from '../core/spec/flow/prompts.js';
+import { mergeReviews } from '../core/spec/flow/cross.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let tmp, project;
@@ -181,7 +181,7 @@ test('AC7.1 交叉審查的題目與決策都標來源', async () => {
   const md = fs.readFileSync(r.result.file, 'utf8');
   assert.match(md, /\*\*D\d+\*\* Q1〔Claude〕 要不要順便把格式改成 xlsx？/);
   assert.match(md, /\*\*D\d+\*\* Q2〔Gemini〕 第二家補的題/);
-  const { askedLabel } = await import('../core/spec/render.js');
+  const { askedLabel } = await import('../core/spec/flow/render.js');
   assert.equal(askedLabel({ askedBy: 'gemini' }), '〔Gemini〕');
   assert.match(fs.readFileSync(path.join(HERE, '..', '..', 'features', 'spec', 'server', 'spec.js'), 'utf8'), /askedLabel\(d\)\}\$\{d\.question\}/, '待確認的題目前綴也帶來源');
 });

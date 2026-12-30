@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readPrefix } from '../core/spec/prefix.js';
-import { suggestTicketId } from '../core/spec/pipeline.js';
+import { readPrefix } from '../core/spec/flow/prefix.js';
+import { suggestTicketId } from '../core/spec/flow/pipeline.js';
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'cc49-prefix-'));
 after(() => { try { fs.rmSync(ROOT, { recursive: true, force: true }); } catch { /* Windows 偶爾還鎖著 */ } });

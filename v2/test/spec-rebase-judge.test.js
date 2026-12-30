@@ -147,7 +147,7 @@ async function withoutRunner(fn) {
 }
 const routesMod = () => import('../../features/spec/server/spec.js');
 const mapMod = () => import('../web/js/spec-rebase-map.js');
-const rebaseMod = () => import('../core/spec/rebase.js');
+const rebaseMod = () => import('../core/spec/flow/rebase.js');
 
 // ── AC11.1：影響路徑 0、全部 >0 時按重審只讓人選 ──────────────────
 test('AC11.1 影響路徑 0 但全部大於 0 時讓人選', async () => {
@@ -211,7 +211,7 @@ test('AC12.2 判讀輸出不符 schema 時標錯誤', async () => {
 });
 
 test('AC12.3 commit 標題與檔案清單超過上限時截斷', async () => {
-  const { rebaseJudgePrompt } = await import('../core/spec/prompts.js');
+  const { rebaseJudgePrompt } = await import('../core/spec/flow/prompts.js');
   const { REBASE_TITLES_MAX, REBASE_FILES_MAX, REBASE_SUMMARY_MAX } = await rebaseMod();
   assert.deepEqual([REBASE_TITLES_MAX, REBASE_FILES_MAX, REBASE_SUMMARY_MAX], [200, 20, 2000]);
   const hex = (i) => (0xa000000 + i).toString(16);
@@ -573,7 +573,7 @@ test('AC22.6 判讀中斷後可以恢復', async () => {
   assert.equal(readRun(other.id).rebase.status, 'cancelled');
   // 伺服器啟動（recover）時也一樣改成 error
   const { createStore } = await import('../core/spec/store.js');
-  const { createEngine } = await import('../core/spec/pipeline.js');
+  const { createEngine } = await import('../core/spec/flow/pipeline.js');
   const sdir = path.join(HOME, 'engine-ac226');
   const store = createStore(sdir);
   const r0 = { ...readRun(run.id), ...stale(A), status: 'done', adjusting: null };
@@ -589,7 +589,7 @@ test('AC22.6 判讀中斷後可以恢復', async () => {
 test('AC22.7 取消後晚到的判讀結果被丟棄', async () => {
   // 不理 abort、晚一點才回合法結果的假 runClaude（模擬子行程來不及被砍、結果晚到）
   const { createStore } = await import('../core/spec/store.js');
-  const { createEngine } = await import('../core/spec/pipeline.js');
+  const { createEngine } = await import('../core/spec/flow/pipeline.js');
   const { run, c1 } = drifted('ac227');
   const store = createStore(path.join(HOME, 'engine-ac227'));
   store.saveRun(readRun(run.id));

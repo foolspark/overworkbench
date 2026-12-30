@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { impactPaths, inScope, normPath, gitPaths, matchGitPath } from '../core/spec/scope.js';
-import { touchedPaths } from '../core/spec/render.js';
+import { touchedPaths } from '../core/spec/flow/render.js';
 
 const require = createRequire(import.meta.url);
 const { scopeCreep } = require('../plugins/handoff/claude/scripts/spec-report-guard.cjs');

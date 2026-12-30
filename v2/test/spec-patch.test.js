@@ -10,13 +10,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createStore } from '../core/spec/store.js';
-import { createEngine } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
-import { withTempIds, applyPatch, restoreLost, xrefSpec } from '../core/spec/patch.js';
+import { createEngine } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
+import { withTempIds, applyPatch, restoreLost, xrefSpec } from '../core/spec/flow/patch.js';
 import { roundText } from '../web/js/spec-metrics-map.js';
 import { strictSchema } from '../core/agents/codex/runner.js';
-import * as S from '../core/spec/schemas.js';
-import { CHECKLIST, reviewPrompt } from '../core/spec/prompts.js';
+import * as S from '../core/spec/flow/schemas.js';
+import { CHECKLIST, reviewPrompt } from '../core/spec/flow/prompts.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let tmp, project, argsLog;

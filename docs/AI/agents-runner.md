@@ -5,7 +5,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/core/bgjobs.js`（`BG_JOBS`、`pickRunner`、`modelFor`、`runBackground`、`startBgJob`、`assertBgRunner`）、`v2/core/agents/claude/runner.js`（claude 的 runner）、`agents/<id>/index.js` 的 `runner` 成員、`v2/core/agents/codex/runner.js`（codex 的 runner，#118）、`v2/core/agents/gemini/runner.js`＋`agents/schema-prompt.js`（gemini 的 runner，#119）、`v2/core/agents/runchild.js`（三個 runner 共用的子行程骨架，#125）、`v2/core/bgsessions.js`（背景 session 黑名單）；呼叫點 `core/claude.js` `genTitle`、`features/knowledge/server/knowledge.js` `/enrich`、`core/feedback.js`、`core/vibe.js`、`core/visualize.js`、`core/aitheme.js`、`core/git.js` `reorganize`、`core/harvest.js`、`core/spec/claude.js`（spec 的入口）、`features/grill/server/grill.js`、`core/triage.js` `runTriage`（T-031 盤點）；前端 `web/js/agents-map.js` 的 `bgPick`／`bgFits`／`bgAgents`／`bgGaps`、`store.js` 的 `bgOk`／`bgPick`；測試 `v2/test/bg-runner.test.js`＋`bg-runner.snap.json`、`v2/test/bg-jobs.test.js`、`v2/test/bg-pick.test.js`、`v2/test/codex-runner.test.js`（假 codex `fake-codex.cjs` 的 `exec` 模式）、`v2/test/gemini-runner.test.js`（假 gemini `fake-gemini.cjs` 的 `-p` 模式）、`v2/test/runchild.test.js`（骨架本身）、`v2/test/bg-utf8.test.js`、`v2/test/cost-view.test.js`（費用顯示）
+- 涵蓋：`v2/core/bgjobs.js`（`BG_JOBS`、`pickRunner`、`modelFor`、`runBackground`、`startBgJob`、`assertBgRunner`）、`v2/core/agents/claude/runner.js`（claude 的 runner）、`agents/<id>/index.js` 的 `runner` 成員、`v2/core/agents/codex/runner.js`（codex 的 runner，#118）、`v2/core/agents/gemini/runner.js`＋`agents/schema-prompt.js`（gemini 的 runner，#119）、`v2/core/agents/runchild.js`（三個 runner 共用的子行程骨架，#125）、`v2/core/bgsessions.js`（背景 session 黑名單）；呼叫點 `core/claude.js` `genTitle`、`features/knowledge/server/knowledge.js` `/enrich`、`core/feedback.js`、`core/vibe.js`、`core/visualize.js`、`core/aitheme.js`、`core/git.js` `reorganize`、`core/harvest.js`、`core/spec/flow/claude.js`（spec 的入口）、`features/grill/server/grill.js`、`core/triage.js` `runTriage`（T-031 盤點）；前端 `web/js/agents-map.js` 的 `bgPick`／`bgFits`／`bgAgents`／`bgGaps`、`store.js` 的 `bgOk`／`bgPick`；測試 `v2/test/bg-runner.test.js`＋`bg-runner.snap.json`、`v2/test/bg-jobs.test.js`、`v2/test/bg-pick.test.js`、`v2/test/codex-runner.test.js`（假 codex `fake-codex.cjs` 的 `exec` 模式）、`v2/test/gemini-runner.test.js`（假 gemini `fake-gemini.cjs` 的 `-p` 模式）、`v2/test/runchild.test.js`（骨架本身）、`v2/test/bg-utf8.test.js`、`v2/test/cost-view.test.js`（費用顯示）
 - Spec：`docs/specs/T-002_多代理分頁.md` 的 R14、D21～D25、D27、附錄 B1、AC10.x、Q11（codex）、Q12（gemini）；GitHub #113（S12）、#116（S13）、#118（S15）、#119（S16）、#124、#125、#126
 - 不在這裡：登入方式的環境注入（`authEnv`）見 [agents-auth.md](agents-auth.md)；設定頁「背景工作」段的版面見 [agents-page.md](agents-page.md)
 
@@ -51,7 +51,7 @@ adapter.runner = { supports, run }（選用成員）
 | `aitheme` | `aitheme.generateAiTheme` | web | main | 6 分 |
 | `reorganize` | `git.reorganize`（預設 `run`；cwd＝暫存 worktree） | repo-write | main | 15 分 |
 | `harvest` | `harvest.harvestConversation`（在 `withResumableCopy` 的拋棄式 cwd） | claude-session | main | 15 分 |
-| `spec` | `spec/claude.js` `runClaude`（預設 `system`＝`SYSTEM_APPEND`）→ `createEngine` | text＋schema＋readonly＋stream＋system | caller | 10 分（每步另給） |
+| `spec` | `spec/flow/claude.js` `runClaude`（預設 `system`＝`SYSTEM_APPEND`）→ `createEngine` | text＋schema＋readonly＋stream＋system | caller | 10 分（每步另給） |
 | `grill` | `features/grill/server/grill.js` 注入 `createGrill` | 同上 | caller | 10 分 |
 | `triage` | `triage.runTriage`（工作台盤點：輸入只有快照，結構化輸出 `TRIAGE_SCHEMA`：order 項目多 title／state／next／blocks／acceptance（驗收方案：steps 可為 []＋pass，取代舊的頂層 route；待辦的 verify 旗標提示 AI 哪些要寫最具體）；mismatches 不收數字過時（未 push 筆數等）與格式問題；prompt ≤ 60000 字照固定順序裁，前四類之後加第 5 類：先清未結案待辦的待確認題；先寫 pending 結果檔再覆寫） | text＋schema＋readonly | main | 10 分 |
 
@@ -60,7 +60,7 @@ adapter.runner = { supports, run }（選用成員）
 
 ## claude runner（`agents/claude/runner.js`）
 
-兩支舊的 `runClaude`（`core/claude.js` 純文字版、`core/spec/claude.js` stream-json 版）合成一個 `run()`；有 `schema` 或 `stream` 走後者。argv 逐字沿用改動前：
+兩支舊的 `runClaude`（`core/claude.js` 純文字版、`core/spec/flow/claude.js` stream-json 版）合成一個 `run()`；有 `schema` 或 `stream` 走後者。argv 逐字沿用改動前：
 
 - **純文字**：`-p --output-format json --no-session-persistence --strict-mcp-config [--model m] …claudeArgs`；指令＝`claudeBinReady()`（`CC_CLAUDE_BIN` 或 PATH）；cwd 預設 `os.tmpdir()`；回 `{ text: result }`。`--model` 只要有值就帶（fast／main 的 `'default'` 由 `modelFor` 轉成不帶；純文字的 caller 級只有回報與 vibe，路由只收 haiku／sonnet）；不看 `tools`（工具範圍全在 `claudeArgs`）、不帶 `--effort`（改動前就沒有）。
 - **結構化**：`-p --output-format stream-json --verbose --no-session-persistence --strict-mcp-config --restricted --tools <'' 或 Read,Glob,Grep> --append-system-prompt <system> [--json-schema] [--model] [--effort] …claudeArgs`；`--tools ''` 這個空字串參數**必須保留**（不帶＝全部工具）；`model`／`effort` 是 `'default'` 時不帶；`tools:'readonly'` 才給 Read,Glob,Grep（舊名 `'read'` 已改掉）。指令＝`claudeBinReady({ envVar: 'SP_CLAUDE_BIN' })`，指向 `.js／.cjs／.mjs` 時用目前的 node 執行（不看 `CC_CLAUDE_BIN`）。回 `{ text, data, cost, turns, ms }`：`data`＝`structured_output`，缺席時 `extractJson(result)`；`onEvent` 逐行回報 `tool_use`（`讀 …`／`搜尋 …`／`找檔 …`）與文字。

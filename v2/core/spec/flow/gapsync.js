@@ -1,4 +1,4 @@
-// v2/core/spec/gapsync.js — 純函式：從 ISSUES.md 那一行（core/issues.js 的 parseIssues 結果）找出已回覆、但 spec 決策紀錄還沒寫回的規格缺口（T-018 R2）。
+// v2/core/spec/flow/gapsync.js — 純函式：從 ISSUES.md 那一行（core/issues.js 的 parseIssues 結果）找出已回覆、但 spec 決策紀錄還沒寫回的規格缺口（T-018 R2）。
 // 缺口題照 spec 的缺口回報格式以「GAP-<數字>」開頭；人回覆＝句尾接「→ …」（askOf 的 answer）。只有預設、沒有回覆的不算。
 const list = (a) => (Array.isArray(a) ? a : []);
 const GAP_RE = /^GAP-(\d+)/;

@@ -1,4 +1,4 @@
-// v2/core/spec/cross.js — 交叉審查的純函式（T-014 v2）：合併兩家的第 5 步審查、合併第 3 步主 AI 與第二家的題、題目標來源。
+// v2/core/spec/flow/cross.js — 交叉審查的純函式（T-014 v2）：合併兩家的第 5 步審查、合併第 3 步主 AI 與第二家的題、題目標來源。
 const list = (a) => (Array.isArray(a) ? a : []);
 const trimQ = (q) => String(q?.question ?? '').trim();
 

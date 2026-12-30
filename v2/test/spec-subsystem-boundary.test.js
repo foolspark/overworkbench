@@ -155,3 +155,51 @@ test('AC1.2 報告模組位於 report/ 且根目錄無殘留、CLI 皆可載入'
   assert.equal(/^- /m.test(ck.stdout), false);
   assert.ok(fs.readFileSync(path.join(SPEC_DIR, 'report', 'report.js'), 'utf8').includes('v2/core/spec/report/report-theme/'));
 });
+
+// ── T-039 S3（AC1.3）：需求流程模組搬進 flow/ ───────────────────────────
+test('AC1.3 需求流程模組位於 flow/ 且流程計數不變', async () => {
+  const FLOW = ['pipeline', 'prompts', 'schemas', 'render', 'claude', 'rebase', 'recall', 'cross', 'patch', 'prefix', 'gapsync'].map((n) => `${n}.js`);
+  for (const n of FLOW) {
+    assert.ok(fs.existsSync(path.join(SPEC_DIR, 'flow', n)), `flow/${n} 應存在`);
+    assert.equal(fs.existsSync(path.join(SPEC_DIR, n)), false, `根目錄不該留 ${n}`);
+  }
+  const real = realFiles();
+  for (const [name, owner] of Object.entries(OWNERS)) if (owner === 'flow') assert.ok(real.includes(`flow/${name}`), `${name} 應在 flow/`);
+  assert.deepEqual(real.filter((f) => f.startsWith('flow/')).sort(), FLOW.map((n) => `flow/${n}`).sort());
+  const imports = {};
+  for (const f of real) imports[f] = collectImports(fs.readFileSync(path.join(SPEC_DIR, f), 'utf8'));
+  assert.deepEqual(scanSpecBoundary({ files: real, imports }), []);
+
+  // 邊界：render 與 prompts 互相 import，兩者同在 flow/ → 載入成功
+  assert.ok(imports['flow/render.js'].includes('./prompts.js') || imports['flow/prompts.js'].includes('./render.js'), 'render／prompts 在 flow/ 內互引');
+  const P = await import(pathToFileURL(path.join(SPEC_DIR, 'flow', 'prompts.js')).href);
+  const R = await import(pathToFileURL(path.join(SPEC_DIR, 'flow', 'render.js')).href);
+  assert.equal(typeof R.renderSpec, 'function');
+  // 失敗檢查點：提示詞首行仍以「［步驟 N／名稱］」開頭（假 claude 靠它辨識步驟）
+  assert.match(String(P.scanPrompt.toString()), /［步驟 \d／/);
+
+  // 失敗檢查點：例外清單、VERIFY_FILES、module.json、brief 宣告都改指新路徑
+  const src = (f) => fs.readFileSync(path.join(REPO, f), 'utf8');
+  const ex = src('v2/test/issue-line-single-source.test.js');
+  assert.ok(ex.includes("file: 'v2/core/spec/flow/prefix.js'") && ex.includes("file: 'v2/core/spec/flow/pipeline.js'"));
+  assert.ok(src('v2/test/rules.test.js').includes("'v2/core/spec/flow/render.js'"));
+  const mod = JSON.parse(src('features/spec/module.json')).files;
+  for (const n of ['pipeline', 'claude', 'render', 'gapsync', 'recall', 'cross', 'patch', 'rebase']) assert.ok(mod.includes(`v2/core/spec/flow/${n}.js`), `module.json files 含 flow/${n}.js`);
+  for (const n of FLOW) assert.equal(mod.includes(`v2/core/spec/${n}`), false, `module.json files 不該留舊路徑 ${n}`);
+  assert.ok(src('v2/modules/brief.module.json').includes('v2/core/spec/flow/pipeline.js'));
+
+  // 失敗檢查點：repo 範圍找不到這 11 支的舊路徑引用（其他測試用的假輸入樣本除外）
+  const re = `core/spec/(${FLOW.map((n) => n.replace('.js', '')).join('|')})\\.js`;
+  const scope = ['v2', 'features', 'tools', 'electron', 'package.json', 'bin'];
+  const g = spawnSync('git', ['grep', '-nE', re, '--', ...scope,':!v2/test/spec-subsystem-boundary.test.js', ':!v2/plugins/handoff/claude/scripts/issues-hint.cjs',':!v2/test/spec-rebase-detect.fixtures.js', ':!v2/test/spec-rebase-detect.test.js', ':!v2/test/spec-card.test.js'], { cwd: REPO, encoding: 'utf8' });
+  assert.equal(g.stdout.trim(), '', `仍有舊路徑引用：\n${g.stdout}`);
+
+  // B21：根目錄 15 支 *-cli.js 仍可載入
+  const clis = fs.readdirSync(SPEC_DIR).filter((f) => f.endsWith('-cli.js'));
+  assert.equal(clis.length, 15);
+  for (const c of clis) {
+    const r = spawnSync(process.execPath, [path.join(SPEC_DIR, c), '--help'], { encoding: 'utf8', timeout: 20000, cwd: REPO, input: '' });
+    const err = `${r.stderr || ''}${r.stdout || ''}`;
+    assert.equal(/ERR_MODULE_NOT_FOUND|Cannot find module|requested module/.test(err), false, `${c} 載入失敗：${err.slice(0, 300)}`);
+  }
+});

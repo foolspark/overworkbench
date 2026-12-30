@@ -38,12 +38,12 @@ test('AC13.1 顯示名稱改成新名稱', () => {
   assert.match(read('web/js/ui/vibe.js'), /title: '需求簡報'/);
   assert.match(read('web/js/ui/grillrun.js'), /title: '需求問答'/);
   assert.match(read('web/js/ui/spec.js'), /title: '需求規格'/);
-  assert.match(read('core/spec/render.js'), /初版（需求規格；模式：/);
-  assert.ok(!read('core/spec/render.js').includes('初版（需求 → Spec'));
+  assert.match(read('core/spec/flow/render.js'), /初版（需求規格；模式：/);
+  assert.ok(!read('core/spec/flow/render.js').includes('初版（需求 → Spec'));
 });
 
 test('AC13.2 步驟名與 id 不跟著改', async () => {
-  const { STEPS } = await import('../core/spec/pipeline.js');
+  const { STEPS } = await import('../core/spec/flow/pipeline.js');
   // spec 的第 3 步曾改名「初步確認」（T-010 加草案提問時）；T-015 改回個人版流程後又叫「一次問完」（所有要人決定的事都在這一步問完）；id 一直不變
   assert.equal(STEPS.find((s) => s.id === 'ask').label, '一次問完');
   const spec = read('web/js/ui/spec.js');
@@ -52,7 +52,7 @@ test('AC13.2 步驟名與 id 不跟著改', async () => {
   const { buildPrompt, buildBriefPrompt } = await import('../../features/grill/lib/grill-run.js');
   const run = { topic: 't', project: '', rounds: [] };
   assert.ok(buildPrompt(run).startsWith('［一次問完］') && buildBriefPrompt(run).startsWith('［一次問完］'), '提示詞標記［一次問完］');
-  const P = await import('../core/spec/prompts.js');
+  const P = await import('../core/spec/flow/prompts.js');
   assert.ok(P.classifyPrompt({ input: { raw: 'x' }, steps: {} }, {}).startsWith('［步驟 1／'), '［步驟 N／］');
   for (const id of Object.keys(NEW)) assert.equal(JSON.parse(read(`../features/${id}/plugin.json`)).id, id, `插件 id ${id}`);
   assert.equal(JSON.parse(read('../features/grill/plugin.json')).claude?.plugin ?? JSON.parse(read('../features/grill/plugin.json')).plugin ?? 'cc-grill', 'cc-grill');

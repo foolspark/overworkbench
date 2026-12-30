@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { createGrill, buildPrompt, toMarkdown, SCHEMA } from '../../features/grill/lib/grill-run.js';
 import { createStore } from '../core/spec/store.js';
 import { BRIEF_ROUND } from '../core/brief.js';
-import { decisionLine } from '../core/spec/render.js';
+import { decisionLine } from '../core/spec/flow/render.js';
 import { qCard, shownChoice, wordDiff } from '../web/js/ui/qcard.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

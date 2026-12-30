@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { judgeSummary, REBASE_SUMMARY_MAX } from '../core/spec/rebase.js';
+import { judgeSummary, REBASE_SUMMARY_MAX } from '../core/spec/flow/rebase.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-v2-spec-rerun-'));

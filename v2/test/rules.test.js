@@ -6,16 +6,16 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noCommit } from './history-skip.js';
-import { renderSpec } from '../core/spec/render.js';
+import { renderSpec } from '../core/spec/flow/render.js';
 import { sliceRules } from '../core/spec/card.js';
-import { planPrompt, scanPrompt, adjustPlanPrompt, howWhyPrompt } from '../core/spec/prompts.js';
+import { planPrompt, scanPrompt, adjustPlanPrompt, howWhyPrompt } from '../core/spec/flow/prompts.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-// T-005：驗證題硬性分行格式。spec 追溯鏈段落（core/spec/render.js）與開發指示（web/js/ui/spec.js 的 devPrompt）
+// T-005：驗證題硬性分行格式。spec 追溯鏈段落（core/spec/flow/render.js）與開發指示（web/js/ui/spec.js 的 devPrompt）
 // 各寫一份規則（web 端不 import core），靠這份關鍵字串清單保持同一套。
 const VERIFY_KEYS = ['一題只放一個 AC', '基準線寫進', '前置：', '步驟 1：', '預期 1：', '驗證預期', '不超過 80 字', '最後一行預期的句尾', '→ 符合（AI 自驗：'];
-const VERIFY_FILES = ['v2/core/spec/render.js', 'v2/web/js/ui/spec.js'];
+const VERIFY_FILES = ['v2/core/spec/flow/render.js', 'v2/web/js/ui/spec.js'];
 const missingKeys = (text, keys = VERIFY_KEYS) => keys.filter((k) => !text.includes(k));
 const missingReport = (files, keys = VERIFY_KEYS) => files.flatMap(([f, text]) => missingKeys(text, keys).map((k) => `${f} 少了「${k}」`));
 
@@ -93,7 +93,7 @@ const renderWith = (head, spec = fixtureSpec()) => renderSpec(fixtureRun(), spec
 function sixOutputs() {
   const dev = loadPrompt('devPrompt'), auto = loadPrompt('autoDevPrompt'), { withRow, noRow } = promptR();
   return [
-    ['v2/core/spec/render.js（有 head）', renderWith('abc1234')], ['v2/core/spec/render.js（沒有 head）', renderWith('')],
+    ['v2/core/spec/flow/render.js（有 head）', renderWith('abc1234')], ['v2/core/spec/flow/render.js（沒有 head）', renderWith('')],
     ['devPrompt（有那一行）', dev(withRow)], ['devPrompt（沒有那一行）', dev(noRow)],
     ['autoDevPrompt（有那一行）', auto(withRow)], ['autoDevPrompt（沒有那一行）', auto(noRow)],
   ];
@@ -210,7 +210,7 @@ test('AC7.1 回顧文件規則在三處都要在', () => {
 });
 
 test('AC7.4 拿掉回顧文件關鍵字串會被抓到', () => {
-  const f = 'v2/core/spec/render.js', text = renderWith('abc1234');
+  const f = 'v2/core/spec/flow/render.js', text = renderWith('abc1234');
   assert.deepEqual(missingReport([[f, text]], RETRO_KEYS), []);
   assert.deepEqual(missingReport([[f, text.split('_回顧.md').join('')]], RETRO_KEYS), [`${f} 少了「_回顧.md」`]);
 });
@@ -320,7 +320,7 @@ test('commit 粒度規則在 renderSpec、devPrompt、autoDevPrompt 都要在', 
 });
 test('結案規則在 renderSpec、devPrompt、autoDevPrompt 都要在，沒有那一行時不帶', () => {
   const dev = loadPrompt('devPrompt'), auto = loadPrompt('autoDevPrompt'), { withRow, noRow } = promptR();
-  const files = [['v2/core/spec/render.js', renderWith('abc1234')], ['devPrompt', dev(withRow)], ['autoDevPrompt', auto(withRow)]];
+  const files = [['v2/core/spec/flow/render.js', renderWith('abc1234')], ['devPrompt', dev(withRow)], ['autoDevPrompt', auto(withRow)]];
   assert.deepEqual(missingReport(files, CLOSE_KEYS), []);
   for (const k of CLOSE_KEYS) assert.deepEqual(missingReport([['devPrompt', dev(withRow).split(k).join('')]], CLOSE_KEYS), [`devPrompt 少了「${k}」`], k);
   for (const t of [dev(noRow), auto(noRow)]) assert.ok(!t.includes('檢查能不能結案'));

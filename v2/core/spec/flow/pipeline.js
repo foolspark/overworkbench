@@ -1,4 +1,4 @@
-// v2/core/spec/pipeline.js — 流程引擎：依教學報告的個人版流程自動串接五步，依模式決定在哪裡停下來等人（T-015）。
+// v2/core/spec/flow/pipeline.js — 流程引擎：依教學報告的個人版流程自動串接五步，依模式決定在哪裡停下來等人（T-015）。
 //   classify「分類」（AI，無工具）→ scan「詳細掃描」（AI：影響分析〔T-033：4 角度平行＋合併〕、事實查核、how／why；程式撈路徑歷史）
 //   → ask「一次問完」（掃描的題＋和舊決策衝突的題為第 1 輪，之後 AI 依答案追問，直到 done 或到輪數上限）
 //   → plan「草案與審查」（AI：草案 → 全新提示詞自我審查 → 必要時修訂）→ spec「寫出規格」（程式檢查、寫 Markdown）
@@ -11,13 +11,13 @@ import path from 'node:path';
 import * as S from './schemas.js';
 import * as P from './prompts.js';
 import { lintSpec, lintOutline, renderSpec, renderOutline, confirmMessage, changelogLines } from './render.js';
-import { mustAnswer, normalizeQuestions, decide, renumber, orderDecisions, goalDecision } from '../brief.js';
-import { gitInfo, recentLog, traceSource, versionTable, pathHistory, resolveCommit, shortHash } from './git.js';
+import { mustAnswer, normalizeQuestions, decide, renumber, orderDecisions, goalDecision } from '../../brief.js';
+import { gitInfo, recentLog, traceSource, versionTable, pathHistory, resolveCommit, shortHash } from '../git.js';
 import { resolveBase, rewriteBase, judgeOutcome, judgeSummary } from './rebase.js';
 import { randomUUID } from 'node:crypto';
-import { addCost, addTokens } from './cost.js';
+import { addCost, addTokens } from '../cost.js';
 import { readPrefix } from './prefix.js';
-import { readAllText } from '../issues.js';
+import { readAllText } from '../../issues.js';
 import { recallOf } from './recall.js';
 import { mergeReviews, mergeQuestions, tagBy } from './cross.js';
 import { withTempIds, applyPatch, restoreLost, xrefSpec } from './patch.js';

@@ -9,9 +9,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../core/spec/store.js';
-import { createEngine, roundPass, refIds, trimEdges, scopeLate, EDGE_MAX } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
-import { CHECKLIST, reviewPrompt } from '../core/spec/prompts.js';
+import { createEngine, roundPass, refIds, trimEdges, scopeLate, EDGE_MAX } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
+import { CHECKLIST, reviewPrompt } from '../core/spec/flow/prompts.js';
 import { upsertSpecTicket } from '../core/issues.js';
 import { reviewWaitHtml, unpassed, doneToastText } from '../web/js/spec-metrics-map.js';
 

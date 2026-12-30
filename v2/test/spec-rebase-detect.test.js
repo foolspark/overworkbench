@@ -8,10 +8,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { touchedPaths, lintSpec, lintOutline } from '../core/spec/render.js';
+import { touchedPaths, lintSpec, lintOutline } from '../core/spec/flow/render.js';
 import { CASES, VSPEC, VSPEC_OK, VERS, OUTLINE } from './spec-rebase-detect.fixtures.js';
 
-const rebaseMod = () => import('../core/spec/rebase.js');
+const rebaseMod = () => import('../core/spec/flow/rebase.js');
 const gitMod = () => import('../core/spec/git.js');
 let tmp;
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-rebase-detect-')); });
