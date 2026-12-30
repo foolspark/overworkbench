@@ -92,6 +92,35 @@ export function findRun(id, { projectsDir, archiveDir, report }) {
   return hits.map((c) => ({ ...c, last: lastTs(c.file) })).sort((a, b) => b.last - a.last)[0];
 }
 
+// 同專案同編號的「所有輪」（T-039 AC3.2，多輪彙總用）：以 session（jsonl 主檔名）去重，主檔區優先於歸檔區，依開場時間由舊到新。
+// project＝對話 cwd（主專案目錄）；startedAt 取開場 user 行（第一句是「全自動開發 <id>：」）的 timestamp，讀不到改用檔案 mtime。
+// findRun／collectRun 不動，報告口徑維持最後一輪。
+export function findRuns(project, id, { projectsDir, archiveDir } = {}) {
+  const want = norm(project);
+  const cands = [];
+  for (const p of dirsIn(projectsDir)) {
+    const pdir = path.join(projectsDir, p);
+    for (const s of dirsIn(pdir)) cands.push({ sessionId: s, mainFile: path.join(pdir, s + '.jsonl'), subagentDir: path.join(pdir, s, 'subagents') });
+  }
+  for (const n of dirsIn(archiveDir)) if (n.endsWith('.files')) {
+    const s = n.slice(0, -'.files'.length);
+    cands.push({ sessionId: s, mainFile: path.join(archiveDir, s + '.jsonl'), subagentDir: path.join(archiveDir, n, 'subagents') });
+  }
+  const seen = new Set(), out = [];
+  for (const c of cands) { // 主檔區在前：同 sessionId 先到先得
+    if (seen.has(c.sessionId) || !fs.existsSync(c.subagentDir) || !fs.existsSync(c.mainFile)) continue;
+    const recs = headRecs(c.mainFile);
+    const open = recs.find((r) => r.type === 'user' && !r.isSidechain && r.message);
+    const m = parse(textOf(open?.message?.content));
+    const cwd = recs.find((r) => r.cwd)?.cwd;
+    if (m?.mode !== 'auto' || m.id !== id || !cwd || norm(cwd) !== want) continue;
+    seen.add(c.sessionId);
+    const t = open.timestamp ? Date.parse(open.timestamp) : NaN;
+    out.push({ ...c, startedAt: Number.isNaN(t) ? fs.statSync(c.mainFile).mtime.toISOString() : new Date(t).toISOString(), startedAtSource: Number.isNaN(t) ? 'mtime' : 'message' });
+  }
+  return out.sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+}
+
 /** 對話的工作目錄（第一筆帶 cwd 的紀錄）：CC-99 回填時拿來找同專案的 spec 執行紀錄 */
 export const cwdOf = (file) => headRecs(file).find((r) => r.cwd)?.cwd || null;
 

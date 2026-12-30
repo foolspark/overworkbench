@@ -325,7 +325,10 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
       });
     } catch (e) {
       measure(e?.code === 'MAX_TURNS' ? e : null, e);
-      if (e?.code === 'MAX_TURNS') { addCost(run.steps[stepId], e.cost); addCost(run, e.cost); } // 回合用完也花了錢
+      if (e?.code === 'MAX_TURNS') {
+        addCost(run.steps[stepId], e.cost); addCost(run, e.cost); // 回合用完也花了錢
+        if (e.tokens) { addTokens(run.steps[stepId], e.tokens); addTokens(run, e.tokens); } // token 也要記（T-039 AC3.1）；沒回報（null）就不動
+      }
       throw e;
     }
     measure(r);

@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { measure, findRun, collectRun, usageSection, writeUsage, MARK_START, MARK_END } from '../core/spec/report/usage.js';
+import { measure, findRun, findRuns, collectRun, usageSection, writeUsage, MARK_START, MARK_END } from '../core/spec/report/usage.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'spec', 'usage-cli.js');
 let tmp, home, projects, archive, project;
@@ -195,4 +195,69 @@ test('CLI：找不到這一輪或報告不存在時結束碼 1，報告不動', 
   assert.equal(fs.readFileSync(f, 'utf8'), '<html><body></body></html>');
   assert.equal(cli(['--id', 'T-9', '--report', path.join(project, 'nope.html')]).status, 1);
   assert.equal(cli(['--id', 'T-9']).status, 1, '缺參數');
+});
+
+// T-039 AC3.2：多輪彙總的前置——列出同專案同編號的所有輪，不是只回最後一輪
+const linesOf = (f) => fs.readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+test('AC3.2 findRuns 回傳所有輪並以 session 去重', () => {
+  const d = path.join(projects, 'C--proj');
+  const noTs = [{ type: 'summary', summary: '前情摘要' }, { type: 'file-history-snapshot', snapshot: {} }, { type: 'queue-operation', operation: 'enqueue' }];
+  // 第 1 輪（較舊）：開頭有不帶 timestamp 的非訊息行；主檔區與歸檔區都有
+  makeRun(d, 'sess-m1', 'T-31', { mainStart: 0 });
+  const f1 = path.join(d, 'sess-m1.jsonl');
+  const recs1 = linesOf(f1);
+  jsonl(f1, [...noTs, ...recs1]);
+  fs.mkdirSync(path.join(archive, 'sess-m1.files'), { recursive: true });
+  fs.cpSync(path.join(d, 'sess-m1'), path.join(archive, 'sess-m1.files'), { recursive: true });
+  jsonl(path.join(archive, 'sess-m1.jsonl'), [...noTs, ...recs1.map((r) => ({ ...r, timestamp: at(-5000) }))]); // 副本的時間不同：要取主檔區
+  // 第 2 輪（較新）
+  makeRun(d, 'sess-m2', 'T-31', { mainStart: 300 });
+  const runs = findRuns(project, 'T-31', { projectsDir: projects, archiveDir: archive });
+  assert.equal(runs.length, 2);
+  assert.deepEqual(runs.map((r) => r.sessionId), ['sess-m1', 'sess-m2'], '依 startedAt 由舊到新');
+  const [a, b] = runs;
+  assert.equal(a.mainFile, path.join(d, 'sess-m1.jsonl'), '主檔區與歸檔區都有時取主檔區');
+  assert.equal(a.subagentDir, path.join(d, 'sess-m1', 'subagents'));
+  assert.equal(a.startedAt, at(0), '開頭不帶 timestamp 的行不影響，取開場 user 行');
+  assert.equal(a.startedAtSource, 'message');
+  assert.equal(b.startedAt, at(300));
+  assert.equal(new Set(runs.map((r) => r.sessionId)).size, 2, '同一個 sessionId 只出現一次');
+  assert.deepEqual(Object.keys(a).sort(), ['mainFile', 'sessionId', 'startedAt', 'startedAtSource', 'subagentDir']);
+  // 既有的 findRun 仍回最後一輪，collectRun 形狀不變
+  const last = findRun('T-31', dirs());
+  assert.equal(path.basename(last.file), 'sess-m2.jsonl');
+  assert.deepEqual(Object.keys(collectRun(last)).sort(), ['agents', 'main', 'opusPct', 'subTotal', 'total']);
+});
+
+test('AC3.2 邊界：一輪都沒有回 []；只在歸檔區的仍列入；第一句不是全自動開發的不列', () => {
+  const o = { projectsDir: projects, archiveDir: archive };
+  assert.deepEqual(findRuns(project, 'T-30', o), []);
+  makeRun(archive, 'sess-only-arc', 'T-32');
+  fs.renameSync(path.join(archive, 'sess-only-arc'), path.join(archive, 'sess-only-arc.files'));
+  const arc = findRuns(project, 'T-32', o);
+  assert.equal(arc.length, 1);
+  assert.equal(arc[0].mainFile, path.join(archive, 'sess-only-arc.jsonl'));
+  assert.equal(arc[0].subagentDir, path.join(archive, 'sess-only-arc.files', 'subagents'));
+  // 一般開發（不是「全自動開發」）、別的專案：不列入
+  const d = path.join(projects, 'C--proj');
+  jsonl(path.join(d, 'sess-plain.jsonl'), [{ type: 'user', timestamp: at(0), cwd: project, message: { content: '請照 docs/specs/T-33_x.md 開發 T-33：' } }]);
+  fs.mkdirSync(path.join(d, 'sess-plain', 'subagents'), { recursive: true });
+  assert.deepEqual(findRuns(project, 'T-33', o), []);
+  makeRun(path.join(projects, 'C--other'), 'sess-oth', 'T-34', { cwd: path.join(tmp, 'other') });
+  assert.deepEqual(findRuns(project, 'T-34', o), []);
+});
+
+test('AC3.2 邊界：開場 user 行沒有 timestamp → startedAt 取檔案 mtime，source=mtime', () => {
+  const d = path.join(projects, 'C--proj');
+  makeRun(d, 'sess-nots', 'T-35');
+  const f = path.join(d, 'sess-nots.jsonl');
+  const recs = linesOf(f);
+  delete recs[0].timestamp;
+  jsonl(f, recs);
+  const when = new Date('2026-12-05T08:00:00Z');
+  fs.utimesSync(f, when, when);
+  const [r] = findRuns(project, 'T-35', { projectsDir: projects, archiveDir: archive });
+  assert.equal(r.startedAtSource, 'mtime');
+  assert.equal(r.startedAt, fs.statSync(f).mtime.toISOString());
+  assert.notEqual(r.startedAt, undefined);
 });
