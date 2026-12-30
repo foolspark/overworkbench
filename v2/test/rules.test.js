@@ -643,3 +643,22 @@ test('AC12.2 沒有 meta 時用預留路徑、鎖字串不受影響、devPrompt 
     assert.ok(!d.includes('shot-unity-cli') && !d.includes('Unity 專案的畫面類'));
   }
 });
+
+// ── T-039 S10：子代理 description 命名約定（R3、AC3.8）──
+const NAMING_KEYS = ['所有子代理的 description 以 S<n> 開頭', 'S4a、S4b 歸 S4', '以「收尾」或「驗收」開頭'];
+test('AC3.8 autoDevPrompt 與派工卡含 description 命名約定', () => {
+  const auto = autoOf('withRow'), rules = sliceRules('T-9', 'S2').join('\n');
+  assert.deepEqual(missingKeys(auto, NAMING_KEYS), [], 'autoDevPrompt');
+  assert.deepEqual(missingKeys(rules, NAMING_KEYS), [], 'sliceRules');
+  // 失敗檢查點：只改其中一處會被抓到
+  for (const k of NAMING_KEYS) {
+    assert.deepEqual(missingKeys(auto.split(k).join(''), NAMING_KEYS), [k]);
+    assert.deepEqual(missingKeys(rules.split(k).join(''), NAMING_KEYS), [k]);
+  }
+  // 邊界：原有關鍵字保留、NAMING_KEYS 互不為子字串
+  assert.deepEqual(missingKeys(auto, AUTO_KEYS), []);
+  assert.deepEqual(missingKeys(auto, TDD_KEYS), []);
+  for (const a of NAMING_KEYS) for (const b of NAMING_KEYS) if (a !== b) assert.ok(!a.includes(b), `「${b}」是「${a}」的子字串`);
+  // 第一句仍被 devmark 認得
+  assert.match(auto, /^請照 \S+ 全自動開發 \S+?：/);
+});

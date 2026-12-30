@@ -240,6 +240,7 @@ export function sliceRules(id, sid) {
     '- 規格缺口：spec 沒寫的事不自己補（守基準線的順手修正也一樣）。用 ask 指令加題，句尾寫「預設：代號｜理由：一句話｜已自動套用」（不要寫「→」），照推薦方案在原切片繼續做，並寫進切片 JSON 的 decisions，每筆帶 gap（缺口題號，例 "GAP-3"），沒有題號的 decisions commit 時會被擋；純實作細節不放 decisions，寫 handoff.notes。AI 自己驗證通過的實測題，在選項括號後面接「→ 符合（AI 自驗：證據檔相對路徑）」；AI 驗不了的留空等人回覆。',
     `- 報告：照上面的骨架寫切片 JSON（verdict：pass／fail／wait／na；mode：auto 自動測試／manual；plain 一句白話，重點用 {v:數值或輸出}、{e:畫面元素}、{k:關鍵條件} 標），再跑 report 指令；不要手寫或手改報告 html。`,
     `- commit：用 commit 指令，每片兩筆：先 --part code 程式＋測試，再 --part docs 證據、切片 JSON 與報告（只有文件的切片 --part all 一筆）；不自己跑 git commit；ISSUES.md 不進 commit。`,
+    '- 命名：子代理的 description 命名約定（工作台依它把用量歸到切片）：派給某切片的所有子代理（開發、審查、修正、自驗重拍）都要寫 description，所有子代理的 description 以 S<n> 開頭（S4a、S4b 歸 S4）；收尾、驗收子代理的 description 以「收尾」或「驗收」開頭。',
     '- 上下文：估計到約 10 萬 tokens 時，先 commit 已完成且驗證過的部分並交回，附剩下的 AC 和接手要知道的重點（同時寫進切片 JSON 的 handoff，status 填 partial）。',
     `- 回報：只回這幾行，不貼過程：commit hash（程式、證據各一）；每條 AC 一行「AC｜符合／不符合／要人實測｜證據路徑」；新增的缺口題號（沒有寫「無」）；測試結果檔路徑。`,
   ];
