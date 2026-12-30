@@ -66,6 +66,7 @@ export function countRuns(runs) {
 export function mergeSummary(prev, sum) {
   if (!prev) return sum;
   const out = { issueStatus: prev.issueStatus ?? null, ...sum };
+  if (!('cost' in sum) && prev.cost) out.cost = prev.cost; // ws 事件的 summary 不帶成本：沿用清單上一次的（T-039 R4）
   if (!sum.drift && prev.drift) out.drift = sum.dev ? { ...prev.drift, canRebase: false, reason: '開發中' } : prev.drift;
   return out;
 }

@@ -221,6 +221,7 @@ export const LAYERS = {
   'v2/test/spec-usage.test.js': { tier: 'integration' },
   'v2/test/spec-devcost-routes.test.js': { tier: 'e2e' },
   'v2/test/spec-cost-map.test.js': { tier: 'unit' },
+  'v2/test/spec-cost-panel.test.js': { tier: 'unit' },
   'v2/test/spec-verify.test.js': { tier: 'integration' },
   'v2/test/spec-version.test.js': { tier: 'e2e' },
   'v2/test/static-cache.test.js': { tier: 'e2e' },

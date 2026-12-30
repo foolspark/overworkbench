@@ -10,6 +10,7 @@ import { mdToHtml } from '../spec-md.js';
 import { groupRuns, devStatus, limitRuns, RUN_FILTERS, filterRuns, countRuns, mergeSummary, driftBadge } from '../spec-list-map.js';
 import { rebaseClick, rebaseSectionHtml, panelLocks } from '../spec-rebase-map.js';
 import { specCostText } from '../cost-view.js';
+import { costListText, costRows, costStatus } from '../spec-cost-map.js'; // T-039 R4：清單合計、切片成本表（純函式）
 import { howWhyHtml } from '../spec-howwhy.js';
 import { goalBarHtml, goalAskOpts, goalFieldHtml, answerBody, GOAL_TOAST } from '../spec-goal.js';
 import { qCard, bindQCards, mustAnswer } from './qcard.js';
@@ -76,6 +77,8 @@ const dur = (a, b, base = 0) => { if (!a) return ''; const s = Math.max(0, Math.
 const copy = (text, what = '已複製') => toast(copyText(text) ? what : '複製失敗，請手動選取');
 
 // ── 側欄紀錄 ─────────────────────────────────────────
+// T-039 D11：本檔只做檔內分區、不拆檔，依三子系統：需求流程（flow）、工具鏈（toolchain）、報告（report）
+// ── 子系統：需求流程（flow）：側欄紀錄、起始畫面、執行畫面、等你回覆 ──
 const summaryOf = (r) => ({ id: r.id, createdAt: r.createdAt, status: r.status, waiting: r.waiting, ticketId: r.input.ticketId, title: r.steps.classify?.out?.title || r.input.raw.slice(0, 30), project: r.input.project, mode: r.input.mode, file: r.result?.file || null, dev: r.dev?.at || null, metrics: runMetrics(r) });
 // ws 事件不含 ISSUES 狀態：沿用上一次 GET /api/spec/runs 拿到的 issueStatus；落後欄位 drift 照 mergeSummary 的規則（T-027 R7）
 function upsert(sum) { const i = S.runs.findIndex((x) => x.id === sum.id); if (i >= 0) S.runs[i] = mergeSummary(S.runs[i], sum); else S.runs.unshift(sum); }
@@ -121,7 +124,7 @@ function renderList() {
   else if (!runs.length) { ul.innerHTML = '<div class="empty">沒有符合的紀錄</div>'; }
   else {
     const item = (r) => `<div data-id="${esc(r.id)}" class="it ${S.view === 'run' && S.cur?.id === r.id ? 'cur' : ''}">
-    <div class="t">${esc(r.ticketId)} ${runBadge(r)}${driftBadge(r)}</div><div class="s">${esc(r.title)}</div><div class="s">${esc(String(r.createdAt).slice(5, 16).replace('T', ' '))}</div></div>`;
+    <div class="t">${esc(r.ticketId)} ${runBadge(r)}${driftBadge(r)}</div><div class="s">${esc(r.title)}</div><div class="s">${esc(String(r.createdAt).slice(5, 16).replace('T', ' '))}</div>${costListText(r.cost) ? `<div class="s sp-cost-s">${esc(costListText(r.cost))}</div>` : ''}</div>`;
     // 清單上方：最近 10 筆已完成的流程指標（T-019 R4）
     const sum = summaryText(summarizeMetrics(S.runs));
     ul.innerHTML = (sum ? `<div class="hint sp-metrics" title="照建議比例、平均漏問、第 5 步平均審查輪數與通過率">${esc(sum)}</div>` : '') + groupRuns(runs).map((g) => {
@@ -352,6 +355,7 @@ function renderRun() {
   <div class="run-head"><div><h1>${esc(r.input.ticketId)}　${esc(title)}</h1>
     <div class="meta">${esc(r.input.project)}｜模式：${esc(MODE_DESC[r.input.mode]?.[0] || r.input.mode)}｜模型：${esc(r.input.model)}｜<span class="badge ${c}">${esc(t)}</span>${r.adjusting ? `｜調整中（第 ${r.adjusting.n} 次）` : r.versions && r.status === 'done' ? `｜版本 ${esc(r.result?.version)}` : ''}${esc(specCostText(r))}${esc(crossMeta(r, label))}${escapeCount(r) ? `｜<span class="badge warn" title="草案與審查找到第 1～3 步沒問到的事（流程缺陷）">漏問 ${escapeCount(r)} 件</span>` : ''}</div>${r.status === 'done' ? `<div class="meta sp-run-metrics">指標：${esc(metricsText(runMetrics(r)))}</div>` : ''}</div>
     <div class="acts">${['running', 'waiting'].includes(r.status) ? '<button id="r-cancel">停止</button>' : ''}${r.status !== 'running' ? '<button id="r-remove" class="danger">移除</button>' : ''}</div></div>
+  ${costBlock(r)}
   ${stepper(r)}
   ${goalBarHtml(r, esc)}
   ${r.status === 'waiting' ? waitPanel(r) : ''}
@@ -360,6 +364,16 @@ function renderRun() {
   ${S.meta.steps.map((s, i) => stepCard(r, s, i)).join('')}
   <details class="raw"><summary>原始需求</summary><pre>${esc(r.input.raw)}</pre></details>`;
   bindRun(r);
+}
+
+// ── 子系統：報告（report）：成本表（T-039 R4）──
+// 詳情頁的 token 成本表：需求流程、S1…Sn、主對話、收尾與驗收、未歸屬、開發段合計；獨立區塊放在標題列與步驟列之間，不進 resultPanel 的按鈕列
+function costBlock(r) {
+  if (!(r.status === 'done' || r.devCost || list(r.calls).length)) return '';
+  const rows = costRows(r), st = costStatus(r);
+  const head = ['calls', '輸入', '快取寫入', '快取讀取', '輸出', '合計'].map((h) => `<th>${h}</th>`).join('');
+  const body = rows.map((x) => `<tr class="${x.label === '開發段合計' ? 'tot' : ''}"><td class="l">${esc(x.label)}</td>${x.cells.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+  return `<div class="card sp-cost"><h2>token 成本</h2>${st.map((t) => `<p class="hint">${esc(t)}</p>`).join('')}<div class="sp-cost-w"><table class="sp-cost-t"><thead><tr><th>項目</th>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 
 const escapeCount = (r) => list(r.steps.plan?.out?.escapes).length;
@@ -612,6 +626,7 @@ function errorPanel(r) {
 }
 function rel(r) { const f = r.result.file, p = r.input.project; return f.startsWith(p) ? f.slice(p.length + 1).replace(/\\/g, '/') : f; }
 // ISSUES.md 真的有這筆 ticket 才叫 Claude 寫進去（「接續與待辦」插件關著、或編號不合格式時沒有那一行）
+// ── 子系統：工具鏈（toolchain）：開發指示 devPrompt／autoDevPrompt（路徑由 /api/spec/meta 給；函式不引用外部常數）──
 function devPrompt(r, meta) {
   const id = r.input.ticketId, row = r.result?.issue?.id ? `ISSUES.md 裡 ${id} 那一行` : '';
   const gap = row ? `，同時寫進${row}的「待確認」區塊（方案寫成句尾括號裡的「A …／B …」選項，有推薦就在括號後接「預設：代號｜理由：一句話」）並把狀態改成 [?]` : '';
