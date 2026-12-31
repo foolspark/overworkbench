@@ -101,6 +101,12 @@ test('報告：摘要列、每張的圖與預期、量測、console 錯誤；不
   for (const raw of cases) assert.equal(formatReport(plan, raw).fail, true, JSON.stringify(raw).slice(0, 80));
   assert.match(formatReport(plan, cases[2]).text, /3\.0 MB，超過 2 MB/);
   assert.match(formatReport(plan, cases[4]).text, /\[b\]\n {2}出錯：沒有執行到/);
+  // 沒量到 js 預期（Electron 提早結束）：照樣出報告，不蓋掉致命錯誤
+  const { plan: jsPlan } = ok({ out: 'ev', shots: [{ name: 'a', expect: [{ js: 'x', equals: 1 }, { js: 'y', includes: 'z' }] }] });
+  const died = formatReport(jsPlan, { shots: {}, fatal: 'boom' });
+  assert.equal(died.fail, true);
+  assert.match(died.text, /致命錯誤：boom/);
+  assert.match(died.text, /js 等於 1｜實際：undefined/);
   assert.match(formatReport(plan, { ...good, consoleErrors: ['x is not defined'] }).text, /console 錯誤：\n {2}! x is not defined/);
 });
 

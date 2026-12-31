@@ -177,3 +177,24 @@ test('AC3.5 版號不符在第 1 輪審查前先修（CC-107）', async () => {
     }
   } finally { delete process.env.FAKE_STALE_VER; delete process.env.FAKE_PROMPT_LOG; }
 });
+
+test('CC-141 CI 有 version-guard 時根目錄 package.json 標 releaseOnly，AC 寫升它的版號就擋', async () => {
+  const files = { 'package.json': { name: 'root', version: '0.19.0' }, [CL]: { name: 'cc-x', version: '1.0.7' } };
+  const plain = repo('rel-no', files);
+  assert.ok(!(await versionTable(plain, (await gitInfo(plain)).head)).some((v) => v.releaseOnly), '沒有 version-guard 不標');
+  const dir = path.join(tmp, 'rel-yes');
+  fs.mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.github', 'workflows', 'ci.yml'), 'jobs:\n  version-guard:\n    runs-on: x\n');
+  repo('rel-yes', files);
+  const versions = await versionTable(dir, (await gitInfo(dir)).head);
+  assert.deepEqual(versions.filter((v) => v.releaseOnly).map((v) => v.file), ['package.json']);
+
+  const REL = '沒有要功能 PR 升版號的 AC';
+  const judge = (then) => lintSpec(spec({ then }), { versions }).find((x) => x.item === REL);
+  const bad = judge('package.json、package-lock.json 三處 version 都是 0.20.0');
+  assert.equal(bad.ok, false);
+  assert.match(bad.note, /AC1\.1：package\.json 寫到 0\.20\.0（基準 commit 是 0\.19\.0）.*release PR/);
+  assert.equal(judge('package.json 的 version 仍是 0.19.0').ok, true, '驗版號不變');
+  assert.equal(judge(`package.json 不動、${CL} 升到 1.0.8`).ok, true, '同一筆的其他版號檔升版不算');
+  assert.ok(!lintSpec(spec({ then: 'package.json 是 0.20.0' }), { versions: [{ file: 'package.json', version: '0.19.0' }] }).some((x) => x.item === REL), '沒有 releaseOnly 不加這一項');
+});

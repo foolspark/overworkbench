@@ -1,4 +1,5 @@
 // tabs.js — 分頁＝伺服器上 PTY 託管的 claude；PTY 不隨頁面重載而死，重連後 attach 並重播輸出
+import { terminalLinks } from './chat-links.js';
 import { Terminal } from '/vendor/xterm/lib/xterm.mjs';
 import { FitAddon } from '/vendor/addon-fit/lib/addon-fit.mjs';
 import { $, h, toast, copyText, debounce, icon, keyHint, IS_MAC } from './util.js';
@@ -47,6 +48,9 @@ function createTab(info) {
   const se = S.settings;
   const pane = h('div.pane'); $('#terms').append(pane);
   const term = new Terminal({ fontFamily: se.termFont, fontSize: se.termFontSize, cursorBlink: se.termCursorBlink, scrollback: se.termScrollback, theme: termTheme(), allowProposedApi: true, linkHandler: OSC_LINKS });
+  term.registerLinkProvider(terminalLinks(term, (event, url) => {
+    if (event.button === 0 && !term.hasSelection()) OSC_LINKS.activate(event, url);
+  }));
   const fit = new FitAddon(); term.loadAddon(fit); term.open(pane);
   const tab = { ...info, pane, term, fit, busy: false, unread: false, lastPaste: { key: '', at: 0 } };
   T.tabs.push(tab);

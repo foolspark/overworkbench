@@ -1,6 +1,7 @@
 // node --test v2/test/spec-pipeline-adjust.test.js — 端到端：真的 spawn 假 claude（spec-fake-claude.js），在拋棄式 git 專案跑完整流程。共用設定在 spec-pipeline-setup.js。
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
 import { test, assert, fs, os, path, createStore, createEngine, suggestTicketId, ymd, runClaude, SCAN_ANGLES, tmp, project, store, engine, argsLog, promptLog, setClaudeHook, setEnv, until, input, readLog, settle, finish, doneRun, changelog, TEXT, adjustDone, rejects } from './spec-pipeline-setup.js';
+import { stripDigest } from '../core/spec/flow/render.js';
 
 // ── 調整已完成的 spec（T-003）之一
 
@@ -54,7 +55,8 @@ test('AC2.1 調整時第三步呼叫 AI 依原 spec 出 ADJ 題', async () => {
   assert.equal(call[0].args[call[0].args.indexOf('--tools') + 1], '', 'CC-94：依調整出題不給工具');
   const p = readLog(promptLog).find((c) => c.step === '3').prompt;
   assert.ok(p.startsWith('［步驟 3／依調整出題］'));
-  assert.ok(p.includes(r0.steps.spec.markdown.trim()), '提示詞要有原 spec 的 Markdown');
+  assert.ok(p.includes(stripDigest(r0.steps.spec.markdown).trim()), '提示詞要有原 spec 的 Markdown');
+  assert.ok(r0.steps.spec.markdown.includes('## 人讀重點') && !p.includes('## 人讀重點'), '人讀重點只給人看，不送進調整提示詞');
   assert.ok(p.includes('把 AC2.1 的時間改成 60 秒'));
   const adj = r.questions.filter((q) => q.id.startsWith('ADJ-'));
   assert.deepEqual(adj.map((q) => [q.id, q.step, q.adj]), [['ADJ-1', 'ask', 1], ['ADJ-2', 'ask', 1]]);

@@ -294,5 +294,8 @@ export async function versionTable(dir, head) {
     if (!j || typeof j.version !== 'string' || !j.version.trim()) continue;
     out.push({ file, version: j.version.trim(), ...(file.includes('.claude-plugin/') && typeof j.name === 'string' && j.name.trim() ? { name: j.name.trim() } : {}) });
   }
+  // CC-141：CI 有 version-guard（功能 PR 不准改版號）時，根目錄 package.json 標 releaseOnly，spec 不能寫升它的 AC
+  const root = out.find((v) => v.file === 'package.json');
+  if (root && (await git(dir, ['grep', '-l', '-F', 'version-guard', head, '--', '.github/workflows']))) root.releaseOnly = true;
   return out;
 }

@@ -367,6 +367,57 @@ test('AC14.4 判讀漏掉 AC 時標錯誤', async () => {
   assert.equal(fs.readFileSync(run.result.file, 'utf8'), f0);
 });
 
+// ── 判讀無需改條目：建議只換基準，不再走調整重跑第 4、5 步 ─────────────────
+test('判讀全部不受影響時建議只換基準', async () => {
+  const { judgeOutcome } = await rebaseMod();
+  const none = judgeOutcome({ items: items(ACS.map((id) => [id, '不受影響'])), overturned: [], conflicts: [] }, D0, ACS);
+  assert.equal(none.suggest, 'none');
+  assert.equal(none.ratio, 0);
+  const conf = judgeOutcome({ items: items(ACS.map((id) => [id, '不受影響'])), overturned: [], conflicts: [{ text: '新衝突', commits: [] }] }, D0, ACS);
+  assert.equal(conf.suggest, 'revise', '有新衝突仍要修訂');
+  const nonAc = judgeOutcome({ items: items([...ACS.map((id) => [id, '不受影響']), ['R1', '需改']]), overturned: [], conflicts: [] }, D0, ACS);
+  assert.equal(nonAc.suggest, 'revise', 'AC 以外的條目需改仍要修訂');
+});
+
+test('判讀無需改條目時只換到判讀的 HEAD、不升版、不叫 AI', async () => {
+  const { dir, run } = drifted('judgednone');
+  const jf = path.join(HOME, 'judge-none.json');
+  fs.writeFileSync(jf, JSON.stringify({ items: ACS.map((id) => ({ id, verdict: '不受影響', commits: [], reason: '沒碰到' })), overturned: [], conflicts: [] }));
+  const saved = await withEnv({ FAKE_JUDGE_FILE: jf }, async () => { assert.equal((await post(`/api/spec/runs/${run.id}/rebase-judge`)).ok, true); return settle(run.id); });
+  assert.equal(saved.rebase.suggest, 'none');
+  const { rebaseSectionHtml } = await mapMod();
+  const html = rebaseSectionHtml(saved, { canRebase: true, paths: 2, all: 3, base: 'abc1234', reason: '' });
+  assert.match(html, /<button id="o-rebase-only" class="primary">只換基準<\/button>/);
+  assert.ok(!/id="o-rebase-revise" class="primary"/.test(html), '照判讀修訂不是主要按鈕');
+  assert.ok(html.includes('建議：只換基準'));
+  const to = saved.rebase.to;
+  commit(dir, 'src/a.js', TEN + 'later\n', 'feat: 判讀後才有的改動');
+  const before = allCalls();
+  const res = await post(`/api/spec/runs/${run.id}/rebase-only`);
+  assert.equal(res.ok, true, res.error);
+  assert.equal(allCalls(), before, '不叫 AI');
+  const got = readRun(run.id);
+  assert.equal(got.result.version, 'v1');
+  assert.equal(got.result.head, to, '基準換成判讀時的 HEAD，不是判讀後的新 commit');
+  assert.equal(got.rebase.status, 'applied');
+  assert.ok(!got.adjusting);
+  const rec = got.adjustments.at(-1);
+  assert.equal(rec.rebaseOnly, true);
+  assert.equal(rec.judged, true);
+  const text = fs.readFileSync(run.result.file, 'utf8');
+  assert.ok(text.includes(`\`${short(dir, to)}\``), '檔頭換成判讀的 HEAD');
+  assert.match(text, /重審：自 \w{7}\.\.\w{7}，判讀無需改條目/);
+});
+
+test('判讀建議不是只換基準時，影響路徑有 commit 仍不能只換基準', async () => {
+  const { run } = drifted('judgedrevise');
+  const saved = await (async () => { assert.equal((await post(`/api/spec/runs/${run.id}/rebase-judge`)).ok, true); return settle(run.id); })();
+  assert.equal(saved.rebase.suggest, 'revise');
+  const res = await post(`/api/spec/runs/${run.id}/rebase-only`);
+  assert.equal(res.status, 409);
+  assert.equal(res.error, '影響路徑有 2 筆 commit，需要 AI 判讀');
+});
+
 // ── AC18：閘控與守門 ──────────────────────────────────────────────
 test('AC18.1 叫 AI 的重審動作受 assertBgRunner 閘控', async () => {
   const { BG_UNSUPPORTED_TEXT } = await import('../core/bgjobs.js');

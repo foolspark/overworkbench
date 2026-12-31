@@ -91,7 +91,7 @@ export function wireClickMove(tab) {
     const d = down; down = null;
     if (!d || e.detail !== 1 || Math.abs(e.clientX - d.x) > 3 || Math.abs(e.clientY - d.y) > 3 || e.timeStamp - d.t > 500) return;
     if (!hasBox(tab)) return;
-    const scr = term.element?.querySelector('.xterm-screen'); if (!scr) return;
+    const scr = term.element?.querySelector('.xterm-screen'); if (!scr || scr.classList.contains('xterm-cursor-pointer')) return;
     const r = scr.getBoundingClientRect();
     const col = Math.floor((e.clientX - r.left) / (r.width / term.cols)), srow = Math.floor((e.clientY - r.top) / (r.height / term.rows));
     if (col < 0 || col >= term.cols || srow < 0 || srow >= term.rows) return;

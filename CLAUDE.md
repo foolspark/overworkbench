@@ -43,6 +43,7 @@
 
 - 每次改 JS 至少 `node --check <檔案>`。
 - `npm test`：經 `tools/test.mjs` 自動收集全部測試，平行數上限 4、依可用記憶體往下調；發布流程打包前也跑，紅燈就不發布。完整 npm test 是分階段執行（unit → main → 低平行的負載敏感階段）。開發中用 `npm test -- --changed`（只跑和改動有關的）、`npm test -- <模組 id>` 或 `npm test -- --tier=unit`（`--tier` 取 unit／integration／e2e，只跑那一層）；只經 server 間接碰到的整合測試挑不到，所以 push 前跑一次完整的 `npm test`。
+- 修特定測試時只跑那幾支：`node --test v2/test/x.test.js`（或 `npm test -- v2/test/x.test.js`）；模組測試動輒幾十支、一次要好幾分鐘，等這一輪改完再跑一次 `npm test -- <模組 id>`，commit 前才跑。
 - Electron 自檢（`CC_BOOT_TEST=1`）、probe、量啟動時間：見 `docs/AI/workflow.md`，`CC_BOOT_*` 全表在 `docs/AI/selftest.md`。
 
 ## 拿證據的方法

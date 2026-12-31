@@ -24,7 +24,7 @@ const fakeRun = (clarity, costOfError) => ({ input: { ticketId: 'T-9', raw: 'x',
 
 test('AC3.1 plan 規則與審查清單要求寫實測退路', async () => {
   for (const [c, e] of [['清楚', '便宜'], ['模糊', '便宜'], ['清楚', '貴'], ['模糊', '貴']]) assert.ok(planPrompt(fakeRun(c, e), PLAN).includes(FALLBACK), `${c}/${e} 的 planPrompt`);
-  assert.equal(CHECKLIST.length, 9, '改動前 7 條＋實測退路＋規模');
+  assert.equal(CHECKLIST.length, 10, '改動前 7 條＋實測退路＋規模＋失敗情況');
   const item = CHECKLIST.find((x) => x.startsWith('實測前置與退路'));
   assert.match(item, /實測/); assert.match(item, /前置條件/); assert.match(item, /退路/);
   assert.ok(CHECKLIST.every((t) => /？/.test(t)) && /？$/.test(item), '句式和其他條一致（T-015：需求層級的判斷問句）');
@@ -41,6 +41,6 @@ test('AC3.1 plan 規則與審查清單要求寫實測退路', async () => {
   assert.ok(r.steps.spec.review.checklist.some((c) => c.item === item), '第 5 步審查清單列出');
 });
 
-test('AC3.2 不改 PLAN schema', () => {
-  assert.deepEqual(Object.keys(PLAN.properties.acceptance.items.properties), ['id', 'req', 'kind', 'given', 'when', 'then', 'test']);
+test('AC3.2 不改 PLAN schema（之後隨 AC 加失敗情況 falsify、邊界／失敗檢查點 checks 更新）', () => {
+  assert.deepEqual(Object.keys(PLAN.properties.acceptance.items.properties), ['id', 'req', 'kind', 'given', 'when', 'then', 'checks', 'falsify', 'test']);
 });

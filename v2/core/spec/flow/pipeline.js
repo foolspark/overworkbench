@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from './schemas.js';
 import * as P from './prompts.js';
-import { lintSpec, lintOutline, renderSpec, renderOutline, confirmMessage, changelogLines } from './render.js';
+import { lintSpec, lintOutline, renderSpec, renderOutline, confirmMessage, changelogLines, stripDigest } from './render.js';
 import { mustAnswer, normalizeQuestions, decide, renumber, orderDecisions, goalDecision } from '../../brief.js';
 import { gitInfo, recentLog, traceSource, versionTable, pathHistory, resolveCommit, shortHash } from '../git.js';
 import { resolveBase, rewriteBase, judgeOutcome, judgeSummary } from './rebase.js';
@@ -718,7 +718,8 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
       st.revised = false; st.review = null;
       renderDraft(run, full);
       log(run, 'plan', { kind: 'info', text: '自我審查…' });
-      const rp = full ? P.reviewPrompt(run, st.markdown, S.REVIEW4, vt) : P.outlineReviewPrompt(run, st.markdown, S.REVIEW4, vt);
+      const md = stripDigest(st.markdown); // 人讀重點只給人看
+      const rp = full ? P.reviewPrompt(run, md, S.REVIEW4, vt) : P.outlineReviewPrompt(run, md, S.REVIEW4, vt);
       const r0 = await ai(run, 'plan', rp, S.REVIEW4, { tools: 'none', signal }) || {};
       const gaps = gapsOf(run, r0), review = omitGaps(r0);
       for (const k of ['checklist', 'fixes', 'escapes']) review[k] = list(review[k]);
@@ -829,7 +830,7 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
         snap(run, 'spec', 'polish', spec, pp);
         await xref('補細節', 'polish', pol.record);
         st.polish = pol.record;
-        // CC-107：程式檢查（缺正向／邊界案例、AC 超過上限、編號格式）沒過就先修一次再進第 1 輪，不佔審查輪數；接回時不重跑
+        // CC-107：程式檢查（缺正向／邊界案例、編號格式；AC 總數只提示不算）沒過就先修一次再進第 1 輪，不佔審查輪數；接回時不重跑
         const bad = lintOf(spec).filter((l) => !l.ok);
         if (bad.length) {
           log(run, 'spec', { kind: 'info', text: `審查前先修程式檢查沒過的 ${bad.length} 項…` });
@@ -1256,8 +1257,9 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
     },
     // 只換基準（T-027 R10、D6、D10）：不叫 AI、不升版。守門與偵測（detect／canRebase、影響路徑 0）由路由先做，
     // 這裡只讀磁碟上的 spec 檔改兩處檔頭 hash、重產或插入變更紀錄段，記一筆 rebaseOnly，舊檔經 overwrite 進 trash。
-    // 推播帶 noSync：不觸發 syncTicket（版本沒變，ISSUES.md 不動）。開始時清掉 run.rebase（R22）
-    rebaseOnly(id, { base, head, head7 } = {}) {
+    // 推播帶 noSync：不觸發 syncTicket（版本沒變，ISSUES.md 不動）。開始時清掉 run.rebase（R22）；
+    // judged＝照「判讀無需改條目」的建議換基準：紀錄多記 judged，判讀改成 applied 留著看（同一份判讀不能再套用）
+    rebaseOnly(id, { base, head, head7, judged = false } = {}) {
       busy(id);
       const run = load(id);
       if (run.status !== 'done' || run.adjusting) throw httpError(409, '只有已完成、沒有在調整的 spec 才能只換基準');
@@ -1267,11 +1269,11 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
       if (!file || !fs.existsSync(file)) throw httpError(409, '找不到 spec 檔，無法改寫');
       const old = fs.readFileSync(file, 'utf8');
       const version = run.result.version || 'v1';
-      const rec = { kind: '重審', rebaseOnly: true, version, date: ymd(), from: base, to: head, decisions: [] };
+      const rec = { kind: '重審', rebaseOnly: true, ...(judged ? { judged: true } : {}), version, date: ymd(), from: base, to: head, decisions: [] };
       const lines = changelogLines(run, { history: { versions: run.versions ?? [{ version: 'v1', date: run.result.date }], adjustments: [...list(run.adjustments), rec] } });
       const text = rewriteBase(old, head7 || head.slice(0, 7), lines);
       if (text === null) throw httpError(409, '檔頭格式無法改寫');
-      delete run.rebase;
+      if (judged) run.rebase = { ...run.rebase, status: 'applied', appliedVersion: version }; else delete run.rebase;
       const st = run.steps.spec;
       if (!Array.isArray(st.log)) st.log = [];
       overwrite(run, file, text, { from: version, version, written: st.markdown });

@@ -82,3 +82,4 @@ table.qt td{vertical-align:middle}.qno{white-space:nowrap;font-weight:700;color:
 /* 產生器才有的：不符合的狀態標籤、缺證據圖、找不到的證據檔、報告資料問題 */
 .st.bad{color:var(--fail);border-color:var(--fail)}.c-fail{color:var(--fail);font-weight:700}
 .tag.noimg{color:var(--fail);border-color:var(--fail);font-weight:700}.noimgbox{border:1px dashed var(--fail);color:var(--fail);border-radius:6px;padding:8px;text-align:center;font-size:13px;margin:4px 0}.broken{color:var(--fail)}
+.tag.b-new,.tag.b-imp,.tag.b-fix,.tag.b-base{color:var(--card);font-weight:700;white-space:nowrap}.b-new{background:var(--pass);border-color:var(--pass)}.b-imp{background:var(--link);border-color:var(--link)}.b-fix{background:var(--manual);border-color:var(--manual)}.b-base{background:var(--blocked);border-color:var(--blocked)}

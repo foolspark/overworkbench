@@ -78,12 +78,34 @@ after(() => { fs.rmSync(ROOT, { recursive: true, force: true }); });
 
 // ── 純函式 ───────────────────────────────────────────────────────────────────
 test('argv（AC10.3、AC10.4、AC10.6）：exec --json --ephemeral --skip-git-repo-check --sandbox read-only [-m] [-c effort] [--output-schema] -', () => {
-  const base = ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only'];
+  const head = ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only'];
+  const lock = ['-c', 'features.apps=false', '-c', 'features.plugins=false', '-c', 'features.multi_agent=false', '-c', 'web_search=disabled'];
+  const base = [...head, '--ignore-user-config', ...lock]; // 沙箱管不到帳號連接的 app、外掛、MCP、subagent、網路搜尋
   assert.deepEqual(R.buildArgs({}), [...base, '-']);
   assert.deepEqual(R.buildArgs({ model: 'gpt-mini' }), [...base, '-m', 'gpt-mini', '-']);
   assert.deepEqual(R.buildArgs({ model: 'default', effort: 'default' }), [...base, '-'], "'default' 不帶");
   assert.deepEqual(R.buildArgs({ effort: 'high', schemaFile: '/tmp/s.json' }), [...base, '-c', 'model_reasoning_effort=high', '--output-schema', '/tmp/s.json', '-']);
   assert.deepEqual(R.buildArgs({ effort: 'minimal' }), [...base, '-'], 'codex 不認得的 effort 不帶（launch.js 的 EFFORTS）');
+  const user = { model: 'gpt-user', effort: 'low' };
+  assert.deepEqual(R.buildArgs({ model: 'default', user }), [...base, '-m', 'gpt-user', '-c', 'model_reasoning_effort=low', '-'], '沒指定＝使用者 config.toml 的模型');
+  assert.deepEqual(R.buildArgs({ model: 'gpt-mini', effort: 'high', user }), [...base, '-m', 'gpt-mini', '-c', 'model_reasoning_effort=high', '-'], '有指定的優先');
+  assert.deepEqual(R.buildArgs({ user: { keepConfig: true } }), [...head, ...lock, '-'], '自訂 provider：保留設定檔，其餘照關');
+  assert.ok(base.every((a) => !/[&|<>^%!"()]/.test(a)), 'Windows 的 .cmd 不收這些字元');
+});
+
+test('userDefaults：只取 config.toml 最上層的模型設定；自訂 model_provider 才保留設定檔；沒有檔＝都沒設', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-codex-cfg-')), env = { CODEX_HOME: home };
+  try {
+    const none = { model: undefined, effort: undefined, keepConfig: false };
+    assert.deepEqual(R.userDefaults(env), none);
+    const put = (t) => fs.writeFileSync(path.join(home, 'config.toml'), t);
+    put('# model = "no"\r\nmodel = "gpt-user" # x\r\nmodel_reasoning_effort = \'low\'\r\n[mcp_servers.a]\r\nmodel_provider = "x"\r\n');
+    assert.deepEqual(R.userDefaults(env), { model: 'gpt-user', effort: 'low', keepConfig: false });
+    put('[profiles.a]\nmodel = "no"\n');
+    assert.deepEqual(R.userDefaults(env), none, '表格裡的不算');
+    put('model_provider = "azure"\n');
+    assert.equal(R.userDefaults(env).keepConfig, true);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
 test('commandFor：.cjs 用目前的 node；Windows 的 .cmd 交給 cmd.exe（每項包引號、/s、verbatim），含 cmd 特殊字元就拒絕', () => {
@@ -256,7 +278,7 @@ test('AC10.3／AC10.8：backgroundAgent=codex 時右鍵 AI 命名＝spawn codex 
   });
   const calls = execCalls().slice(e0);
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].argv, ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only', '-m', 'gpt-mini', '-'], '右鍵命名＝fast 級＝codex 的 fastModel');
+  assert.deepEqual(calls[0].argv, ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only', '--ignore-user-config', ...R.LOCKDOWN, '-m', 'gpt-mini', '-'], '右鍵命名＝fast 級＝codex 的 fastModel');
   assert.match(calls[0].stdin, /^請依下面的對話內容，產生一個能一眼辨識主題的精簡標題/);
   assert.match(calls[0].stdin, /請幫我整理部署流程的筆記/);
   assert.equal(calls[0].cwd, fs.realpathSync(os.tmpdir()), '純文字工作的 cwd＝暫存資料夾（--skip-git-repo-check）');
@@ -293,7 +315,7 @@ test('AC10.4／AC10.6／AC10.9：spec 的分類（schema、不給工具）與掃
   for (const c of [cls, scan]) {
     const i = c.argv.indexOf('--output-schema');
     assert.ok(i > 0, '帶 --output-schema');
-    assert.deepEqual(c.argv, ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only', '-m', 'gpt-main', ...(c === scan ? ['-c', 'model_reasoning_effort=high'] : []), '--output-schema', c.schemaPath, '-'], 'caller 級：spec 選的 opus → codex 的 toolModel（T-033：影響分析的角度明確帶 effort high，runner 轉成 -c model_reasoning_effort=high；分類不帶）；一律 --sandbox read-only');
+    assert.deepEqual(c.argv, ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only', '--ignore-user-config', ...R.LOCKDOWN, '-m', 'gpt-main', ...(c === scan ? ['-c', 'model_reasoning_effort=high'] : []), '--output-schema', c.schemaPath, '-'], 'caller 級：spec 選的 opus → codex 的 toolModel（T-033：影響分析的角度明確帶 effort high，runner 轉成 -c model_reasoning_effort=high；分類不帶）；一律 --sandbox read-only');
     assert.equal(path.dirname(c.schemaPath), R.SCHEMA_DIR, '暫存檔在工作台資料夾下');
     assert.equal(c.schema.additionalProperties, false, '交給 codex 的是嚴格形式');
     assert.ok(c.stdin.startsWith('［系統規則：'), 'D25：spec 的系統規則放在 prompt 最前面');
@@ -337,7 +359,7 @@ test('AC2.2 codex／gemini 背景 agent 時角度與合併由 runner 依能力�
   const calls = execCalls().slice(e0);
   const stepOf = (c) => (c.stdin.match(/［步驟 \d／[^］]*］/) || [''])[0];
   const withoutSchema = (c) => c.argv.map((a) => (a === c.schemaPath ? '<schema>' : a));
-  const BASE = ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only', '-m', 'gpt-main'];
+  const BASE = ['exec', '--json', '--ephemeral', '--skip-git-repo-check', '--sandbox', 'read-only', '--ignore-user-config', ...R.LOCKDOWN, '-m', 'gpt-main'];
   const scans = calls.filter((c) => stepOf(c).startsWith('［步驟 2／影響分析・'));
   const names = scans.map((c) => stepOf(c)).sort();
   assert.equal(names.filter((n) => n !== '［步驟 2／影響分析・合併］').length, 4, '4 個角度');
@@ -345,6 +367,6 @@ test('AC2.2 codex／gemini 背景 agent 時角度與合併由 runner 依能力�
   for (const c of scans) assert.deepEqual(withoutSchema(c), [...BASE, '-c', 'model_reasoning_effort=high', '--output-schema', '<schema>', '-'], stepOf(c));
   const fc = calls.filter((c) => stepOf(c) === '［步驟 2／事實查核］');
   assert.equal(fc.length, 1);
-  assert.deepEqual(withoutSchema(fc[0]), [...BASE, '--output-schema', '<schema>', '-'], '事實查核不帶 -c');
-  for (const c of calls.filter((x) => !scans.includes(x))) assert.ok(!c.argv.includes('-c'), `${stepOf(c)} 不帶 -c`);
+  assert.deepEqual(withoutSchema(fc[0]), [...BASE, '--output-schema', '<schema>', '-'], '事實查核不帶 effort');
+  for (const c of calls.filter((x) => !scans.includes(x))) assert.ok(!c.argv.some((a) => a.startsWith('model_reasoning_effort=')), `${stepOf(c)} 不帶 effort`);
 });
