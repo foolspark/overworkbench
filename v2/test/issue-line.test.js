@@ -109,7 +109,8 @@ test('AC4.1 產生器內嵌解析器到兩支 hook 且冪等、hook 行為與匯
   try {
     for (const eol of ['\n', '\r\n']) for (const h of HOOKS) {
       const f = path.join(dir, `${eol === '\n' ? 'lf' : 'crlf'}-${h}`);
-      const orig = fs.readFileSync(path.join(SCRIPTS, h), 'utf8');
+      // 先統一成 LF：autocrlf=true 的 clone 讀到的是 CRLF，下面切區塊用的 -1／+1 假設換行是一個字元
+      const orig = fs.readFileSync(path.join(SCRIPTS, h), 'utf8').replace(/\r\n/g, '\n');
       // 先把區塊拿掉（模擬還沒內嵌），再轉成目標換行
       const bare = orig.slice(0, orig.indexOf(G.BEGIN) - 1) + orig.slice(orig.indexOf(G.END) + G.END.length + 1);
       fs.writeFileSync(f, bare.replace(/\r?\n/g, eol));

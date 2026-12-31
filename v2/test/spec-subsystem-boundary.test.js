@@ -76,10 +76,10 @@ test('AC1.1 spec 子系統邊界：歸屬表與依賴規則抓得到跨子資料
   assert.deepEqual(b, [{ file: 'flow/pipeline.js', spec: './missing.js', rule: 'unresolved' }]);
 });
 
-test('AC1.1 歸屬表：40 支、15 支 *-cli.js 都在 root、共用五支在 root，report-theme 範本檔不在表上', () => {
-  assert.equal(Object.keys(OWNERS).length, 40);
+test('AC1.1 歸屬表：41 支、16 支 *-cli.js 都在 root、共用五支在 root，report-theme 範本檔不在表上', () => {
+  assert.equal(Object.keys(OWNERS).length, 41);
   const clis = Object.keys(OWNERS).filter((n) => n.endsWith('-cli.js'));
-  assert.equal(clis.length, 15);
+  assert.equal(clis.length, 16);
   assert.ok(clis.every((n) => OWNERS[n] === 'root'));
   assert.equal(SHARED.length, 5);
   assert.ok(SHARED.every((n) => OWNERS[n] === 'root'));
@@ -140,9 +140,9 @@ test('AC1.2 報告模組位於 report/ 且根目錄無殘留、CLI 皆可載入'
   const custom = path.join(REPO, 'no-such-theme-dir');
   assert.equal(path.resolve(probe({ CC_REPORT_THEME_DIR: custom })), custom);
 
-  // B21：根目錄 15 支 *-cli.js 用 node 載入都不丟 ERR_MODULE_NOT_FOUND（只看載入錯誤，不要求結束碼）
+  // B21：根目錄 16 支 *-cli.js 用 node 載入都不丟 ERR_MODULE_NOT_FOUND（只看載入錯誤，不要求結束碼）
   const clis = fs.readdirSync(SPEC_DIR).filter((f) => f.endsWith('-cli.js'));
-  assert.equal(clis.length, 15);
+  assert.equal(clis.length, 16);
   for (const c of clis) {
     const r = spawnSync(process.execPath, [path.join(SPEC_DIR, c), '--help'], { encoding: 'utf8', timeout: 20000, cwd: REPO, input: '' });
     const err = `${r.stderr || ''}${r.stdout || ''}`;
@@ -194,9 +194,9 @@ test('AC1.3 需求流程模組位於 flow/ 且流程計數不變', async () => {
   const g = spawnSync('git', ['grep', '-nE', re, '--', ...scope,':!v2/test/spec-subsystem-boundary.test.js', ':!v2/plugins/handoff/claude/scripts/issues-hint.cjs',':!v2/test/spec-rebase-detect.fixtures.js', ':!v2/test/spec-rebase-detect.test.js', ':!v2/test/spec-card.test.js'], { cwd: REPO, encoding: 'utf8' });
   assert.equal(g.stdout.trim(), '', `仍有舊路徑引用：\n${g.stdout}`);
 
-  // B21：根目錄 15 支 *-cli.js 仍可載入
+  // B21：根目錄 16 支 *-cli.js 仍可載入
   const clis = fs.readdirSync(SPEC_DIR).filter((f) => f.endsWith('-cli.js'));
-  assert.equal(clis.length, 15);
+  assert.equal(clis.length, 16);
   for (const c of clis) {
     const r = spawnSync(process.execPath, [path.join(SPEC_DIR, c), '--help'], { encoding: 'utf8', timeout: 20000, cwd: REPO, input: '' });
     const err = `${r.stderr || ''}${r.stdout || ''}`;
@@ -208,17 +208,17 @@ test('AC1.3 需求流程模組位於 flow/ 且流程計數不變', async () => {
 test('AC1.4 v2/core/spec 每支檔案位置與歸屬表逐支一致', () => {
   // 失敗檢查點（假輸入）：多一支根目錄 x.js、少了 flow/pipeline.js、card.js 放在根目錄
   const good = Object.entries(OWNERS).map(([n, o]) => (o === 'root' ? n : `${o}/${n}`));
-  assert.equal(good.length, 40);
+  assert.equal(good.length, 41);
   assert.deepEqual(checkSpecLayout(good), []);
   assert.ok(checkSpecLayout([...good, 'x.js']).some((r) => r.file === 'x.js' && r.problem === '未列入歸屬表'));
   assert.ok(checkSpecLayout(good.filter((f) => f !== 'flow/pipeline.js')).some((r) => r.file === 'pipeline.js' && r.problem === '缺檔'));
   assert.ok(checkSpecLayout(good.map((f) => (f === 'toolchain/card.js' ? 'card.js' : f))).some((r) => r.file === 'card.js' && r.problem === '位置不符'));
   assert.ok(checkSpecLayout(good.map((f) => (f === 'toolchain/card.js' ? 'flow/card.js' : f))).some((r) => r.file === 'flow/card.js' && r.problem === '位置不符'));
 
-  // 正向：真實目錄回傳 []，表上 40 支都在
+  // 正向：真實目錄回傳 []，表上 41 支都在
   const real = realFiles();
   assert.deepEqual(checkSpecLayout(real), []);
-  assert.equal(real.length, 40);
+  assert.equal(real.length, 41);
   for (const n of ['card.js', 'scope.js', 'agent.js']) {
     assert.ok(fs.existsSync(path.join(SPEC_DIR, 'toolchain', n)), `toolchain/${n} 應存在`);
     assert.equal(fs.existsSync(path.join(SPEC_DIR, n)), false, `根目錄不該留 ${n}`);
@@ -247,9 +247,9 @@ test('AC1.4 v2/core/spec 每支檔案位置與歸屬表逐支一致', () => {
     assert.equal(mod.includes(`v2/core/spec/${n}.js`), false, `module.json files 不該留舊路徑 ${n}`);
   }
 
-  // B21：根目錄 15 支 *-cli.js 仍可載入
+  // B21：根目錄 16 支 *-cli.js 仍可載入
   const clis = fs.readdirSync(SPEC_DIR).filter((f) => f.endsWith('-cli.js'));
-  assert.equal(clis.length, 15);
+  assert.equal(clis.length, 16);
   for (const c of clis) {
     const r = spawnSync(process.execPath, [path.join(SPEC_DIR, c), '--help'], { encoding: 'utf8', timeout: 20000, cwd: REPO, input: '' });
     const err = `${r.stderr || ''}${r.stdout || ''}`;

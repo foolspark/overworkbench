@@ -13,8 +13,8 @@ const ownerPath = (name, owner) => `v2/core/spec/${owner === 'root' ? '' : owner
 
 test('AC1.5 module.json 不變量與 files 改成三子系統結構', () => {
   const m = specDecl();
-  // files 用新路徑涵蓋 OWNERS 的 40 支
-  assert.equal(Object.keys(OWNERS).length, 40);
+  // files 用新路徑涵蓋 OWNERS 的 41 支（含 main 合併進來的 pr-cli）
+  assert.equal(Object.keys(OWNERS).length, 41);
   const missing = Object.entries(OWNERS).map(([n, o]) => ownerPath(n, o)).filter((p) => !m.files.includes(p));
   assert.deepEqual(missing, [], 'files 涵蓋歸屬表每一支');
   // invariants：不含「待第 5 張」，描述三子系統、共用層與 CLI 入口

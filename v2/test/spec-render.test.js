@@ -324,7 +324,10 @@ import { detailPrompt } from '../core/spec/flow/prompts.js';
 const warnsOf = (l, head) => l.filter((x) => String(x.item).startsWith(head));
 
 test('AC5.1 lintSpec 以 warn 標出 AC 寫死行號', () => {
-  const base = lintSpec(spec());
+  // 基準也帶 falsify：main 的 falsify 檢查只在 AC 有這個欄位時才多一項，兩邊要一致才比得出行號 warn 只多一條
+  const b = spec();
+  b.acceptance[0].falsify = 'bar 也不對';
+  const base = lintSpec(b);
   const s = spec();
   s.acceptance[0].then = 'foo.js:123 回傳 1';
   s.acceptance[0].falsify = 'bar.js:9 也不對';
