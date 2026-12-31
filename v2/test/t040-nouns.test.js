@@ -47,7 +47,8 @@ test('AC1.2 CLAUDE.md 與 docs/AI 改用六名詞且提示詞不動', () => {
   const base = 'a2bd9bc';
   let diff = '';
   try {
-    diff = execFileSync('git', ['diff', '--name-only', base, 'HEAD', '--', 'v2/core/spec', 'v2/plugins'], { cwd: ROOT, encoding: 'utf8' });
+    // 只看本線自己的 commit（first-parent、不含 merge）：合併 main 帶進來的 spec 改動不算本期動到
+    diff = execFileSync('git', ['log', '--first-parent', '--no-merges', '--name-only', '--format=', `${base}..HEAD`, '--', 'v2/core/spec', 'v2/plugins'], { cwd: ROOT, encoding: 'utf8' });
   } catch { return; }
   const hit = diff.split('\n').filter((l) => /^v2\/core\/spec\/|^v2\/plugins\/[^/]+\/claude/.test(l));
   assert.deepEqual(hit, []);

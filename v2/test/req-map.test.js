@@ -85,7 +85,10 @@ test('AC4.1 選單副標說明一次問完、rename STEP_USES 收錄、對話版
   let baseOk = true;
   try { execFileSync('git', ['cat-file', '-e', `${BASE}^{commit}`], { cwd: ROOT, stdio: 'ignore' }); } catch { baseOk = false; }
   if (baseOk) {
-    const diff = execFileSync('git', ['diff', '--name-only', BASE, '--', 'v2/web/js/ui/grill.js', 'v2/web/js/tabs.js', 'v2/server/wshub.js', 'v2/server/watchhub.js'], { cwd: ROOT, encoding: 'utf8' }).trim();
+    const FILES = ['v2/web/js/ui/grill.js', 'v2/web/js/tabs.js', 'v2/server/wshub.js', 'v2/server/watchhub.js'];
+    // 本線自己的 commit（first-parent、不含 merge；合併 main 帶進來的改動不算）＋還沒 commit 的改動
+    const git = (args) => execFileSync('git', [...args, '--', ...FILES], { cwd: ROOT, encoding: 'utf8' }).trim();
+    const diff = [git(['log', '--first-parent', '--no-merges', '--name-only', '--format=', `${BASE}..HEAD`]), git(['diff', '--name-only', 'HEAD'])].filter(Boolean).join('\n');
     assert.equal(diff, '', '對話版檔案不可有 diff');
   }
 });
