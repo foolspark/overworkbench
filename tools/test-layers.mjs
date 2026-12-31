@@ -85,6 +85,7 @@ export const LAYERS = {
   'v2/test/hooks.test.js': { tier: 'integration', slowMs: 80269 },
   'v2/test/icon-anim.test.js': { tier: 'unit' },
   'v2/test/inspector-git.test.js': { tier: 'unit' },
+  'v2/test/inspector-tabs-map.test.js': { tier: 'unit' },
   'v2/test/install.test.js': { tier: 'integration' },
   'v2/test/issue-line-docs.test.js': { tier: 'integration' },
   'v2/test/issue-line-single-source.test.js': { tier: 'integration' },
