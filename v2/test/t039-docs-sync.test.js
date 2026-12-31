@@ -73,14 +73,16 @@ const missingKeys = (text) => ASK_KEYS.filter((k) => !text.includes(k));
 const section = (md, title) => { const m = md.match(new RegExp('^## ' + title + '[^\\n]*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))', 'm')); return m ? m[1] : ''; };
 const NOT_DO = ['#10', '#11', '#12', 'O-01～O-05', 'O-07', 'O-09', 'O-16', 'T-040～T-042', 'O-23～O-26'];
 
-test('AC8.1 ISSUES.md、回顧與不做段列出待確認與後續歸屬', () => {
+test('AC8.1 ISSUES.md、回顧與不做段列出待確認與後續歸屬', (t) => {
+  // T-041 AC10.1：ISSUES.md 只在本機（已 gitignore），公開 clone／CI 缺檔改成 skip；檔案存在時斷言強度不變
+  if (!exists('ISSUES.md')) return t.skip('ISSUES.md 只在本機（已 gitignore）：略過（依據 T-041 AC10.1）');
   // ISSUES.md（只放本期待確認；缺關鍵項就紅）
-  assert.ok(exists('ISSUES.md'), 'repo 根目錄有 ISSUES.md');
   const all = read('ISSUES.md');
   const rows = all.split('\n').filter((l) => /^- \[.\] /.test(l));
   // T-040 D9／D20：放寬成「T-039 條目仍在、而且都要含關鍵項」，T-040 條目可並存；其他條目仍不准（強度不降）
   assert.ok(rows.some((l) => l.includes('T-039')), 'ISSUES.md 的 T-039 條目仍在');
-  assert.ok(rows.every((l) => l.includes('T-039') || l.includes('T-040')), 'ISSUES.md 只放 T-039 與 T-040 條目');
+  // T-041 D6／AC10.1：再放寬成 T-039、T-040、T-041 三者之一（T-039 關鍵項檢查照舊，只在 T-039 條目內驗證）
+  assert.ok(rows.every((l) => l.includes('T-039') || l.includes('T-040') || l.includes('T-041')), 'ISSUES.md 只放 T-039、T-040 與 T-041 條目');
   // 關鍵項只在 T-039 條目內驗證（T-040 條目也提到 D21 等編號，不能替 T-039 湊數）
   const s39 = all.search(/^- \[.\] T-039 /m);
   assert.ok(s39 >= 0, 'T-039 條目的起始列存在');

@@ -133,7 +133,7 @@ test('AC13.1 ISSUES.md 中 T-039 與 T-040 待確認並存', (t) => {
   assert.ok(t040IssueErrors(mk(full.map((r) => r.replace('互斥', '')))).some((e) => e.includes('D20')));
   assert.deepEqual(t040IssueErrors(mk(full.map((r) => (r.startsWith('T-040 AC3.4') ? 'T-040 AC3.4 轉人工：截不到圖' : r)))), [], '截不到圖時含「轉人工」即可');
   assert.deepEqual(t040IssueErrors('# ISSUES\n- [?] T-039 x\n'), ['沒有 T-040 條目']);
-  if (!fs.existsSync(path.join(REPO, 'ISSUES.md'))) return t.skip('ISSUES.md 只在本機（已 gitignore）');
+  if (!fs.existsSync(path.join(REPO, 'ISSUES.md'))) return t.skip('ISSUES.md 只在本機（已 gitignore）：缺檔 skip，檔案存在時強度不變（依據 T-041 AC10.1）');
   const md = read('ISSUES.md');
   assert.deepEqual(t040IssueErrors(md), []);
   assert.ok(issueBlock(md, 'T-039').includes('T-039'), 'T-039 條目仍在');
