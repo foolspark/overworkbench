@@ -1,4 +1,4 @@
-// inspector.js — 右側「對話資訊」：把對話、接續、相關知識、生命週期串在一起
+// inspector.js — 右側「脈絡」：把對話、接續、相關知識、生命週期串在一起
 import { $, h, toast, debounce, icon, withIcon, copyText, ago } from '../util.js';
 import { api, bus } from '../api.js';
 import { S, dirKey, plug, canLifecycle, CONV_COLORS, convColor, tabTui, agentCan, bgOk } from '../store.js';
@@ -35,7 +35,7 @@ export function currentConv() {
 }
 
 // 手機版面資訊欄是全螢幕圖層：標題列＋關閉鈕（.m-only，桌面寬度不顯示）；每次重繪都要帶上
-const mobileHead = () => h('div.insp-head.m-only', h('div.bt', withIcon('info', '對話資訊')), h('button.icon', { title: '關閉', 'aria-label': '關閉', on: { click: closeMobileInspector } }, icon('x')));
+const mobileHead = () => h('div.insp-head.m-only', h('div.bt', withIcon('info', '脈絡')), h('button.icon', { title: '關閉', 'aria-label': '關閉', on: { click: closeMobileInspector } }, icon('x')));
 
 // 頁籤列（不標數量，D15）：切換只換顯示中的面板，不重繪、不重抓（R5）；左右方向鍵在頁籤間移動
 function tabBar(panels) {

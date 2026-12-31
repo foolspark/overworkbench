@@ -13,7 +13,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g,
 // 62 → 72：依據 T-040 S2（D4），style.css 拆檔多 10 個 <link>
 const INDEX_HTML_LINES = 72;
 
-const LABELS = { 'toggle-side': { id: 'side-toggle', label: '側欄' }, 'toggle-insp': { id: 'insp-toggle', label: '對話資訊' } };
+const LABELS = { 'toggle-side': { id: 'side-toggle', label: '側欄' }, 'toggle-insp': { id: 'insp-toggle', label: '脈絡' } };
 
 function parseMap(src) {
   const body = /const MAP = \[([\s\S]*?)\n\];/.exec(src);
@@ -53,7 +53,7 @@ test('AC11.1 側欄與資訊欄提示保留標籤，且和 keys.js 綁定一致'
   const html = read('v2/web/index.html');
   const map = parseMap(read('v2/web/js/keys.js'));
   assert.equal(titleOf(html, 'side-toggle'), '側欄（Ctrl+Shift+B）');
-  assert.equal(titleOf(html, 'insp-toggle'), '對話資訊（Ctrl+Shift+I）');
+  assert.equal(titleOf(html, 'insp-toggle'), '脈絡（Ctrl+Shift+I）');
   for (const id of ['side-toggle', 'insp-toggle']) {
     const t = titleOf(html, id);
     assert.ok(!t.includes('Ctrl+B）') && !t.includes('Ctrl+I）'), `${id} 仍是舊提示`);

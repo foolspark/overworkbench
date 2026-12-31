@@ -249,7 +249,7 @@ setCommands([
   { name: '設定：外觀與配色模板', run: () => { track('settings.open'); openSettings('外觀'); } },
   { name: '切換深色／淺色主題', run: () => import('./store.js').then((m) => m.saveSettings({ theme: S.settings.theme === 'dark' ? 'light' : 'dark' })) },
   { name: '顯示／隱藏側欄', keys: keyHint('Ctrl+Shift+B'), run: () => run('toggle-side') },
-  { name: '顯示／隱藏對話資訊', keys: keyHint('Ctrl+Shift+I'), run: () => run('toggle-insp') },
+  { name: '顯示／隱藏脈絡', keys: keyHint('Ctrl+Shift+I'), run: () => run('toggle-insp') },
   { name: '關閉目前分頁', keys: keyHint('Ctrl+Shift+W'), run: () => run('close-tab') },
   { name: '重新整理對話清單', run: () => loadConvs(true).then(() => toast('已重新整理')) },
   pc('knowledge.kb-reindex', () => api.post('/api/knowledge/reindex').then((r) => toast(r.ok ? `索引已更新（${r.count} 篇）` : r.error))),
