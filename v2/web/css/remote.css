@@ -59,6 +59,10 @@
 .menu button.has-hint .il { flex: 1 1 auto; min-width: 0; }
 .menu .mhint { flex: 0 0 auto; margin-left: auto; color: var(--dim); font-size: 12px; }
 .menu button.cur { font-weight: 600; }
+.menu .msub { display: block; color: var(--dim); font-size: 12px; font-weight: normal; }
+.menu .mdot { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; vertical-align: middle; }
+.menu .mdot.working { background: var(--accent); animation: pulse 1.2s var(--motion-loop); /* motion-ok：持續型（脈動）只在進行中出現；減少動態時 --motion-loop＝0 停住 */ }
+.menu .mdot.ready { background: var(--danger); }
 .menu button.note { white-space: normal; max-width: 280px; }
 .menu .mrow { display: flex; align-items: stretch; gap: 2px; }
 .menu .mrow > button:first-child { flex: 1 1 auto; min-width: 0; }
