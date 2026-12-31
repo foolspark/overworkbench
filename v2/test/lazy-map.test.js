@@ -21,7 +21,7 @@ function staticGraph(entry) {
 }
 
 test('AC9.13 首屏靜態相依圖不含延後載入的面板', () => {
-  assert.deepEqual(Object.values(LAZY_PANELS).sort(), ['./ui/feedback.js', './ui/grillrun.js', './ui/knowledge.js', './ui/settings.js', './ui/spec.js', './ui/triage.js', './ui/vibe.js']);
+  assert.deepEqual(Object.values(LAZY_PANELS).sort(), ['./ui/codeql.js', './ui/feedback.js', './ui/grillrun.js', './ui/knowledge.js', './ui/settings.js', './ui/spec.js', './ui/triage.js', './ui/vibe.js']);
   const g = staticGraph('app.js');
   for (const p of Object.values(LAZY_PANELS)) assert.ok(!g.has(p.slice(2)), `${p} 不在首屏靜態相依圖裡`);
   for (const p of ['ui/sidebar.js', 'ui/inspector.js', 'tabs.js', 'ui/issues.js', 'ui/grill.js']) assert.ok(g.has(p), `${p} 仍在圖內`);

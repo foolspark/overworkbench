@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // v2/test/fake-gh.cjs — 假 gh（自動修正的測試用，CC_GH_BIN 指到這支）。狀態在 FAKE_GH_DIR/state.json：
 // { alerts: [main 的告警（含 state）], prAlerts: { 'refs/pull/N/merge': [告警] }, prs: [{ number, state:'open'|'merged', headRefName, body, url }],
-//   threads: [GraphQL reviewThreads 的節點], replies: [], defaultBranch, owner, name }；
+//   threads: { PR 編號: [GraphQL reviewThreads 的節點] }, replies: [], defaultBranch, owner, name }；
 // 每次呼叫的參數附加到 FAKE_GH_DIR/calls.jsonl。只認 codeql.js 會用到的子指令，其他一律結束碼 1。
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,11 +20,11 @@ const die = (m) => { process.stderr.write(m); process.exit(1); };
 if (args[0] === 'api' && args[1] === 'graphql') {
   const f = fields();
   if (f.query.includes('resolveReviewThread')) {
-    const t = (st.threads || []).find((x) => x.id === f.id);
+    const t = Object.values(st.threads || {}).flat().find((x) => x.id === f.id);
     if (!t) die('thread not found');
     t.isResolved = true; save();
     out({ data: { resolveReviewThread: { thread: { isResolved: true } } } });
-  } else out({ data: { repository: { pullRequest: { reviewThreads: { nodes: st.threads || [] } } } } });
+  } else out({ data: { repository: { pullRequest: { reviewThreads: { nodes: (st.threads || {})[f.n] || [] } } } } });
 } else if (args[0] === 'api' && args.includes('--paginate')) {
   const url = args.find((a) => a.includes('code-scanning/alerts'));
   const ref = new URLSearchParams(url.split('?')[1]).get('ref');
@@ -42,7 +42,7 @@ if (args[0] === 'api' && args[1] === 'graphql') {
   (st.replies ||= []).push({ pr: Number(p[4]), commentId: Number(p[6]), body: fields().body });
   save(); out({});
 } else if (args[0] === 'pr' && args[1] === 'list') {
-  out(st.prs.filter((p) => p.state === val('--state')));
+  out(st.prs.filter((p) => p.state === val('--state')).map((p) => ({ ...p, isCrossRepository: !!p.fork })));
 } else if (args[0] === 'pr' && args[1] === 'view') {
   const p = st.prs.find((x) => x.number === Number(args[2]));
   if (!p) die('no pr');

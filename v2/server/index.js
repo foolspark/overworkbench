@@ -468,7 +468,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, open = fa
   mountRemote(app, ctx);
   mountUpdate(app, ctx);
   mountQuota(app, ctx);
-  mountCodeql(app, ctx); // 自動修正（CC-149 先行版）：指令路徑與 CodeRabbit API key
+  mountCodeql(app, ctx); // 修正清單（CC-149 先行版）：清單、開始修正（拆 worktree）、背景抓取、CodeRabbit API key
   mountAgents(app, { firstRun: firstRunInfo });
   viewApp.use('/view', viewHandler(ctx));
   viewApp.use((req, res) => res.status(404).end());

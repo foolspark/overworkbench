@@ -1,39 +1,46 @@
-// v2/core/codeql/codeql.js — CodeQL 自動修正（CC-149 先行版，不經 spec）：純邏輯＋gh／git／CodeRabbit API 呼叫。
-// 兩種模式，都是 prepare → 對話裡的 AI 判定並修正、寫 triage.json → pr：
-// - main 模式：關掉已合併 PR 列的誤報 → 抓 main 的 open CodeQL 告警＋CodeRabbit Deep Scan 發現（有存 API key 才抓）
-//   → 排除開著的 PR 已認領的 → 依規則分組挑一批 → 從遠端預設分支開 fix/codeql-<日期> → push、開 PR
-// - PR 模式（--pr N）：抓那張 PR 新增的 CodeQL 告警（PR ref 有、main 沒有）＋CodeRabbit 還沒解決的審查串 → 切到 PR 分支
-//   → 修完 push 回同一個分支、回覆並解決 CodeRabbit 審查串、PR 描述補上工具區塊（誤報表格）
-// 誤報清單以 PR 描述上看得到的「判為誤報」表格為準：使用者合併前刪掉某一列＝不同意那筆，下次 prepare 就不會關它。
+// v2/core/codeql/codeql.js — 修正清單（CC-149 先行版，不經 spec）：純邏輯＋gh／git／CodeRabbit API 呼叫。
+// 流程：collect（App 開啟時背景、或面板按重新整理）→ 面板列出、使用者勾選或自動挑 → start（依目標分支拆組，各開一個拋棄式 worktree）
+//   → 每組一個對話，AI 判定並修正、寫判定檔 → pr --run（push、開 PR 或回覆 PR 的審查串）。
+// 來源：main 的 CodeQL open 告警、CodeRabbit Deep Scan（有存 key 才抓）、每張開著的 PR 新增的 CodeQL 告警與 CodeRabbit 未解決審查串。
+// 避免重複修正：修正中（開著的 run 認領）、已在 PR（開著的工具 PR 表格列過）的不再被選；不同來源指同一處的合併成一筆（dupOf）。
+// 誤報清單以 PR 描述上看得到的「判為誤報」表格為準：使用者合併前刪掉某一列＝不同意那筆，下次 collect 就不會關它。
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import * as keystore from '../keystore.js';
+import { DATA_DIR } from '../paths.js';
 
 export const BRANCH_PREFIX = 'fix/codeql-';
-export const BATCH_LIMIT = 15;
 export const FP_HEAD = '### 判為誤報';
+export const FIXED_HEAD = '### 已修正';
+export const OPEN_HEAD = '### 未修正（維持 open）';
 export const MARK_START = '<!-- cc-codeql:start -->';
 export const MARK_END = '<!-- cc-codeql:end -->';
 export const CR_ACCOUNT = 'coderabbit:key'; // 系統憑證庫裡的 CodeRabbit User API key
+export const WT_DIR = path.join(DATA_DIR, 'codeql-wt'); // 拋棄式 worktree 放這裡（工作台資料根，不散到 repo 旁邊）
 const CR_URL = 'https://api.coderabbit.ai';
 const COMMENT_MAX = 280; // GitHub 的 dismissed_comment 上限
+const PR_MAX = 20; // 一次最多看幾張開著的 PR
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 const list = (x) => (Array.isArray(x) ? x : []);
 const str = (x) => (x == null ? '' : String(x));
 const SEC = { critical: 4, high: 3, medium: 2, low: 1 };
 const SEV = { error: 3, warning: 2, note: 1 };
+const cweOf = (s) => { const m = /cwe-0*(\d+)/i.exec(str(s)); return m ? `CWE-${m[1]}` : ''; };
 
-// ── 各來源 → 批次項目 { key, src, rule, severity, rank, title, path, line, endLine, message, url, … } ──
+// ── 各來源 → 清單項目 { key, src, rule, severity, rank, title, path, line, endLine, message, url, cwe, target, … } ──
+// target：{ kind: 'main' } 或 { kind: 'pr', pr, head, url, title }
+const MAIN = { kind: 'main' };
 /** CodeQL 告警：key＝告警編號 */
-export function fromCodeql(a) {
+export function fromCodeql(a, target = MAIN) {
   const inst = a.most_recent_instance || {}, loc = inst.location || {};
   return {
     key: String(a.number), src: 'codeql', rule: str(a.rule?.id), severity: str(a.rule?.security_severity_level || a.rule?.severity),
     rank: (SEC[a.rule?.security_severity_level] || 0) * 10 + (SEV[a.rule?.severity] || 0),
     title: str(a.rule?.description), path: str(loc.path), line: loc.start_line || 0, endLine: loc.end_line || loc.start_line || 0,
-    message: str(inst.message?.text), url: str(a.html_url),
+    message: str(inst.message?.text), url: str(a.html_url), cwe: list(a.rule?.tags).map(cweOf).find(Boolean) || '', target,
   };
 }
 /** CodeRabbit Deep Scan 發現：key＝ds:<id> */
@@ -41,36 +48,45 @@ export function fromDeepScan(f) {
   return {
     key: `ds:${f.id}`, src: 'deepscan', rule: `deepscan/${str(f.category || f.cwe || 'finding')}`, severity: str(f.severity),
     rank: (SEC[f.severity] || 0) * 10 + 2, title: str(f.title), path: str(f.file_path), line: f.start_line || 0, endLine: f.end_line || f.start_line || 0,
-    message: [str(f.description), f.recommendation ? `建議：${f.recommendation}` : '', f.reachability ? `可達性：${f.reachability}` : ''].filter(Boolean).join('\n'), url: str(f.fix_pr_url),
+    message: [str(f.description), f.recommendation ? `建議：${f.recommendation}` : '', f.reachability ? `可達性：${f.reachability}` : ''].filter(Boolean).join('\n'),
+    url: str(f.fix_pr_url), cwe: cweOf(f.cwe), target: MAIN,
   };
 }
 // CodeRabbit 留言是 HTML＋markdown：拿掉註解、圖片與標籤，留文字（含「Prompt for AI Agents」那段）
 export const cleanReview = (body) => str(body).replace(/<!--[\s\S]*?-->/g, '').replace(/<picture>[\s\S]*?<\/picture>/g, '').replace(/<img[^>]*>/g, '')
   .replace(/<\/?(details|summary|dl|dd|dt|br|h\d|p|div|sub|sup|b|strong|em|i|code|blockquote)[^>]*>/gi, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
+// CodeRabbit 留言開頭的嚴重度標記（「_⚠️ Potential issue_ | _🟠 Major_」）；沒有就看類型
+const CR_LEVELS = [[/critical/i, 4, 'critical'], [/major/i, 3, 'major'], [/minor/i, 2, 'minor'], [/trivial|nitpick/i, 1, 'trivial'], [/potential issue/i, 3, 'major'], [/refactor suggestion/i, 2, 'minor']];
+export function crLevel(body) {
+  const head = str(body).split('\n').slice(0, 4).join('\n');
+  for (const [re, lvl, name] of CR_LEVELS) if (re.test(head)) return { lvl, name };
+  return { lvl: 2, name: 'minor' };
+}
 /** CodeRabbit 審查串（GraphQL reviewThreads 的一筆）：key＝cr:<第一則留言的 databaseId> */
-export function fromReviewThread(t) {
-  const c = t.comments?.nodes?.[0] || {};
+export function fromReviewThread(t, target) {
+  const c = t.comments?.nodes?.[0] || {}, lv = crLevel(c.body);
   return {
-    key: `cr:${c.databaseId}`, src: 'coderabbit', rule: 'coderabbit/review', severity: '', rank: 5,
+    key: `cr:${c.databaseId}`, src: 'coderabbit', rule: 'coderabbit/review', severity: lv.name, rank: lv.lvl * 10 + 1,
     title: 'CodeRabbit 審查意見', path: str(t.path), line: t.line || t.originalLine || 0, endLine: t.line || t.originalLine || 0,
-    message: cleanReview(c.body), url: str(c.url), threadId: str(t.id), commentId: c.databaseId,
+    // 開頭的等級列（「_⚠️ Potential issue_ | _🟠 Major_」）已轉成 rank，訊息裡拿掉
+    message: cleanReview(str(c.body).replace(/^\s*_[^\n]*_\s*(?:\|\s*_[^\n]*_\s*)*\n/, '')), url: str(c.url), cwe: '', target, threadId: str(t.id), commentId: c.databaseId,
   };
 }
 export const isCodeRabbit = (t) => /^coderabbitai/.test(str(t.comments?.nodes?.[0]?.author?.login));
 
-/** 依規則分組挑一批：組依最高嚴重度、再依組大小（小的先）排序；整組放得進上限就整組收，
- * 一筆都還沒收而第一組就超過上限時只收它的前 limit 筆。輸入是批次項目。回 { items, rules, left } */
-export function pickBatch(items, limit = BATCH_LIMIT) {
-  const groups = new Map();
-  for (const it of items) { if (!groups.has(it.rule)) groups.set(it.rule, []); groups.get(it.rule).push(it); }
-  const ordered = [...groups.values()].map((g) => g.sort((x, y) => y.rank - x.rank || x.key.localeCompare(y.key, 'en', { numeric: true })))
-    .sort((x, y) => y[0].rank - x[0].rank || x.length - y.length || x[0].rule.localeCompare(y[0].rule));
-  const out = [];
-  for (const g of ordered) {
-    if (!out.length && g.length > limit) { out.push(...g.slice(0, limit)); break; }
-    if (out.length + g.length <= limit) out.push(...g);
+const sameTarget = (a, b) => a.target?.kind === b.target?.kind && (a.target?.kind !== 'pr' || a.target.pr === b.target.pr);
+/** 不同來源指同一處的合併：同目標、同檔、行號差 ≤ 2，且同一個 CWE 或其中一筆是 CodeRabbit 意見。
+ * 嚴重度高的當主項，其他標 dupOf（主項的 dups 列出它們）。回同一個陣列（已就地標好） */
+export function dedupe(items) {
+  const order = [...items].sort((x, y) => y.rank - x.rank || x.key.localeCompare(y.key, 'en', { numeric: true }));
+  const prim = [];
+  for (const it of order) {
+    delete it.dupOf; it.dups = [];
+    const p = prim.find((q) => q.src !== it.src && sameTarget(q, it) && q.path && q.path === it.path && Math.abs((q.line || 0) - (it.line || 0)) <= 2
+      && ((q.cwe && q.cwe === it.cwe) || q.src === 'coderabbit' || it.src === 'coderabbit'));
+    if (p) { it.dupOf = p.key; p.dups.push(it.key); } else prim.push(it);
   }
-  return { items: out, rules: [...new Set(out.map((it) => it.rule))], left: items.length - out.length };
+  return items;
 }
 
 // 表格儲存格：不換行、| 改全形（解析時才不會切錯）
@@ -104,15 +120,33 @@ export function tableAlerts(body, section = null) {
   }
   return out;
 }
+/** 開著的工具 PR 描述 → { key: { url, section: 'fixed'|'fp'|'open', reason } } */
+export function claimsOf(prs) {
+  const out = {};
+  for (const p of prs) for (const [section, head] of [['fixed', FIXED_HEAD], ['fp', FP_HEAD], ['open', OPEN_HEAD]])
+    for (const r of tableAlerts(p.body, head)) out[r.key] = { url: str(p.url), pr: p.number, section, reason: r.reason };
+  return out;
+}
 
 const keyOf = (t) => str(t?.key ?? t?.n);
-/** 檢查 AI 寫的 triage 是否涵蓋整批且欄位齊全。回錯誤字串陣列 */
+/** 主項的判定套到它的重複項上（重複項自己有判定就用自己的） */
+export function expandTriage(batch, triage) {
+  const byKey = new Map(list(triage?.items).map((t) => [keyOf(t), t]));
+  const out = list(triage?.items).map((t) => ({ ...t, key: keyOf(t) }));
+  for (const it of list(batch?.items)) {
+    if (!it.dupOf || byKey.has(it.key)) continue;
+    const p = byKey.get(it.dupOf);
+    if (p) out.push({ ...p, key: it.key, reason: `同 ${it.dupOf}：${str(p.reason)}` });
+  }
+  return { ...triage, items: out };
+}
+/** 檢查 AI 寫的 triage 是否涵蓋整批（重複項可省略，跟主項）且欄位齊全。回錯誤字串陣列 */
 export function checkTriage(batch, triage) {
   const errs = [], byKey = new Map();
   for (const t of list(triage?.items)) byKey.set(keyOf(t), t);
   for (const it of list(batch?.items)) {
     const t = byKey.get(it.key);
-    if (!t) { errs.push(`${it.key}（${it.rule}）沒有判定`); continue; }
+    if (!t) { if (!it.dupOf) errs.push(`${it.key}（${it.rule}）沒有判定`); continue; }
     if (!['fp', 'real', 'unsure'].includes(t.verdict)) errs.push(`${it.key} 的 verdict 要是 fp／real／unsure`);
     if (!str(t.reason).trim()) errs.push(`${it.key} 沒寫理由（reason）`);
     if (t.verdict !== 'fp' && t.fixed && !str(t.fix).trim()) errs.push(`${it.key} 標了 fixed 卻沒寫修法（fix）`);
@@ -122,7 +156,7 @@ export function checkTriage(batch, triage) {
 }
 
 const SRC = { codeql: 'CodeQL', deepscan: 'Deep Scan', coderabbit: 'CodeRabbit' };
-/** 由批次＋triage 組 PR 標題與工具區塊（含首尾標記） */
+/** 由批次＋triage（已 expand）組 PR 標題與工具區塊（含首尾標記） */
 export function prBody(batch, triage) {
   const byKey = new Map(list(triage?.items).map((t) => [keyOf(t), t]));
   const rows = list(batch.items).map((it) => ({ ...it, t: byKey.get(it.key) || {} }));
@@ -133,8 +167,8 @@ export function prBody(batch, triage) {
   const title = `fix(codeql): 處理 ${rules.slice(0, 2).join('、')}${rules.length > 2 ? ' 等' : ''} ${rows.length} 筆告警（${batch.date}）`;
   const srcs = [...new Set(rows.map((r) => SRC[r.src] || r.src))].join('、');
   const L = [MARK_START, `## 自動修正（${batch.date}，來源：${srcs}）`, ''];
-  L.push(`本批 ${rows.length} 筆，修正 ${fixed.length}、判為誤報 ${fp.length}、未修正 ${open.length}。${batch.mode === 'pr' ? '' : `還有 ${batch.left || 0} 筆 open 告警留給下一批。`}`, '');
-  L.push('### 已修正', '');
+  L.push(`本批 ${rows.length} 筆，修正 ${fixed.length}、判為誤報 ${fp.length}、未修正 ${open.length}。`, '');
+  L.push(FIXED_HEAD, '');
   if (fixed.length) {
     L.push('| 項目 | 規則 | 位置 | 判定 | 修法 |', '| --- | --- | --- | --- | --- |');
     for (const r of fixed) L.push(`| ${ref(r)} | ${cell(r.rule)} | ${loc(r)} | ${r.t.verdict === 'unsure' ? '不確定，保守修正' : '真問題'} | ${cell(r.t.fix)} |`);
@@ -144,7 +178,7 @@ export function prBody(batch, triage) {
     L.push('| 項目 | 規則 | 位置 | 理由 |', '| --- | --- | --- | --- |');
     for (const r of fp) L.push(`| ${ref(r)} | ${cell(r.rule)} | ${loc(r)} | ${cell(r.t.reason)} |`);
   } else L.push('無');
-  L.push('', '### 未修正（維持 open）', '');
+  L.push('', OPEN_HEAD, '');
   if (open.length) {
     L.push('| 項目 | 規則 | 位置 | 原因 |', '| --- | --- | --- | --- |');
     for (const r of open) L.push(`| ${ref(r)} | ${cell(r.rule)} | ${loc(r)} | ${cell(r.t.reason)} |`);
@@ -178,6 +212,17 @@ export function branchName(date, taken) {
 
 export const today = (d = new Date()) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 
+/** 每筆的狀態：修正中（開著的 run 認領）＞已處理（run 做完、清單還沒重抓）＞已在 PR（開著的工具 PR 表格列過；「未修正」那段除外）＞待修 */
+export function statusOf(item, runs, inbox) {
+  const run = runs.find((r) => r.status === 'open' && r.items.some((x) => x.key === item.key));
+  if (run) return { status: 'fixing', run: run.id };
+  const done = runs.find((r) => r.status === 'done' && r.doneAt > (inbox.fetchedAt || '') && r.items.some((x) => x.key === item.key));
+  if (done) return { status: 'done', url: done.prUrl };
+  const c = inbox.claims?.[item.key];
+  if (c && c.section !== 'open') return { status: 'inpr', url: c.url };
+  return c ? { status: 'todo', note: `之前未修正：${c.reason}`, url: c.url } : { status: 'todo' };
+}
+
 // ── 外部指令 ──
 // CC_GH_BIN：測試用假 gh（v2/test/fake-gh.cjs）；指到 .js／.cjs／.mjs 時用目前的 node 執行
 function ghCmd() {
@@ -191,21 +236,19 @@ export const git = (cwd, args) => { try { return run('git', ['-c', 'core.quotePa
 const jsonLines = (out) => out.split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l));
 
 export const openAlerts = (cwd, ref = null) => jsonLines(gh(cwd, ['api', '--paginate', `repos/{owner}/{repo}/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100${ref ? `&ref=${encodeURIComponent(ref)}` : ''}`, '--jq', '.[]']));
+const prList = (cwd, state, fields) => list(JSON.parse(gh(cwd, ['pr', 'list', '--state', state, '--limit', '100', '--json', fields]) || '[]'));
 /** 帶工具區塊的 PR（或舊版 fix/codeql-* 分支） */
-export function toolPrs(cwd, state) {
-  const out = gh(cwd, ['pr', 'list', '--state', state, '--limit', '100', '--json', 'number,headRefName,body,url']);
-  return list(JSON.parse(out || '[]')).filter((p) => str(p.headRefName).startsWith(BRANCH_PREFIX) || str(p.body).includes(MARK_START));
-}
+export const isToolPr = (p) => str(p.headRefName).startsWith(BRANCH_PREFIX) || str(p.body).includes(MARK_START);
+export const toolPrs = (cwd, state) => prList(cwd, state, 'number,headRefName,body,url').filter(isToolPr);
 export function dismiss(cwd, n, comment) {
   gh(cwd, ['api', '-X', 'PATCH', `repos/{owner}/{repo}/code-scanning/alerts/${n}`, '-f', 'state=dismissed', '-f', 'dismissed_reason=false positive', '-f', `dismissed_comment=${comment}`]);
 }
 export const defaultBranch = (cwd) => gh(cwd, ['repo', 'view', '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name']).trim() || 'main';
-export const repoName = (cwd) => JSON.parse(gh(cwd, ['repo', 'view', '--json', 'owner,name']));
+export function repoName(cwd) { const r = JSON.parse(gh(cwd, ['repo', 'view', '--json', 'owner,name'])); return { owner: r.owner?.login || r.owner, name: r.name }; }
 
 const THREADS_Q = 'query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line originalLine comments(first:1){nodes{databaseId url body author{login}}}}}}}}';
-export function reviewThreads(cwd, n) {
-  const r = repoName(cwd);
-  const out = JSON.parse(gh(cwd, ['api', 'graphql', '-f', `query=${THREADS_Q}`, '-f', `owner=${r.owner?.login || r.owner}`, '-f', `name=${r.name}`, '-F', `n=${n}`]));
+export function reviewThreads(cwd, repo, n) {
+  const out = JSON.parse(gh(cwd, ['api', 'graphql', '-f', `query=${THREADS_Q}`, '-f', `owner=${repo.owner}`, '-f', `name=${repo.name}`, '-F', `n=${n}`]));
   return list(out?.data?.repository?.pullRequest?.reviewThreads?.nodes);
 }
 const RESOLVE_Q = 'mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}';
@@ -223,13 +266,10 @@ export function crBase(env = process.env) {
 }
 /** 讀 key：回 { key } 或 { skip: 原因 }（讀不到不當成錯誤，只略過 Deep Scan） */
 export async function crKey(ks = keystore) {
-  try { const key = await ks.get(CR_ACCOUNT); return key ? { key } : { skip: '沒存 CodeRabbit API key，略過 Deep Scan（Ctrl+K「設定 CodeRabbit API key」）' }; }
+  try { const key = await ks.get(CR_ACCOUNT); return key ? { key } : { skip: '沒存 CodeRabbit API key，略過 Deep Scan' }; }
   catch (e) { return { skip: `讀不到 CodeRabbit API key（${e.message}），略過 Deep Scan` }; }
 }
-async function crFetch(key, p, init = {}) {
-  const res = await fetch(`${crBase()}${p}`, { ...init, headers: { 'x-coderabbitai-api-key': key, Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
-  return res;
-}
+const crFetch = (key, p, init = {}) => fetch(`${crBase()}${p}`, { ...init, headers: { 'x-coderabbitai-api-key': key, Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
 /** 這個 repo 的 open Deep Scan 發現（repo_name 比對 owner/name 或 name） */
 export async function deepScanFindings(key, repo) {
   const want = [`${repo.owner}/${repo.name}`.toLowerCase(), repo.name.toLowerCase()];
@@ -251,23 +291,32 @@ export async function dismissFinding(key, id) {
   if (!res.ok && res.status !== 409) throw new Error(`HTTP ${res.status}`);
 }
 
-// 狀態放 .git/cc-codeql/（不進 commit、不被 Stop hook 當成未 commit 修改）
+// ── 狀態檔：目標 repo 的 .git/cc-codeql/（所有 worktree 共用；不進 commit） ──
+// inbox.json 清單、state.json 已處理的合併 PR、runs/<id>.json 每次修正（含項目）、runs/<id>.triage.json AI 判定
 export function stateDir(cwd) {
   const common = git(cwd, ['rev-parse', '--git-common-dir']).trim();
   const d = path.join(path.resolve(cwd, common), 'cc-codeql');
-  fs.mkdirSync(d, { recursive: true });
+  fs.mkdirSync(path.join(d, 'runs'), { recursive: true });
   return d;
 }
 const readJson = (f, dflt) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return dflt; } };
-const writeJson = (f, v) => fs.writeFileSync(f, JSON.stringify(v, null, 2) + '\n');
+const writeJson = (f, v) => { fs.writeFileSync(`${f}.tmp`, JSON.stringify(v, null, 2) + '\n'); fs.renameSync(`${f}.tmp`, f); };
 const slash = (p) => p.replace(/\\/g, '/');
+const mainTop = (cwd) => path.dirname(path.resolve(cwd, git(cwd, ['rev-parse', '--git-common-dir']).trim())); // worktree 裡也回主 repo
+export function readRuns(sd) {
+  const d = path.join(sd, 'runs');
+  return fs.readdirSync(d).filter((f) => /^[\w-]+\.json$/.test(f) && !f.endsWith('.triage.json')).map((f) => readJson(path.join(d, f), null)).filter(Boolean)
+    .sort((a, b) => str(b.createdAt).localeCompare(str(a.createdAt)));
+}
+const runFile = (sd, id) => path.join(sd, 'runs', `${id}.json`);
+export const triageFile = (sd, id) => path.join(sd, 'runs', `${id}.triage.json`);
 
 function cleanCheck(top) {
   const dirty = git(top, ['status', '--porcelain', '--untracked-files=no']).trim();
   return dirty ? `工作目錄有未 commit 的修改，先 commit 或收起來再跑：\n${dirty}` : '';
 }
 
-/** 已合併、帶工具區塊的 PR：關掉「判為誤報」表格裡還 open 的 CodeQL 告警與 Deep Scan 發現。回更新後的 open 告警編號集合 */
+/** 已合併、帶工具區塊的 PR：關掉「判為誤報」表格裡還 open 的 CodeQL 告警與 Deep Scan 發現 */
 async function dismissMerged(top, st, openNs, cr, openDs, lines) {
   for (const pr of toolPrs(top, 'merged')) {
     if (st.handledPrs.includes(pr.number)) continue;
@@ -285,105 +334,175 @@ async function dismissMerged(top, st, openNs, cr, openDs, lines) {
   }
 }
 
-/** prepare：回 { code, lines, batchFile? }；code 0＝批次就緒、3＝沒有要處理的、1＝錯誤。pr 給定時走 PR 模式 */
-export async function prepare(cwd, { limit = BATCH_LIMIT, date = today(), pr = null, ks = keystore } = {}) {
+/** collect：關掉已合併 PR 的誤報 → 抓各來源 → 合併重複 → 寫 inbox.json。回 { code, lines, inbox } */
+export async function collect(cwd, { ks = keystore, now = new Date() } = {}) {
   const lines = [];
-  const top = git(cwd, ['rev-parse', '--show-toplevel']).trim();
-  const dirty = cleanCheck(top);
-  if (dirty) return { code: 1, lines: [dirty] };
-  const sd = stateDir(top), stFile = path.join(sd, 'state.json');
-  const st = readJson(stFile, { handledPrs: [] });
+  const top = mainTop(cwd), sd = stateDir(top);
+  const st = readJson(path.join(sd, 'state.json'), { handledPrs: [] });
+  const old = readJson(path.join(sd, 'inbox.json'), { items: [] });
+  const repo = repoName(top), base = defaultBranch(top);
   const mainAlerts = openAlerts(top);
   const openNs = new Set(mainAlerts.map((a) => String(a.number)));
   const cr = await crKey(ks);
-  if (cr.skip && !pr) lines.push(cr.skip);
+  if (cr.skip) lines.push(cr.skip);
   let findings = [];
-  if (cr.key) {
-    try { findings = await deepScanFindings(cr.key, (({ owner, name }) => ({ owner: owner?.login || owner, name }))(repoName(top))); }
-    catch (e) { lines.push(`${e.message}，略過 Deep Scan`); }
-  }
+  if (cr.key) { try { findings = await deepScanFindings(cr.key, repo); } catch (e) { lines.push(`${e.message}，略過 Deep Scan`); } }
   const openDs = new Set(findings.map((f) => `ds:${f.id}`));
   await dismissMerged(top, st, openNs, cr, openDs, lines);
-  writeJson(stFile, st);
-  let batch;
-  if (pr) {
-    const info = JSON.parse(gh(top, ['pr', 'view', String(pr), '--json', 'number,headRefName,baseRefName,isCrossRepository,state,url']));
-    if (info.state !== 'OPEN') return { code: 1, lines: [...lines, `PR ${pr} 不是開著的（${info.state}）`] };
-    if (info.isCrossRepository) return { code: 1, lines: [...lines, `PR ${pr} 來自 fork，不能 push 回它的分支`] };
-    const head = info.headRefName;
-    if (head === defaultBranch(top)) return { code: 1, lines: [...lines, `PR ${pr} 的分支就是預設分支，不處理`] };
-    const prNew = openAlerts(top, `refs/pull/${pr}/merge`).filter((a) => !openNs.has(String(a.number))).map(fromCodeql);
-    const threads = reviewThreads(top, pr).filter((t) => !t.isResolved && !t.isOutdated && isCodeRabbit(t)).map(fromReviewThread);
-    const all = [...prNew, ...threads];
-    if (!all.length) return { code: 3, lines: [...lines, `PR ${pr} 沒有新的 CodeQL 告警，也沒有未解決的 CodeRabbit 審查串`] };
-    git(top, ['fetch', 'origin', head]);
-    const local = git(top, ['branch', '--list', head]).trim();
-    if (local) { git(top, ['switch', head]); git(top, ['merge', '--ff-only', `origin/${head}`]); }
-    else git(top, ['switch', '-c', head, '--track', `origin/${head}`]);
-    const picked = pickBatch(all, limit);
-    batch = { mode: 'pr', pr: Number(pr), prUrl: info.url, date, base: head, branch: head, items: picked.items, rules: picked.rules, left: picked.left };
-    lines.push(`PR ${pr}：CodeQL 新告警 ${prNew.length} 筆、CodeRabbit 未解決審查串 ${threads.length} 筆；這批 ${picked.items.length} 筆`, `已切到 PR 分支 ${head}（已和 origin 同步）`);
-  } else {
-    const claimed = new Set(toolPrs(top, 'open').flatMap((p) => tableAlerts(p.body).map((x) => x.key)));
-    const todo = [...mainAlerts.filter((a) => openNs.has(String(a.number))).map(fromCodeql), ...findings.filter((f) => openDs.has(`ds:${f.id}`)).map(fromDeepScan)].filter((it) => !claimed.has(it.key));
-    if (claimed.size) lines.push(`開著的自動修正 PR 已認領 ${claimed.size} 筆，這次略過`);
-    if (!todo.length) { lines.push('沒有要處理的 open 告警（都已被開著的 PR 認領或沒有告警）'); return { code: 3, lines }; }
-    const picked = pickBatch(todo, limit);
-    const base = defaultBranch(top);
-    git(top, ['fetch', 'origin', base]);
-    const taken = [...git(top, ['branch', '--format=%(refname:short)']).split(/\r?\n/), ...git(top, ['branch', '-r', '--format=%(refname:short)']).split(/\r?\n/).map((b) => b.replace(/^origin\//, ''))].map((b) => b.trim()).filter(Boolean);
-    const branch = branchName(date, taken);
-    git(top, ['switch', '-c', branch, `origin/${base}`]);
-    batch = { mode: 'main', date, base, branch, items: picked.items, rules: picked.rules, left: picked.left };
-    lines.push(`這批 ${picked.items.length} 筆（規則：${picked.rules.join('、')}），剩 ${picked.left} 筆留給下一批`, `已切到新分支 ${branch}（從 origin/${base}）`);
+  writeJson(path.join(sd, 'state.json'), st);
+  const items = [...mainAlerts.filter((a) => openNs.has(String(a.number))).map((a) => fromCodeql(a)), ...findings.filter((f) => openDs.has(`ds:${f.id}`)).map(fromDeepScan)];
+  const open = prList(top, 'open', 'number,headRefName,isCrossRepository,url,title,body');
+  for (const p of open.filter((x) => !x.isCrossRepository && x.headRefName !== base).slice(0, PR_MAX)) {
+    const target = { kind: 'pr', pr: p.number, head: p.headRefName, url: str(p.url), title: str(p.title) };
+    try {
+      items.push(...openAlerts(top, `refs/pull/${p.number}/merge`).filter((a) => !openNs.has(String(a.number))).map((a) => fromCodeql(a, target)));
+      items.push(...reviewThreads(top, repo, p.number).filter((t) => !t.isResolved && !t.isOutdated && isCodeRabbit(t)).map((t) => fromReviewThread(t, target)));
+    } catch (e) { lines.push(`PR ${p.number}：${e.message}`); }
   }
-  const batchFile = path.join(sd, 'batch.json');
-  writeJson(batchFile, batch);
-  fs.rmSync(path.join(sd, 'triage.json'), { force: true });
-  lines.push(`批次：${slash(batchFile)}`, `判定寫到：${slash(path.join(sd, 'triage.json'))}`);
-  return { code: 0, lines, batchFile };
+  if (open.length > PR_MAX) lines.push(`開著的 PR 有 ${open.length} 張，只看前 ${PR_MAX} 張`);
+  // 同一個 key 可能同時出現在 main 與 PR（PR 告警已扣掉 main 的，這裡只是保險）
+  const seen = new Set(), uniq = items.filter((it) => (seen.has(it.key) ? false : seen.add(it.key)));
+  const firstSeen = new Map(list(old.items).map((it) => [it.key, it.firstSeen]));
+  const at = now.toISOString();
+  for (const it of uniq) it.firstSeen = firstSeen.get(it.key) || at;
+  dedupe(uniq);
+  const inbox = { fetchedAt: at, repo, base, items: uniq, claims: claimsOf(open.filter(isToolPr)), notes: lines };
+  writeJson(path.join(sd, 'inbox.json'), inbox);
+  lines.push(`清單 ${uniq.length} 筆（main ${uniq.filter((x) => x.target.kind === 'main').length}、PR ${uniq.filter((x) => x.target.kind === 'pr').length}）`);
+  return { code: 0, lines, inbox };
 }
 
-/** pr：驗 triage → push → main 模式開新 PR／PR 模式回覆並解決 CodeRabbit 審查串、更新 PR 描述。回 { code, lines, url? } */
-export async function openPr(cwd) {
-  const top = git(cwd, ['rev-parse', '--show-toplevel']).trim();
-  const sd = stateDir(top);
-  const batch = readJson(path.join(sd, 'batch.json'), null);
-  if (!batch) return { code: 1, lines: ['找不到批次（先跑 prepare）'] };
-  const triage = readJson(path.join(sd, 'triage.json'), null);
-  if (!triage) return { code: 1, lines: [`找不到判定檔 ${slash(path.join(sd, 'triage.json'))}`] };
-  const errs = checkTriage(batch, triage);
+/** list：清單＋每筆狀態＋修正紀錄（面板用） */
+export function view(cwd) {
+  const top = mainTop(cwd), sd = stateDir(top);
+  const inbox = readJson(path.join(sd, 'inbox.json'), null);
+  const runs = readRuns(sd);
+  const items = list(inbox?.items).map((it) => ({ ...it, ...statusOf(it, runs, inbox) }));
+  return { repo: top, fetchedAt: inbox?.fetchedAt || null, notes: list(inbox?.notes), items, runs: runs.map(({ items: its, ...r }) => ({ ...r, count: its.length })) };
+}
+
+// node_modules 不進 git：worktree 裡連到主 repo 那份（junction／symlink），清理時先拆連結、不碰本體
+function linkModules(top, wt) {
+  const src = path.join(top, 'node_modules'), dst = path.join(wt, 'node_modules');
+  if (fs.existsSync(src) && !fs.existsSync(dst)) { try { fs.symlinkSync(src, dst, 'junction'); } catch { /* 連不起來就讓 AI 自己裝 */ } }
+}
+function unlinkModules(wt) {
+  const dst = path.join(wt, 'node_modules');
+  let s; try { s = fs.lstatSync(dst); } catch { return; }
+  if (s.isSymbolicLink()) { try { fs.unlinkSync(dst); } catch { fs.rmdirSync(dst); } }
+}
+
+/** start：依目標分支把選取的 key 拆組，每組開一個拋棄式 worktree（detached HEAD）和一份 run。回 { code, lines, runs } */
+export function start(cwd, keys, { date = today(), now = new Date() } = {}) {
+  const top = mainTop(cwd), sd = stateDir(top);
+  const inbox = readJson(path.join(sd, 'inbox.json'), null);
+  if (!inbox) return { code: 1, lines: ['還沒有清單（先重新整理）'] };
+  const runs = readRuns(sd);
+  const byKey = new Map(list(inbox.items).map((it) => [it.key, it]));
+  const want = new Set();
+  const errs = [];
+  for (const k of keys) {
+    const it = byKey.get(String(k));
+    if (!it) { errs.push(`${k} 不在清單裡（重新整理後再選）`); continue; }
+    const s = statusOf(it, runs, inbox);
+    if (s.status !== 'todo') { errs.push(`${k} ${s.status === 'fixing' ? '正在修正中' : '已在 PR 裡'}，不重複修`); continue; }
+    want.add(it.dupOf || it.key);
+  }
+  if (errs.length) return { code: 1, lines: errs };
+  if (!want.size) return { code: 1, lines: ['沒有選任何項目'] };
+  // 主項＋它的重複項一起進同一批
+  const picked = list(inbox.items).filter((it) => want.has(it.key) || want.has(it.dupOf));
+  const groups = new Map();
+  for (const it of picked) { const g = it.target.kind === 'pr' ? `pr:${it.target.pr}` : 'main'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(it); }
+  const taken = [...git(top, ['branch', '-r', '--format=%(refname:short)']).split(/\r?\n/).map((b) => b.trim().replace(/^origin\//, '')), ...runs.map((r) => r.branch)];
+  const out = [], lines = [];
+  for (const [g, its] of groups) {
+    const t = its[0].target;
+    const id = `${date}-${crypto.randomBytes(3).toString('hex')}`;
+    let branch, base;
+    if (t.kind === 'pr') {
+      const info = JSON.parse(gh(top, ['pr', 'view', String(t.pr), '--json', 'state,isCrossRepository,headRefName']));
+      if (info.state !== 'OPEN' || info.isCrossRepository) { lines.push(`PR ${t.pr} 已不是開著的同 repo PR，略過 ${its.length} 筆`); continue; }
+      branch = base = info.headRefName;
+    } else { base = inbox.base || defaultBranch(top); branch = branchName(date, taken); taken.push(branch); }
+    git(top, ['fetch', 'origin', base]);
+    const wt = path.join(WT_DIR, `${path.basename(top)}-${id}`);
+    fs.mkdirSync(WT_DIR, { recursive: true });
+    git(top, ['worktree', 'add', '--detach', wt, `origin/${base}`]);
+    linkModules(top, wt);
+    const r = { id, repo: slash(top), cwd: slash(wt), mode: t.kind, pr: t.pr || null, prUrl: t.kind === 'pr' ? t.url : null, prTitle: t.title || '', base, branch, date, items: its, status: 'open', createdAt: now.toISOString() };
+    writeJson(runFile(sd, id), r);
+    out.push({ id, cwd: r.cwd, mode: r.mode, pr: r.pr, branch, count: its.length, runFile: slash(runFile(sd, id)), triageFile: slash(triageFile(sd, id)) });
+    lines.push(`${g === 'main' ? `累積 ${its.length} 筆 → 新分支 ${branch}` : `PR ${t.pr} 的 ${its.length} 筆 → 分支 ${branch}`}（worktree ${slash(wt)}）`);
+  }
+  return { code: out.length ? 0 : 1, lines, runs: out };
+}
+
+/** pr --run：驗判定 → push → 累積開新 PR／PR 上的回覆並解決審查串、更新描述 → run 標成 done。回 { code, lines, url? } */
+export async function openPr(cwd, id) {
+  const top = mainTop(cwd), sd = stateDir(top);
+  const r = readJson(runFile(sd, id), null);
+  if (!r) return { code: 1, lines: [`找不到修正紀錄 ${id}`] };
+  if (r.status !== 'open') return { code: 1, lines: [`這次修正已經是 ${r.status}`] };
+  const wt = r.cwd;
+  const triage0 = readJson(triageFile(sd, id), null);
+  if (!triage0) return { code: 1, lines: [`找不到判定檔 ${slash(triageFile(sd, id))}`] };
+  const errs = checkTriage(r, triage0);
   if (errs.length) return { code: 1, lines: ['判定檔有問題：', ...errs] };
-  const cur = git(top, ['branch', '--show-current']).trim();
-  if (cur !== batch.branch) return { code: 1, lines: [`目前在 ${cur}，不是這批的分支 ${batch.branch}`] };
-  const dirty = cleanCheck(top);
+  const triage = expandTriage(r, triage0);
+  const dirty = cleanCheck(wt);
   if (dirty) return { code: 1, lines: [dirty] };
-  const ahead = Number(git(top, ['rev-list', '--count', `origin/${batch.base}..HEAD`]).trim()) || 0;
-  const { title, body } = prBody(batch, triage);
-  const bodyFile = path.join(sd, 'pr-body.md');
-  if (batch.mode === 'pr') {
-    const lines = [];
-    if (ahead) { git(top, ['push', 'origin', `HEAD:refs/heads/${batch.branch}`]); lines.push(`已 push ${ahead} 筆 commit 到 ${batch.branch}`); }
+  git(wt, ['fetch', 'origin', r.base]);
+  const ahead = Number(git(wt, ['rev-list', '--count', `origin/${r.base}..HEAD`]).trim()) || 0;
+  const behind = Number(git(wt, ['rev-list', '--count', `HEAD..origin/${r.base}`]).trim()) || 0;
+  if (r.mode === 'pr' && behind) return { code: 1, lines: [`遠端 ${r.base} 有 ${behind} 筆新 commit：先在這個工作目錄 git rebase origin/${r.base}，再跑一次`] };
+  const { title, body } = prBody(r, triage);
+  const bodyFile = path.join(sd, 'runs', `${id}.body.md`);
+  const lines = [];
+  let url;
+  if (r.mode === 'pr') {
+    if (ahead) { git(wt, ['push', 'origin', `HEAD:refs/heads/${r.branch}`]); lines.push(`已 push ${ahead} 筆 commit 到 ${r.branch}`); }
     else lines.push('沒有新的 commit，不 push');
-    const byKey = new Map(list(triage.items).map((t) => [keyOf(t), t]));
-    for (const it of batch.items.filter((x) => x.src === 'coderabbit')) {
+    const byKey = new Map(triage.items.map((t) => [t.key, t]));
+    for (const it of r.items.filter((x) => x.src === 'coderabbit')) {
       const t = byKey.get(it.key);
       try {
-        replyComment(top, batch.pr, it.commentId, replyText(t));
+        replyComment(top, r.pr, it.commentId, replyText(t));
         if (t.verdict === 'fp' || t.fixed) resolveThread(top, it.threadId);
       } catch (e) { lines.push(`回覆 ${it.key} 失敗：${e.message}`); }
     }
-    const old = JSON.parse(gh(top, ['pr', 'view', String(batch.pr), '--json', 'body'])).body;
+    const old = JSON.parse(gh(top, ['pr', 'view', String(r.pr), '--json', 'body'])).body;
     fs.writeFileSync(bodyFile, mergeBody(old, body));
-    gh(top, ['pr', 'edit', String(batch.pr), '--body-file', bodyFile]);
-    lines.push(`已回覆 CodeRabbit 審查串並更新 PR 描述：${batch.prUrl}`);
-    return { code: 0, lines, url: batch.prUrl };
+    gh(top, ['pr', 'edit', String(r.pr), '--body-file', bodyFile]);
+    url = r.prUrl;
+    lines.push(`已回覆 CodeRabbit 審查串並更新 PR 描述：${url}`);
+  } else {
+    if (!ahead) git(wt, ['commit', '--allow-empty', '-m', `chore(codeql): 本批只有誤報（${r.date}）`]);
+    fs.writeFileSync(bodyFile, body);
+    git(wt, ['push', 'origin', `HEAD:refs/heads/${r.branch}`]);
+    url = gh(top, ['pr', 'create', '--base', r.base, '--head', r.branch, '--title', title, '--body-file', bodyFile]).trim().split(/\r?\n/).pop();
+    lines.push(`已 push ${r.branch} 並開 PR：${url}`);
   }
-  if (!ahead) git(top, ['commit', '--allow-empty', '-m', `chore(codeql): 本批只有誤報（${batch.date}）`]);
-  fs.writeFileSync(bodyFile, body);
-  git(top, ['push', '-u', 'origin', batch.branch]);
-  const url = gh(top, ['pr', 'create', '--base', batch.base, '--head', batch.branch, '--title', title, '--body-file', bodyFile]).trim().split(/\r?\n/).pop();
-  return { code: 0, lines: [`已 push ${batch.branch} 並開 PR：${url}`], url };
+  writeJson(runFile(sd, id), { ...r, status: 'done', doneAt: new Date().toISOString(), prUrl: url });
+  return { code: 0, lines, url };
+}
+
+/** release：放棄一次修正（項目回到待修；worktree 留著，用 clean 清） */
+export function release(cwd, id) {
+  const sd = stateDir(mainTop(cwd)), r = readJson(runFile(sd, id), null);
+  if (!r) return { code: 1, lines: [`找不到修正紀錄 ${id}`] };
+  if (r.status === 'open') writeJson(runFile(sd, id), { ...r, status: 'abandoned', doneAt: new Date().toISOString() });
+  return { code: 0, lines: [`已放棄 ${id}，項目回到待修`] };
+}
+/** clean：移除做完或放棄的 worktree（git worktree remove，不加 --force：有未 commit 的修改就拒絕） */
+export function clean(cwd, id) {
+  const top = mainTop(cwd), sd = stateDir(top), r = readJson(runFile(sd, id), null);
+  if (!r) return { code: 1, lines: [`找不到修正紀錄 ${id}`] };
+  if (r.status === 'open') return { code: 1, lines: ['修正還在進行中：先放棄或等它開完 PR'] };
+  if (fs.existsSync(r.cwd)) { unlinkModules(r.cwd); git(top, ['worktree', 'remove', r.cwd]); }
+  git(top, ['worktree', 'prune']);
+  writeJson(runFile(sd, id), { ...r, cleaned: true });
+  return { code: 0, lines: [`已移除工作目錄 ${r.cwd}`] };
 }
 
 /** 伺服器用：存／刪／查 CodeRabbit API key（值不回前端） */

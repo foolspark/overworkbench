@@ -222,15 +222,14 @@ const run = (cmd) => ({
   issues: () => plug.on('handoff.issues') && openIssues(currentConv()?.projectCwd || activeTab()?.cwd),
   settings: () => openSettings(),
 })[cmd]?.();
-// 自動修正（CC-149 先行版）：pr 給定＝PR 模式（CodeRabbit 審查串＋PR 新增的 CodeQL 告警）
-const codeqlRun = (pr = null) => Promise.all([api.get('/api/codeql/meta'), import('./codeql-map.js')])
-  .then(([m, { codeqlPrompt }]) => (m.ok ? openNewConversation({ prefill: codeqlPrompt(m.cli, pr) }) : toast(m.error, { err: true }))).catch((e) => toast(e.message, { err: true }));
+// 修正清單（CC-149 先行版）：目前對話／分頁的專案；都沒有就請使用者從側欄專案右鍵開
+const openCodeqlHere = () => { const dir = currentConv()?.projectCwd || activeTab()?.cwd; return dir ? lazyCall('codeql', 'openCodeql', dir) : toast('先開一個那個專案的分頁，或在側欄專案上按右鍵「修正清單」', { err: true }); };
 // CodeRabbit User API key：只進系統憑證庫，值不回前端；輸入框用 password 不顯示原文；留空送出＝刪除
 async function codeqlKey() {
   try {
     const { saved } = await api.get('/api/codeql/key');
     const field = h('input.full', { type: 'password', placeholder: saved ? '已存一把；留空按確定＝刪除' : 'cr- 開頭的 User API key', autocomplete: 'off' });
-    const ok = await ask({ title: 'CodeRabbit API key', message: '給「修正 CodeQL 告警」抓 Deep Scan 發現、關閉誤報用（要 User key、需 Security 讀寫權限）。只存在系統憑證庫。', extra: field });
+    const ok = await ask({ title: 'CodeRabbit API key', message: '給「修正清單」抓 Deep Scan 發現、關閉誤報用（要 User key、需 Security 讀寫權限）。只存在系統憑證庫。', extra: field });
     if (ok !== true) return;
     const v = field.value.trim();
     const r = !v && saved ? await api.post('/api/codeql/key/remove') : v ? await api.post('/api/codeql/key', { value: v }) : null;
@@ -246,9 +245,8 @@ setCommands([
   { name: '需求規格（原始需求自動跑成規格）', when: () => plug.bg('spec.spec'), run: () => openSpec() },
   { name: '需求問答（輸入主題，逐輪出題、在面板逐題作答）', when: () => plug.bg('grill.grill'), run: () => openGrillRuns() },
   { name: '回報問題／提供意見', when: () => plug.on('feedback.feedback'), run: () => openFeedback() },
-  // CC-149 先行版：選好 repo 開新對話，第一句帶自動修正的指示（判誤報 → 修 → push 並開 PR／回覆審查）
-  { name: '修正 CodeQL 告警（AI 判誤報 → 修正 → 開 PR）', run: () => codeqlRun() },
-  { name: '處理 PR 的審查意見（CodeRabbit＋CodeQL 新告警）', run: () => ask({ title: '處理 PR 的審查意見', message: '輸入 PR 編號（開新對話時要選這張 PR 所在的 repo）', input: '', placeholder: '例如 19' }).then((v) => { if (v == null) return; const n = Number(String(v).replace('#', '').trim()); if (!Number.isInteger(n) || n <= 0) return toast('PR 編號要是正整數', { err: true }); return codeqlRun(n); }) },
+  // CC-149 先行版：CodeQL／CodeRabbit 審查與 Deep Scan 的待修清單，勾選或自動挑後依目標分支各開一個修正對話
+  { name: '修正清單（CodeQL 告警、CodeRabbit 審查、Deep Scan）', run: () => openCodeqlHere() },
   { name: '設定 CodeRabbit API key（Deep Scan 用）', run: () => codeqlKey() },
   { name: '設定', run: () => run('settings') },
   { name: '設定：動作管理', run: () => openSettings('動作') },
