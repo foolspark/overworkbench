@@ -3,12 +3,12 @@
 // 卡片是同一個 DOM 節點：資訊欄重畫時整塊搬過去，資料回來時只換卡片內容，不必整欄重畫。
 import { h, icon, withIcon } from '../util.js';
 import { api, bus } from '../api.js';
-import { plug } from '../store.js';
+import { plug, curAgent } from '../store.js';
 import { isMobile } from '../mobile.js';
 import { resetText, agoText, etaText, moneyText, barClass, planLabel } from '../quota-view.js';
 
 const box = h('div.quota');
-let res = null, busy = false, seq = 0, timer = null;
+let res = null, busy = false, seq = 0, timer = null, last = null; // last：lastQuota() 讀的最後一筆摘要
 
 const visible = () => document.visibilityState === 'visible' && (isMobile() ? document.body.classList.contains('m-insp') : !document.body.classList.contains('no-insp'));
 
@@ -16,10 +16,18 @@ export async function loadQuota({ force = false } = {}) {
   if (!plug.on('quota.quota')) { res = null; seq++; draw(); return; }
   if (!force && !visible()) return;
   const my = ++seq; busy = true; draw();
+  const agent = curAgent();
   let r = null;
   try { r = await (force ? api.post('/api/quota/refresh') : api.get('/api/quota')); } catch { /* 連不到伺服器（手機遠端斷線）：當作沒有資料 */ }
   if (my !== seq) return;
   busy = false; res = r && r.ok ? r : null; draw();
+  const pcts = (res?.data?.rows || []).map((x) => x.percent).filter(Number.isFinite);
+  if (pcts.length) last = { agent, pct: Math.round(Math.max(...pcts)), at: res.fetchedAt ?? Date.now() };
+}
+
+// 最後一筆已載入的額度摘要（T-041 R7）：只讀模組內存的值、不發請求；agent 不同回 null。pct＝各列裡最高的百分比
+export function lastQuota(agent) {
+  return last && agent && last.agent === agent ? { ...last } : null;
 }
 
 const pctText = (p) => `${Math.round(p)}%`;

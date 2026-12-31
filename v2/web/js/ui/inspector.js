@@ -11,7 +11,10 @@ import { menu, confirmBox, ask } from './layer.js';
 import { closeMobileInspector, isMobile } from '../mobile.js';
 import { onContextMenu } from '../longpress.js';
 import { renderHandoff, renderDirIssues, issuesFor } from './issues.js';
-import { quotaCard } from './quota.js';
+import { quotaCard, lastQuota } from './quota.js';
+import { statusCard, syncTick } from './statuscard.js';
+import { statusSummary } from '../status-map.js';
+import { cacheState } from '../cachettl-map.js';
 import { tuiCommand } from '../tui-map.js';
 import { agentBadge } from '../agentbadge.js';
 import { liveNameView, LIVE_NAME_COPIED } from '../livename-map.js';
@@ -34,6 +37,10 @@ const inspScroll = { status: 0, task: 0, doc: 0 };
 // 右欄看得到而且停在任務頁（T-041）：唯讀，給 worktasks 的可見判準用；wireInspector 之前一律 false
 let inspShown = () => false;
 export const taskVisible = () => inspTab === 'task' && inspShown();
+// 作用中分頁的 agent（Terminal 分頁與沒有分頁回空字串）：合併卡、快取走秒、#usage 摘要共用
+const tabAgentOf = (t) => (t && !isShell(t) ? t.agent || currentConv()?.agent || 'claude' : '');
+// 合併卡的快取走秒（T-041 AC6.3）：只由 wireInspector 註冊的頁籤切換、右欄開合、visibilitychange、換分頁呼叫；renderInspector 不碰
+const tick = () => syncTick({ visible: inspShown(), tab: inspTab, agent: tabAgentOf(activeTab()) });
 
 export function currentConv() {
   const t = activeTab();
@@ -64,6 +71,7 @@ function selectTab(key, bar, panels) {
   panels[inspTab].scrollTop = inspScroll[inspTab];
   // 切到任務頁不重繪：只叫資料層補抓（冪等），資料到了由 wireInspector 的 worktasks 監聽重畫（T-041 GAP-7）
   if (inspTab === 'task') ensure(taskDir());
+  bus.emit('insp-tab', inspTab); // 快取走秒跟著頁籤開關（wireInspector 監聽）
 }
 // 任務頁的工作區（R2 選法）：有分頁時以作用中對話的目錄當 activeCwd，沒有分頁時看選中目錄與最近對話
 const taskDir = () => { const t = activeTab(), c = currentConv(); return taskWorkspace(t ? (c && c.projectCwd) || t.cwd : ''); };
@@ -106,6 +114,8 @@ export function renderInspector() {
 
 // 有分頁時的各區塊，依原本順序交給 put(區塊名, 節點)；各區塊的插件閘控照舊
 function inspBlocks(t, c, qc, put, ws) {
+  // 合併狀態卡排在狀態頁最上面（T-041 R6）：上下文、快取倒數（推估）、額度摘要；額度詳細仍是下面的 qc
+  if (!isShell(t)) put('statuscard', statusCard({ agent: tabAgentOf(t), usage: usageFor === t.sessionId ? usage : null, conv: c }));
   put('identity', h('div', h('div.title', { title: '點一下重新命名', on: { click: () => c && renameConv(c) } }, isShell(t) ? shellBadge() : agentBadge(t.agent || c?.agent), tabTitle(t)), // 徽章：啟用兩個以上 agent，或這個分頁不是唯一啟用的 agent 才有（#82、#92）
     dirLine(c ? c.projectCwd || '' : t.cwd || ''),
     branchLine((c && c.projectCwd) || t.cwd),
@@ -424,25 +434,26 @@ const refreshSoon = debounce(async () => {
 const fmtWin = (n) => (n >= 1000000 ? +(n / 1000000).toFixed(1) + 'M' : (n / 1000).toFixed(0) + 'k');
 
 function updateUsageChip(u) {
+  // T-041 R7：文字與 title 都由 status-map 摘要產生；文字（—／已壓縮／N%）和 b813bea 逐字相同（壓縮後沒有用量時不顯示舊值，CC-76），
+  // title 是合成摘要（上下文、claude 快取剩餘分鐘、和作用中分頁同 agent 的已載入額度最後一筆）；不發請求
   const el = $('#usage');
-  if (!u || !u.ok) { el.replaceChildren(withIcon('brain', '—')); el.className = 'chip'; return; }
-  // 壓縮後存檔沒記壓縮後用量（舊版 claude 的 compact_boundary 沒有 postTokens）：不顯示舊值（CC-76）
-  if (u.tokens == null) { el.replaceChildren(withIcon('brain', '已壓縮')); el.className = 'chip'; el.title = '已壓縮，下一句更新'; return; }
-  const pct = Math.round((u.tokens / u.contextWindow) * 100);
-  el.replaceChildren(withIcon('brain', `${pct}%`)); el.className = 'chip' + (pct >= 85 ? ' bad' : pct >= 65 ? ' warn' : '');
-  const src = { claude: 'claude 回報的上限', rollout: 'codex 存檔記錄的上限', guess: '用量已超過設定值，推測為 1M', setting: '設定值' }[u.windowSource] || '設定值';
-  el.title = `context ${(u.tokens / 1000).toFixed(1)}k / ${fmtWin(u.contextWindow)}（${u.model}・分母：${src}）` + (u.compacted ? '・已壓縮，下一句送出後更新為實際值' : '');
+  const t = activeTab(), c = currentConv(), agent = tabAgentOf(t);
+  const s = statusSummary({ agent, usage: u, cache: cacheState(c), quota: lastQuota(agent) });
+  const pct = u && u.ok && u.tokens != null ? Math.round((u.tokens / u.contextWindow) * 100) : null;
+  el.replaceChildren(withIcon('brain', s.chip)); el.className = 'chip' + (pct >= 85 ? ' bad' : pct >= 65 ? ' warn' : '');
+  el.title = s.title;
 }
 
 export function wireInspector() {
-  bus.on('active', () => refresh());
+  bus.on('active', () => { refresh(); tick(); });
+  bus.on('insp-tab', tick); // 切頁籤：快取走秒只在狀態頁跑（T-041 AC6.3）
   bus.on('convs', () => refresh(false));
   bus.on('worktasks', () => renderInspector()); // 任務頁資料寫進快取後重畫一次（只註冊一次；這時已是 fresh，不再發 GET）
   // 定時重抓（外面改了 git 狀態、分支）只在資訊欄看得到時做；收起或視窗切走時不抓，重新看得到就補抓一次。context 用量徽章不受影響：對話一有新內容就經 convs 更新
   const inspVisible = () => document.visibilityState === 'visible' && (isMobile() ? document.body.classList.contains('m-insp') : !document.body.classList.contains('no-insp'));
   inspShown = inspVisible; // taskVisible() 共用同一個可見判定（T-041）
   let shown = inspVisible();
-  const onShow = () => { const v = inspVisible(); if (v && !shown && activeTab()) refresh(); shown = v; };
+  const onShow = () => { const v = inspVisible(); if (v && !shown && activeTab()) refresh(); shown = v; tick(); }; // 右欄開合、前景／背景：快取走秒跟著開關
   document.addEventListener('visibilitychange', onShow);
   new MutationObserver(onShow).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   setInterval(() => { if (activeTab() && inspVisible()) refresh(); }, 15000);

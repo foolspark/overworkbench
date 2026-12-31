@@ -15,7 +15,7 @@ export function resolveTab(v) {
 }
 
 const BLOCK_TAB = Object.freeze({
-  identity: 'status', session: 'status', pid: 'status', context: 'status', quota: 'status', actions: 'status', reorg: 'status',
+  statuscard: 'status', identity: 'status', session: 'status', pid: 'status', context: 'status', quota: 'status', actions: 'status', reorg: 'status',
   handoff: 'task', dirIssues: 'task', triage: 'task', specs: 'task', taskActions: 'task',
   notes: 'doc', related: 'doc',
 });

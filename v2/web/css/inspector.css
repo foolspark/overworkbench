@@ -65,3 +65,6 @@
 .tt-row .no { color: var(--dim); flex: 0 0 auto; }
 .tt-row .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tt-row .nx { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 狀態頁合併卡（T-041 R6）：上下文、快取倒數（推估）、額度摘要各一列；額度詳細仍是下面的 .quota */
+.statuscard { display: flex; flex-direction: column; gap: 4px; }
+.statuscard .srow { display: flex; align-items: center; gap: 6px; }
