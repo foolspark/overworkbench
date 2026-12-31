@@ -200,6 +200,7 @@
     "v2/test/t033-docs.test.js",
     "v2/test/t033-merge.test.js",
     "v2/test/t033-scan.test.js",
+    "v2/test/task-entry.test.js",
     "v2/test/termmirror.test.js",
     "v2/test/termscroll.test.js",
     "v2/test/termshare.test.js",
@@ -228,6 +229,7 @@
     "v2/test/watchhub.test.js",
     "v2/test/web-src.test.js",
     "v2/test/winmode.test.js",
+    "v2/test/worktasks.test.js",
     "v2/test/ws-edge.test.js",
     "v2/test/ws-sequence.test.js"
   ],

@@ -77,7 +77,10 @@ test('AC3.2 右欄原位產生脈絡三分頁並在重繪時保留選中頁籤�
   assert.equal(count(src, 'localStorage'), 5, 'inspector.js 不新增 localStorage');
   const mob = raw('js/mobile.js');
   assert.equal(count(mob, 'localStorage'), 0, 'mobile.js 不新增 localStorage');
-  for (const s of [src, mob]) assert.ok(!/saveLayout|saveAppState/.test(s), '不新增 saveLayout／saveAppState');
+  // T-041 R5：只有任務頁入口 openTaskTab 可以展開右欄並存版面（saveLayout({insp:true})），其餘仍不得出現
+  const noEntry = src.replace(/export function openTaskTab[\s\S]*?\n\}\n/, '');
+  assert.equal(count(src, 'saveLayout('), 1, 'saveLayout 只在 openTaskTab 呼叫一次');
+  for (const s of [noEntry, mob]) assert.ok(!/saveLayout|saveAppState/.test(s.replace(/import \{[^}]*\} from '\.\.\/store\.js';/, '')), '不新增 saveLayout／saveAppState');
   // #inspector 仍是空的 <aside>
   assert.match(raw('index.html'), /<aside id="inspector"[^>]*><\/aside>/);
   // 邊界：沒有新增計數 id 與圖示

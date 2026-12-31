@@ -1,7 +1,7 @@
 // inspector.js — 右側「脈絡」：把對話、接續、相關知識、生命週期串在一起
 import { $, h, toast, debounce, icon, withIcon, copyText, ago } from '../util.js';
 import { api, bus } from '../api.js';
-import { S, dirKey, plug, canLifecycle, CONV_COLORS, convColor, tabTui, agentCan, bgOk } from '../store.js';
+import { S, dirKey, plug, saveLayout, canLifecycle, CONV_COLORS, convColor, tabTui, agentCan, bgOk } from '../store.js';
 import { activeTab, inject, tabTitle, isShell, shellBadge } from '../tabs.js';
 import { lifecycle, renameConv, harvest, favConv, harvestTag } from './sidebar.js';
 import { openTranscript } from './transcript.js';
@@ -16,6 +16,8 @@ import { tuiCommand } from '../tui-map.js';
 import { agentBadge } from '../agentbadge.js';
 import { liveNameView, LIVE_NAME_COPIED } from '../livename-map.js';
 import { idSectionOf, shellPidView, PID_COPIED } from '../shellpid-map.js';
+import { setPanel } from '../panelfx.js';
+import { setSelected } from './worktasks.js';
 import { TABS, DEFAULT_TAB, resolveTab, tabOfBlock, emptyText } from '../inspector-tabs-map.js';
 
 // 分頁沒有對話記錄：一般是還沒寫出存檔；存檔會被 agent 自己刪掉的（gemini 的空 session，caps.store.mayVanish）結束後就是被刪了（#87）
@@ -56,6 +58,18 @@ function selectTab(key, bar, panels) {
   for (const b of bar.children) { const on = b.dataset.tab === inspTab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
   for (const [k, p] of Object.entries(panels)) p.hidden = k !== inspTab;
   panels[inspTab].scrollTop = inspScroll[inspTab];
+}
+
+// 任務頁入口（T-041 R5）：待辦與盤點的入口共用。有傳 dir 就存成選中目錄；桌面展開右欄（同 toggleLayout 的做法）、手機開 m-insp；最後切到任務頁並重畫
+export function openTaskTab(dir) {
+  if (dir) setSelected(dir);
+  if (isMobile()) { document.body.classList.remove('m-side'); document.body.classList.add('m-insp'); }
+  else {
+    saveLayout({ insp: true });
+    setPanel($('#inspector'), document.body, 'no-insp', true, { onLayout: () => requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))) });
+  }
+  inspTab = 'task';
+  renderInspector();
 }
 
 export function renderInspector() {
