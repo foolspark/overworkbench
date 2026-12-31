@@ -1,5 +1,6 @@
 // 手機版面（T-001 R10）的靜態守門：畫面本身靠 Electron 自檢截圖驗（CC_BOOT_SIZE＋CC_BOOT_SHOT_SCRIPT），
 // 這裡只擋「之後改壞了也不會有測試紅」的幾件事：viewport、斷點只有一個且前後端一致、手機樣式不混進桌面規則、手機開合不寫進 layout。
+import * as WS from './web-src.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,7 +22,7 @@ test('index.html 有 viewport，而且沒有擋掉使用者縮放 [T-001 AC10.1]
 });
 
 test('手機樣式集中在 style.css 尾端同一個斷點區塊，之前的桌面規則不含這個斷點 [T-001 AC10.3]', () => {
-  const css = read('style.css');
+  const css = WS.css();
   const at = css.indexOf(`@media ${BREAK} {`);
   assert.ok(at > 0, '找不到手機版面的 @media 區塊');
   const before = css.slice(0, at);
@@ -58,7 +59,7 @@ test('只給手機用的元素都標了 .m-only（桌面寬度不顯示） [T-00
 });
 
 test('手機的分頁列、動作列按鈕高 30px（#53 刻意的例外；特殊鍵列在 softkeys.test.js），全站的 button 規則仍是 44px', () => {
-  const css = read('style.css');
+  const css = WS.css();
   const block = css.slice(css.indexOf(`@media ${BREAK} {`));
   assert.ok(block.includes('button, select { min-height: 44px; }'), '全站按鈕在手機上仍至少 44px');
   assert.match(block, /\n  \.tab, body\.tab-auto \.tab \{[^}]*min-width: 104px;[^}]*min-height: 30px;/);
@@ -68,7 +69,7 @@ test('手機的分頁列、動作列按鈕高 30px（#53 刻意的例外；特�
 });
 
 test('手機頂列的搜尋框與用量鈕高 30px（#65），寬仍 ≥ 44px；桌面規則沒有這條', () => {
-  const css = read('style.css');
+  const css = WS.css();
   const block = css.slice(css.indexOf(`@media ${BREAK} {`));
   assert.match(block, /\n  #palette-btn, #usage \{ min-height: 30px; height: 30px;[^}]*align-self: center; \}/);
   assert.match(block, /\n  #palette-btn \{ flex: 1 1 44px; min-width: 44px; \}/);
@@ -81,7 +82,7 @@ test('底部面板：openLayer 的 sheet 選項掛 .layer.sheet，樣式只寫�
   const layer = read('js/ui/layer.js');
   assert.match(layer, /export function openLayer\(\{[^)]*\bsheet = false\b/);
   assert.match(layer, /h\('div\.layer', \{ class: sheet \? 'sheet' : null \}/);
-  const css = read('style.css');
+  const css = WS.css();
   const at = css.indexOf(`@media ${BREAK} {`);
   assert.ok(!css.slice(0, at).includes('.sheet'), '桌面規則區不可有 .sheet 的樣式');
   const block = css.slice(at);
@@ -103,7 +104,7 @@ test('「更多」在手機版面是沒有搜尋欄的底部面板，而且不 f
 });
 
 test('觸控上拖曳排序：把手 touch-action: none、拿起後擋 touchmove（否則瀏覽器接手捲動、發 pointercancel） (#58)', () => {
-  const css = read('style.css');
+  const css = WS.css();
   const block = css.slice(css.indexOf(`@media ${BREAK} {`));
   assert.match(block, /\n  \.palette \.it \.grip \{[^}]*touch-action: none;[^}]*min-width: 44px;/);
   const ds = read('js/ui/dragsort.js');

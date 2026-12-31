@@ -1,4 +1,5 @@
 // node --test v2/test/spec-howwhy.test.js — T-007 S2：掃描的 how／why（git 查證 whyRecord 來源、渲染、步驟 2 卡片、假 claude 新欄位）
+import * as WS from './web-src.js';
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -144,7 +145,7 @@ test('AC1.7 步驟 2 卡片顯示 how／why', () => {
   for (const s of ['運作說明', '匯出走 exportReport()', '為什麼長這樣', 'claim', '來源', '原話或推論', '查證', '推論', '原話', X.slice(0, 7), '未查證', '查不到的事', '當初為什麼選 csv']) assert.ok(html.includes(s), `缺：${s}`);
   assert.ok(!html.includes('<script>'), '外部文字要跳脫');
   assert.match(html, /class="tbl-scroll"/, '表格外層可以橫向捲動');
-  const css = fs.readFileSync(path.join(HERE, '..', 'web', 'style.css'), 'utf8');
+  const css = WS.css();
   assert.match(css, /\.tbl-scroll\s*\{[^}]*overflow-x:\s*auto/, 'style.css 有 .tbl-scroll 的橫向捲動');
   // 舊紀錄（沒有新欄位）整段不顯示
   assert.equal(howWhyHtml({ impacts: [] }, esc), '');

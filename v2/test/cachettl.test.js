@@ -2,6 +2,7 @@
 // S1：claude 清單解析（parseSession）多回 apiTs（最後一筆有用量、非側鏈、非合成的 assistant 時間）與 compact（最後一個
 //     compact_boundary 在那之後＝壓縮後還沒新回應）；只用檔尾 128KB，找不到時照 promptTs 的退路（沿用 prev 或整檔一次）；清單快取 v7 → v8。
 // 全部用拋棄式 CC_HOME／HOME；不碰真的 ~/.claude、CODEX_HOME、GEMINI_CLI_HOME。
+import * as WS from './web-src.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -254,7 +255,7 @@ test('S3 側欄第二行接上 cacheTag：只對未歸檔的列、不另開計�
   assert.match(fn, /c\.state !== 'recent'/, '歸檔不顯示');
   assert.match(fn, /h\('span\.cache', \{ class: l\.cls, title: l\.tip \}, l\.text\)/);
   assert.doesNotMatch(fn, /setInterval|setTimeout/);
-  const css = fs.readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
+  const css = WS.css();
   for (const cls of ['', '.expired', '.compacted']) {
     const at = css.indexOf(`.conv .m .cache${cls} {`);
     assert.ok(at >= 0, `.cache${cls} 有樣式`);

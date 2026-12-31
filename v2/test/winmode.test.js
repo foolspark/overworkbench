@@ -1,4 +1,5 @@
 // 分頁拖出成新視窗（#67）：純邏輯（winmode-map.js）＋ main.js／preload／tabs.js 的接線守門
+import * as WS from './web-src.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -71,7 +72,7 @@ test('額外視窗的分頁清單正規化；主行程的其他視窗終端與 i
 });
 
 test('接線守門：拖出只關分頁不 kill、只有桌面 App 才拖得出、主行程只憑 e.sender 判斷來源、伺服器只啟動一次', () => {
-  const tabs = read('../web/js/tabs.js');
+  const tabs = WS.js('js/tabs.js').replace(/\r\n/g, '\n');
   const detach = /function detachTab\b[\s\S]*?\n}\n/.exec(tabs)?.[0] || '';
   assert.match(detach, /wsSend\(\{ t: 'detach', id \}\)/);
   assert.ok(!/kill/.test(detach), '拖出絕不送 kill（claude 照常在伺服器跑）');
@@ -148,7 +149,7 @@ test('createTabMerge：只給同一台工作台的別的頁接、一次拖曳只
 });
 
 test('接線守門：合併只在主行程判給目標、目標接好才叫來源關分頁（不 kill）、只關額外視窗', () => {
-  const tabs = read('../web/js/tabs.js');
+  const tabs = WS.js('js/tabs.js').replace(/\r\n/g, '\n');
   const merge = /async function mergeIn\b[\s\S]*?\n}\n/.exec(tabs)?.[0] || '';
   assert.match(merge, /await requestTabIn\(\)[\s\S]*adoptTab\(id\)[\s\S]*tabInDone\(!!t\)/, '主行程判給這裡才接上（用終端 id attach），接好才回報');
   // #135：拖出／合併的目標只 attach，絕不 start（不可能因為搬家起一個新的 agent）

@@ -1,5 +1,6 @@
 // node --test v2/test/rename.test.js — T-007 S9（R13、D1、D18、D19）：三個插件只改顯示名稱「需求簡報」「需求問答」「需求規格」；
 // id、資料夾、設定鍵、spec 的步驟名稱「一次問完」與提示詞標記都不動。
+import * as WS from './web-src.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -37,7 +38,7 @@ test('AC13.1 顯示名稱改成新名稱', () => {
   assert.match(read('web/js/ui/grill.js'), /title: `需求問答：\$\{a\.topic\}/, '對話版面板標題（D19）');
   assert.match(read('web/js/ui/vibe.js'), /title: '需求簡報'/);
   assert.match(read('web/js/ui/grillrun.js'), /title: '需求問答'/);
-  assert.match(read('web/js/ui/spec.js'), /title: '需求規格'/);
+  assert.match(WS.js('js/ui/spec.js'), /title: '需求規格'/);
   assert.match(read('core/spec/flow/render.js'), /初版（需求規格；模式：/);
   assert.ok(!read('core/spec/flow/render.js').includes('初版（需求 → Spec'));
 });
@@ -46,7 +47,7 @@ test('AC13.2 步驟名與 id 不跟著改', async () => {
   const { STEPS } = await import('../core/spec/flow/pipeline.js');
   // spec 的第 3 步曾改名「初步確認」（T-010 加草案提問時）；T-015 改回個人版流程後又叫「一次問完」（所有要人決定的事都在這一步問完）；id 一直不變
   assert.equal(STEPS.find((s) => s.id === 'ask').label, '一次問完');
-  const spec = read('web/js/ui/spec.js');
+  const spec = WS.js('js/ui/spec.js');
   assert.ok(spec.includes('分類 → 詳細掃描（只讀現在的程式碼與歷史）→ 一次問完（依答案追問到沒有問題）→ 草案與審查'), 'spec.js 的流程說明');
   assert.ok(spec.includes('送出調整 → 回到一次問完'));
   const { buildPrompt, buildBriefPrompt } = await import('../../features/grill/lib/grill-run.js');
@@ -67,5 +68,5 @@ test('AC13.2 步驟名與 id 不跟著改', async () => {
 
 test('AC13.3 未啟用訊息用新名稱', () => {
   assert.ok(read('web/js/ui/grillrun.js').includes("if (!r.ok) throw new Error(r.off ? '「需求問答」插件沒有啟用' : r.error || '失敗');"));
-  assert.ok(read('web/js/ui/spec.js').includes("const err = new Error(r.off ? '「需求規格」插件沒有啟用' : r.error || '失敗');"));
+  assert.ok(WS.js('js/ui/spec.js').includes("const err = new Error(r.off ? '「需求規格」插件沒有啟用' : r.error || '失敗');"));
 });

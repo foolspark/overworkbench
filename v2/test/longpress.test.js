@@ -1,5 +1,6 @@
 // 觸控長按開選單（#48）：判定（時間、位移、多指、取消、與 contextmenu 去重）是純函式（web/js/longpress-map.js），在這裡測。
 // 真的觸控事件、選單有沒有開、有沒有誤觸點選靠 Electron 自檢（CC_BOOT_TOUCH＋tap／hold）；iOS／Android 的系統長按行為只能真機驗。
+import * as WS from './web-src.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -167,14 +168,14 @@ test('滑鼠右鍵（沒有進行中的觸控按壓）一律放行', () => {
 });
 
 test('接線：分頁、專案標題、相關筆記走 onContextMenu；終端（xterm）不加長按；樣式只加在這幾種元素、只在觸控裝置', () => {
-  const tabs = read('js/tabs.js'), side = read('js/ui/sidebar.js'), insp = read('js/ui/inspector.js');
+  const tabs = WS.js('js/tabs.js'), side = read('js/ui/sidebar.js'), insp = read('js/ui/inspector.js');
   assert.match(tabs, /onContextMenu\(el, \(x, y\) => tabMenu\(t, x, y\)\)/);
   assert.match(tabs, /pane\.addEventListener\('contextmenu'/, '終端的選單維持只掛 contextmenu（觸控手勢留給捲動與文字選取）');
   assert.match(side, /if \(pkey\) onContextMenu\(head,/);
   assert.match(insp, /onContextMenu\(row,/);
   // 釘選專案的長按拖曳排序在觸控上不啟動（會跟長按選單打架，而且觸控本來就拖不動）
   assert.match(side, /e\.pointerType !== 'touch' && !e\.target\.closest\('button'\)\) dragProject/);
-  const css = read('style.css');
+  const css = WS.css();
   assert.ok(css.includes('body.touch .longpress { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }'));
   assert.match(read('js/longpress.js'), /el\.classList\.add\('longpress'\)/);
   assert.equal(css.split('-webkit-touch-callout').length - 1, 3, '只有特殊鍵列、鍵列設定清單的列（長按整列拖曳，#55）與長按元素關掉系統長按選單');

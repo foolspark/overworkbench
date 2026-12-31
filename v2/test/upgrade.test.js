@@ -1,5 +1,6 @@
 // node --test v2/test/upgrade.test.js — T-007 S8：三段逐段升級（需求簡報 → 需求問答 → 需求規格）。
 // 前端純邏輯（upgrade-map.js）＋前端原始碼的接線字串＋真的 server（假 agent runner 計數，不 spawn）＋引擎串接。
+import * as WS from './web-src.js';
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,7 +63,7 @@ test('AC8.1 vibe 升級按鈕順序', () => {
   const v = src('js/ui/vibe.js');
   assert.match(v, /L\.setFoot\(S\.clearBtn, copyBtn, toGrillBtn, toSpecBtn, fillBtn, newBtn\)|setFoot\(\.\.\.footBtns\(\)\)/);
   for (const s of ["'送去需求問答'", "'轉成需求規格'", "'填入目前對話'", "h('button.primary'"]) assert.ok(v.includes(s), s);
-  assert.match(src('style.css'), /\.box\.vibe \.box-f\s*\{[^}]*flex-wrap:\s*wrap/, '窄寬時換行');
+  assert.match(WS.css().replace(/\r\n/g, '\n'), /\.box\.vibe \.box-f\s*\{[^}]*flex-wrap:\s*wrap/, '窄寬時換行');
 });
 
 test('AC8.2 目標插件關閉時不顯示升級按鈕', () => {
@@ -119,7 +120,7 @@ test('AC8.5 問答定案轉成需求規格', () => {
   const g = src('js/ui/grillrun.js');
   assert.match(g, /openSpec\(specPrefill\(r\)\)/);
   assert.ok(g.includes("'轉成需求規格'"));
-  const s = src('js/ui/spec.js');
+  const s = WS.js('js/ui/spec.js').replace(/\r\n/g, '\n');
   assert.match(s, /export async function openSpec\(pre/);
   assert.match(s, /\.\.\.\(f\.brief \? \{ brief: f\.brief \} : \{\}\)/, '送出時一起帶上 brief');
 });
@@ -129,7 +130,7 @@ test('AC8.6 預填不殘留到下一次', () => {
   assert.equal(U.formAfterClose(pre), null, '預填的表單關掉就清掉');
   const normal = { raw: '自己打到一半', prefill: false };
   assert.equal(U.formAfterClose(normal), normal, 'B21：一般開的表單照舊保留草稿');
-  const s = src('js/ui/spec.js');
+  const s = WS.js('js/ui/spec.js').replace(/\r\n/g, '\n');
   assert.match(s, /onClose: \(\) => \{[^}]*S\.form = formAfterClose\(S\.form\)/);
   assert.match(s, /id="f-unprefill"/, '預填時有「取消」');
 });

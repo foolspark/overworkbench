@@ -1,5 +1,6 @@
 // listfx-map.js（#106，spec #99）：分頁與對話清單項目的進出場判定。純邏輯，用假時鐘驗證
 // 「只有資料真的新增／移除的那幾列才播、純畫面變化（收合、更多、排序、換位、重送同一份）不播、時間窗過了就清掉」。
+import * as WS from './web-src.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { changedIds, planRows, createFxClock, placeGhost } from '../web/js/listfx-map.js';
@@ -95,7 +96,7 @@ test('placeGhost：前一列之後 → 後一列之前 → 都不在回 null', (
 // 拖出（detachTab）不留複本；合併的插入點不算退場中的複本；側欄比資料而不是比畫出來的列
 test('tabs.js／sidebar.js 的接線：事件源頭標記、拖出不留複本、插入點排除複本、側欄比 S.convs', async () => {
   const fs = await import('node:fs');
-  const tabs = fs.readFileSync(new URL('../web/js/tabs.js', import.meta.url), 'utf8');
+  const tabs = WS.js('js/tabs.js');
   const fn = (name) => tabs.slice(tabs.indexOf(name), tabs.indexOf('\n}', tabs.indexOf(name)));
   assert.match(fn('export function closeTab('), /tabFx\.leave\(liveTabEl\(id\)\)[\s\S]*removeTab\(id\)/);
   assert.doesNotMatch(fn('function detachTab('), /tabFx/);

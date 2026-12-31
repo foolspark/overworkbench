@@ -222,6 +222,7 @@
     "v2/test/vibe-brief.test.js",
     "v2/test/viewer.test.js",
     "v2/test/watchhub.test.js",
+    "v2/test/web-src.test.js",
     "v2/test/winmode.test.js",
     "v2/test/ws-edge.test.js",
     "v2/test/ws-sequence.test.js"

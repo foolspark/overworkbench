@@ -1,5 +1,6 @@
 // 貼上（#50）：剪貼簿讀取的決策、讀不到時的訊息、送進 PTY 的字串都是純函式（web/js/paste-map.js），在這裡測。
 // 真的剪貼簿、iOS 的「貼上」確認泡泡只能真機驗。
+import * as WS from './web-src.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -100,7 +101,7 @@ test('讀不到東西時，提示附上實際讀到的格式（真機查問題�
 });
 
 test('接線：觸控裝置的系統貼上由 paste 事件接手（桌面照舊只攔）、空剪貼簿有提示、上傳前先轉檔、CSP 允許 blob: 圖片 (#62)', () => {
-  const tabs = read('js/tabs.js');
+  const tabs = WS.js('js/tabs.js');
   assert.match(tabs, /pane\.addEventListener\('paste', \(e\) => \{\s*e\.preventDefault\(\); e\.stopImmediatePropagation\(\);\s*if \(!document\.body\.classList\.contains\('touch'\) \|\| Date\.now\(\) - lastPasteAt < 1000/);
   assert.match(tabs, /readPasteData\(e\.clipboardData, info\)/);
   assert.match(tabs, /if \(!r\) return void toast\(emptyPasteText\(info\)/);
@@ -158,7 +159,7 @@ test('送進 PTY 的字串：有換行一律包 bracketed、換行改 \\r、剪�
 });
 
 test('tabs.js 的貼上走 paste-map，並 export pasteInto 給鍵列用；送出帶 fromPaste (#50)', () => {
-  const js = read('js/tabs.js');
+  const js = WS.js('js/tabs.js');
   assert.match(js, /export async function pasteInto\(tab\)/);
   assert.match(js, /readClipboard\(navigator\.clipboard, info\)/);
   assert.match(js, /feed\(tab, pasteBody\(r\.text\), true\)/);

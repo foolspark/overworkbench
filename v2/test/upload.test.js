@@ -1,6 +1,7 @@
 // 手機鍵列的「上傳」鍵：照片／影片／其他檔案上傳成電腦上的副本，再把路徑貼進 claude。
 // 檔名清理（core/upload.js）與前端的分類／訊息（web/js/paste-map.js）是純函式，在這裡測；endpoint 在拋棄式 CC_HOME 起真的 server 打。
 // 系統的檔案選擇器（iOS「照片圖庫／拍照或錄影／選擇檔案」）只能真機驗。
+import * as WS from './web-src.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -62,7 +63,7 @@ test('鍵列有「上傳」鍵：不送序列、排在貼上後面；在 click �
   const src = read('js/softkeys.js');
   assert.match(src, /id === 'upload'/);
   assert.match(src, /openUploadPicker/, '開選擇器的函式在 click 分支呼叫');
-  const tabs = read('js/tabs.js');
+  const tabs = WS.js('js/tabs.js');
   assert.match(tabs, /type: 'file'[^\n]*multiple/, '檔案選擇器可多選、不限 accept（iOS 才會給照片／相機／檔案三個選項）');
   assert.doesNotMatch(tabs, /accept:/);
 });

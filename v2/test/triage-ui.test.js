@@ -1,4 +1,5 @@
 // T-031 S9：盤點面板 UI 與兩處入口（原始碼斷言；畫面本身由 docs/specs/T-031_evidence/S9-shots.json 的截圖驗）
+import * as WS from './web-src.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -44,7 +45,7 @@ test('AC14.2 原型：兩處入口開同一面板、五區版面、AI 等待自�
   assert.match(src, /compare && /); // compare 為 null 不顯示
   assert.doesNotMatch(src, EMOJI);
   for (const m of src.matchAll(/(?:icon|withIcon)\('([a-z0-9-]+)'/g)) assert.ok(NAMES.includes(m[1]), `圖示 ${m[1]} 在 NAMES`);
-  const css = read('../web/style.css');
+  const css = WS.css();
   assert.match(css, /\.tri-head \{/);
 });
 
@@ -145,7 +146,7 @@ test('驗收路線併進建議順序：每列驗收子列、交給 Claude 按鈕
   assert.match(fn, /'交給 Claude'/);
   assert.match(fn, /if \(!acc\) return \[main\]/); // 舊結果沒有驗收方案就不出子列
   assert.equal(src.split('ask(').length - 1, 1, '全檔 ask( 仍只有一個');
-  const css = read('../web/style.css');
+  const css = WS.css();
   assert.ok(css.includes('.tri-convs, .tri-order, .tri-mis, .tri-cmp {'));
   assert.ok(css.includes('.tri-tbl tr.tri-acc td {'));
 });

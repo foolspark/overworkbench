@@ -265,6 +265,7 @@ export const LAYERS = {
   'v2/test/vibe-brief.test.js': { tier: 'e2e' },
   'v2/test/viewer.test.js': { tier: 'e2e' },
   'v2/test/watchhub.test.js': { tier: 'e2e' },
+  'v2/test/web-src.test.js': { tier: 'integration' },
   'v2/test/winmode.test.js': { tier: 'unit' },
   'v2/test/ws-edge.test.js': { tier: 'e2e' },
   'v2/test/ws-sequence.test.js': { tier: 'e2e' },

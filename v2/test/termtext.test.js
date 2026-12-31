@@ -1,4 +1,5 @@
 // 終端「選取文字」檢視（#59）的純邏輯：buffer → 可選取的文字行。
+import * as WS from './web-src.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -97,7 +98,7 @@ test('termtext.js：開檢視不經 feed、不送 PTY；內容用 textContent �
 });
 
 test('手機版面：「選取文字」檢視的標題列放在底部、內容區撐頂端安全區；只在手機區塊、只限 termtext (#64)', () => {
-  const css = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
+  const css = WS.css();
   const mobile = css.slice(css.lastIndexOf('@media (max-width: 768px)'));
   assert.match(mobile, /\.box\.termtext \.box-h \{ order: 2;[^}]*env\(safe-area-inset-bottom\)[^}]*border-top:/);
   assert.match(mobile, /\.box\.termtext \.box-b \{ order: 1;[^}]*env\(safe-area-inset-top\)/);
