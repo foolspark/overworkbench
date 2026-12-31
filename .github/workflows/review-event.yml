@@ -1,9 +1,12 @@
 name: Review Event
 
-# review-gate 的接力：PR 收到或撤銷審查時跑這支，review-gate 經 workflow_run 接手重新判定。
+# review-gate 的接力：PR 開啟、推新 commit、重開、關閉，或收到、撤銷審查時跑這支，review-gate 經 workflow_run 接手重新判定。
 # fork 來的 PR 在這裡只拿得到唯讀 token、寫不了狀態，所以這支什麼都不寫；
 # workflow_run 在 base repo 執行、有寫入權，而且只採用 GitHub 給的 head_sha，不信任這裡的任何輸出。
 on:
+  pull_request:
+    # closed：共用同一個 commit 的 PR 關掉後，剩下的 PR 要重新判定
+    types: [opened, synchronize, reopened, closed]
   pull_request_review:
     types: [submitted, dismissed]
 
@@ -14,4 +17,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: echo "PR 審查事件，review-gate 會接手重新判定"
+      - run: echo "PR 或審查事件，review-gate 會接手重新判定"

@@ -10,14 +10,11 @@ name: Review Gate
 # 結果寫成 commit 上的 review-gate 狀態，描述列出所有成立的條件，連回這次執行的 log。
 # 狀態綁在 commit 上：同一個 commit 是多個開放 PR 的 head 時一起判定，failure 優先、其次 pending，全過才 success。
 # 每次先把狀態改回 pending 再判定，中途查詢失敗就停在 pending（擋住），不會留下舊的 success。
-# 只讀 GitHub API、不 checkout PR 的程式碼，所以可以用 pull_request_target（fork 來的 PR 也能寫狀態）。
-# 審查事件由 review-event.yml 接力：fork PR 的 pull_request_review 只拿得到唯讀 token，
+# PR 與審查事件都由 review-event.yml 接力（公開 repo 預設封鎖 pull_request_target，不能直接接 PR 事件）：
+# fork PR 的 pull_request／pull_request_review 只拿得到唯讀 token，
 # 經 workflow_run 在 base repo 以寫入權重跑；只採用 GitHub 給的 head_sha，判定全部重查 API。
 # 接力跑的是 PR 裡的 review-event.yml，PR 能改掉它讓要求修改傳不到這裡，所以改到它的 PR 一律 failure、要 admin bypass。
 on:
-  pull_request_target:
-    # closed：共用同一個 commit 的 PR 關掉後，剩下的 PR 要重新判定
-    types: [opened, synchronize, reopened, closed]
   workflow_run:
     workflows: [Review Event]
     types: [completed]
@@ -34,7 +31,7 @@ permissions:
 
 # 同一個 commit 的判定排隊執行（後到的取代還在等的），避免舊執行晚寫入、蓋掉新結果
 concurrency:
-  group: review-gate-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.event.sha || inputs.pr }}
+  group: review-gate-${{ github.event.workflow_run.head_sha || github.event.sha || inputs.pr }}
   cancel-in-progress: false
 
 env:
@@ -51,7 +48,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          SHA_EVENT: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.event.sha }}
+          SHA_EVENT: ${{ github.event.workflow_run.head_sha || github.event.sha }}
           PR_INPUT: ${{ inputs.pr }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -80,7 +77,7 @@ jobs:
           for pr in $prs; do
             info=$(gh api "repos/$REPO/pulls/$pr" --jq '"\(.user.login) \(.author_association)"')
             read -r author author_assoc <<< "$info"
-            # 審查事件靠 review-event.yml 接力，而 pull_request_review 跑的是 PR 裡的版本：PR 動到它就擋，交給 admin bypass
+            # PR 與審查事件靠 review-event.yml 接力，而 pull_request／pull_request_review 跑的是 PR 裡的版本：PR 動到它就擋，交給 admin bypass
             files=$(gh api --paginate "repos/$REPO/pulls/$pr/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
             if grep -Fxq .github/workflows/review-event.yml <<< "$files"; then
               tag=""
