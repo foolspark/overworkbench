@@ -27,12 +27,12 @@ test('AC20.1 module.json 與 features.md 同步', () => {
 
 test('AC20.2 spec 插件升 1.7.0', () => {
   const ms = readManifests();
-  assert.equal(ms.spec.version, '1.9.0'); // T-039 S5 升 1.9.0（原 1.8.0）
+  assert.ok(['1.9.0', '1.10.0'].includes(ms.spec.version), `spec 版號 ${ms.spec.version}`); // T-039 S5 升 1.9.0；依據 T-042 AC9.2 升 1.10.0，放寬成兩者皆可
   const top = read('features/spec/CHANGELOG.md').split(/^## /m).find((s) => s.startsWith('App 端')).match(/^### (\d+\.\d+\.\d+)/m)[1];
-  assert.equal(top, '1.9.0', 'CHANGELOG App 端最上面一段是 1.9.0');
+  assert.ok(['1.9.0', '1.10.0'].includes(top), `CHANGELOG App 端最上面一段是 ${top}`);
   assert.match(read('features/spec/CHANGELOG.md'), /### 1\.7\.0 /, '1.7.0 的紀錄還在');
   const lock = JSON.parse(fs.readFileSync(LOCK_FILE, 'utf8'));
-  assert.equal(lock.spec.version, '1.9.0', 'manifest-lock 已重產');
+  assert.equal(lock.spec.version, ms.spec.version, 'manifest-lock 已重產');
   assert.deepEqual(lockErrors(ms, lock), []);
   assert.ok(fs.existsSync(path.join(PLUGINS_DIR, 'spec', 'plugin.json')));
 });

@@ -82,7 +82,7 @@ test('AC9.1 ui/spec.js 依三子系統拆子檔且守住延後載入邊界', () 
   assert.ok(mod.tests.includes('v2/test/spec-ui-split.test.js'), '本測試登記在 spec 模組 tests');
   const rename = rd(path.join(REPO, 'v2', 'test', 'rename.test.js'));
   for (const f of subs) assert.ok(rename.includes(`'web/js/${rel(f)}'`), `${rel(f)} 在 rename.test.js 的 SCOPE`);
-  assert.equal(JSON.parse(rd(path.join(REPO, 'features', 'spec', 'plugin.json'))).version, '1.9.0', 'spec plugin.json 版號維持 1.9.0');
+  assert.ok(['1.9.0', '1.10.0'].includes(JSON.parse(rd(path.join(REPO, 'features', 'spec', 'plugin.json'))).version), 'spec plugin.json 版號為 1.9.0 或 1.10.0（依據 T-042 AC9.2）');
 });
 
 test('AC9.1 檢查點（失敗）：app.js 或 inspector.js 靜態 import ui/spec/ 子檔時首屏邊界斷言會紅', () => {
