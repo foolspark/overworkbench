@@ -13,7 +13,8 @@ const NEW = { vibe: '需求簡報', grill: '需求問答', spec: '需求規格' 
 
 // AC13.1 的範圍：三個 plugin.json、頂列按鈕、app.js 的選單與 Ctrl+K、三個畫面、背景工作標籤、對話版面板標題、spec 變更紀錄的「初版（」
 const SCOPE = ['../features/vibe/plugin.json', '../features/grill/plugin.json', '../features/spec/plugin.json', 'web/index.html', 'web/js/app.js',
-  'web/js/ui/vibe.js', 'web/js/ui/grillrun.js', 'web/js/ui/spec.js', 'web/js/agents-map.js', 'web/js/ui/grill.js', 'web/js/action-registry-map.js'];
+  'web/js/ui/vibe.js', 'web/js/ui/grillrun.js', 'web/js/ui/spec.js', 'web/js/agents-map.js', 'web/js/ui/grill.js', 'web/js/action-registry-map.js',
+  'web/js/ui/spec/flow-format.js', 'web/js/ui/spec/report-html.js', 'web/js/ui/spec/toolchain-note.js'];
 // 「一次問完」還是 spec 第 3 步的名稱（D2、D19），這些用法不算插件名稱
 // T-015：第 3 步又叫回「一次問完」（教學報告個人版流程的名稱），多了這些步驟名稱的用法
 const STEP_USES = [/→ 一次問完 →/, /回到一次問完/, /（要轉給別人時，複製這則：一次問完、附預設）/, /一次問完；其他題套預設/, /見下一步「一次問完」/, /每輪把現在就能決定的題目一次問完/,
