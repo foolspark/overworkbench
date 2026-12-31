@@ -87,7 +87,7 @@ export const LAYERS = {
   'v2/test/inspector-git.test.js': { tier: 'unit' },
   'v2/test/inspector-tabs-map.test.js': { tier: 'unit' },
   'v2/test/inspector-tabs.test.js': { tier: 'integration' },
-  'v2/test/inspector-rename.test.js': { tier: 'integration' },
+  'v2/test/inspector-rename.test.js': { tier: 'unit' },
   'v2/test/install.test.js': { tier: 'integration' },
   'v2/test/issue-line-docs.test.js': { tier: 'integration' },
   'v2/test/issue-line-single-source.test.js': { tier: 'integration' },
