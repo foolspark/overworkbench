@@ -47,12 +47,12 @@ function fakeEl(sel) {
 }
 
 const app = () => read('v2/web/js/app.js');
-const { reqItems, reqVisible } = await import('../web/js/req-map.js');
+const { reqItems, reqVisible, reqStatus } = await import('../web/js/req-map.js');
 
-// 切出 reqMenu，注入假 menu／track／openXxx／plug
+// 切出 reqMenu，注入假 menu／track／openXxx／plug（S6 起選單項帶狀態點：reqStatus＋reqByKind，boot 已結束）
 function makeReqMenu({ bg = () => true, menu, track, openVibe, openGrillRuns, openSpec }) {
   const src = fnSrc(app(), /^function reqMenu\(/m);
-  return sandbox(`${src}\nreturn reqMenu;`, { menu, track, openVibe, openGrillRuns, openSpec, plug: { bg }, reqItems });
+  return sandbox(`${src}\nreturn reqMenu;`, { menu, track, openVibe, openGrillRuns, openSpec, plug: { bg }, reqItems, reqStatus, reqByKind: {}, booting: false });
 }
 
 test('AC1.1 頂列只剩一顆 #req-btn、舊三 id 不存在、index.html 69 行與 id 集合', () => {
@@ -97,7 +97,8 @@ test('AC1.2 app.js 無舊三 id、boot 對 #req-btn 設單一 reqMenu(…,\'top\
   assert.match(rm, /^function reqMenu\(x, y, surface\) \{/);
   assert.match(rm, /reqItems\(plug\.bg, surface\)/);
   assert.match(rm, /menu\(x, y, /);
-  assert.match(a, /^import \{ reqItems, reqVisible \} from '\.\/req-map\.js';$/m, 'app.js 從 req-map.js 引入');
+  // 依據 T-042（S6）：多引入 reqStatus（面板狀態彙整到需求鈕）
+  assert.match(a, /^import \{ reqItems, reqVisible, reqStatus \} from '\.\/req-map\.js';$/m, 'app.js 從 req-map.js 引入');
   // (3) boot() 對 #req-btn 恰一個 onclick，只呼叫 reqMenu(x, y, 'top')、座標取自 getBoundingClientRect、不 track
   const boot = fnSrc(a, /^async function boot\(\)/m);
   const lines = boot.split('\n').filter((l) => l.includes("$('#req-btn').onclick"));
@@ -397,4 +398,197 @@ test('AC5.2 手機隱藏 #req-btn、更多收成一項需求二層選單 reqMenu
   assert.equal((`${mm}\n reqMenu(1, 2, 'more');`.match(/\breqMenu\([^)]*'more'\)/g) || []).length, 2);
   // 更多選單的需求項本身不 track
   assert.ok(!/\btrack\b/.test(mm.split('\n').find((l) => /reqMenu\(/.test(l))), '需求項本身不 track');
+});
+
+// ── S6：面板狀態經 bus 'req:status' 彙整到需求鈕；toast 與 doneToastText 改指「需求」（AC6.2、AC6.3）──
+const PANELS = { vibe: 'v2/web/js/ui/vibe.js', grill: 'v2/web/js/ui/grillrun.js', spec: 'v2/web/js/ui/spec.js' };
+const TOP_GATES = { vibe: 'vibe.vibe-btn', grill: 'grill.grill-btn', spec: 'spec.spec-btn' };
+// 切出 app.js 的 reqByKind、applyReqStatus、頂層的 bus.on('req:status'／'settings'／'agent') 與 reqMenu，放同一個假作用域
+function makeReqWorld({ booting = false, noBtn = false } = {}) {
+  const a = app();
+  const decl = a.split('\n').find((l) => l.startsWith('const reqByKind = '));
+  assert.ok(decl, 'app.js 有 const reqByKind');
+  const ons = a.split('\n').filter((l) => /^bus\.on\('(req:status|settings|agent)'/.test(l));
+  assert.ok(ons.some((l) => l.startsWith("bus.on('req:status'")), "app.js 頂層訂閱 bus 'req:status'");
+  const els = {};
+  const $ = (sel) => (noBtn ? null : (els[sel] ||= fakeEl(sel)));
+  const handlers = {};
+  const bus = { on: (ev, f) => { (handlers[ev] ||= new Set()).add(f); }, emit: (ev, d) => { for (const f of handlers[ev] || []) f(d); } };
+  const world = { gates: Object.fromEntries(Object.values(TOP_GATES).map((k) => [k, true])), menuCalls: [], loads: [] };
+  const given = {
+    $, bus, booting, reqItems, reqStatus, plug: { bg: (k) => !!world.gates[k] },
+    menu: (...x) => world.menuCalls.push(x), track() {}, openVibe() {}, openGrillRuns() {}, openSpec() {},
+    loadGrillRuns: () => world.loads.push('grill'), loadSpecRuns: () => world.loads.push('spec'), lazyCall: (...x) => world.loads.push(x),
+  };
+  const got = sandbox(`${decl}\n${fnSrc(a, /^function applyReqStatus\(\)/m)}\n${ons.join('\n')}\n${fnSrc(a, /^function reqMenu\(/m)}\nreturn { applyReqStatus, reqMenu };`, given);
+  const has = (c) => !!els['#req-btn']?.classList.contains(c);
+  return { ...got, bus, given, world, has };
+}
+
+test('AC6.2 面板經 bus \'req:status\' 回報、app.js 彙整到 #req-btn（含 boot 後重畫）、CSS 改掛新鈕', async () => {
+  // (1) 三個面板檔：沒有 'req-btn' 與舊三 id 字串，各自 emit 'req:status'（kind 各自）
+  for (const [kind, f] of Object.entries(PANELS)) {
+    const src = read(f);
+    assert.ok(!src.includes('req-btn'), `${f} 不含 'req-btn'`);
+    for (const id of OLD) assert.ok(!src.includes(id), `${f} 不含 '${id}'`);
+    assert.match(src, new RegExp(`bus\\.emit\\('req:status', \\{ kind: '${kind}'`), `${f} emit 'req:status' kind '${kind}'`);
+  }
+  // (2) boot 已結束、三包 gate 都開：grill ready → .ready、沒有 .working；再 vibe working → 兩個都有
+  const w = makeReqWorld();
+  w.bus.emit('req:status', { kind: 'grill', working: false, ready: true });
+  assert.equal(w.has('ready'), true, '第一次 emit 後有 .ready');
+  assert.equal(w.has('working'), false, '第一次 emit 後沒有 .working');
+  w.bus.emit('req:status', { kind: 'vibe', working: true, ready: false });
+  assert.equal(w.has('ready'), true, '第二次 emit 後仍有 .ready');
+  assert.equal(w.has('working'), true, '第二次 emit 後有 .working');
+  // (3) 打開需求選單：問答釐清 dot 'ready'、快速簡報 'working'、其他兩項 null
+  w.reqMenu(0, 0, 'top');
+  const items = w.world.menuCalls[0][2];
+  const dot = Object.fromEntries(items.map((i) => [i.label, i.dot]));
+  assert.deepEqual(dot, { 快速簡報: 'working', 問答釐清: 'ready', 完整規格: null, '規格＋全自動開發': null });
+  // (4) CSS：.working／.ready 改掛 #req-btn、脈動用 var(--motion-loop)；spec.css 與 settings.css 沒有舊 id 選擇器
+  const WS = await import('./web-src.js');
+  const css = WS.css();
+  assert.match(css, /#req-btn\.working \{ animation: pulse [^;]*var\(--motion-loop\)/, '#req-btn.working 脈動用 --motion-loop');
+  assert.match(css, /#req-btn\.ready::after \{/, '#req-btn.ready 紅點');
+  assert.match(css, /#req-btn \{[^}]*position: relative/, '#req-btn position: relative（紅點定位）');
+  for (const f of ['v2/web/css/spec.css', 'v2/web/css/settings.css']) for (const id of OLD) assert.ok(!read(f).includes(`#${id}`), `${f} 不含 #${id}`);
+  // (5) 首屏不靜態 import 面板（完整相依圖由 lazy-map.test.js 守）
+  for (const p of ['ui/vibe.js', 'ui/grillrun.js', 'ui/spec.js']) assert.ok(!app().split('\n').some((l) => l.startsWith('import ') && l.includes(`'./${p}'`)), `app.js 不靜態 import ${p}`);
+});
+
+test('AC6.2 檢查點：boot 期間不亮、boot 結束後重畫；關掉插件後移除；面板沒載入不拋錯', () => {
+  // boot 期間收到 emit → 當下不亮，也不呼叫執行紀錄載入
+  const w = makeReqWorld({ booting: true });
+  w.bus.emit('req:status', { kind: 'grill', working: false, ready: true });
+  w.bus.emit('req:status', { kind: 'spec', working: true, ready: false });
+  assert.equal(w.has('ready'), false, 'boot 期間沒有 .ready');
+  assert.equal(w.has('working'), false, 'boot 期間沒有 .working');
+  assert.deepEqual(w.world.loads, [], 'boot 期間不載執行紀錄');
+  // boot 結束（booting=false 並呼叫 applyReqStatus），中間沒有再 emit → 亮
+  w.given.booting = false; w.applyReqStatus();
+  assert.equal(w.has('ready'), true, 'boot 結束後 .ready');
+  assert.equal(w.has('working'), true, 'boot 結束後 .working');
+  // boot() 原始碼：清單載完 booting=false 後呼叫一次 applyReqStatus
+  assert.ok(fnSrc(app(), /^async function boot\(\)/m).includes('booting = false; applyPlugins(); applyReqStatus();'), 'boot 結束重畫需求鈕');
+  // grill ready 後，settings 把 grill.grill-btn 的 bg 改成 false → .ready 移除
+  const g = makeReqWorld();
+  g.bus.emit('req:status', { kind: 'grill', working: false, ready: true });
+  assert.equal(g.has('ready'), true);
+  delete g.world.gates['grill.grill-btn'];
+  g.bus.emit('settings');
+  assert.equal(g.has('ready'), false, "bus 'settings' 關掉 grill 後移除 .ready");
+  // bus 'agent'（runner 變動）也重畫
+  g.world.gates['grill.grill-btn'] = true; g.bus.emit('agent');
+  assert.equal(g.has('ready'), true, "bus 'agent' 後跟著 bg 重畫");
+  // 面板從沒載入 → 沒有 emit，沒有 class、不拋錯；需求鈕不存在也不拋錯
+  const n = makeReqWorld();
+  assert.doesNotThrow(() => n.applyReqStatus());
+  assert.equal(n.has('ready'), false); assert.equal(n.has('working'), false);
+  assert.doesNotThrow(() => makeReqWorld({ noBtn: true }).bus.emit('req:status', { kind: 'vibe', working: true, ready: false }));
+  // 不認得的 kind 不影響
+  n.bus.emit('req:status', { kind: 'feedback', working: true, ready: true });
+  assert.equal(n.has('ready'), false); assert.equal(n.has('working'), false);
+});
+
+// 抽出 `bus.on('<ev>', …` 到對應的 `\n});` 為止的頂層區塊
+function busBlock(src, ev) {
+  const i = src.indexOf(`bus.on('${ev}', `);
+  assert.ok(i >= 0, `找不到 bus.on('${ev}'`);
+  return src.slice(i, src.indexOf('\n});', i) + 4);
+}
+const NEW_HINT = '按頂列的「需求」';
+const OLD_HINTS = ['「需求簡報」按鈕', '頂列的問號', '「需求規格」按鈕'];
+function checkText(msg) {
+  assert.ok(msg.includes(NEW_HINT), `含「${NEW_HINT}」：${msg}`);
+  for (const o of OLD_HINTS) assert.ok(!msg.includes(o), `不含「${o}」：${msg}`);
+}
+// 各面板觸發通知：回 toast 呼叫清單（假 toast）與 track 紀錄
+async function vibeToasts(lazyCall) {
+  const toasts = [], tracks = [];
+  const S = { ac: null, ready: false, src: { value: '想加一個按鈕', focus() {} }, model: { value: 'haiku' }, goBtn: {}, status: { replaceChildren() {}, textContent: '' }, out: { value: '', classList: { remove() {} } }, hint: { classList: { remove() {} } }, brief: null };
+  const gen = sandbox(`${fnSrc(read(PANELS.vibe), /^async function gen\(\)/m)}\nreturn gen;`, {
+    S, L: null, api: { post: async () => ({ ok: true, text: '簡報', brief: { x: 1 } }) }, toast: (m, o) => toasts.push([m, o]), lazyCall, track: (id) => tracks.push(id),
+    withIcon: () => '', sync() {}, AbortController, Date, Error,
+  });
+  await gen();
+  return { toasts, tracks };
+}
+function grillToasts(lazyCall) {
+  const toasts = [], tracks = [];
+  let handler = null;
+  const S = { loaded: true, runs: [{ id: 'g1', status: 'running' }] };
+  sandbox(busBlock(read(PANELS.grill), 'ws:grill-run'), { bus: { on: (_e, f) => { handler = f; } }, S, L: null, main: null, upsert() {}, summaryOf: (r) => r, renderList() {}, toast: (m, o) => toasts.push([m, o]), lazyCall, track: (id) => tracks.push(id) });
+  handler({ ev: { type: 'run', run: { id: 'g1', status: 'waiting', topic: '登入流程', rounds: [1, 2] } } });
+  handler({ ev: { type: 'run', run: { id: 'g1', status: 'done', topic: '登入流程', rounds: [1, 2] } } });
+  return { toasts, tracks };
+}
+async function specToasts(lazyCall) {
+  const toasts = [], tracks = [];
+  let handler = null;
+  const { doneToastText, unpassed } = await import('../web/js/spec-metrics-map.js');
+  const S = { loaded: true, runs: [{ id: 's1', status: 'running' }] };
+  sandbox(busBlock(read(PANELS.spec), 'ws:spec'), { bus: { on: (_e, f) => { handler = f; } }, S, L: null, root: null, main: null, upsert() {}, summaryOf: (r) => r, renderList() {}, reportReq() {}, doneToastText, unpassed, toast: (m, o) => toasts.push([m, o]), lazyCall, track: (id) => tracks.push(id) });
+  const run = (status, passed) => ({ id: 's1', status, input: { ticketId: 'T-9' }, steps: { spec: passed === undefined ? {} : { passed } } });
+  handler({ ev: { type: 'run', run: run('waiting') } });
+  handler({ ev: { type: 'run', run: run('done', true) } });
+  handler({ ev: { type: 'run', run: run('done', false) } });
+  return { toasts, tracks };
+}
+
+test('AC6.3 toast 與 doneToastText 改指「需求」且可點開對應深度', async () => {
+  const calls = [];
+  const lazyCall = (...x) => { calls.push(x); };
+  // vibe：結果好了
+  const v = await vibeToasts(lazyCall);
+  const vt = v.toasts.filter(([, o]) => o?.fn);
+  assert.equal(vt.length, 1, 'vibe 完成通知一則且帶 fn');
+  checkText(vt[0][0]);
+  calls.length = 0; vt[0][1].fn();
+  assert.deepEqual(calls, [['vibe', 'openVibe']], 'vibe 的 toast 點了開需求簡報');
+  assert.deepEqual(v.tracks, [], '點 toast 不記使用計數');
+  // grill：等你作答、有共識
+  const g = grillToasts(lazyCall);
+  assert.equal(g.toasts.length, 2);
+  for (const [m, o] of g.toasts) {
+    checkText(m);
+    assert.equal(typeof o?.fn, 'function', 'grill 通知帶 fn');
+    calls.length = 0; o.fn();
+    assert.deepEqual(calls, [['grillrun', 'openGrillRuns']], 'grill 的 toast 點了開需求問答');
+  }
+  assert.deepEqual(g.tracks, []);
+  // spec：等你、完成（通過）、完成（沒通過，文案照舊但同樣可點）
+  const s = await specToasts(lazyCall);
+  assert.equal(s.toasts.length, 3);
+  checkText(s.toasts[0][0]); checkText(s.toasts[1][0]);
+  assert.equal(s.toasts[2][0], '需求規格 T-9 的 spec 寫出了，但審查沒通過');
+  for (const [m, o] of s.toasts) {
+    for (const old of OLD_HINTS) assert.ok(!m.includes(old), m);
+    assert.equal(typeof o?.fn, 'function', 'spec 通知帶 fn');
+    calls.length = 0; o.fn();
+    assert.deepEqual(calls, [['spec', 'openSpec']], 'spec 的 toast 點了開需求規格');
+  }
+  assert.deepEqual(s.tracks, []);
+  // doneToastText 直接呼叫
+  const { doneToastText } = await import('../web/js/spec-metrics-map.js');
+  checkText(doneToastText('T-1', { status: 'done', steps: { spec: { passed: true } } }));
+  // 三個面板檔與 spec-metrics-map.js 都沒有舊文案；grillrun.js:3 註解同步改字
+  for (const f of [...Object.values(PANELS), 'v2/web/js/spec-metrics-map.js']) for (const o of OLD_HINTS) assert.ok(!read(f).includes(o), `${f} 不含「${o}」`);
+  const l3 = read(PANELS.grill).split('\n')[2];
+  assert.ok(l3.startsWith('//') && l3.includes(NEW_HINT), `grillrun.js:3 註解改字：${l3}`);
+});
+
+test('AC6.3 檢查點：點 toast 時面板載入失敗 → 照 lazyCall 顯示失敗 toast、不拋錯', async () => {
+  const { createLazy } = await import('../web/js/lazy-map.js');
+  const lazySrc = read('v2/web/js/lazy.js').split('\n').find((l) => l.startsWith('export const lazyCall = '));
+  const failToasts = [];
+  const boom = () => createLazy(async () => { throw new Error('boom'); });
+  const panels = { vibe: boom(), grillrun: boom(), spec: boom() };
+  const lazyCall = sandbox(`${lazySrc.replace('export ', '')}\nreturn lazyCall;`, { panels, toast: (m, o) => failToasts.push([m, o]) });
+  const all = [...(await vibeToasts(lazyCall)).toasts, ...grillToasts(lazyCall).toasts, ...(await specToasts(lazyCall)).toasts].filter(([, o]) => o?.fn);
+  assert.equal(all.length, 6);
+  for (const [, o] of all) await assert.doesNotReject(async () => o.fn());
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(failToasts.length, 6, '每次都顯示失敗 toast');
+  for (const [m, o] of failToasts) { assert.ok(m.startsWith('載入失敗，請再試一次'), m); assert.equal(o.err, true); }
 });

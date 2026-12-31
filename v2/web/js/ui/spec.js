@@ -1,7 +1,7 @@
 // spec.js — 需求規格（spec 插件）：輸入原始需求 → 看 AI 自動跑五步 → 一次問完 → 看企劃大綱 → 寫出規格 → 開新對話照 spec 開發。
-// 關掉圖層只是收起：流程在伺服器繼續跑，停下來等你或完成時會提示，再按頂列的 Spec 按鈕接回來。
+// 關掉圖層只是收起：流程在伺服器繼續跑，停下來等你或完成時會提示，再按頂列的「需求」接回來（通知也可以直接點開）。
 // 畫面用字串模板（所有外部文字都經 esc() 跳脫；spec 預覽經 spec-md.js，也是先整段跳脫）。
-import { $ as $1, toast, copyText, icon, iconHtml, withIconHtml } from '../util.js';
+import { toast, copyText, icon, iconHtml, withIconHtml } from '../util.js';
 import { api, bus } from '../api.js';
 import { openLayer, confirmBox, ask, menu } from './layer.js';
 import { onContextMenu } from '../longpress.js';
@@ -15,6 +15,7 @@ import { howWhyHtml } from '../spec-howwhy.js';
 import { goalBarHtml, goalAskOpts, goalFieldHtml, answerBody, GOAL_TOAST } from '../spec-goal.js';
 import { qCard, bindQCards, mustAnswer } from './qcard.js';
 import { formAfterClose } from '../upgrade-map.js';
+import { lazyCall } from '../lazy.js';
 import { chipOrder, defaultProject, recentMenu } from '../recent-map.js';
 import { sampleId, tagText, prefixError } from '../spec-prefix-map.js';
 import { runMetrics, metricsText, summarizeMetrics, summaryText, roundText, unpassed, doneToastText, reviewWaitHtml, reviewDepthOptions, depthDesc } from '../spec-metrics-map.js';
@@ -135,7 +136,7 @@ function renderList() {
     el.onclick = () => toggleMore(el.dataset.more);
     el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMore(el.dataset.more, true); } };
   });
-  updateTopBtn();
+  reportReq();
 }
 // 篩選中不折「更多」：篩出來的都列出
 function groupBody(g, item, filtering = false) {
@@ -144,11 +145,9 @@ function groupBody(g, item, filtering = false) {
   return shown.map(item).join('') + (toggle == null ? ''
     : `<div class="sp-more" role="button" tabindex="0" data-more="${esc(g.key)}">${withIconHtml(open ? 'chevron-up' : 'chevron-down', toggle)}</div>`);
 }
-// 頂列 Spec 按鈕：有在等你的紀錄時亮起
-function updateTopBtn() {
-  const btn = $1('#spec-btn'); if (!btn) return;
-  btn.classList.toggle('working', S.runs.some((r) => r.status === 'running'));
-  btn.classList.toggle('ready', S.runs.some((r) => r.status === 'waiting'));
+// 需求鈕（T-042 R6）：只經 bus 回報這一級的狀態（執行中＝working、有在等你的＝ready），彙整與畫面在 app.js
+function reportReq() {
+  bus.emit('req:status', { kind: 'spec', working: S.runs.some((r) => r.status === 'running'), ready: S.runs.some((r) => r.status === 'waiting') });
 }
 
 // ── 步驟列 ─────────────────────────────────────────
@@ -724,8 +723,9 @@ bus.on('ws:spec', ({ ev }) => {
     upsert(ev.drift ? { ...summaryOf(ev.run), drift: ev.drift } : summaryOf(ev.run));
     if (prev && prev.status !== ev.run.status && !L) {
       const name = `需求規格 ${ev.run.input.ticketId}`;
-      if (ev.run.status === 'waiting') toast(`${name} 停下來等你回覆，按頂列的「需求規格」按鈕查看`, { ms: 8000 });
-      else if (ev.run.status === 'done') toast(doneToastText(name, ev.run), { ms: 8000, err: unpassed(ev.run) });
+      const fn = () => lazyCall('spec', 'openSpec'); // 點通知直接開（T-042 D16；不記使用計數）
+      if (ev.run.status === 'waiting') toast(`${name} 停下來等你回覆，按頂列的「需求」查看`, { ms: 8000, fn });
+      else if (ev.run.status === 'done') toast(doneToastText(name, ev.run), { ms: 8000, err: unpassed(ev.run), fn });
       else if (ev.run.status === 'error') toast(`${name} 出錯停下來了：${ev.run.error || ''}`, { err: true, ms: 8000 });
     }
     if (root && S.view === 'run' && S.cur?.id === ev.run.id) {
@@ -734,7 +734,7 @@ bus.on('ws:spec', ({ ev }) => {
       S.cur = ev.run; renderRun();
       main.scrollTop = before !== ev.run.status && ev.run.status !== 'running' ? 0 : keep; // 停下來（等你／完成／出錯）時，面板在最上面
     }
-    renderList(); updateTopBtn();
+    renderList(); reportReq();
   } else if (ev.type === 'log' && root && S.view === 'run' && S.cur?.id === ev.runId) {
     S.cur.steps[ev.step].log.push(ev.line);
     const el = $(`#log-${ev.step}`);
@@ -747,9 +747,9 @@ bus.on('ws:spec', ({ ev }) => {
 export async function loadSpecRuns() {
   try {
     const [m, x] = await Promise.all([S.meta || call('GET', '/api/spec/meta'), call('GET', '/api/spec/runs?drift=0')]);
-    S.meta = m; if (!S.loaded) S.runs = x.runs; S.loaded = true; updateTopBtn();
+    S.meta = m; if (!S.loaded) S.runs = x.runs; S.loaded = true; reportReq();
   } catch { return; /* 插件沒啟用 */ }
-  call('GET', '/api/spec/runs').then((x) => { S.runs = x.runs; updateTopBtn(); if (root) renderList(); }).catch(() => {});
+  call('GET', '/api/spec/runs').then((x) => { S.runs = x.runs; reportReq(); if (root) renderList(); }).catch(() => {});
 }
 
 // pre：從需求簡報／需求問答升級過來的預填 { raw, brief, project }（T-007 R8）；不帶＝和以前一樣

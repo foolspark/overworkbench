@@ -276,7 +276,8 @@ test('AC6.1 沒通過的 spec 標題與通知看得出來', () => {
   assert.equal(unpassed({ status: 'done', steps: { spec: { passed: true } } }), false);
   assert.equal(unpassed({ status: 'done', steps: { spec: {} } }), false);
   assert.equal(doneToastText('T-1', bad), 'T-1 的 spec 寫出了，但審查沒通過');
-  assert.equal(doneToastText('T-1', { status: 'done', steps: { spec: { passed: true } } }), 'T-1 的 spec 產出了，按頂列的「需求規格」按鈕查看');
+  // 依據 T-042（S6，R6／D16）：頂列三顆需求鈕收成一顆「需求」，通知改指它
+  assert.equal(doneToastText('T-1', { status: 'done', steps: { spec: { passed: true } } }), 'T-1 的 spec 產出了，按頂列的「需求」查看');
   const src = fs.readFileSync(path.join(HERE, '..', 'web', 'js', 'ui', 'spec.js'), 'utf8');
   assert.match(src, /審查未通過/);
   assert.match(src, /規格已寫出，但審查沒通過/, '結果卡也看得出沒通過');

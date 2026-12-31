@@ -1,6 +1,6 @@
 // vibe.js — 需求簡報（vibe 插件）：白話需求 → 快速模型整理成需求簡報（brief，T-007 R7）
 // 有 brief 時可以升級：「送去需求問答」「轉成需求規格」（目標插件開著才顯示，R8）；升級不清空這裡的內容。
-import { $, h, toast, copyText, withIcon, keyHint, isModEnter } from '../util.js';
+import { h, toast, copyText, withIcon, keyHint, isModEnter } from '../util.js';
 import { api, bus } from '../api.js';
 import { plug } from '../store.js';
 import { openLayer, confirmBox } from './layer.js';
@@ -9,6 +9,7 @@ import { openNewConversation } from './newconv.js';
 import { openGrillRuns } from './grillrun.js';
 import { openSpec } from './spec.js';
 import { vibeButtons, fillQuestion, grillPrefill } from '../upgrade-map.js';
+import { lazyCall } from '../lazy.js';
 
 // 關掉圖層只是收起：內容與進行中的整理都保留；只有「清除」或用掉結果（填入／開新對話）才清空
 let S = null; // 跨開關保留的狀態與節點
@@ -44,10 +45,11 @@ function sync() {
   S.clearBtn.disabled = !!S.ac || (!has && !S.src.value.trim());
   const shown = new Set(vibeButtons({ hasBrief: !!S.brief, grillOn: plug.bg('grill.vibe-to-grill'), specOn: plug.bg('spec.vibe-to-spec') }));
   for (const [id, k] of Object.entries(BTN)) S[k].classList.toggle('hide', !shown.has(id));
-  const btn = $('#vibe-btn');
-  btn?.classList.toggle('working', !!S.ac);
-  if (L || S.ac) btn?.classList.remove('ready');
+  if (L || S.ac) S.ready = false;
+  reportReq();
 }
+// 需求鈕（T-042 R6）：只經 bus 回報自己這一級（整理中＝working、關著時整理好＝ready），彙整與畫面在 app.js
+const reportReq = () => bus.emit('req:status', { kind: 'vibe', working: !!S?.ac, ready: !!S?.ready });
 
 function reset() {
   S.ac?.abort();
@@ -105,7 +107,7 @@ async function gen() {
     if (r.note) toast(r.note, { ms: 5000 }); // 背景工作的退路：「由 X 執行（Y 不支援這項）」（#116）
     S.out.value = r.text; S.brief = r.brief || null; S.out.classList.remove('hide'); S.hint.classList.remove('hide');
     S.status.replaceChildren(withIcon('check', `${((Date.now() - t0) / 1000).toFixed(1)} 秒`, 'ok'));
-    if (!L) { $('#vibe-btn')?.classList.add('ready'); toast('需求簡報整理好了，按左上的「需求簡報」按鈕查看', { ms: 6000 }); }
+    if (!L) { S.ready = true; toast('需求簡報整理好了，按頂列的「需求」查看', { ms: 6000, fn: () => lazyCall('vibe', 'openVibe') }); } // 點了直接開（不記使用計數：接回不算新的一次）
   } catch (e) {
     S.status.textContent = e.name === 'AbortError' ? '已取消' : '';
     if (e.name !== 'AbortError') toast('需求簡報整理失敗：' + e.message, { err: true, ms: 5000 });

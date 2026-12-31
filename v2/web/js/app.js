@@ -24,7 +24,7 @@ import { runsToLoad } from './lazy-map.js';
 import { closeAllLayers, menu } from './ui/layer.js';
 import { track } from './track.js';
 import { PLUGIN_COMMANDS } from './action-registry-map.js';
-import { reqItems, reqVisible } from './req-map.js';
+import { reqItems, reqVisible, reqStatus } from './req-map.js';
 import { wireGrill } from './ui/grill.js';
 import { wirePeers, peerMoreItem } from './ui/peers.js';
 import { wireCacheHint } from './ui/cachehint.js';
@@ -208,14 +208,29 @@ function moreMenu(btn) {
 
 // 「需求」選單（T-042）：四個深度依 req-map.js 的 reqItems（各表面自己的閘控 key）產生；開選單本身不計數，
 // 選了某項才記那個深度既有的 id（vibe.open／grill.open／spec.open），再開面板（經 lazyCall 包裝，載不到只 toast、下次可重試）
+// 各項帶自己那一級的狀態點（D6：進行中 working、等你 ready），和需求鈕同一份彙整
 function reqMenu(x, y, surface) {
   const open = { openVibe, openGrillRuns, openSpec };
   const REQ_ICON = { vibe: 'sparkles', grill: 'circle-help', spec: 'compass', auto: 'zap' };
+  const { dots } = reqStatus(reqByKind, plug.bg, booting);
   menu(x, y, reqItems(plug.bg, surface).map((it) => ({
-    icon: REQ_ICON[it.k], label: it.label, sub: it.sub,
+    icon: REQ_ICON[it.k], label: it.label, sub: it.sub, dot: dots[it.k],
     fn: () => { track(it.track); return it.pre ? open[it.open](it.pre) : open[it.open](); },
   })));
 }
+
+// 需求鈕的狀態（T-042 R6）：三個面板只經 bus 'req:status' 回報自己那一級 {kind, working, ready}，不碰需求鈕 DOM；
+// 這裡記住各 kind 最後一次回報（boot 期間也照記），交給 reqStatus 彙整（top 表面的 gate；booting 只影響畫面）。
+// 任一級進行中 → .working（脈動）、任一級等你 → .ready（紅點）；插件開關或 runner 變動（settings／agent）跟著重畫，boot 結束重畫一次
+const reqByKind = {};
+function applyReqStatus() {
+  const st = reqStatus(reqByKind, plug.bg, booting);
+  const b = $('#req-btn'); if (!b) return;
+  b.classList.toggle('working', st.working); b.classList.toggle('ready', st.ready);
+}
+bus.on('req:status', ({ kind, working, ready } = {}) => { if (!['vibe', 'grill', 'spec'].includes(kind)) return; reqByKind[kind] = { working: !!working, ready: !!ready }; applyReqStatus(); });
+bus.on('settings', () => applyReqStatus());
+bus.on('agent', () => applyReqStatus());
 
 // 使用計數（T-034 R8）：run() 是快捷鍵、命令面板、#issues-btn 這類入口的唯一記錄點，同一功能共用 id；走 run() 的入口不另外 track
 const CMD_USAGE = { palette: 'palette.open', new: 'tab.new', 'close-tab': 'tab.close', 'next-tab': 'tab.next', 'prev-tab': 'tab.prev', 'toggle-side': 'sidebar.toggle', 'toggle-insp': 'inspector.toggle', kb: 'kb.open', issues: 'handoff.open', settings: 'settings.open' };
@@ -321,7 +336,7 @@ async function boot() {
   $('#more-btn').onclick = (e) => moreMenu(e.currentTarget);
   await Promise.all([loadConvs(), loadActions(), loadIssues()]);
   markConvsLoaded(); // 對話清單第一次載完：首頁才畫接著上次／最近對話（之前一律當載入中，不閃空狀態）
-  booting = false; applyPlugins(); // 清單已畫出：背景載入需求面板的執行紀錄
+  booting = false; applyPlugins(); applyReqStatus(); // 清單已畫出：背景載入需求面板的執行紀錄；需求鈕照 boot 期間記下的面板狀態重畫
   preloadActions().catch(() => {}); // 其他已啟用 agent 的動作清單（#92）：趕在 loadModels 這類可能很久的請求之前送出
   loadUpdate().catch(() => {});
   loadModels(); renderTabs(); renderEmpty(); renderInspector(); renderActionbar(); renderModelSel();

@@ -1,11 +1,8 @@
 /* ── 需求 → Spec（spec 插件；樣式都收在 .sp 底下） ── */
-#spec-btn, #grill-btn { position: relative; }
-#grill-btn.working { animation: pulse 1.2s var(--motion-loop); /* motion-ok：持續型（脈動）只在進行中出現，週期不是一檔動態；減少動態時 --motion-loop＝0 停住 */ color: var(--accent); }
-#grill-btn.ready::after { content: ''; position: absolute; top: 3px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
-#spec-btn.working { animation: pulse 1.2s var(--motion-loop); /* motion-ok：持續型（脈動）只在進行中出現，週期不是一檔動態；減少動態時 --motion-loop＝0 停住 */ color: var(--accent); }
-#spec-btn.ready::after { content: ''; position: absolute; top: 3px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
-/* 頂列「需求」下拉鈕（T-042）：圖示＋文字＋下拉箭頭，按下開四個深度的選單 */
-#req-btn { flex: 0 0 auto; padding: 4px 8px; }
+/* 頂列「需求」下拉鈕（T-042）：圖示＋文字＋下拉箭頭，按下開四個深度的選單；任一深度進行中脈動、任一等你亮紅點（app.js 彙整三個面板的回報） */
+#req-btn { flex: 0 0 auto; padding: 4px 8px; position: relative; }
+#req-btn.working { animation: pulse 1.2s var(--motion-loop); /* motion-ok：持續型（脈動）只在進行中出現，週期不是一檔動態；減少動態時 --motion-loop＝0 停住 */ color: var(--accent); }
+#req-btn.ready::after { content: ''; position: absolute; top: 3px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
 #req-btn .il { display: flex; align-items: center; gap: 4px; }
 .req-caret { flex: 0 0 auto; opacity: .6; }
 .box.spec { width: min(1280px, 96vw); height: 90vh; }

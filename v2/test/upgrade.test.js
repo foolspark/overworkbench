@@ -215,11 +215,12 @@ test('AC11.4 只開 spec 或 grill 時行為不變', async () => {
     const rs = a.indexOf('function reqMenu(');
     assert.ok(rs >= 0, 'app.js 有 reqMenu');
     const rmSrc = a.slice(rs, a.indexOf('\n}', rs) + 2);
-    const { reqItems } = await import('../web/js/req-map.js');
+    const { reqItems, reqStatus } = await import('../web/js/req-map.js');
     const log = []; let items = null;
+    // 依據 T-042（S6）：reqMenu 多讀 reqStatus／reqByKind／booting 畫各項狀態點（不影響 track 與開面板）
     // eslint-disable-next-line no-new-func
-    const reqMenu = new Function('menu', 'track', 'openVibe', 'openGrillRuns', 'openSpec', 'plug', 'reqItems', `${rmSrc}\nreturn reqMenu;`)(
-      (_x, _y, it) => { items = it; }, (id) => log.push(['track', id]), (...x) => log.push(['openVibe', x]), (...x) => log.push(['openGrillRuns', x]), (...x) => log.push(['openSpec', x]), { bg: () => true }, reqItems);
+    const reqMenu = new Function('menu', 'track', 'openVibe', 'openGrillRuns', 'openSpec', 'plug', 'reqItems', 'reqStatus', 'reqByKind', 'booting', `${rmSrc}\nreturn reqMenu;`)(
+      (_x, _y, it) => { items = it; }, (id) => log.push(['track', id]), (...x) => log.push(['openVibe', x]), (...x) => log.push(['openGrillRuns', x]), (...x) => log.push(['openSpec', x]), { bg: () => true }, reqItems, reqStatus, {}, false);
     reqMenu(0, 0, 'top');
     assert.deepEqual(log, [], '開選單不計數');
     const want = [['vibe.open', 'openVibe', []], ['grill.open', 'openGrillRuns', []], ['spec.open', 'openSpec', []], ['spec.open', 'openSpec', [{ mode: 'auto' }]]];
