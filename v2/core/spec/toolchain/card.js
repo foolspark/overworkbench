@@ -122,7 +122,7 @@ export function modelHint(spec, sid, acs = null) {
   if (!slice) return { model: '', hits: [] };
   const want = acs?.length ? acs : slice.acs;
   const text = [slice.text, ...spec.acceptance.filter((a) => want.includes(a.id)).map((a) => a.text)].join('\n')
-    .replace(/^- \*\*S\d+[a-z]?\*\*\s*/, '').replace(/^\s*- 測試：.*$/gm, '');
+    .replace(/^- \*\*S\d+[a-z]?\*\*\s*/, '').replace(/^\s*- (測試|失敗情況)：.*$/gm, '');
   const hits = [];
   for (const c of text.split(/[，。；\n]|｜隔離：/)) {
     const other = (c.match(SID_RE) || []).some((s) => s !== parent && s !== sid);
@@ -213,6 +213,7 @@ export function buildCard(spec, sid, { acs = null, handoffs = [], excerpts = nul
   L.push(`- commit（切片 commit，每片兩筆）：先程式＋測試 \`${cmd('commitCli', `${id} ${sid} --part code --title "<類型>(<範圍>): <短說明>" --why "<為什麼>"`)}\`，再證據、切片 JSON 與報告 \`${cmd('commitCli', `${id} ${sid} --part docs`)}\`；只有文件的切片用 \`--part all\`（也要 --title、--why）一筆。標題的短說明 30 字內、不寫 [S<n>] 和 AC（工具會補 [${sid}]；\`[${id} AC…]\` 程式那筆寫在內文結尾、證據那筆接在標題尾端），細節寫進 --why；要署名的 commit 尾行用 \`--trailer "Co-Authored-By: …"\`（可重複），不要事後 --amend`);
   L.push(`- report（寫完切片 JSON 組報告，有資料問題時結束碼 1，修到沒問題）：\`${cmd('reportCli', `docs/specs/${id}_報告.html`)}\``);
   L.push(`- finish（收尾機械檢查）：\`${cmd('finishCli', `"${sp}"`)}\``);
+  L.push(`- pr（全部切片做完後產 PR 標題與描述草稿，push 與開 PR 由人執行）：\`${cmd('prCli', `"${sp}"`)}\``);
   L.push('', 'ISSUES.md 不經 commit-cli、不放進帶標記的 commit。');
   h2('切片 JSON 骨架');
   L.push(`開工第一步先把骨架寫到 docs/specs/${id}_evidence/slices/${sid}.json，改到檔時同步加進 handoff.files（每個元素寫成 { "path": "…", "what": "…" }）；不是本片改的未提交檔（使用者放的輸入檔等）列進 notMine。`);
@@ -232,7 +233,7 @@ export function sliceRules(id, sid) {
   const ev = `docs/specs/${id}_evidence/`;
   return [
     '- 範圍：只做這張卡的切片與 AC。開工前先跑 preflight，照結束碼處理：0 通過；2 重疊時，列出的檔全是本片切片 JSON 的 handoff.files 或證據路徑就當成上次中斷、直接接續，其他重疊不改任何檔就交回；任何情況都不准 stash、checkout、reset。',
-    '- TDD：先寫會失敗的測試、跑出紅燈，再實作到綠燈；紅燈、綠燈都用 evidence 指令跑並存檔。',
+    '- TDD：先寫會失敗的測試、跑出紅燈，再實作到綠燈；紅燈、綠燈都用 evidence 指令跑並存檔。AC 底下的檢查點（邊界／失敗）也各要有測試案例，算在那條 AC 裡。',
     '- 同片：同一行為的測試、守護型測試和它守的實作放在同一片，不拆到不同切片；守護型測試（本來就會過、用來鎖住不能破的行為）不必先紅，證據改用 evidence-cli 的 --guard <理由> 存。',
     '- 測試：只跑這個切片相關的測試檔（related 列出的：檔名或類別名命中的，含引用本片動過的場景／prefab 檔名的守護測試，並固定帶上公開閘門測試；列出的全部都要跑，不要自己刪減），完整 npm test 整輪只跑一次、交給收尾子代理。測試和長指令一律在前景跑，Bash 工具明寫 timeout: 600000，不用 run_in_background，也不用 until／sleep 輪詢；不用 python3；改程式檔一律用 Write／Edit，不用 heredoc／node -e 寫含反斜線的內容（Edit 對不上多半是 CRLF，縮小比對範圍再改）；暫存檔放 .git/cc-tmp/<切片編號>/，不用系統 Temp。子代理等不到背景通知，所以這幾條由 cc-slice 的守門 hook 機械強制：沒帶 timeout 自動補、背景執行與輪詢、git stash／checkout／reset／restore、拿掉測試 skip、heredoc／node -e 把反斜線寫進程式檔、碰系統 Temp 會被擋下；被擋就照它給的原因改做法，不要換寫法繞過。平台相依、在這台機器 skip 的測試不拿掉 skip 硬跑，標「待 CI 驗」寫進 watch。',
     '- 讀檔：大檔先用 Grep 找位置，再用 offset／limit 讀需要的段落，不整份讀。',
@@ -240,7 +241,7 @@ export function sliceRules(id, sid) {
     '- 不符合：在原上下文修、重拍，最多自己修 3 次，每次的假設、改法、結果寫進切片 JSON 的 selfRepairs；3 次還不符合就標「不符合」、附最後一張證據，交回。原因是 spec 缺口時不修，照下一條。',
     '- 規格缺口：spec 沒寫的事不自己補（守基準線的順手修正也一樣）。用 ask 指令加題，句尾寫「預設：代號｜理由：一句話｜已自動套用」（不要寫「→」），照推薦方案在原切片繼續做，並寫進切片 JSON 的 decisions，每筆帶 gap（缺口題號，例 "GAP-3"），沒有題號的 decisions commit 時會被擋；純實作細節不放 decisions，寫 handoff.notes。AI 自己驗證通過的實測題，在選項括號後面接「→ 符合（AI 自驗：證據檔相對路徑）」；AI 驗不了的留空等人回覆。',
     `- 報告：照上面的骨架寫切片 JSON（verdict：pass／fail／wait／na；mode：auto 自動測試／manual；plain 一句白話，重點用 {v:數值或輸出}、{e:畫面元素}、{k:關鍵條件} 標），再跑 report 指令；不要手寫或手改報告 html。`,
-    `- commit：用 commit 指令，每片兩筆：先 --part code 程式＋測試，再 --part docs 證據、切片 JSON 與報告（只有文件的切片 --part all 一筆）；不自己跑 git commit；ISSUES.md 不進 commit。`,
+    `- commit：用 commit 指令，每片兩筆：先 --part code 程式＋測試，再 --part docs 證據、切片 JSON 與報告（只有文件的切片 --part all 一筆；docs/specs 被 .gitignore 忽略時 --part docs 自動略過、只有程式那一筆）；不自己跑 git commit；ISSUES.md 不進 commit。`,
     '- 命名：子代理的 description 命名約定（工作台依它把用量歸到切片）：派給某切片的所有子代理（開發、審查、修正、自驗重拍）都要寫 description，所有子代理的 description 以 S<n> 開頭（S4a、S4b 歸 S4）；收尾、驗收子代理的 description 以「收尾」或「驗收」開頭。',
     '- 上下文：估計到約 10 萬 tokens 時，先 commit 已完成且驗證過的部分並交回，附剩下的 AC 和接手要知道的重點（同時寫進切片 JSON 的 handoff，status 填 partial）。',
     `- 回報：只回這幾行，不貼過程：commit hash（程式、證據各一）；每條 AC 一行「AC｜符合／不符合／要人實測｜證據路徑」；新增的缺口題號（沒有寫「無」）；測試結果檔路徑。`,
@@ -276,8 +277,8 @@ function shotUnityLines(id) {
   ];
 }
 
-const TOOL_KEYS =['preflightCli', 'evidenceCli', 'relatedCli', 'askCli', 'commitCli', 'finishCli', 'guardsCli', 'shotUnityCli', 'reportCli'];
-const TOOL_FILES = { preflightCli: 'preflight-cli.js', evidenceCli: 'evidence-cli.js', relatedCli: 'related-cli.js', askCli: 'ask-cli.js', commitCli: 'commit-cli.js', finishCli: 'finish-cli.js', guardsCli: 'guards-cli.js', shotUnityCli: 'shot-unity-cli.js', reportCli: 'report-cli.js' };
+const TOOL_KEYS =['preflightCli', 'evidenceCli', 'relatedCli', 'askCli', 'commitCli', 'finishCli', 'guardsCli', 'shotUnityCli', 'reportCli', 'prCli'];
+const TOOL_FILES = { preflightCli: 'preflight-cli.js', evidenceCli: 'evidence-cli.js', relatedCli: 'related-cli.js', askCli: 'ask-cli.js', commitCli: 'commit-cli.js', finishCli: 'finish-cli.js', guardsCli: 'guards-cli.js', shotUnityCli: 'shot-unity-cli.js', reportCli: 'report-cli.js', prCli: 'pr-cli.js' };
 /** 工具絕對路徑：meta.tools 有就用，沒有的用 v2/core/spec 根目錄（card.js 的上一層）組 */
 export function toolPaths(tools) {
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..').replace(/\\/g, '/');

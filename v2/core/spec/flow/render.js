@@ -72,6 +72,12 @@ export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, hea
   const uncovered = AC.filter((a) => !covered.has(a.id)).map((a) => a.id);
   add(!uncovered.length, '每條驗收條件都被切片涵蓋', uncovered.length ? `沒有切片涵蓋：${uncovered.join('、')}` : '');
 
+  // 失敗情況（falsify）：舊 spec 的 AC 沒有這個欄位就不加這一項，lint 輸出和以前逐字相同（spec-rebase-detect B9）
+  if (AC.some((a) => a && 'falsify' in a)) {
+    const vague = AC.filter((a) => !one(a.falsify) || one(a.falsify) === one(a.then)).map((a) => a.id);
+    add(!vague.length, '每條驗收條件都寫得出失敗情況', vague.length ? `沒寫或只重抄 Then：${vague.join('、')}` : '');
+  }
+
   const badRef = S.flatMap((s) => [
     ...list(s.acs).filter((a) => !acIds.has(a)).map((a) => `${s.id}→${a}`),
     ...list(s.blockedBy).filter((b) => !sIds.has(b) || b === s.id).map((b) => `${s.id} 擋 ${b}`),
@@ -82,18 +88,18 @@ export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, hea
   const proto = AC.length > 0 && AC.every((a) => a.kind === '原型確認');
   if (size === 'S' || proto) add(true, '正向＋邊界案例', size === 'S' ? 'S 規模只要求正向' : '原型先行：穩定後再補邊界案例');
   else {
+    // 邊界／失敗寫成 AC 底下的檢查點（checks）；舊 spec 另開成 AC 的照樣算
     const thin = R.filter((r) => {
-      const ks = AC.filter((a) => a.req === r.id).map((a) => a.kind);
+      const ks = AC.filter((a) => a.req === r.id).flatMap((a) => [a.kind, ...list(a.checks).filter((c) => one(c?.text)).map((c) => c.kind)]);
       return !ks.includes('正向') || !(ks.includes('邊界') || ks.includes('失敗'));
     }).map((r) => r.id);
     add(!thin.length, '每條需求都有正向和邊界（或失敗）案例', thin.length ? `缺：${thin.join('、')}` : '');
   }
 
-  // 規模閘門用程式數（原本在 AI 審查清單，和上面的正向＋邊界檢查一輪一輪互相推翻）；規模取捨的決策選了全做才放行。
-  // 只在超標時列出，沒超標的 lint 輸出和以前逐字相同（spec-rebase-detect B9、AC5.2 鎖住）
+  // AC 總數只提示（⚠）、不擋：當成閘門時修訂會為了壓條數硬併 AC，和上面的正向＋邊界檢查互相推翻（CC-143）。
+  // 只在超過參考值時列出，沒超過的 lint 輸出和以前逐字相同（spec-rebase-detect B9、AC5.2 鎖住）
   const max = AC_LIMIT[size] || AC_LIMIT.M;
-  const allIn = list(decisions).some((d) => /全做/.test(one(d.text)) && /規模|上限|拆/.test(one(d.question)));
-  if (AC.length > max) add(allIn, `AC 總數在規模上限內（${size} ${max} 條）`, allIn ? `${AC.length} 條，決策選了全做` : `${AC.length} 條，超過 ${AC.length - max} 條：合併重複驗同一件事的 AC，或把次要需求移到「不做什麼」`);
+  if (AC.length > max) add(true, `AC 總數參考值（${size} ${max} 條）`, `${AC.length} 條，超過參考值 ${AC.length - max} 條（只提示，不擋）`, true);
   const fat = S.filter((s) => list(s.acs).length > SLICE_AC_MAX).map((s) => `${s.id}（${list(s.acs).length} 條）`);
   if (fat.length) add(false, `每個切片最多 ${SLICE_AC_MAX} 條 AC`, `超過：${fat.join('、')}`);
 
@@ -122,6 +128,10 @@ export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, hea
   if (list(versions).length) {
     const { fail, warn } = checkVersions(spec, versions);
     add(!fail.length, '寫死的版號符合基準 commit', [...fail, ...warn].join('；'), !fail.length && warn.length > 0);
+  }
+  if (list(versions).some((v) => v?.releaseOnly)) {
+    const bumps = releaseBumps(spec, versions);
+    add(!bumps.length, '沒有要功能 PR 升版號的 AC', bumps.length ? `${bumps.join('；')}；CI 的 version-guard 擋功能 PR 改版號，版號由 release PR 升，這類 AC 刪掉或改成驗「版號不變」` : '');
   }
   // 掃描後 HEAD 前進了（問答拖久、期間別的票 commit）：只提醒，不擋（D8）
   if (heads?.scan && heads?.write && heads.scan !== heads.write) add(true, '掃描和寫檔時的基準 commit 相同', `掃描時 HEAD 是 ${heads.scan}，寫檔時是 ${heads.write}；版號表和檔頭的基準 commit 以寫檔時為準`, true);
@@ -213,6 +223,8 @@ export function renderOutline(run, o, { meta = {} } = {}) {
       for (const e of escapes) L.push(`  - ${one(e.missing)} → 照建議：${one(e.suggestion) || '—'}（應該在 ${one(e.shouldBeAsked) || '—'} 問到）`);
     }
   }
+  h2('人讀重點');
+  L.push(...digestLines(run, o, { outline: true }));
   h2('目標');
   L.push(one(run.goal?.text || c.goalRestated) || '—');
   const sum = paras(o.summary);
@@ -268,6 +280,24 @@ export function versionDiffs(spec, versions) {
   }
   return out;
 }
+// CC-141：標 releaseOnly 的檔（CI 有 version-guard 時的根目錄 package.json）版號只由 release PR 升；AC 寫了比基準新的版號＝要功能 PR 升版。
+// 同一筆 AC 也提到其他版號檔時，等於或高於那些檔的版號當作它們的升版目標，不算
+export function releaseBumps(spec, versions) {
+  const table = list(versions).filter((v) => v && v.file && /^\d+\.\d+\.\d+$/.test(String(v.version)));
+  const at = (v, t) => new RegExp(`(?<![\\w./-])${esc(v.file)}(?![\\w/-]|\\.\\w)`).test(t) || (v.name && new RegExp(`(?<![\\w./-])${esc(v.name)}(?![\\w-])`).test(t));
+  const out = [];
+  for (const v of table.filter((x) => x.releaseOnly)) {
+    for (const a of list(spec.acceptance)) {
+      const t = rowText(a);
+      if (!at(v, t)) continue;
+      const others = table.filter((o) => o !== v && at(o, t));
+      const up = [...new Set(t.match(VER_RE) || [])].filter((x) => cmpVer(x, v.version) > 0 && !others.some((o) => cmpVer(x, o.version) >= 0));
+      if (up.length) out.push(`${a.id}：${v.file} 寫到 ${up.join('、')}（基準 commit 是 ${v.version}）`);
+    }
+  }
+  return out;
+}
+
 // lintSpec／lintOutline 用的訊息（輸出和拆函式之前逐字相同，B9）
 function checkVersions(spec, versions) {
   const fail = [], warn = [];
@@ -352,6 +382,31 @@ export function decisionLine(d) {
   return `**${d.id}** ${d.q}${askedLabel(d)}${one(d.question) ? ` ${one(d.question)}` : ''} → ${d.choice ? `${d.choice} ` : ''}${one(d.text)}｜${d.by}｜${d.date}｜${d.basis}${d.assumed ? '｜⚠ 未確認' : ''}`;
 }
 
+// 人讀重點：人審 spec 時只讀這段就好。內容全由程式從既有欄位組出（不多一次 AI 呼叫、不會和正文不同步）；
+// 段名不和 card.js parseSpec 讀的段落重複，切片寫成子行、不用「- **S1**」開頭，派工卡與模型建議照舊。
+// 人拍板的地方是第 4 步大綱，所以大綱也帶（outline：大綱的切片只有標題、AC 只有估計數，目標緊接在下一段就不重複）；
+// 不做什麼只列項目、理由留在正文（T-028 實測 18 條帶理由時這段長到讀不完）；送 AI 審查前用 stripDigest 拿掉
+function digestLines(run, spec, { outline = false } = {}) {
+  const c = run.steps?.classify?.out || {};
+  const AC = list(spec.acceptance), S = list(spec.slices), oos = list(spec.outOfScope);
+  const L = ['> 人審先讀這段：不做什麼、切片的粒度與順序最值得挑，錯在這裡改起來最便宜；細節在後面各段。'];
+  const goal = one(c.goalRestated) || one(c.restate);
+  if (goal && !outline) L.push(`- 目標：${goal}`);
+  const est = Math.round(Number(spec.acEstimate)) || 0;
+  const acs = outline ? (est ? `驗收條件約 ${est} 條（估計）` : '') : `驗收條件 ${AC.length} 條`;
+  L.push(`- 規模：${[`需求 ${list(spec.requirements).length} 條`, acs, `不做 ${oos.length} 項`, `切片 ${S.length} 片`].filter(Boolean).join('、')}`);
+  L.push(oos.length ? '- 不做什麼（理由見「不做什麼」段）：' : '- 不做什麼：（無）');
+  for (const o of oos) L.push(`  - ${one(o.text)}`);
+  L.push(S.length ? '- 切片（照開發順序）：' : '- 切片：（無）');
+  for (const x of S) L.push(outline ? `  - ${x.id} ${one(x.title)}` : `  - ${x.id} ${one(x.title)}（AC ${list(x.acs).length} 條；擋：${list(x.blockedBy).join(', ') || '無'}）`);
+  const assumed = list(run.decisions).filter((d) => d.assumed).length;
+  const unsure = list(spec.assumptions).filter((a) => a.confidence === '低' || a.confidence === '待查證').length;
+  if (assumed || unsure) L.push(`- 還沒確認：${[assumed && `${assumed} 題照 AI 建議帶過`, unsure && `${unsure} 條假設信心低或待查證`].filter(Boolean).join('、')}，見「${outline ? '假設' : '假設與待確認'}」`);
+  return L;
+}
+// 送 AI 審查的文件拿掉「人讀重點」：內容和正文重複，審查讀正文就好（省 token，也不讓審查去挑這段）
+export const stripDigest = (md) => (typeof md === 'string' ? md.replace(/\n## 人讀重點\n[\s\S]*?(?=\n## |$)/, '') : md);
+
 // ── 6 Specs & Trace（Markdown）──────────────────────────────────
 // meta：{ version, date, owner, head, dirty, mode, model, draft, history }
 // forReview（T-020 R4）：第 5 步送審用，拿掉追溯鏈～證據規則與變更紀錄這些開發用固定段落；不帶時輸出不變
@@ -378,6 +433,7 @@ export function renderSpec(run, spec, { lint = [], review = null, meta = {}, for
   }
   const sum = paras(spec.summary);
   if (sum.length) L.push('', ...sum);
+  if (!forReview) { h2('人讀重點'); L.push(...digestLines(run, spec)); }
 
   h2('收件');
   L.push(`- 來源：${[src.who, src.when, src.channel].filter(Boolean).join('｜') || '未填'}`);
@@ -395,6 +451,8 @@ export function renderSpec(run, spec, { lint = [], review = null, meta = {}, for
   h2('驗收條件');
   for (const a of list(spec.acceptance)) {
     L.push(`- **${a.id}**（${a.kind}）Given ${one(a.given)}　When ${one(a.when)}　Then ${one(a.then)}`);
+    for (const c of list(a.checks)) if (one(c?.text)) L.push(`  - 檢查點（${one(c.kind) || '邊界'}）：${one(c.text)}`);
+    if (one(a.falsify)) L.push(`  - 失敗情況：${one(a.falsify)}`);
     if (one(a.test)) L.push(`  - 測試：\`${one(a.test)}\``);
   }
 
@@ -452,6 +510,7 @@ export function renderSpec(run, spec, { lint = [], review = null, meta = {}, for
   L.push(`${t} → R → AC → 切片 → commit → 測試。開發時每筆 commit 標題寫「<類型>(<範圍>): [S<n>] 短說明」（30 字內），「為什麼」寫在內文、內文結尾帶 \`[${t} AC…]\`。`);
   // commit 粒度與 web/js/ui/spec.js 的 devPrompt／autoDevPrompt 同一套（rules.test.js 鎖關鍵字串）
   L.push('', `commit 以切片為單位、每個切片兩筆：先一筆程式＋測試（feat／fix／test），再一筆該切片的證據、切片 JSON 和報告更新（docs，標題寫「[S<n>] 證據與報告 [${t} AC…]」，AC 標記接在標題尾端）；只有文件的切片一筆就好；切片太大要拆時照「同一個動作」拆（同一種改法改了多個檔是一筆），不照檔案拆；報告和證據的補修不單獨 commit，併進它所屬的那一筆；回顧文件和最終報告是收尾的一筆；驗收後同一輪回饋的修正併成一筆。`);
+  L.push('', `docs/specs 被 .gitignore 忽略的專案證據只留本機：每片只有程式那一筆（commit-cli 的 --part docs 會自動略過），證據、報告和回顧文件都不 commit。不在 main（遠端預設分支）上 commit：開工前檢查在 main 上會自動切到 feat/${t} 分支；全部切片做完後用 pr-cli 產 PR 標題與描述草稿（docs/specs/${t}_PR.md），回報時附上草稿路徑，push 與開 PR 由人執行。`);
   if (one(spec.commitExample)) L.push('', `例：\`${one(spec.commitExample)}\``);
   L.push('', '| 需求 | 驗收條件 | 切片 | commit 標記 | 測試 | 狀態 |', '|---|---|---|---|---|---|');
   for (const r of traceRows(spec, t)) L.push(`| ${r.req} | ${r.ac} | ${r.slices.join(', ') || '—'} | \`${r.tag}\` | ${cell(r.test)} | ${r.status} |`);
@@ -493,15 +552,15 @@ export function renderSpec(run, spec, { lint = [], review = null, meta = {}, for
 
   h2('證據、TDD 與回顧（開發時用）');
   L.push('每個切片做完回報時，每個 AC 都要附證據路徑，不能只說做完了。', '',
-    '- 所有程式碼一律 TDD：先寫會失敗的測試、跑出紅燈，再實作到綠燈；紅燈的測試輸出存進證據。',
+    '- 所有程式碼一律 TDD：先寫會失敗的測試、跑出紅燈，再實作到綠燈；紅燈的測試輸出存進證據。AC 底下的檢查點（邊界／失敗）也各要有測試案例，算在那條 AC 裡。',
     '- 同一行為的測試、守護型測試和它守的實作放在同一片，不拆到不同切片；守護型測試（本來就會過、用來鎖住不能破的行為）不必先紅，證據改用 evidence-cli 的 --guard <理由> 存。',
-    `- 證據存在目標專案的 \`docs/specs/${t}_evidence/\` 並 commit。畫面類附實際結果的截圖或影片，優先順序是單張截圖＞連續截圖＞影片（需要連續動作時才用連續截圖）；非畫面類（API、核心、CLI）把測試輸出或指令輸出存成文字檔。`,
+    `- 證據存在目標專案的 \`docs/specs/${t}_evidence/\` 並 commit（docs/specs 被 .gitignore 忽略的專案只留本機、不 commit）。畫面類附實際結果的截圖或影片，優先順序是單張截圖＞連續截圖＞影片（需要連續動作時才用連續截圖）；非畫面類（API、核心、CLI）把測試輸出或指令輸出存成文字檔。`,
     '- 不是靠自動測試驗證的 AC（實機、人工、AI 自驗、線上實測），不論是不是畫面類，一律要擷取證據圖片：畫面類截實際結果，非畫面類截操作當下的畫面、log 或工具輸出，只有文字紀錄不算有證據；人實測的題，AI 能自己重現（例如 adb、雙 Editor）就自己擷取，不能的請人回覆時附圖，圖存進證據資料夾才算符合。',
     '- 所有證據一律用低解析度、可以破壞性壓縮的格式（jpg／webp），能看清即可；工具只能產出 png 時也接受 png，單檔一律 ≤ 2 MB。',
     '- 拿證據的方法，以及壓縮和清理空間的方式，照專案 CLAUDE.md 的宣告。',
     `- 截圖先存進 \`docs/specs/${t}_evidence/\`（或從暫存資料夾搬進去）再用 Read 看圖核對；證據資料夾不會列進資訊欄的相關筆記，報告 html 會自動列出。`,
     '- 自行驗證：截圖前先照驗證題的步驟自己驗證預期（非畫面類先跑驗證題的指令或測試確認輸出），截圖後用 Read 看圖，逐條對照預期。不符合就自己回頭找問題修，最多自己修 3 次，每次的假設、改法和結果都寫進回顧文件的自行修復紀錄（全自動模式也寫進最終報告）；3 次還不符合時，一般模式停下回報，全自動模式標「不符合」、附最後一張證據後繼續。不符合的原因是 spec 缺口時，spec 缺口不修，照缺口規則處理。',
-    `- 最後一個切片做完時，寫回顧文件 \`docs/specs/${t}_回顧.md\` 並 commit，分五段：困難與解法、重試過的方法、踩過的坑、自行修復紀錄、流程優化建議（寫成可以拿來改規則或流程的具體建議）。`,
+    `- 最後一個切片做完時，寫回顧文件 \`docs/specs/${t}_回顧.md\` 並 commit（docs/specs 被 .gitignore 忽略的專案只留本機、不 commit），分五段：困難與解法、重試過的方法、踩過的坑、自行修復紀錄、流程優化建議（寫成可以拿來改規則或流程的具體建議）。`,
     '- 最後一個切片做完時，列出開發過程留下的暫時檔（臨時腳本、暫存資料、未 commit 的實驗檔），提示使用者移除，不要自己刪；AC 測試和 _evidence 保留。');
 
   const devEnd = L.length;
@@ -559,7 +618,7 @@ export const CHANGELOG_TITLE = '變更紀錄';
 export const CHANGELOG_PREV = ['文件和程式不一致', '相關測試', '測試可行性', '專案管線連帶', '結構事實', '定案審查'];
 // meta：{ version, date, history }；history＝{ versions:[{version:'v1', date}], adjustments:[…] }（調整過或只換基準過才有）。
 // history.versions 不存在時初版行用 { v1, run.result.date } 暫代。adjustments 依 kind 分流：
-// 沒有 kind／'調整'／'寫回' 照舊「調整：<前 80 字>（新決策…）」；'重審' 的 rebaseOnly「重審：自 a..b，無漂移」，其他「重審：自 a..b（新決策…）」，full 寫「重審（整份重跑）：」
+// 沒有 kind／'調整'／'寫回' 照舊「調整：<前 80 字>（新決策…）」；'重審' 的 rebaseOnly「重審：自 a..b，無漂移」（照判讀換基準的 judged 寫「判讀無需改條目」），其他「重審：自 a..b（新決策…）」，full 寫「重審（整份重跑）：」
 export function changelogLines(run, meta = {}) {
   const hist = meta.history, v1 = hist ? list(hist.versions)[0] || { version: 'v1', date: run.result?.date } : null;
   const out = [`- ${hist ? v1.version || 'v1' : meta.version || 'v1'} ${(hist ? v1.date : meta.date) || ''} 初版（需求規格；模式：${MODE_LABEL[run.input.mode] || run.input.mode}；模型：${run.input.model || '預設'}）`];
@@ -568,7 +627,7 @@ export function changelogLines(run, meta = {}) {
     const range = !ds.length ? '無新決策' : `新決策 ${ds[0]}${ds.length > 1 ? `–${ds[ds.length - 1]}` : ''}`;
     if (a.kind === '重審') {
       const span = `自 ${String(a.from || '').slice(0, 7)}..${String(a.to || '').slice(0, 7)}`;
-      out.push(a.rebaseOnly ? `- ${a.version} ${a.date} 重審：${span}，無漂移` : `- ${a.version} ${a.date} 重審${a.full ? '（整份重跑）' : ''}：${span}（${range}）`);
+      out.push(a.rebaseOnly ? `- ${a.version} ${a.date} 重審：${span}，${a.judged ? '判讀無需改條目' : '無漂移'}` : `- ${a.version} ${a.date} 重審${a.full ? '（整份重跑）' : ''}：${span}（${range}）`);
       continue;
     }
     const text = one(a.text);

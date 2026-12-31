@@ -133,7 +133,7 @@ function headless() {
     E({ type: 'result', status: 'success', stats });
     if (fmt === 'json') process.stdout.write(J({ session_id: id, response: reply, stats: {} }));
     if (fmt === 'text') process.stdout.write(reply + '\n');
-    process.exit(0);
+    process.stdout.write('', () => process.exit(0)); // macOS 的 pipe 輸出是非同步的：寫完再結束，長 prompt 的回應才不會被截斷
   };
   if (process.stdin.isTTY) return go('');
   let input = '';

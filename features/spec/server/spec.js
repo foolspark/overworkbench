@@ -233,7 +233,7 @@ export default function mount(app, { broadcast }) {
   };
 
   // *Cli：全自動開發的切片工具指令（用量表、組報告、切派工卡、preflight…），路徑由 core/spec 的 cliPath 在執行期組出（開發版與安裝版位置不同），斜線統一成 /
-  const cli = Object.fromEntries(Object.entries({ usageCli: 'usage', reportCli: 'report', cardCli: 'card', preflightCli: 'preflight', evidenceCli: 'evidence', relatedCli: 'related', askCli: 'ask', commitCli: 'commit', finishCli: 'finish', guardsCli: 'guards', shotUnityCli: 'shot-unity', verifyCli: 'verify', baselineCli: 'baseline' }).map(([k, n]) => [k, cliPath(n)]));
+  const cli = Object.fromEntries(Object.entries({ usageCli: 'usage', reportCli: 'report', cardCli: 'card', preflightCli: 'preflight', evidenceCli: 'evidence', relatedCli: 'related', askCli: 'ask', commitCli: 'commit', finishCli: 'finish', prCli: 'pr', guardsCli: 'guards', shotUnityCli: 'shot-unity', verifyCli: 'verify', baselineCli: 'baseline' }).map(([k, n]) => [k, cliPath(n)]));
   // sliceAgent：全自動開發派工用的自訂子代理（CC-95 ⑥），裝不了是 null
   app.get('/api/spec/meta', wrap(() => ({ steps: STEPS, modes: MODE_LABEL, prefs: store.prefs(), mock: !!process.env.SP_CLAUDE_BIN, dir: SPEC_DIR, ...cli, sliceAgent: ensureSliceAgent() })));
   app.get('/api/spec/project', wrap(async (req) => ({ info: await projectInfo(req.query.dir) })));
@@ -350,7 +350,8 @@ export default function mount(app, { broadcast }) {
       return { detect: d, canRebase: { ok: cr.ok, reason: gateReason(cr, d) }, sinceJudge };
     }
     if (action === 'rebase-only') {
-      // 無漂移時只換基準（T-027 R10）：守門比照 writeback，再於伺服器端重新偵測；影響路徑有 commit 就要 AI 判讀，不能只換基準
+      // 無漂移時只換基準（T-027 R10）：守門比照 writeback，再於伺服器端重新偵測；影響路徑有 commit 就要 AI 判讀，不能只換基準。
+      // 例外：判讀完成且建議只換基準（每條不受影響、沒有新衝突）時照判讀範圍換到判讀時的 HEAD，判讀後的新 commit 不算進去
       const run = store.loadRun(id);
       if (!run) throw httpError(404, '找不到這筆執行紀錄');
       if (run.rebase?.status === 'running') throw httpError(409, '判讀中');
@@ -359,9 +360,11 @@ export default function mount(app, { broadcast }) {
       const [d, statusOf] = await Promise.all([detect(run, dir), issueStatuses([run])]);
       const cr = await canRebase(run, dir, statusOf(run));
       if (!cr.ok || !d.ok) throw httpError(409, gateReason(cr, d));
-      if (d.paths.count > 0) throw httpError(409, `影響路徑有 ${d.paths.count} 筆 commit，需要 AI 判讀`);
+      const judged = run.rebase?.status === 'done' && run.rebase.suggest === 'none' && !!run.rebase.to;
+      if (!judged && d.paths.count > 0) throw httpError(409, `影響路徑有 ${d.paths.count} 筆 commit，需要 AI 判讀`);
       if (logging.has(id) || engine.active.has(id)) throw httpError(409, '只有已完成、沒有在執行或調整的 spec 才能只換基準'); // 偵測期間狀態變了
-      return { run: engine.rebaseOnly(id, { base: d.base, head: d.head, head7: (await shortHash(dir, d.head)) || d.head.slice(0, 7) }) };
+      const base = judged ? run.rebase.from : d.base, head = judged ? run.rebase.to : d.head;
+      return { run: engine.rebaseOnly(id, { base, head, head7: (await shortHash(dir, head)) || head.slice(0, 7), judged }) };
     }
     if (action === 'rebase-judge') {
       // AI 重審判讀（T-027 R12、R18、R22）：守門同 rebase-only；開始前重算 canRebase 與 detect.ok。

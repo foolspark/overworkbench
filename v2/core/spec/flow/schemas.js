@@ -134,8 +134,11 @@ const PLAN_FIELDS = {
   acceptance: arr(obj({
     id: str('AC<需求號>.<序號>，例 AC2.1'),
     req: str('R 編號'),
-    kind: { type: 'string', enum: ['正向', '邊界', '失敗', '原型確認'] },
+    kind: { type: 'string', enum: ['正向', '原型確認'] },
     given: str(), when: str(), then: str('要能用是／否判定'),
+    // 邊界與失敗情境寫成同一條 AC 底下的檢查點，不另開 AC（AC 條數只算要分開驗的事）
+    checks: arr(obj({ kind: { type: 'string', enum: ['邊界', '失敗'] }, text: str('情境 → 預期結果，要能用是／否判定') }), '這條 AC 的邊界與失敗情境；S 規模、原型確認可以空陣列'),
+    falsify: str('失敗情況：看到什麼結果就代表這條沒做到，以及為什麼開工時（基準 commit 上）它會是紅的；原型確認類寫人看了判定「不符」的樣子'),
     test: str('建議的測試名稱，開頭帶 AC 編號'),
   })),
   outOfScope: arr(obj({ text: str(), why: str() })),

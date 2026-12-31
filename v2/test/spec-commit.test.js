@@ -277,3 +277,46 @@ test('commit-cli 標題格式、長度、AC 標記與缺參數一律擋下、不
   assert.equal(r.git('rev-parse', 'HEAD'), head);
   assert.deepEqual(r.staged(), []);
 });
+
+test('CC-141 docs/specs 被 .gitignore 忽略：每片只有程式那一筆、--part docs 略過、decisions 改在程式那筆擋、--why 自帶標記不重複', () => {
+  const r = scene('rign', { '.gitignore': '/docs/specs/\n' });
+  assert.equal(r.git('ls-files', 'docs'), '', '證據與 spec 沒被追蹤');
+  const base = { acs: acs('S2_red.txt', 'S2_green.txt', ['S2_green.txt']), handoff: handoff('src/a.js', 'v2/test/a.test.js') };
+  r.slice({ ...base, decisions: [{ text: '自選做法沒登記' }] });
+  const head0 = r.git('rev-parse', 'HEAD');
+  const loose = r.run('--part', 'code', '--title', 'feat(mp): 補 a', '--why', '補 a');
+  assert.equal(loose.status, 1);
+  assert.deepEqual(r.lines(loose.stdout), ['decisions 第 1 筆沒有缺口題號：自選做法沒登記']);
+  assert.equal(r.git('rev-parse', 'HEAD'), head0);
+
+  r.slice(base);
+  const code = r.run('--part', 'code', '--title', 'feat(mp): 補 a', '--why', '補 a。[T-9 AC2.1 AC2.2]');
+  assert.equal(code.status, 0, code.stderr + code.stdout);
+  assert.equal(r.git('log', '-1', '--format=%b').trim(), '補 a。\n\n[T-9 AC2.1 AC2.2]');
+  assert.deepEqual(r.files(), ['src/a.js', 'v2/test/a.test.js']);
+  const head1 = r.git('rev-parse', 'HEAD');
+  const docs = r.run('--part', 'docs');
+  assert.equal(docs.status, 0, docs.stderr + docs.stdout);
+  assert.match(docs.stdout, /^略過：docs\/specs 被 \.gitignore 忽略.*只有程式那一筆/);
+  assert.equal(r.git('rev-parse', 'HEAD'), head1);
+  assert.deepEqual(r.staged(), []);
+});
+
+test('CC-141 證據被忽略時 --part all：只有證據就略過，有其他檔只收其他檔', () => {
+  const r = mk('rignall', { ...BASE, '.gitignore': '/docs/specs/\n', 'README.md': 'r\n' });
+  r.put(`${EV}/S2_note.txt`, 'n');
+  const acs1 = [{ id: 'AC2.1', verdict: 'pass', mode: 'auto', evidence: ['S2_note.txt'] }];
+  r.slice({ acs: acs1, handoff: handoff(`${EV}/S2_note.txt`) });
+  const head0 = r.git('rev-parse', 'HEAD');
+  const skip = r.run('--part', 'all', '--title', 'docs(x): 量基準', '--why', '量基準');
+  assert.equal(skip.status, 0, skip.stderr + skip.stdout);
+  assert.match(skip.stdout, /^略過：.*沒有要 commit 的檔/);
+  assert.equal(r.git('rev-parse', 'HEAD'), head0);
+
+  r.put('README.md', 'r2\n');
+  r.slice({ acs: acs1, handoff: handoff('README.md', `${EV}/S2_note.txt`) });
+  const res = r.run('--part', 'all', '--title', 'docs(readme): 補說明', '--why', '補說明');
+  assert.equal(res.status, 0, res.stderr + res.stdout);
+  assert.deepEqual(r.files(), ['README.md']);
+  assert.match(r.git('log', '-1', '--format=%B'), /\[T-9 AC2\.1\]/);
+});

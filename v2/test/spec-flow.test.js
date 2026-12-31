@@ -562,6 +562,10 @@ test('AC1.1 第 4 步只產出企劃大綱，草案文件不含 AC 與開發固�
   for (const k of ['Given', '追溯鏈', '開工前檢查']) assert.ok(!r.steps.plan.markdown.includes(k), `草案文件不含 ${k}`);
   const p4 = readLog(promptLog).filter((c) => c.step === '4');
   assert.ok(p4[0].prompt.startsWith('［步驟 4／大綱］'), p4[0].prompt.slice(0, 20));
+  // 人讀重點給人拍板大綱用，送第 4 步自我審查的文件拿掉
+  assert.ok(r.steps.plan.markdown.includes('## 人讀重點'), '大綱帶人讀重點');
+  const rv = p4.find((c) => c.prompt.startsWith('［步驟 4／自我審查］'));
+  assert.ok(rv && rv.prompt.includes('## 目標') && !rv.prompt.includes('## 人讀重點'), '自我審查不帶人讀重點');
 });
 
 test('AC1.2 大綱審查一次、有問題最多修訂一次', async () => {

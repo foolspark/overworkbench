@@ -24,6 +24,7 @@ app.whenReady().then(async () => {
     const fakePty = () => ({ pid: 1, onData() {}, onExit() {}, write() {}, resize() {}, kill() {} });
     srv = await start({ port: 0, ptySpawn: fakePty });
     const W = plan.width, H = plan.height;
+    delete process.env.ELECTRON_RUN_AS_NODE; // macOS 的 renderer 會繼承它、變成 node 而起不來：開視窗前拿掉，renderer 起來後再設回
     const win = new BrowserWindow({ width: W, height: H, show: false, webPreferences: { offscreen: true, backgroundThrottling: false } });
     let last = null;
     win.webContents.on('paint', (e, dirty, img) => { last = img; });
@@ -32,6 +33,7 @@ app.whenReady().then(async () => {
     win.webContents.on('console-message', (e, level, msg) => { const lv = e.level ?? level; if (lv === 'error' || lv === 3) raw.consoleErrors.push(String(e.message ?? msg)); });
     win.webContents.on('render-process-gone', (e, d) => raw.consoleErrors.push(`畫面行程結束：${d.reason}`));
     const url = plan.url ? (/^[a-z]+:/i.test(plan.url) && !/^[a-z]:[\\/]/i.test(plan.url) ? plan.url : pathToFileURL(plan.url).href) : srv.url;
+    win.webContents.once('did-navigate', () => { process.env.ELECTRON_RUN_AS_NODE = '1'; }); // 早於頁面腳本，之後由畫面觸發的子行程照樣當 node 跑
     await win.loadURL(url);
     // 離屏視窗沒有焦點（hasFocus() 為 false、:focus-visible 不畫）：載入後才開焦點模擬，放在載入前會整支卡死
     try { win.webContents.debugger.attach(); await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true }); } catch (e) { raw.consoleErrors.push(`焦點模擬沒開成：${e.message}`); }

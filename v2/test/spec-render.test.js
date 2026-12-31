@@ -146,8 +146,8 @@ test('md.js：跳脫 HTML、巢狀清單', () => {
 });
 
 // ── T-004 S1：summary 保留分段 ──
-// 頁首兩行引言之後、「## 收件」前的空行之前
-const headTail = (md) => { const L = md.split('\n'); return L.slice(4, L.indexOf('## 收件') - 1); };
+// 頁首兩行引言之後、「## 人讀重點」前的空行之前
+const headTail = (md) => { const L = md.split('\n'); return L.slice(4, L.indexOf('## 人讀重點') - 1); };
 
 test('AC4.1 renderSpec 保留 summary 的分段與條列', () => {
   const s = spec();

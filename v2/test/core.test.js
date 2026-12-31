@@ -709,6 +709,15 @@ test('issues.acProgress：spec 追溯表的標記＝總數，git log 出現過�
   assert.deepEqual(p.items, [{ id: 'AC1.1', kind: '正向', text: 'Given 開首頁　When 縮放　Then 不變形', done: true }, { id: 'AC2.1', kind: '邊界', text: 'Given A　When B　Then C', done: false }]);
   assert.deepEqual(await iss.acProgress(dir, { id: 'T-002', spec: 'docs/specs/none.md' }), { missing: true });
   assert.equal(await iss.acProgress(dir, { id: 'T-002', spec: '../../etc.md' }), null);
+  // CC-141：證據只留本機時只有證據的切片沒有 commit，本機切片 JSON 回報過、不是 fail 的 AC 也算完成
+  const sl = path.join(dir, 'docs', 'specs', 'T-002_evidence', 'slices'); fs.mkdirSync(sl, { recursive: true });
+  fs.writeFileSync(path.join(sl, 'final.json'), JSON.stringify({ acs: [{ id: 'AC2.1', verdict: 'pass' }] }));
+  assert.equal((await iss.acProgress(dir, it)).done, 2, '只看 S*.json');
+  fs.writeFileSync(path.join(sl, 'S2.json'), JSON.stringify({ acs: [{ id: 'AC2.1', verdict: 'pass' }, { id: 'AC9.9', verdict: 'pass' }] }));
+  assert.deepEqual(strip(await iss.acProgress(dir, it)), { total: 3, done: 3, doneIds: ['AC1.1', 'AC1.2', 'AC2.1'] });
+  fs.writeFileSync(path.join(sl, 'S2.json'), JSON.stringify({ acs: [{ id: 'AC2.1', verdict: 'fail' }] }));
+  fs.utimesSync(path.join(sl, 'S2.json'), new Date(), new Date(Date.now() + 5000));
+  assert.deepEqual(strip(await iss.acProgress(dir, it)), { total: 3, done: 2, doneIds: ['AC1.1', 'AC1.2'] }, '切片 JSON 改了就不吃快取；fail 不算');
 });
 
 test('parseHandoff：新格式（編號步驟＋issue 行）、只取最後一個標記、舊三行相容', () => {
