@@ -68,6 +68,7 @@
     "v2/test/icon-anim.test.js",
     "v2/test/inspector-git.test.js",
     "v2/test/inspector-tabs-map.test.js",
+    "v2/test/inspector-tabs.test.js",
     "v2/test/install.test.js",
     "v2/test/keystore.test.js",
     "v2/test/known-dirs.test.js",

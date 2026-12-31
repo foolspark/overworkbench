@@ -98,6 +98,10 @@
   body.m-insp #inspector { display: block; position: fixed; inset: 0; z-index: 45; width: auto; border: none; padding-bottom: env(safe-area-inset-bottom); }
   .insp-head { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 2; min-height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0 16px; background: var(--bg2); border-bottom: 1px solid var(--line); }
   .insp-head .bt { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: var(--fg2); }
+  /* 脈絡頁籤（T-040 R3）：圖層照桌面改直欄，頁籤列固定在標題列下、各頁自己捲動；頁籤按鈕點擊目標 ≥ 44px */
+  body.m-insp #inspector { display: flex; }
+  .insp-tabs { padding: 0 8px; }
+  .insp-tab { min-height: 44px; min-width: 44px; font-size: 14px; }
   .insp { padding: 14px 16px; }
   .insp .swatches { gap: 0; }
   .insp .sw { width: 44px; height: 44px; border: 9px solid var(--bg2); }
