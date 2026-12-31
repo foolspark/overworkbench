@@ -238,7 +238,7 @@ export const LAYERS = {
   'v2/test/t039-docs-sync.test.js': { tier: 'integration' },
   'v2/test/t040-docs-sync.test.js': { tier: 'unit' },
   'v2/test/t040-feedback-topbar.test.js': { tier: 'integration' },
-  'v2/test/t040-nouns.test.js': { tier: 'unit' },
+  'v2/test/t040-nouns.test.js': { tier: 'integration' },
   'v2/test/t033-merge.test.js': { tier: 'integration' },
   'v2/test/t033-scan.test.js': { tier: 'e2e' },
   'v2/test/tabs-split.test.js': { tier: 'unit' },

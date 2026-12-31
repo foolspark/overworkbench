@@ -76,9 +76,16 @@ const NOT_DO = ['#10', '#11', '#12', 'O-01～O-05', 'O-07', 'O-09', 'O-16', 'T-0
 test('AC8.1 ISSUES.md、回顧與不做段列出待確認與後續歸屬', () => {
   // ISSUES.md（只放本期待確認；缺關鍵項就紅）
   assert.ok(exists('ISSUES.md'), 'repo 根目錄有 ISSUES.md');
-  const issues = read('ISSUES.md');
-  const rows = issues.split('\n').filter((l) => /^- \[.\] /.test(l));
-  assert.ok(rows.length > 0 && rows.every((l) => l.includes('T-039')), 'ISSUES.md 只放本期（T-039）條目');
+  const all = read('ISSUES.md');
+  const rows = all.split('\n').filter((l) => /^- \[.\] /.test(l));
+  // T-040 D9／D20：放寬成「T-039 條目仍在、而且都要含關鍵項」，T-040 條目可並存；其他條目仍不准（強度不降）
+  assert.ok(rows.some((l) => l.includes('T-039')), 'ISSUES.md 的 T-039 條目仍在');
+  assert.ok(rows.every((l) => l.includes('T-039') || l.includes('T-040')), 'ISSUES.md 只放 T-039 與 T-040 條目');
+  // 關鍵項只在 T-039 條目內驗證（T-040 條目也提到 D21 等編號，不能替 T-039 湊數）
+  const s39 = all.search(/^- \[.\] T-039 /m);
+  assert.ok(s39 >= 0, 'T-039 條目的起始列存在');
+  const rest39 = all.slice(s39), e39 = rest39.slice(1).search(/\n- \[.\] /);
+  const issues = e39 < 0 ? rest39 : rest39.slice(0, e39 + 1);
   const asks = issues.split('\n').filter((l) => /^ {4}\d+\. /.test(l));
   assert.ok(asks.length >= 5, `待確認至少五筆（目前 ${asks.length}）`);
   assert.deepEqual(missingKeys(issues), [], 'ISSUES.md 含 D21、D18、devCost 查證、口徑、AC4.6');
