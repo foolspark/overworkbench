@@ -1,0 +1,51 @@
+.insp { padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+.insp h3 { margin: 0 0 6px; font-size: 12px; color: var(--dim); font-weight: 600; letter-spacing: .3px; }
+.insp .title { font-size: 15px; color: var(--fg2); font-weight: 600; cursor: text; word-break: break-word; }
+.insp .kv { font-size: 12px; color: var(--dim); word-break: break-all; }
+.insp .kv.branch { display: flex; align-items: center; gap: 4px; }
+.insp .kv.branch .ic { flex: 0 0 auto; }
+.insp .kv.link { cursor: pointer; }
+.insp .kv.sid { display: flex; align-items: center; gap: 4px; font-family: var(--mono, ui-monospace, monospace); }
+.insp .kv.sid .ic { flex: 0 0 auto; }
+.insp .kv.sid span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insp .kv.link:hover { color: var(--accent); text-decoration: underline; }
+.insp .swatches { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.insp .sw { width: 16px; height: 16px; padding: 0; border: none; border-radius: 50%; background: var(--sw); cursor: pointer; flex: 0 0 auto; }
+.insp .sw:hover { transform: scale(1.15); }
+.insp .sw.on { box-shadow: 0 0 0 2px var(--bg2), 0 0 0 3.5px var(--fg2); }
+.insp .sw.none { display: grid; place-items: center; background: none; border: 1px dashed var(--dim); color: var(--dim); }
+.insp .sw.none .ic { width: 10px; height: 10px; }
+.insp .card { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; }
+.insp .ho div { margin-bottom: 4px; }
+.insp .ho b { color: var(--fg2); font-weight: 600; }
+.bar { height: 6px; background: var(--panel2); border-radius: 6px; overflow: hidden; margin-top: 4px; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.bar.warn i { background: var(--warn); } .bar.bad i { background: var(--danger); }
+.insp .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.insp .btns.ho-opts button { white-space: normal; text-align: left; } /* 接續的選項按鈕：長選項在按鈕內換行 */
+/* 用量額度卡片（插件 quota，ui/quota.js） */
+.quota { display: flex; flex-direction: column; gap: 8px; }
+.quota .qhead { display: flex; align-items: center; gap: 6px; margin: 0; }
+.quota .qhead .qsp { flex: 1; }
+.quota .qhead button.icon { padding: 2px 4px; color: var(--dim); }
+.quota .qplan { font-size: 11px; font-weight: 600; color: var(--accent); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; letter-spacing: 0; }
+.quota .qh { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--fg2); }
+.quota .qh .ql { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quota .qh .qp { font-variant-numeric: tabular-nums; color: var(--fg2); font-weight: 600; }
+.quota .kv { margin-top: 3px; word-break: normal; overflow-wrap: anywhere; }
+.quota .qeta { color: var(--warn); }
+.quota .qnote { font-size: 12px; color: var(--fg2); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
+.kbrow { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 6px; }
+.kbrow:hover { background: var(--hover); }
+.kbrow .kt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.kbrow button { padding: 1px 7px; font-size: 12px; }
+.fold > summary { cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h3, .fold > summary .fh { display: flex; align-items: center; gap: 4px; }
+.fold .fcaret { transition: transform var(--motion-base) var(--motion-ease-out); }
+.fold[open] > summary .fcaret { transform: rotate(90deg); }
+.fold.sub { margin-top: 4px; }
+.fold.sub > summary .fh { font-size: 12px; color: var(--dim); padding: 2px 0; }
+.kbrow.gone .kt { color: var(--dim); text-decoration: line-through; }
+.kbrow .nt { flex: none; font-size: 11px; color: var(--dim); white-space: nowrap; }
+

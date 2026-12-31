@@ -135,5 +135,6 @@ test('AC11.2 鍵列與 Ctrl+K 改讀 registry map，SOFT_KEYS、track 與閘控�
   for (const [n, h] of Object.entries(hash)) assert.equal(sha(body(n)), h, `${n} 沒被改動`);
   const keys = read('keys.js');
   assert.equal(/const MAP = \[\n([\s\S]*?)\n\];/.exec(keys)[1].split('\n').filter((l) => /^\s*\{ k: '/.test(l)).length, 8, 'keys.js MAP 8 筆字面量');
-  assert.equal(fs.readFileSync(path.join(here, '..', 'web', 'index.html'), 'utf8').split('\n').length - 1, 62, 'index.html 行數不變');
+  // index.html 行數 62 → 72：依據 T-040 S2（D4），樣式拆檔多 10 個 <link>
+  assert.equal(fs.readFileSync(path.join(here, '..', 'web', 'index.html'), 'utf8').split('\n').length - 1, 72, 'index.html 行數不變');
 });

@@ -4,7 +4,7 @@
   "entry": [
     { "mount": "mountHandoffFull", "at": "v2/server/index.js:413" },
     { "mount": "mountIssues", "at": "v2/server/index.js:412" },
-    { "what": "側欄 issues-btn", "at": "v2/web/index.html:43" },
+    { "what": "側欄 issues-btn", "at": "v2/web/index.html:54" },
     { "what": "handoff 監看（claude 的家裡的 handoff/）", "at": "v2/server/watchhub.js" },
     { "what": "盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）", "at": "v2/web/js/ui/triage.js" },
     { "what": "側欄右鍵與 CC-72 小卡「用詳細接續開新對話」", "at": "v2/web/js/ui/handoff-full.js" }
@@ -15,7 +15,7 @@
     { "rw": "寫", "what": "Claude 端 hook（Stop hook 檢查接續報告）經插件安裝進 Claude 的 scope", "at": "v2/plugins/handoff/claude/.claude-plugin/plugin.json" },
     { "rw": "寫", "what": "SessionStart hook 把已結案的待辦從 ISSUES.md 搬到同目錄 ISSUES-archive.md（已結案達 20 條、非 resume）", "at": "v2/plugins/handoff/claude/scripts/issues-hint.cjs:72" }
   ],
-  "files": ["v2/server/watchhub.js", "features/handoff/server/issues.js", "v2/server/routes/known-dirs.js", "v2/core/issues.js", "v2/web/js/ui/issues.js", "v2/web/js/handoff-map.js", "v2/web/js/sendto-map.js", "features/handoff/plugin.json", "v2/web/js/fullho-map.js", "features/handoff/lib/fullho.js", "features/handoff/server/handoff-full.js", "v2/web/js/ui/handoff-full.js", "features/handoff/lib/triage.js", "v2/web/js/triage-map.js", "v2/web/js/ui/triage.js", "v2/web/js/issue-line.js", "tools/gen-hook-parser.mjs"],
+  "files": ["v2/server/watchhub.js", "features/handoff/server/issues.js", "v2/server/routes/known-dirs.js", "v2/core/issues.js", "v2/web/js/ui/issues.js", "v2/web/js/handoff-map.js", "v2/web/js/sendto-map.js", "features/handoff/plugin.json", "v2/web/js/fullho-map.js", "features/handoff/lib/fullho.js", "features/handoff/server/handoff-full.js", "v2/web/js/ui/handoff-full.js", "features/handoff/lib/triage.js", "v2/web/js/triage-map.js", "v2/web/js/ui/triage.js", "v2/web/js/issue-line.js", "tools/gen-hook-parser.mjs", "v2/web/css/issues.css", "v2/web/css/triage.css"],
   "tests": ["v2/test/issue-line.test.js","v2/test/issue-line-single-source.test.js","v2/test/issue-line-docs.test.js","v2/test/triage-id-source.test.js","v2/test/api.test.js", "v2/test/core.test.js", "v2/test/plugins.test.js", "v2/test/handoff-map.test.js", "v2/test/sendto-map.test.js", "v2/test/fullho-map.test.js", "v2/test/fullho.test.js", "v2/test/triage-route.test.js", "v2/test/triage-ui.test.js", "v2/test/triage-map.test.js"],
   "docs": ["docs/AI/plugins.md", "docs/AI/handoff-full.md"],
   "invariants": ["共用：v2/server/routes/known-dirs.js（knownDirsOf 已知專案白名單）同時被 routes/git.js 用，故留在核心路由目錄、features/handoff 與核心都從那裡 import", "待辦行格式與 ISSUE_RE／ASK_HEAD_RE 以 v2/web/js/issue-line.js 為單一來源（core、盤點、前端直接引用；兩支 hook 的內嵌區塊由 tools/gen-hook-parser.mjs 產生），守門測試 v2/test/issue-line.test.js、v2/test/issue-line-single-source.test.js 比對三端一致", "插件開關一變就 touch 對話快照，觸發重掃（v2/server/index.js 的 handoffOn）", "未知目錄的寫入一律拒絕", "編號與查詢一律把 ISSUES-archive.md 一起算（歸檔在前、同 id 以 ISSUES.md 為準），不然新編號會撞到已歸檔的條目","詳細接續零注入：只在使用者按「用詳細接續開新對話」時讀存檔寫 brief，絕不往任何終端寫字、沒有背景排程；擷取不帶工具輸出、檔案內容、憑證，也不叫模型（docs/specs/T-026_詳細接續文件.md 的 CC-82、CC-83 變更）"],

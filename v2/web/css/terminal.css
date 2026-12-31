@@ -1,0 +1,141 @@
+#tabs { display: flex; align-items: stretch; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid var(--line); background: var(--bg2); overflow-x: auto; min-height: var(--tabs-h, 34px); height: var(--tabs-h, auto); zoom: var(--fs); }
+#tabs::-webkit-scrollbar { height: 4px; }
+.tab { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; width: var(--tab-w, auto); max-width: var(--tab-w, 230px); position: relative; cursor: pointer; color: var(--dim); flex: 0 0 auto; }
+.tab:hover { color: var(--fg); background: var(--hover); }
+.tab.active { background: var(--term-bg); border-color: var(--line); color: var(--fg2); box-shadow: inset 0 2px 0 var(--accent); }
+.tab:not(.active):not(:hover) .tt { opacity: .7; }
+.tab .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .x { border: none; background: none; padding: 0 4px; color: var(--dim); }
+.tab .x:hover { color: var(--danger); }
+.tab .tq { border: none; background: none; padding: 0 2px; color: var(--accent); animation: pulse 1.6s var(--motion-ease-in-out) var(--motion-loop); /* motion-ok：持續型（脈動）只在進行中出現，週期不是一檔動態；減少動態時 --motion-loop＝0 停住 */ }
+.tab.dead .tt { text-decoration: line-through; }
+/* /color 標示：直接用分頁自己的上框，圓角由瀏覽器接，不另疊色條；上框變 2px，padding 少 1px 保持高度 */
+.tab.colored { border-top: 2px solid color-mix(in srgb, var(--tab-color) 45%, transparent); padding-top: 3px; }
+.tab.colored.active { border-top: 3px solid var(--tab-color); padding-top: 2px; box-shadow: none; }
+body.tab-fill .tab.colored { background: color-mix(in srgb, var(--tab-color) 9%, transparent); }
+body.tab-fill .tab.colored:hover { background: color-mix(in srgb, var(--tab-color) 16%, var(--hover)); }
+body.tab-fill .tab.colored.active { background: color-mix(in srgb, var(--tab-color) 20%, var(--term-bg)); }
+.tab .st { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: var(--line); }
+.tab .st.busy { box-sizing: border-box; width: 10px; height: 10px; background: none; border: 2px solid var(--warn); border-top-color: transparent; animation: spin .8s linear var(--motion-loop); /* motion-ok：持續型（轉圈）只在進行中出現，一圈的週期不是一檔動態；減少動態時 --motion-loop＝0 停住 */ }
+.tab .st.unread { background: var(--accent); }
+.tab .st.idle { background: var(--ok); }
+.tab .st.waiting { display: flex; width: 10px; height: 10px; border-radius: 0; background: none; } /* 等你授權（#146）：pause 圖示，語意色在圖示的 class（warn fill）；不動畫（不是進行中） */
+.tab .st.waiting .ic { width: 10px; height: 10px; }
+#tabs .tab.dragging { opacity: .45; }
+/* 分頁開關的進出場（#106，listfx.js）：只動 opacity／transform（縮放以底邊為準，不超出分頁列、不出捲軸）；分頁列寬度與 #terms 不動。
+   退場的是 listfx.js 插回原位的複本（inert），播完才拿掉；進場在重畫時以負 animation-delay 接著播 */
+.tab.entering { transform-origin: 50% 100%; animation: tab-in var(--motion-base) var(--motion-ease-out) backwards; }
+.tab.leaving { transform-origin: 50% 100%; pointer-events: none; animation: tab-out var(--motion-base-out) var(--motion-ease-in) forwards; }
+@keyframes tab-in { from { opacity: 0; transform: scale(.94); } }
+@keyframes tab-out { to { opacity: 0; transform: scale(.94); } }
+.tab .rz { position: absolute; top: 0; bottom: 0; right: -4px; width: 6px; z-index: 2; cursor: col-resize; touch-action: none; }
+.tab .rz:hover, .tab .rz.dragging { box-shadow: inset -3px 0 0 -1px var(--accent); }
+/* agent 徽章（T-002 #82）：分頁、側欄對話列、資訊欄標題前的圖示。顏色是 agent 自己的（--agent-color，agentbadge.js 寫在元素上），
+   不借 --tab-color（/color 色條照常並存）；只啟用一個 agent 時根本不會有這個元素，所以這幾條不影響單一 agent 的畫面 */
+.abadge { display: inline-flex; align-items: center; flex: 0 0 auto; color: var(--agent-color); line-height: 1; }
+.abadge .ic { width: 14px; height: 14px; stroke-width: 2; }
+.conv .t .abadge, .insp .title .abadge { margin-right: 5px; vertical-align: -2px; }
+.conv .t .abadge .ic { width: 13px; height: 13px; }
+#tabs .tab.drop-before { box-shadow: inset 2px 0 0 var(--accent); }
+#tabs .tab.drop-after { box-shadow: inset -2px 0 0 var(--accent); }
+/* 自適應寬度：平分分頁欄、上限同固定模式；擠到下限才出現橫向捲動。太窄時只留作用中分頁的關閉鈕 */
+body.tab-auto .tab { flex: 1 1 0; width: auto; min-width: 64px; max-width: 230px; container-type: inline-size; }
+body.tab-auto .tab.active { min-width: 104px; }
+body.tab-auto .tab .rz { display: none; }
+@container (max-width: 110px) { body.tab-auto .tab:not(.active) .x { display: none; } }
+#tabs .newtab { border: none; background: none; color: var(--dim); font-size: 16px; padding: 0 10px; }
+#terms { flex: 1; position: relative; background: var(--term-bg); min-height: 0; }
+#terms.drop::after { content: '放開以附加圖片或貼上路徑'; position: absolute; inset: 8px; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent); border-radius: 10px; background: color-mix(in srgb, var(--term-bg) 70%, transparent); color: var(--accent); font-size: 15px; pointer-events: none; z-index: 5; }
+#terms.drop.drop-text::after { content: '放開以貼上文字'; }
+/* xterm 的 DOM renderer 用單獨一個字元量字寬、實際畫的是整行文字：Chrome 的 text-spacing-trim 預設（normal）會把開頭的全形括號（「、『、（）削成半寬，
+   量到的寬度比畫出來的窄約 6px，letter-spacing 補錯，整行比欄寬多出十幾 px，右緣被截掉。關掉削減，量與畫才一致。 */
+.xterm { text-spacing-trim: space-all; }
+/* 終端不吃「介面縮放」（--ui）：.pane 用 zoom 抵銷 body 的 zoom，字級只由終端字級設定決定；xterm 也不處理祖先的 zoom，
+   有效 zoom≠1 時滑鼠選取會偏掉。.pane 自己的 inset／top 以有效 zoom 1 計算，要乘回 --ui 才跟外面的 UI 對齊。 */
+.pane { position: absolute; inset: calc(6px * var(--ui)) calc(4px * var(--ui)) calc(4px * var(--ui)) calc(10px * var(--ui)); visibility: hidden; zoom: calc(1 / var(--ui)); }
+.pane.active { visibility: visible; }
+/* 多個前端共用一個終端（#49，js/tabs.js）：不是 owner 的前端，終端的欄列數跟著 PTY，不照自己的版面。.pane.follow＝這種狀態：
+   內容比面板小就靠左上、旁邊留白；比面板大就捲動（左右用原生捲動，上下由 JS 把游標列留在可視範圍）。.xterm 縮到內容寬，xterm 自己的捲軸才貼著內容。
+   #sharebar＝提示條，只在這種狀態出現；高度固定，面板的 top 讓出同樣的高度（這時不 fit，讓位不會改到 PTY 尺寸）。 */
+.pane.follow { overflow: auto; }
+.pane.follow > .xterm { width: max-content; }
+body.touch .pane.follow { touch-action: pan-x pinch-zoom; }
+#terms { --share-h: 32px; }
+#sharebar { position: absolute; left: 0; right: 0; top: 0; height: var(--share-h); z-index: 4; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--bg2); border-bottom: 1px solid var(--line); color: var(--fg2); font-size: 12.5px; zoom: var(--fs); }
+#sharebar[hidden] { display: none; }
+#sharebar .ic { flex: 0 0 auto; color: var(--accent); }
+#sharebar .msg { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sharebar button { flex: 0 0 auto; font-size: 12px; padding: 2px 10px; }
+/* 「捲到最下面」浮動按鈕（#54，js/termscroll.js）：往上捲過才出現（[hidden]）。掛在 #terms 底下、不在 .pane 裡；right 讓出 xterm 的捲軸。
+   觸控裝置放大到 44px（可點範圍）；鍵列在 #terms 外面，蓋不到。 */
+#scroll-bottom { position: absolute; right: 18px; bottom: 12px; z-index: 3; width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--panel2); color: var(--fg); box-shadow: var(--shadow); opacity: .92; }
+#scroll-bottom:hover { opacity: 1; }
+#scroll-bottom[hidden] { display: none; }
+body.touch #scroll-bottom { width: 44px; height: 44px; right: 12px; bottom: 10px; touch-action: manipulation; }
+#terms.sharing .pane.follow { top: calc((6px + var(--share-h) * var(--fs)) * var(--ui)); }
+#empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--dim); text-align: center; padding: 20px; zoom: var(--fs); }
+#empty h2 { margin: 0; color: var(--fg2); font-weight: 600; }
+#empty .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#actionbar { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--line); background: var(--bg2); overflow-x: auto; zoom: var(--fs); }
+#actionbar button { font-size: 12px; }
+#actionbar .more { margin-left: auto; }
+#actionbar button { user-select: none; -webkit-user-select: none; }
+#actionbar button.dragging { position: relative; z-index: 2; background: var(--panel); border-color: var(--accent); box-shadow: 0 3px 10px rgba(0,0,0,.4); transition: box-shadow var(--motion-base) var(--motion-ease-out); }
+#actionbar.sorting { cursor: grabbing; user-select: none; }
+#actionbar.sorting button { cursor: grabbing; }
+/* 特殊鍵列（T-001 R11，js/softkeys.js）：觸控裝置才顯示——body.touch 由 JS 依 (pointer: coarse) 掛上，不看寬度（平板橫向也要有，桌面窄視窗用滑鼠時不顯示）。
+   在終端與動作列之間，單列、可橫向捲動。鍵寬至少 44px、高 30px（#53：刻意低於 44px，終端多留幾行）。規則放在這裡（不在尾端的手機斷點區塊）就是因為它跟寬度無關。 */
+#softkeys { display: none; }
+body.touch #softkeys:not([hidden]) { display: flex; flex: 0 0 auto; gap: 4px; padding: 4px 6px; border-top: 1px solid var(--line); background: var(--bg2); overflow-x: auto; scrollbar-width: none;
+  touch-action: pan-x; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#softkeys::-webkit-scrollbar { display: none; }
+#softkeys button { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 30px; padding: 0 12px; font-size: 14px; touch-action: pan-x; }
+#softkeys button:hover { border-color: var(--line); } /* 觸控點過的鍵會一直留在 hover 狀態，不要用它當回饋 */
+#softkeys button.down { background: var(--hover); border-color: var(--accent); }
+/* Enter 常駐在鍵列右緣（#56 使用者留言：常常要按）：softkeys-map.js 的 last 讓它一律排在最後，這裡釘住不跟著捲走（使用者隱藏 Enter 時就沒有這一顆） */
+#softkeys button[data-k="enter"] { position: sticky; right: 0; z-index: 1; box-shadow: 7px 0 0 var(--bg2), -6px 0 6px -4px rgba(0,0,0,.4); } /* 第一層把右側內距塗成鍵列底色，捲過去的鍵不會從 Enter 右邊露出來 */
+/* 「選取文字」檢視（#59，termtext.js）：終端緩衝區攤成原生可選取的文字，交給系統的長按選取與「拷貝」。手機版面是全螢幕圖層；平板、桌面是寬對話框 */
+.box.termtext .box-b { position: relative; padding: 10px 14px; }
+.tt-hint { font-size: 12px; margin-bottom: 8px; }
+.tt-text { margin: 0; color: var(--fg); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+  user-select: text; -webkit-user-select: text; }
+.tt-acts { display: flex; gap: 6px; }
+.tt-btn { display: inline-flex; align-items: center; gap: 5px; }
+/* 鍵列設定清單（#55，softkeys.js 的 openSoftKeySheet）：齒輪鈕開的底部面板。不放進手機斷點區塊——平板（寬、觸控）也有鍵列，那裡面板是置中的對話框，列高與把手照樣要能用手指操作。
+   把手 touch-action: none：按下就拿起（holdToSort now），瀏覽器不可先接手捲動；長按整列靠 dragsort.js 拿起後擋 touchmove */
+.skl-hint { font-size: 12px; margin-bottom: 8px; }
+.skl-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 2px 0 0; border-bottom: 1px solid var(--line); background: var(--bg); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.skl-row:last-child { border-bottom: none; }
+.skl-grip { flex: 0 0 44px; align-self: stretch; display: flex; align-items: center; justify-content: center; color: var(--dim); cursor: grab; touch-action: none; }
+.skl-row.fixed .skl-grip { cursor: default; opacity: .5; touch-action: auto; }
+.skl-face { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 64px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg2); font-size: 14px; }
+.skl-name { flex: 1; min-width: 0; font-size: 13px; color: var(--fg2); }
+.skl-name .dim { margin-left: 4px; font-size: 12px; }
+.skl-eye { flex: 0 0 auto; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.skl-eye:disabled { opacity: .35; }
+.skl-box button:disabled { pointer-events: none; } /* 齒輪鈕的眼睛、已是預設時的「還原」：Chrome 不把 mousedown 派給 disabled 的按鈕，圖層擋不到焦點轉移（點了會收起螢幕鍵盤）——讓觸控落到底下 */
+.skl-row.off .skl-face, .skl-row.off .skl-name { opacity: .4; }
+.skl-row.off .skl-face { border-style: dashed; }
+.skl-row.dragging { position: relative; z-index: 2; background: var(--panel); box-shadow: 0 3px 10px rgba(0,0,0,.4); border-radius: 6px; }
+.box-b.sorting, .box-b.sorting .skl-grip { cursor: grabbing; }
+.skl-box .skl-done { min-width: 64px; }
+/* 動作列的開合（#56，softkeys.js）：觸控裝置上平時收著，鍵列的「動作」鍵切換 html.acts-open；螢幕鍵盤開著時一律不顯示，「動作」鍵也藏。
+   只寫「藏」的規則：#actionbar[hidden]（沒有作用中的對話）與桌面的顯示規則都不碰。跟鍵列一樣看 body.touch、不看寬度，所以不放進手機斷點區塊 */
+html:not(.acts-open) body.touch #actionbar, html.kb-open body.touch #actionbar { display: none; }
+html.kb-open #softkeys button[data-k="actions"] { display: none; }
+/* 展開時動作列在鍵列上方（DOM 順序不動，只在觸控裝置上換 order）：在下方的話鍵列整排往上移，tap 之後補發的 click 會落在剛冒出來的動作按鈕上而直接執行 */
+body.touch #actionbar { order: 1; }
+body.touch #softkeys { order: 2; }
+#softkeys button[aria-pressed="true"] { background: var(--hover); border-color: var(--accent); color: var(--accent); }
+/* 觸控捲動：終端裡的上下滑動由 softkeys.js 換成捲回看緩衝，瀏覽器不要自己平移頁面（雙指縮放保留） */
+body.touch #terms { overscroll-behavior: none; }
+body.touch .pane { touch-action: pinch-zoom; }
+/* 長按開選單的元素（js/longpress.js，#48）：iOS 長按不要跳出文字選取或系統選單。onContextMenu 會幫元素加 class longpress；只加在這些元素上、只在觸控裝置 */
+body.touch .longpress { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* xterm 的隱藏輸入框 16px：iOS 聚焦字級小於 16px 的輸入框會自動放大頁面（手機斷點區塊已有同一條；這條補寬度超過斷點的觸控裝置，例如手機橫向） */
+body.touch .xterm .xterm-helper-textarea { font-size: 16px !important; }
+/* 螢幕鍵盤避讓：鍵盤開著時 softkeys.js 在 html 掛 kb-open，--vvh／--vvtop＝visualViewport 的高度與 offsetTop（px）。
+   把 body 釘在可視範圍內，終端跟著變矮、游標列留在鍵盤上方；iOS 把頁面往上推的量用 top 補回來。body 有 zoom，px 要除回去。 */
+html.kb-tight #tabs, html.kb-tight #actionbar, html.kb-tight .gutter.h { display: none; } /* 手機橫向：鍵盤上方太矮，打字時只留頂列、終端、特殊鍵列 */
+html.kb-open body { position: fixed; left: 0; right: 0; top: calc(var(--vvtop, 0px) / var(--ui)); height: calc(var(--vvh) / var(--ui)); }
+

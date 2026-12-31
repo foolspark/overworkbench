@@ -8,7 +8,7 @@
   ],
   "data": "無",
   "external": "無",
-  "files": ["v2/server/wshub.js", "v2/core/shell.js","v2/core/pty.js", "v2/web/js/tabs.js"],
+  "files": ["v2/server/wshub.js", "v2/core/shell.js","v2/core/pty.js", "v2/web/js/tabs.js", "v2/web/css/terminal.css"],
   "tests": ["v2/test/shell.test.js"],
   "docs": ["docs/AI/terminal.md"],
   "invariants": [

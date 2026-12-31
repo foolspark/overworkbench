@@ -4,7 +4,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/web/js/mobile.js`（版面開合）、`v2/web/js/ui/layer.js` 的底部面板（`openLayer({ sheet: true })`）與 `palette.js` 的「更多」底部面板、`dragsort.js` 的觸控拖曳、`v2/web/js/termscroll.js`＋`termscroll-map.js`（終端「捲到最下面」浮動按鈕，桌面也用）、`v2/web/js/longpress.js`＋`longpress-map.js`（觸控長按開右鍵選單）、`v2/web/js/softkeys.js`＋`softkeys-map.js`（特殊鍵列與它的設定清單、螢幕鍵盤避讓、觸控捲動）、`v2/web/js/termtext.js`＋`termtext-map.js`（「選取文字」檢視，#59）、`ui/actionbar.js` 的手機版面不拖曳、`v2/web/style.css` 尾端的手機區塊與 `body.touch`／`html.kb-open` 規則、`electron/main.js` 的自檢段落
+- 涵蓋：`v2/web/js/mobile.js`（版面開合）、`v2/web/js/ui/layer.js` 的底部面板（`openLayer({ sheet: true })`）與 `palette.js` 的「更多」底部面板、`dragsort.js` 的觸控拖曳、`v2/web/js/termscroll.js`＋`termscroll-map.js`（終端「捲到最下面」浮動按鈕，桌面也用）、`v2/web/js/longpress.js`＋`longpress-map.js`（觸控長按開右鍵選單）、`v2/web/js/softkeys.js`＋`softkeys-map.js`（特殊鍵列與它的設定清單、螢幕鍵盤避讓、觸控捲動）、`v2/web/js/termtext.js`＋`termtext-map.js`（「選取文字」檢視，#59）、`ui/actionbar.js` 的手機版面不拖曳、`v2/web/css/mobile.css`（最後載入的樣式檔）的手機區塊與 `body.touch`／`html.kb-open` 規則、`electron/main.js` 的自檢段落
 - 相關 Spec：`docs/specs/T-001_遠端存取插件.md` 的 R10、R11、D10
 - 相關人類文件：無
 
@@ -12,7 +12,7 @@
 
 - 手機與桌面共用同一套頁面（D10）：零 bundler、純 vanilla 的前提下只維護一套。否決：另做一套手機頁。
 - **兩個獨立的條件，不要混用**：
-  - 版面看寬度，外加手機橫向：`(max-width: 768px), (pointer: coarse) and (max-height: 500px)`（`mobile.js` 的 `MOBILE_MQ`／`isMobile()`，與 `style.css` 的 `@media` 是同一個條件）。不看 user agent、不分遠端與本機。
+  - 版面看寬度，外加手機橫向：`(max-width: 768px), (pointer: coarse) and (max-height: 500px)`（`mobile.js` 的 `MOBILE_MQ`／`isMobile()`，與 `css/mobile.css` 的 `@media` 是同一個條件）。不看 user agent、不分遠端與本機。
     第二段是 #47 的裁定：手機橫向的 CSS 寬度多半超過 768px（844×390、932×430），只看寬度會落到桌面三欄、終端只剩約 244px 寬。「觸控且高度 ≤ 500px」只認手機橫向；平板（高度 > 500px）與桌面用滑鼠的矮視窗維持桌面版面。
   - 觸控輸入看指標：`(pointer: coarse)` → `body.touch`。平板橫向（寬、觸控）要有鍵列；桌面窄視窗用滑鼠時不該有。
 - 手機的開合狀態只掛在 body class（`m-side`＝側欄抽屜、`m-insp`＝資訊欄圖層），不寫進 `S.app.layout`：layout 存在伺服器、桌面與手機共用，手機上開關不可以改到桌面記住的狀態與寬度。
@@ -56,7 +56,7 @@
 - 鍵列的非連發鍵是「放開才送」：鍵列可以橫向滑動，按下就送會在滑動時誤送 Esc／Enter。
 - 程式開了 application cursor keys（DECCKM）時方向鍵與 Home／End 送 `ESC O x`，否則 `ESC [ x`（Home＝`H`、End＝`F`），與實體鍵盤經 xterm 6 送出的一致。claude 的輸入框沒開 DECCKM，`ESC[H`／`ESC[F` 在多行草稿裡跳到「目前這一行」的行首／行尾（#52 實測）。
 - **「捲到最下面」按鈕（#54）不送任何東西進 PTY**：不經 `feed()`、不呼叫 `focus()`；`pointerdown`／`mousedown` 擋預設行為，終端有焦點時不失焦、沒焦點時不被叫出鍵盤（`termscroll.test.js` 讀原始碼守）。只有一顆、掛在 `#terms` 底下而不是 `.pane` 裡：`.pane.follow` 是 `overflow: auto` 會把它捲走，pane 上的 click 會送 claim（#49）、還有 mouseup 複製與右鍵選單。鍵列在 `#terms` 外面，按鈕蓋不到；觸控裝置上 44×44（`body.touch`），桌面 34×34。
-- **「選取文字」檢視（#59，`termtext.js`）**：xterm 的文字在觸控上圈選不了（沒有選取手勢、單指滑動是捲動、終端不可加長按），鍵列的「選取」鍵把目前分頁的緩衝區攤成原生可選取的 `<pre>`（`user-select: text`），交給 iOS／Android 的長按選取與系統「拷貝」；標題列有「重新整理」（重取快照，留在使用者在檢視裡讀到的位置；原本在最底就跟到新的最底）與「複製全部」（先在手勢內走 `navigator.clipboard.writeText`，失敗才退回 `copyText`——iOS 上 `copyText` 的 readonly textarea＋`select()` 可能選不到東西）。圖層用一般的 `openLayer`（手機版面全螢幕，**標題列與按鈕在底部**——#64，拇指搆得到；`style.css` 手機區塊的 `.box.termtext` 用 `order` 對調，頂端安全區改由內容區撐、底部列留 Home 指示條；平板與桌面是寬對話框，標題列照舊在上），不送任何東西進 PTY（自檢量過 `in` 0 筆）。**開啟時讓終端失焦、pointerup 也不補焦點**：螢幕鍵盤留著的話，打的字會穿過唯讀檢視送進底下的 claude（code review 抓到）。只取開啟當下的快照，開啟時捲到終端目前 viewport 頂端那一行（沒往上捲過就到最底）。文字整理在 `termtext-map.js` 的 `bufferText`：續列（`isWrapped`）接回同一行、每行去尾端空白、去尾端空白行；**全形字在列尾放不下會留一個空格子**，`translateToString(false)` 畫成空白，要看最後一格 `getChars() === ''` **而且下一列第一格是寬字元**（`getWidth() === 2`）才去掉（自檢實測過，不處理的話每個換列處多一個空白；擦掉的格子 `getChars()` 也是 `''`，只看第一個條件會把真的間隔吃掉）。跟齒輪鈕一樣在 **`click`** 才開（`clicked` 記下 `fire()` 看到的完整點按）。
+- **「選取文字」檢視（#59，`termtext.js`）**：xterm 的文字在觸控上圈選不了（沒有選取手勢、單指滑動是捲動、終端不可加長按），鍵列的「選取」鍵把目前分頁的緩衝區攤成原生可選取的 `<pre>`（`user-select: text`），交給 iOS／Android 的長按選取與系統「拷貝」；標題列有「重新整理」（重取快照，留在使用者在檢視裡讀到的位置；原本在最底就跟到新的最底）與「複製全部」（先在手勢內走 `navigator.clipboard.writeText`，失敗才退回 `copyText`——iOS 上 `copyText` 的 readonly textarea＋`select()` 可能選不到東西）。圖層用一般的 `openLayer`（手機版面全螢幕，**標題列與按鈕在底部**——#64，拇指搆得到；`css/mobile.css` 手機區塊的 `.box.termtext` 用 `order` 對調，頂端安全區改由內容區撐、底部列留 Home 指示條；平板與桌面是寬對話框，標題列照舊在上），不送任何東西進 PTY（自檢量過 `in` 0 筆）。**開啟時讓終端失焦、pointerup 也不補焦點**：螢幕鍵盤留著的話，打的字會穿過唯讀檢視送進底下的 claude（code review 抓到）。只取開啟當下的快照，開啟時捲到終端目前 viewport 頂端那一行（沒往上捲過就到最底）。文字整理在 `termtext-map.js` 的 `bufferText`：續列（`isWrapped`）接回同一行、每行去尾端空白、去尾端空白行；**全形字在列尾放不下會留一個空格子**，`translateToString(false)` 畫成空白，要看最後一格 `getChars() === ''` **而且下一列第一格是寬字元**（`getWidth() === 2`）才去掉（自檢實測過，不處理的話每個換列處多一個空白；擦掉的格子 `getChars()` 也是 `''`，只看第一個條件會把真的間隔吃掉）。跟齒輪鈕一樣在 **`click`** 才開（`clicked` 記下 `fire()` 看到的完整點按）。
 - **「上傳」鍵（`id: 'upload'`）**：開系統的檔案選擇器——`tabs.js` 的 `openUploadPicker(tab)`，一個常駐隱藏的 `<input type="file" multiple>`，**不設 `accept`**（iOS 才會給「照片圖庫／拍照或錄影／選擇檔案」三個選項）。跟齒輪鈕、「選取」鍵一樣在 **`click`** 才開（`fire()` 只記 `clicked`；選擇器只肯在使用者手勢裡開）。選好後逐一上傳：圖片（`image/*`）走貼上的圖片管線（`toClaudeImage` 轉 JPEG＋`/api/paste-image`），其他走 `POST /api/upload-file`（原始位元組、檔名放 `x-cc-name`；`core/upload.js` 的 `saveUpload` 串流寫到 `cc-client/uploads/<時間>-<亂數>/<清理過的原檔名>`，`uploadName` 去路徑、空白與 shell 字元換底線）。上限 100MB，前端（`paste-map.js` 的 `UPLOAD_MAX_BYTES`）先擋、伺服器再擋（content-length 與實際位元組數，超過回 413、斷線並刪掉寫了一半的檔；0 位元組照存）。兩個 listener 的 `requestTimeout` 拉到 30 分鐘（Node 預設 300 秒，手機慢速傳 100MB 會被切斷；tailscale serve 那段有沒有自己的時限沒驗過）。上傳中再按「上傳」只提示、不開選擇器。路徑以 bracketed paste（`pastePaths`，與貼圖、拖入共用）一次貼進**選取時的那個分頁**；不 focus（觸控上非手勢的 focus 叫不出鍵盤）。claude 對影片只拿得到路徑。上傳的檔案目前不自動清（`paste-images` 也一樣）。自檢量過：點鍵開一次選擇器、兩個檔案的路徑一起進 PTY；系統選擇器本身真機沒驗過。
 - **鍵列的順序與顯示（#55 定案，取代先前「長按 kbd 進鍵列上的排序模式」）**：鍵列上左右拖曳排序會跟左右滑動捲動打架，所以鍵列只有點按、連發、滑動；排序與顯示在齒輪鈕（`id: 'settings'`，`SOFT_KEYS` 的 `keep: true`）開的直式清單裡做。
   - 齒輪鈕在鍵列的 **`click`** 才開清單（`fire()` 看到 `settings` 直接 return）：清單貼底、蓋住鍵列，pointerup 就開的話觸控補發的 mousedown／click 會落在面板底部的「還原」上（自檢先存自訂順序再點齒輪，順序沒被清掉）。只認 `fire()` 記下的完整點按（`clicked`，「選取」鍵共用）：滑鼠按住滑出再放開時 click 仍派給 pointer capture 的按鈕，要跟其他鍵一樣不算；滑動鍵列時瀏覽器發 `pointercancel`、不發 click。
@@ -67,7 +67,7 @@
   - 「還原預設順序與顯示」在清單底部與設定 → 終端「手機特殊鍵列」（`resetSoftKeys`），在 `isDefaultSoftKeys(order, hidden)`（合併後順序是預設、而且沒有隱藏的鍵）時停用；設定頁停用時顯示「目前是預設」。桌面也看得到設定頁那一列，文案寫明是「手機特殊鍵列」。
   - 拖曳中（`.box-b.sorting`）第二指不另起拖曳、bus `app` 不重畫清單，等 `onDrop` 存完再畫。
 - **動作列在手機版面不能拖曳排序（#55 定案）**：`actionbar.js` 的 `sortBar` 在按下當下判斷 `isMobile()`，成立就不呼叫 `holdToSort`——只能左右滑動捲動、點按執行；順序到「更多」裡拖。桌面版面（含平板等寬的觸控裝置）照舊長按拖曳（自檢 1024×768 觸控量到換位）。
-- 版面條件寫在三處（`MOBILE_MQ`、`style.css` 手機區塊的 `@media`、`.m-only` 的反向規則），要一起改；`mobile-layout.test.js` 有守。減少動態效果只有檔頭那一條全域規則（tokens 歸零，`docs/AI/motion.md`），手機區塊不另寫 reduced-motion；抽屜、底部面板的時長一律引用 motion tokens。
+- 版面條件寫在三處（`MOBILE_MQ`、`css/mobile.css` 手機區塊的 `@media`、`.m-only` 的反向規則），要一起改；`mobile-layout.test.js` 有守。減少動態效果只有檔頭那一條全域規則（tokens 歸零，`docs/AI/motion.md`），手機區塊不另寫 reduced-motion；抽屜、底部面板的時長一律引用 motion tokens。
 - `.m-only`：只在手機版面出現的元素，不是手機版面時由 `@media not all and (max-width: 768px) { @media not all and (pointer: coarse) and (max-height: 500px) { … } }` 強制隱藏。條件是「A 或 B」，反面是「兩段都不成立」，所以用兩層 `@media`（AND）；寫成逗號分隔的兩個 `not all and …` 會變成「或」，手機直向就把 `.m-only` 藏掉了。新增手機專用的按鈕用這個 class，不要用 JS 切。
 - 面板各自有 `zoom`（`--ui`／`--fs`）：要撐滿版面的尺寸交給 flex 與 inset，不在有 zoom 的元素上寫 `100vw`／`100vh`；`html.kb-open body` 的高度是 `calc(var(--vvh) / var(--ui))`。
 - 手機區塊不引用桌面拖拉記住的寬高（`--side-w`／`--insp-w`／`--tabs-h`／`--tab-w`）。桌面規則不改，手機規則只加在尾端的區塊裡（AC10.3：桌面截圖逐像素不變）。

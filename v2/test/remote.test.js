@@ -214,7 +214,7 @@ test('AC3.2 遠端、沒有有效 cookie：API（即使帶正確 token）、靜�
   const P = srv.remote.port;
   const BAD = { ...UNPAIRED, cookie: `${remote.COOKIE}=not-a-paired-device-000000000000` };
   for (const h of [UNPAIRED, BAD]) {
-    for (const p of ['/api/plugins', '/api/settings', '/api/conversations', '/api/remote/status', '/api/issues/triage', '/vendor/xterm/lib/xterm.js', '/style.css', '/js/app.js', '/index.html', '/icons.svg', '/nope']) {
+    for (const p of ['/api/plugins', '/api/settings', '/api/conversations', '/api/remote/status', '/api/issues/triage', '/vendor/xterm/lib/xterm.js', '/style.css', '/css/mobile.css', '/js/app.js', '/index.html', '/icons.svg', '/nope']) {
       const r = await req(P, p, { ...h, 'x-cc-token': srv.token });
       assert.equal(r.status, 403, p); assert.ok(!r.body.includes(srv.token), p);
     }
@@ -512,7 +512,7 @@ test('AC3.3 配對後經遠端入口：首頁拿到 token、API 可用、WS 收�
   assert.ok(page.body.includes(`connect-src 'self' wss://${HOST} ws://127.0.0.1:*`), 'CSP 准同源 wss');
   assert.equal(page.body.replace(` wss://${HOST}`, ''), local.body);
   assert.ok(!local.body.includes('wss://') && local.body.includes("connect-src 'self' ws://127.0.0.1:* ws://localhost:*"));
-  for (const p of ['/js/app.js', '/js/api.js', '/js/wsurl.js', '/js/ui/remote.js', '/style.css', '/vendor/xterm/lib/xterm.js', '/vendor/addon-fit/lib/addon-fit.js'])
+  for (const p of ['/js/app.js', '/js/api.js', '/js/wsurl.js', '/js/ui/remote.js', '/style.css', '/css/mobile.css', '/vendor/xterm/lib/xterm.js', '/vendor/addon-fit/lib/addon-fit.js'])
     assert.equal((await req(P, p, H)).status, 200, p);
   assert.ok(!/(src|href)="(https?:)?\/\//.test(page.body), '首頁的資源都是相對路徑，換到 https://名稱:8443 底下照樣載得到');
   const T = { ...H, 'x-cc-token': srv.token };

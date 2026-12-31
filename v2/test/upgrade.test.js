@@ -1,7 +1,7 @@
 // node --test v2/test/upgrade.test.js — T-007 S8：三段逐段升級（需求簡報 → 需求問答 → 需求規格）。
 // 前端純邏輯（upgrade-map.js）＋前端原始碼的接線字串＋真的 server（假 agent runner 計數，不 spawn）＋引擎串接。
-import * as WS from './web-src.js';
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
+import * as WS from './web-src.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

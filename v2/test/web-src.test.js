@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { css, js, jsFiles, uncoveredJs, uncoveredCss, WEB } from './web-src.js';
+import { css, js, jsFiles, linkHrefs, uncoveredJs, uncoveredCss, WEB } from './web-src.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(HERE, '..', '..');
@@ -80,6 +80,43 @@ test('AC11.1 遞迴：深度優先依出現順序、循環只串一次、只收�
   for (const k of ['MAP', 'DYN', 'ABS']) assert.ok(!all.includes(k), `${k} 不該被串進來`);
   assert.ok(all.indexOf('// TOP') < all.indexOf('// A') && all.indexOf('// A') < all.indexOf('// B') && all.indexOf('// D') < all.indexOf('// C'));
   assert.ok(all.includes('\n// TOP\n\nimport { b }'), '檔與檔之間只多一個 \\n');
+});
+
+// ---- AC7.1（T-040 S2）：style.css 拆成 style.css＋css/*.css，index.html 依序多個 <link> ----
+const localCss = () => linkHrefs().filter((h) => h.startsWith('/') && !h.startsWith('/vendor/'));
+const count = (s, k) => s.split(k).length - 1;
+
+test('AC7.1 style.css 拆多檔依 link 順序串接與原檔逐字相同', () => {
+  const hrefs = localCss();
+  assert.ok(hrefs.length > 1, `<link> 只有 ${hrefs.length} 個`);
+  assert.equal(hrefs[0], '/style.css', '第一個 <link> 是 /style.css');
+  assert.equal(hrefs.at(-1), '/css/mobile.css', '最後一個 <link> 是 /css/mobile.css');
+  assert.deepEqual(uncoveredCss(), [], 'style.css 與 css/**/*.css 每個都在 <link>');
+  assert.ok(fs.existsSync(path.join(WEB, 'css', 'inspector.css')) && raw('css/inspector.css').includes('.insp {'), '右欄規則在 inspector.css');
+  // tokens 與唯一一條 reduced-motion 留在 /style.css，且在 tokens 之後
+  const base = raw('style.css'), all = css();
+  assert.ok(/:root \{\s*--motion-fast:/.test(base), '/style.css 含 :root 的 --motion-* tokens');
+  assert.equal(count(base, 'prefers-reduced-motion'), 1, '/style.css 有那一條 reduced-motion');
+  assert.equal(count(all, 'prefers-reduced-motion'), 1, '串接後只有一條 reduced-motion');
+  assert.ok(base.indexOf('prefers-reduced-motion') > base.indexOf('--motion-slow:'), 'reduced-motion 在 tokens 之後');
+  // 手機區塊整塊在最後載入的 mobile.css
+  const mob = raw('css/mobile.css');
+  assert.ok(all.endsWith(mob), 'mobile.css 是串接結果的最後一段');
+  assert.ok(mob.includes(all.slice(all.lastIndexOf('@media'))), 'lastIndexOf(@media) 切出的手機區塊整塊在 mobile.css');
+  for (const h of hrefs.slice(0, -1)) assert.ok(!raw(h.slice(1)).includes('@media (max-width: 768px), (pointer: coarse) and (max-height: 500px)'), `${h} 不該有手機區塊`);
+  assert.equal(count(all, '-webkit-touch-callout'), 3, '-webkit-touch-callout 仍剛好 3 次');
+  // CSP meta、token meta 逐字不變
+  const html = raw('index.html');
+  assert.ok(html.includes('  <meta name="cc-token" content="__CC_TOKEN__">\n') || html.includes('  <meta name="cc-token" content="__CC_TOKEN__">\r\n'));
+  assert.ok(html.includes(`  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; object-src 'none'; base-uri 'none'">`));
+});
+
+test('AC7.1 漏了一個 <link> → 覆蓋斷言「每個 .css 都在 <link>」失敗', (t) => {
+  const files = { 'index.html': raw('index.html').replace(/[^\n]*href="\/css\/mobile\.css"[^\n]*\n/, ''), 'style.css': raw('style.css') };
+  const cssDir = path.join(WEB, 'css');
+  for (const f of fs.existsSync(cssDir) ? fs.readdirSync(cssDir) : []) files[`css/${f}`] = raw(`css/${f}`);
+  const web = fakeWeb(t, files);
+  assert.ok(uncoveredCss({ web }).includes('css/mobile.css'), '漏掉的 mobile.css 要被抓到');
 });
 
 // ---- AC11.2 ----

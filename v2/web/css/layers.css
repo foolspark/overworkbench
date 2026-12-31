@@ -1,0 +1,142 @@
+#layers { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+.layer { position: absolute; inset: 0; isolation: isolate; /* 每層自成堆疊環境：設定頁裡 z-index 的工作列（.plug-jobs）不會蓋到後開的確認框（T-011） */ background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center; padding-top: 6vh; pointer-events: auto; animation: layer-in var(--motion-slow) var(--motion-ease-out); }
+.box { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); width: min(560px, 94vw); max-height: 86vh; display: flex; flex-direction: column; zoom: var(--fs); animation: box-in var(--motion-slow) var(--motion-ease-out); }
+.box.wide { width: min(1080px, 95vw); height: 86vh; }
+@keyframes layer-in { from { opacity: 0; } }
+@keyframes box-in { from { opacity: 0; transform: translateY(-8px) scale(.985); } }
+/* 退場（#104，leave.js 加 .leaving 後等 animationend 才移除；Esc／點背景的邏輯已先生效，這裡只管視覺）：退場用 -out 檔＋ease-in，forwards 停在終點避免閃回 */
+.layer.leaving { pointer-events: none; animation: layer-out var(--motion-slow-out) var(--motion-ease-in) forwards; }
+.layer.leaving .box { animation: box-out var(--motion-slow-out) var(--motion-ease-in) forwards; }
+@keyframes layer-out { to { opacity: 0; } }
+@keyframes box-out { to { opacity: 0; transform: translateY(-8px) scale(.985); } }
+.box-h { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--line); }
+.box-h .bt { font-size: 14px; font-weight: 600; color: var(--fg2); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box-b { padding: 16px 18px; overflow: auto; flex: 1; min-height: 0; }
+.box-f { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--bg2); border-radius: 0 0 11px 11px; }
+.box-f > button { padding: 5px 12px; }
+.box-f > button.danger { background: color-mix(in srgb, var(--danger) 14%, var(--panel2)); border-color: color-mix(in srgb, var(--danger) 55%, transparent); font-weight: 600; }
+.box .msg { white-space: pre-wrap; line-height: 1.75; color: var(--fg2); }
+.box :is(input, select, textarea):focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.box button:focus-visible, .menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.box textarea { width: 100%; min-height: 110px; resize: vertical; }
+.box input.full { width: 100%; }
+
+.menu { position: fixed; z-index: 90; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); padding: 4px; min-width: 190px; zoom: var(--fs); }
+.menu { animation: menu-in var(--motion-base) var(--motion-ease-out); }
+.menu.leaving { pointer-events: none; animation: menu-out var(--motion-base-out) var(--motion-ease-in) forwards; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes menu-out { to { opacity: 0; transform: translateY(-4px); } }
+.menu button { display: block; width: 100%; text-align: left; border: none; background: none; padding: 6px 10px; border-radius: 6px; }
+.menu button:hover { background: var(--hover); }
+.menu hr { border: none; border-top: 1px solid var(--line); margin: 4px 2px; }
+.menu .danger { color: var(--danger); }
+
+.palette { width: min(680px, 94vw); }
+.palette .pin { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.palette .pin input { flex: 1; border: none; background: none; font-size: 15px; padding: 2px; }
+.palette .scopes { display: flex; gap: 4px; }
+.palette .res { max-height: 60vh; overflow-y: auto; padding: 4px; }
+.palette .sec { font-size: 11px; color: var(--dim); padding: 6px 10px 2px; font-weight: 600; }
+.palette .it { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px; border-radius: 7px; cursor: pointer; }
+.palette .it[data-pid] { user-select: none; -webkit-user-select: none; } /* 可拖曳的列不給圈選文字，免得分不清是在圈選還是拖曳 */
+.palette .it.dragging { position: relative; z-index: 2; background: var(--panel); box-shadow: 0 10px 26px rgba(0,0,0,.38), 0 2px 6px rgba(0,0,0,.22); transition: box-shadow var(--motion-base) var(--motion-ease-out); }
+.palette .res.sorting { cursor: grabbing; user-select: none; }
+.palette .res.sorting .it { cursor: grabbing; }
+.palette .it.sel { background: var(--accent); color: var(--on-accent); }
+.palette .it.sel .sub { color: inherit; opacity: .8; }
+.palette .it .main { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette .it .sub { flex: 1; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.palette .it.two { flex-wrap: wrap; row-gap: 2px; }
+.palette .it.two .main { max-width: 65%; }
+.palette .it.two .sub { flex-basis: 0; } /* 不然標題長時 sub 會被擠到第二行 */
+.palette .it .snip { flex: 1 0 100%; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette .it.sel .snip { color: inherit; opacity: .8; }
+.palette .it .cmd { color: var(--dim); font-family: Consolas, monospace; font-size: 12px; }
+.palette .it.sel .cmd { color: inherit; opacity: .8; }
+.palette .it .pt { flex: 0 0 auto; border: none; background: none; padding: 0 4px; font-size: 12px; opacity: .25; filter: grayscale(1); }
+.palette .it .pt:hover { opacity: .7; }
+.palette .it .pt.on { opacity: 1; filter: none; }
+.palette .it.sel .pt .ic { color: inherit; } /* 選取列底色就是 accent：已釘選的實心圖釘改跟文字色 */
+.palette .foot { font-size: 11px; color: var(--dim); padding: 6px 12px; border-top: 1px solid var(--line); display: flex; gap: 14px; }
+.palette .sec .sec-hint { margin-left: 8px; font-weight: 400; opacity: .75; }
+.palette .it .grip { flex: 0 0 auto; align-self: center; margin: 0 -5px 0 -5px; padding: 2px 3px; font-size: 14px; font-weight: 700; line-height: 1; letter-spacing: -2px; color: var(--dim); opacity: .7; cursor: grab; border-radius: 4px; transition: opacity var(--motion-fast) var(--motion-ease-out), background var(--motion-fast) var(--motion-ease-out); }
+.palette .it .grip:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+.palette .it:hover .grip, .palette .it.dragging .grip { opacity: 1; }
+.palette .it.sel .grip { color: inherit; }
+.palette .res.sorting .grip { cursor: grabbing; }
+
+/* 拖曳排序（dragsort.js）：長按蓄力（底色由左往右填滿，時長 --hold 與 JS 對齊）→ 浮起 → 落定閃一下。
+   面板（上下）只靠陰影表示浮起、完全不縮放；動作列（左右）按鈕小，另外縮一點再彈起放大。
+   放在 .palette .it.sel 之後：sel 的 background 簡寫會把 background-image 蓋掉 */
+.palette .it.holding, #actionbar button.holding, .skl-row.holding {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 26%, transparent), color-mix(in srgb, currentColor 26%, transparent));
+  background-repeat: no-repeat; background-size: 0% 100%; animation: hold-fill var(--hold, .35s) linear forwards; /* motion-ok：長按蓄力的進度，時長＝dragsort.js 的 HOLD（經 --hold 傳進來），不是一檔動態 */
+}
+@keyframes hold-fill { to { background-size: 100% 100%; } }
+#actionbar button[data-aid] { transition: scale var(--motion-base) var(--motion-ease-out), background-color var(--motion-fast) var(--motion-ease-out), border-color var(--motion-fast) var(--motion-ease-out), filter var(--motion-fast) var(--motion-ease-out); }
+#actionbar button.holding { scale: .97; transition: scale var(--hold, .35s) var(--motion-ease-out); /* motion-ok：長按蓄力的進度，時長＝dragsort.js 的 HOLD（經 --hold 傳進來），不是一檔動態 */ }
+#actionbar button.dragging { scale: 1.06; animation: lift-pop var(--motion-slow) var(--motion-ease-out); }
+@keyframes lift-pop { 0% { scale: .97; } 55% { scale: 1.1; } 100% { scale: 1.06; } }
+.drop-flash { animation: drop-flash .8s var(--motion-ease-out); /* motion-ok：落定後的提示要停留夠久才看得到，只是顏色淡出（沒有位移），減少動態時照樣播；dragsort.js 等它的 animationend */ }
+@keyframes drop-flash {
+  0%, 25% { box-shadow: 0 0 0 2px var(--accent), inset 0 0 0 999px color-mix(in srgb, var(--accent) 30%, transparent); }
+  100% { box-shadow: 0 0 0 2px transparent, inset 0 0 0 999px transparent; }
+}
+
+.tr-msg { margin: 0 0 12px; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; }
+.tr-msg.user { background: var(--panel2); }
+.tr-msg.hit { border-color: var(--accent); }
+.tr-msg .who { font-size: 11px; color: var(--dim); margin-bottom: 4px; }
+
+.kb { display: flex; height: 100%; gap: 0; }
+.kb-list { width: 360px; flex: 0 0 auto; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.kb-list .kb-tools { padding: 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line); }
+.kb-list .kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+.kb-items { overflow-y: auto; flex: 1; padding: 4px; }
+.kb-it { padding: 7px 9px; border-radius: 7px; cursor: pointer; }
+.kb-it:hover { background: var(--hover); }
+.kb-it.sel { background: var(--panel2); box-shadow: inset 2px 0 0 var(--accent); }
+.kb-it .t { color: var(--fg2); }
+.kb-it .s { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kb-doc { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.kb-doc .dh { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line); align-items: center; }
+.kb-doc .dh .dt { flex: 1 1 100%; font-weight: 600; color: var(--fg2); font-size: 15px; }
+.kb-doc .db { flex: 1; overflow: auto; padding: 16px 22px; }
+.kb-doc textarea { width: 100%; height: 100%; font: 13px/1.6 Consolas, monospace; resize: none; }
+.kb-banner { margin: 8px 10px 0; padding: 7px 10px; border: 1px solid var(--warn); border-radius: 8px; font-size: 12px; color: var(--warn); }
+.tag { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--dim); margin: 2px 3px 0 0; }
+
+.md { line-height: 1.75; color: var(--fg); }
+.md h1, .md h2, .md h3 { color: var(--fg2); margin: 1.1em 0 .5em; line-height: 1.35; }
+.md h1 { font-size: 1.5em; } .md h2 { font-size: 1.25em; border-bottom: 1px solid var(--line); padding-bottom: 4px; } .md h3 { font-size: 1.08em; }
+.md code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; font-size: .92em; }
+.md pre { background: var(--panel); border: 1px solid var(--line); padding: 10px 12px; border-radius: 8px; overflow: auto; }
+.md pre code { background: none; padding: 0; }
+.md table { border-collapse: collapse; margin: .6em 0; }
+.md th, .md td { border: 1px solid var(--line); padding: 5px 9px; }
+.md blockquote { margin: .6em 0; padding: .2em .9em; border-left: 3px solid var(--accent); color: var(--dim); }
+.md a { color: var(--accent); }
+.md .fm { font-size: 12px; color: var(--dim); }
+
+.nc-lb { display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 600; color: var(--fg2); margin-bottom: 6px; }
+.nc-lb > span { font-weight: normal; color: var(--dim); }
+.box-f > .nc-term { margin-right: auto; } /* 新對話框的「開 Terminal」靠左，跟取消／開始分開 */
+.nc-list { display: flex; flex-direction: column; gap: 2px; max-height: 38vh; overflow-y: auto; padding: 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg2); }
+.nc-it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+.nc-it:hover { background: var(--hover); }
+.nc-it.sel { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.nc-it .nm { color: var(--fg2); flex-shrink: 0; }
+.nc-it .p { font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.nc-it .star { border: none; background: none; padding: 0 4px; color: var(--dim); }
+.nc-it .star.on { color: var(--warn); }
+.nc-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.nc-row input.full { flex: 1; min-width: 0; width: auto; }
+.nc-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.nc-f { display: flex; flex-direction: column; }
+.nc-f select { width: 100%; }
+.nc-opts.has-agent { grid-template-columns: repeat(3, 1fr); } /* 啟用兩個以上 agent：多一格 agent 選單（#81） */
+.nc-f[hidden] { display: none; }
+.agent-det { white-space: pre-wrap; font-size: 12px; margin-top: 4px; }
+.nc-first { margin-top: 16px; }
+.nc-first textarea { min-height: 72px; }
+

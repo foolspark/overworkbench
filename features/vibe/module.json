@@ -2,7 +2,7 @@
   "id": "vibe",
   "purpose": "需求簡報：用便宜快速的模型把白話需求整理成可以直接丟給 Claude 開工的簡報（目標、要做／不做、驗收條件、待確認）",
   "entry": [
-    { "what": "頂列 vibe-btn", "at": "v2/web/index.html:19" },
+    { "what": "頂列 vibe-btn", "at": "v2/web/index.html:30" },
     { "what": "POST /api/vibe（掛在 mountMisc 底下，由插件閘門 ^/api/vibe$ 管）", "at": "v2/server/routes/misc.js:121" }
   ],
   "data": ["cc-client 的 brief 紀錄（v2/core/brief.js）"],

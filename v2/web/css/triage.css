@@ -1,0 +1,32 @@
+/* T-031 盤點面板（ui/triage.js）：時間戳＋重新盤點、對話表、建議順序、不一致、與上次比較 */
+.tri-head { display: flex; align-items: center; gap: 10px; padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
+.tri-head .grow { flex: 1; min-width: 0; font-size: 12px; }
+.tri-at { font-size: 15px; font-weight: 600; color: var(--accent); }
+.tri-convs, .tri-order, .tri-mis, .tri-cmp { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.tri-cmp { border-bottom: 0; }
+.tri-box h4 { margin: 0 0 6px; font-size: 13px; }
+.tri-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tri-tbl th { text-align: left; color: var(--dim); font-weight: normal; padding: 3px 6px; }
+.tri-tbl td { padding: 4px 6px; vertical-align: top; border-top: 1px solid var(--line); }
+.tri-tbl tr.off td:not(:last-child) { opacity: .7; }
+.tri-cat { white-space: nowrap; font-weight: 600; }
+.tri-cat[data-cat="可關"] { color: var(--ok); } .tri-cat[data-cat="進行中"] { color: var(--accent); } .tri-cat[data-cat="等我"] { color: var(--warn); }
+.tri-tag, .tri-ai { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line); font-size: 11px; }
+.tri-tag[data-tag="busy"], .tri-tag[data-tag="waiting"] { color: var(--warn); border-color: var(--warn); }
+.tri-ai { color: var(--accent); border-color: var(--accent); }
+.tri-note { color: var(--warn); font-size: 11px; }
+.tri-mis ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.tri-err { display: flex; align-items: center; gap: 10px; color: var(--danger); font-size: 12px; }
+.tri-wait { font-size: 12px; padding: 4px 0; }
+.tri-act { padding: 8px 0 2px; display: flex; gap: 8px; }
+.tri-batch { margin-top: 6px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
+.tri-confirm ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tri-confirm label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.tri-busy { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); font-weight: 600; font-size: 12px; }
+.tri-mis li button { margin-top: 4px; }
+.tri-tbl tr.tri-acc td { border-top: 0; padding-top: 0; padding-bottom: 8px; }
+.tri-acc-h { color: var(--accent); font-weight: 600; }
+.tri-acc ol { margin: 2px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
+.tri-pass { color: var(--ok); }
+.tri-hand { white-space: nowrap; }
+

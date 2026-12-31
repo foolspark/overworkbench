@@ -1,6 +1,6 @@
 // node --test v2/test/spec-howwhy.test.js — T-007 S2：掃描的 how／why（git 查證 whyRecord 來源、渲染、步驟 2 卡片、假 claude 新欄位）
-import * as WS from './web-src.js';
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
+import * as WS from './web-src.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

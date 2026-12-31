@@ -5,7 +5,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/web/js/agentpage-map.js`（純邏輯）、`v2/web/js/ui/agentpage.js`（頁面）、`v2/web/js/ui/agentaccount.js`（帳號區）、`v2/web/js/ui/infotip.js`（info 提示）、`v2/web/js/ui/setform.js`（`irow`／`sel`／`chk`／`save`／`warnBox`）、`v2/web/js/ui/slowget.js`（設定頁的慢請求）、`v2/web/js/ui/settings.js` 的分類列與 `openSettings`、`v2/web/style.css` 的 `.ag-*`／`.info` 與手機區塊、`v2/core/agents/detect.js` 的 `candidates[].onPath`、`v2/core/cliquery.js`（設定頁背後的慢查詢）；測試 `v2/test/agent-page.test.js`、`v2/test/cliquery.test.js`（假 claude `v2/test/fake-claude-cli.cjs`）
+- 涵蓋：`v2/web/js/agentpage-map.js`（純邏輯）、`v2/web/js/ui/agentpage.js`（頁面）、`v2/web/js/ui/agentaccount.js`（帳號區）、`v2/web/js/ui/infotip.js`（info 提示）、`v2/web/js/ui/setform.js`（`irow`／`sel`／`chk`／`save`／`warnBox`）、`v2/web/js/ui/slowget.js`（設定頁的慢請求）、`v2/web/js/ui/settings.js` 的分類列與 `openSettings`、`v2/web/css/settings.css` 的 `.ag-*`／`.info` 與手機區塊、`v2/core/agents/detect.js` 的 `candidates[].onPath`、`v2/core/cliquery.js`（設定頁背後的慢查詢）；測試 `v2/test/agent-page.test.js`、`v2/test/cliquery.test.js`（假 claude `v2/test/fake-claude-cli.cjs`）
 - Spec：`docs/specs/T-002_多代理分頁.md` 的 R15、R16（偵測、安裝指令、模型預設）、D26、D28、附錄 C；版面依據 `docs/specs/T-002/agent-settings-mock.html`（使用者定版；mock 與 spec 不同的 7 處以 spec 為準，見附錄 C）；切片 S17（#120）；慢查詢 #94
 - 相關人類文件：無
 
@@ -61,7 +61,7 @@
 
 ## 手機版面
 
-- 規則只在 `style.css` 尾端手機區塊：列頭 ≥ 44px；開關視覺 40×22，`::before` 補到 ≥ 44 高的可點範圍（全站 checkbox 24px 的規則要覆寫）；`.info` 視覺 22px、`::before` inset -11px＝44px（全站 `button { min-height:44px }` 對它改回 22px）；「進階」summary 44px；輸入框沿用全站 16px。
+- 規則只在 `css/mobile.css` 手機區塊：列頭 ≥ 44px；開關視覺 40×22，`::before` 補到 ≥ 44 高的可點範圍（全站 checkbox 24px 的規則要覆寫）；`.info` 視覺 22px、`::before` inset -11px＝44px（全站 `button { min-height:44px }` 對它改回 22px）；「進階」summary 44px；輸入框沿用全站 16px。
 
 ## 設定頁背後的慢查詢（`core/cliquery.js`、`ui/slowget.js`，#94）
 
