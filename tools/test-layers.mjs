@@ -37,6 +37,7 @@ export const LAYERS = {
   'v2/test/bench-final.test.js': { tier: 'integration' },
   'v2/test/bench-t038.test.js': { tier: 'integration' },
   'v2/test/bench-t039.test.js': { tier: 'integration' },
+  'v2/test/bench-t040.test.js': { tier: 'integration' },
   'v2/test/bench.test.js': { tier: 'integration' },
   'v2/test/bg-jobs.test.js': { tier: 'e2e' },
   'v2/test/bg-pick.test.js': { tier: 'e2e' },
