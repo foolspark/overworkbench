@@ -11,7 +11,7 @@ const FLOW = ['pipeline', 'prompts', 'schemas', 'render', 'claude', 'rebase', 'r
 const TOOLCHAIN = ['card', 'scope', 'agent'];
 const REPORT = ['report', 'report-theme', 'usage', 'measure'];
 // 寫成一整串再切開：fake-world 守門用 /['"]commit['"]/ 判斷「建 git commit 的檔」，這裡只是 CLI 名單
-const CLIS = 'ask baseline card commit evidence finish guards metrics preflight related report report-theme shot-unity usage verify'.split(' ');
+const CLIS = 'ask baseline card commit evidence finish guards metrics pr preflight related report report-theme shot-unity usage verify'.split(' ');
 
 export const OWNERS = {};
 for (const f of SHARED) OWNERS[f] = 'root';

@@ -214,6 +214,6 @@ test('AC6.3 報告卡片標出守護型與理由', async () => {
   assert.ok(g.html.includes('S1_guard.txt'));
   assert.ok(!plain.includes('守護型'), '沒有 guard 的卡片不標');
   const d = themeDrift({ ...readTheme(), html: g.html });
-  assert.deepEqual(d.jsIds, []);
+  assert.deepEqual(d.jsIds, themeDrift({ ...readTheme(), html: plain }).jsIds, '守護型卡片沒有讓範本 JS 少找到 id（沒有 brief 的報告本來就缺 p-brief）');
   assert.deepEqual(d.css, themeDrift({ ...readTheme(), html: plain }).css, '守護型卡片沒有多出範本沒有的 class');
 });

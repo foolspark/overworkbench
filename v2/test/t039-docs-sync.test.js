@@ -13,8 +13,8 @@ const ownerPath = (name, owner) => `v2/core/spec/${owner === 'root' ? '' : owner
 
 test('AC1.5 module.json 不變量與 files 改成三子系統結構', () => {
   const m = specDecl();
-  // files 用新路徑涵蓋 OWNERS 的 40 支
-  assert.equal(Object.keys(OWNERS).length, 40);
+  // files 用新路徑涵蓋 OWNERS 的 41 支（含 main 合併進來的 pr-cli）
+  assert.equal(Object.keys(OWNERS).length, 41);
   const missing = Object.entries(OWNERS).map(([n, o]) => ownerPath(n, o)).filter((p) => !m.files.includes(p));
   assert.deepEqual(missing, [], 'files 涵蓋歸屬表每一支');
   // invariants：不含「待第 5 張」，描述三子系統、共用層與 CLI 入口
@@ -73,9 +73,10 @@ const missingKeys = (text) => ASK_KEYS.filter((k) => !text.includes(k));
 const section = (md, title) => { const m = md.match(new RegExp('^## ' + title + '[^\\n]*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))', 'm')); return m ? m[1] : ''; };
 const NOT_DO = ['#10', '#11', '#12', 'O-01～O-05', 'O-07', 'O-09', 'O-16', 'T-040～T-042', 'O-23～O-26'];
 
-test('AC8.1 ISSUES.md、回顧與不做段列出待確認與後續歸屬', () => {
+test('AC8.1 ISSUES.md、回顧與不做段列出待確認與後續歸屬', (t) => {
+  // ISSUES.md 只在本機（已 gitignore），公開 clone／CI 缺檔改成 skip；檔案存在時斷言強度不變（同 T-041 AC10.1 的做法）
+  if (!exists('ISSUES.md')) return t.skip('ISSUES.md 只在本機（已 gitignore）：略過');
   // ISSUES.md（只放本期待確認；缺關鍵項就紅）
-  assert.ok(exists('ISSUES.md'), 'repo 根目錄有 ISSUES.md');
   const issues = read('ISSUES.md');
   const rows = issues.split('\n').filter((l) => /^- \[.\] /.test(l));
   assert.ok(rows.length > 0 && rows.every((l) => l.includes('T-039')), 'ISSUES.md 只放本期（T-039）條目');
