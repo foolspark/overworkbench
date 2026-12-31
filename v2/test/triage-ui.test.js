@@ -18,9 +18,10 @@ test('AC1.1 盤點兩處入口宣告在 handoff manifest 並以 plug.on 判斷�
   assert.match(draw, /plug\.on\('handoff\.triage-btn', 'claude'\) && h\('button'/);
   assert.match(draw, /lazyCall\('triage', 'openTriage'/);
   const sb = read('../web/js/ui/sidebar.js');
-  assert.match(sb, /plug\.on\('handoff\.triage-menu', 'claude'\) && cwd && \{[^}]*lazyCall\('triage', 'openTriage', cwd\)/);
+  // T-041 D10：盤點入口改導向右欄任務頁（openTaskTab），盤點圖層仍由任務頁的按鈕開啟
+  assert.match(sb, /plug\.on\('handoff\.triage-menu', 'claude'\) && cwd && \{[^}]*openTaskTab\(cwd\)/);
   // CC-113：專案標題列的常駐圖示（滑過才出現，與「＋」同一排），跟待辦標題列共用 triage-btn 開關
-  assert.match(sb, /plug\.on\('handoff\.triage-btn', 'claude'\) && h\('button\.icon\.gact'[^\n]*e\.stopPropagation\(\); lazyCall\('triage', 'openTriage', cwd\)[^\n]*icon\('scan-search'\)/);
+  assert.match(sb, /plug\.on\('handoff\.triage-btn', 'claude'\) && h\('button\.icon\.gact'[^\n]*e\.stopPropagation\(\); openTaskTab\(cwd\)[^\n]*icon\('scan-search'\)/);
   assert.match(sb, /label: '在這裡開 Terminal'/);
   assert.match(sb, /'取消釘選專案' : '釘選專案（排到最上面）'/);
   assert.match(sb, /label: `全部歸檔（/);

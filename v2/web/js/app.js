@@ -13,7 +13,7 @@ import { setPanel, panelShown } from './panelfx.js';
 import { wireScrollBottom } from './termscroll.js';
 import { wireIconAnim } from './icon-anim.js';
 import { renderSidebar, wireSidebar } from './ui/sidebar.js';
-import { renderInspector, wireInspector, currentConv, taskVisible } from './ui/inspector.js';
+import { renderInspector, wireInspector, currentConv, taskVisible, openTaskTab } from './ui/inspector.js';
 import { liveNameView } from './livename-map.js';
 import { wireQuota } from './ui/quota.js';
 import { renderActionbar, syncActionbarAgent } from './ui/actionbar.js';
@@ -24,7 +24,6 @@ import { runsToLoad } from './lazy-map.js';
 import { closeAllLayers, menu } from './ui/layer.js';
 import { track } from './track.js';
 import { PLUGIN_COMMANDS } from './action-registry-map.js';
-import { openIssues } from './ui/issues.js';
 import { wireGrill } from './ui/grill.js';
 import { wirePeers, peerMoreItem } from './ui/peers.js';
 import { wireCacheHint } from './ui/cachehint.js';
@@ -221,7 +220,7 @@ const run = (cmd) => { track(CMD_USAGE[cmd]); return ({
   'toggle-side': () => (isMobile() ? toggleDrawer() : toggleLayout('side', 'no-side')),
   'toggle-insp': () => (isMobile() ? toggleMobileInspector() : toggleLayout('insp', 'no-insp')),
   kb: () => plug.on('knowledge.kb') && openKnowledge(),
-  issues: () => plug.on('handoff.issues') && openIssues(currentConv()?.projectCwd || activeTab()?.cwd),
+  issues: () => plug.on('handoff.issues') && openTaskTab(currentConv()?.projectCwd || activeTab()?.cwd),
   settings: () => openSettings(),
 })[cmd]?.();
 };
