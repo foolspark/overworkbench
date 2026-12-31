@@ -16,12 +16,12 @@
   .xterm .xterm-helper-textarea { min-height: 0; }
   input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; }
 
-  /* 頂列：側欄鈕｜搜尋（放不下時縮到只剩圖示）｜用量、資訊欄、設定、更多。Vibe／Spec／回報／模型收進「更多」 */
+  /* 頂列：側欄鈕｜搜尋（放不下時縮到只剩圖示）｜用量、資訊欄、設定、更多。需求／回報／模型收進「更多」 */
   #top { display: flex; flex: 0 0 auto; height: auto; min-height: calc(48px + env(safe-area-inset-top)); gap: 2px; padding: env(safe-area-inset-top) max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left)); }
   .top-left { display: contents; }
   html.tb-mac:not(.tb-fs) #top { padding-left: calc(var(--tb-l, 82px) / (var(--ui) * var(--fs))); }
   html.tb-win:not(.tb-fs) #top { padding-right: calc(var(--tb-r, 140px) / (var(--ui) * var(--fs))); }
-  #vibe-btn, #spec-btn, #model-sel { display: none; }
+  #req-btn, #model-sel { display: none; }
   #palette-btn { flex: 1 1 44px; min-width: 44px; }
   #palette-btn .pb-text { min-width: 0; }
   #palette-btn kbd { display: none; }

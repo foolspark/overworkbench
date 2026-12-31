@@ -36,7 +36,8 @@ test('AC6.1 頂列移除 fb-btn 並同步 ENTRIES、hash、行數與 at 行號',
   const ar = read('v2/test/action-registry.test.js');
   assert.ok(!ar.includes("applyPlugins: '4686d972b3dee318'"), 'applyPlugins hash 已更新');
   // keys.js MAP 不變（D3）；renderEmpty hash 6a9f0f62082fc29e → 2b30cb9bc8e7906b：依據 T-041（D3 解凍），與 action-registry.test.js 同一串
-  assert.ok(ar.includes("renderEmpty: '2b30cb9bc8e7906b'"), 'renderEmpty hash 與 action-registry 一致');
+  // 2b30cb9bc8e7906b → a3869ea436a833e3：依據 T-042（S5），空白頁兩顆收成一個需求入口；與 action-registry、home-ui 同一串
+  assert.ok(ar.includes("renderEmpty: 'a3869ea436a833e3'"), 'renderEmpty hash 與 action-registry 一致');
   assert.ok(ar.includes("'keys.js MAP 8 筆字面量'"));
   // 邊界：vibe／grill／spec 三顆仍在 → 依據 T-042（S4）反轉：三顆不在、需求鈕在
   for (const b of ['vibe-btn', 'grill-btn', 'spec-btn']) assert.ok(!html.includes(`id="${b}"`), b);
@@ -85,11 +86,13 @@ test('AC6.3 意見回報保留三個入口且提示改指設定關於', () => {
   assert.ok(read('v2/web/js/ui/settings.js').includes("plug.on('feedback.about-feedback')"), '設定 → 關於');
   assert.ok(app.includes("pc('feedback.feedback', () => openFeedback())"), 'Ctrl+K');
   assert.ok(app.includes("plug.on('feedback.more-feedback') && { icon: 'bug', label: '回報問題／提供意見', fn: () => openFeedback(), track: 'feedback.open' }"), '手機更多');
+  // 依據 T-042（S5）：更多選單的 more-vibe／more-spec 兩項收成一項「需求」（reqMenu(…,'more')）
+  assert.ok(!app.includes("plug.bg('vibe.more-vibe')") && !app.includes("plug.bg('spec.more-spec')"), '更多選單沒有舊兩項');
+  assert.ok(app.includes("reqVisible(plug.bg, 'more') && { icon: 'sparkles', label: '需求'"), '更多選單有一項需求');
   const fb = read('v2/web/js/ui/feedback.js');
   assert.ok(!fb.includes('頂列'), 'feedback.js 提示不含「頂列」');
   assert.ok(fb.includes('設定 → 關於'), '提示改指設定 → 關於');
   const css = WS.css();
   assert.ok(!css.includes('#fb-btn'), '串接後的 CSS 不含 #fb-btn');
-  // 邊界：手機頂列隱藏規則的其他選擇器不變
-  assert.ok(css.includes('\n  #vibe-btn, #spec-btn, #model-sel { display: none; }'), '手機隱藏規則只去掉 #fb-btn');
-});
+  // 邊界：手機頂列隱藏規則的其他選擇器不變；依據 T-042（S5）：#vibe-btn, #spec-btn 換成 #req-btn
+  assert.ok(css.includes('\n  #req-btn, #model-sel { display: none; }'), '手機隱藏規則：#req-btn、#model-sel');});

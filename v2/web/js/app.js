@@ -180,7 +180,7 @@ function renderEmpty() {
   const reopen = WIN.extra ? [] : (S.app.openTabs || []).map((id) => S.byId.get(id)).filter((c) => c && c.state === 'recent');
   box.replaceChildren(...[
     h('h2', '今天要做什麼？'),
-    h('div.row', h('button.primary', { on: { click: () => { track('tab.new'); openNewConversation(); } } }, noAgent ? withIcon('settings', NO_AGENT_TEXT) : withIcon('plus', '新對話')), h('button', { on: { click: () => { track('palette.open'); openPalette(); } } }, withIcon('search', keyHint('搜尋（Ctrl+K）'))), plug.on('knowledge.empty-kb') && h('button', { on: { click: () => { track('kb.open'); openKnowledge(); } } }, withIcon('library', '知識庫')), plug.bg('vibe.empty-vibe') && h('button', { on: { click: () => { track('vibe.open'); openVibe(); } } }, withIcon('sparkles', '需求簡報')), plug.bg('spec.empty-spec') && h('button', { on: { click: () => { track('spec.open'); openSpec(); } } }, withIcon('compass', '需求規格'))),
+    h('div.row', h('button.primary', { on: { click: () => { track('tab.new'); openNewConversation(); } } }, noAgent ? withIcon('settings', NO_AGENT_TEXT) : withIcon('plus', '新對話')), h('button', { on: { click: () => { track('palette.open'); openPalette(); } } }, withIcon('search', keyHint('搜尋（Ctrl+K）'))), plug.on('knowledge.empty-kb') && h('button', { on: { click: () => { track('kb.open'); openKnowledge(); } } }, withIcon('library', '知識庫')), reqVisible(plug.bg, 'empty') && h('button', { on: { click: (e) => { const r = e.currentTarget.getBoundingClientRect(); reqMenu(r.left, r.bottom + 4, 'empty'); } } }, withIcon('sparkles', '需求'))),
     reopen.length ? h('div.row', h('button', { on: { click: async () => { track('conv.resume'); for (const c of reopen) await openConversation(c); } } }, withIcon('rotate-ccw', `恢復上次開著的 ${reopen.length} 個對話`))) : null,
     noAgent ? null : renderHome(), // 工作區首頁四區（T-041，ui/home.js）；一個 agent 都沒啟用時只留入口
   ].filter(Boolean));
@@ -197,8 +197,7 @@ function moreMenu(btn) {
     { icon: 'plus', label: '新對話', fn: () => openNewConversation(), track: 'tab.new' },
     plug.on('knowledge.more-kb') && { icon: 'library', label: '知識庫', fn: () => openKnowledge(), track: 'kb.open' },
     plug.on('handoff.more-issues') && { icon: 'clipboard-list', label: '待辦', fn: () => run('issues') },
-    plug.bg('vibe.more-vibe') && { icon: 'sparkles', label: '需求簡報', fn: () => openVibe(), track: 'vibe.open' },
-    plug.bg('spec.more-spec') && { icon: 'compass', label: '需求規格', fn: () => openSpec(), track: 'spec.open' },
+    reqVisible(plug.bg, 'more') && { icon: 'sparkles', label: '需求', fn: () => reqMenu(r.right, r.bottom + 4, 'more') },
     plug.on('feedback.more-feedback') && { icon: 'bug', label: '回報問題／提供意見', fn: () => openFeedback(), track: 'feedback.open' },
     !ms.hidden && !ms.disabled && 'sep',
     // 模型選單在手機頂列放不下：改成第二層選單，選了之後交回原本的 <select>（送 /model 的邏輯只有一份）

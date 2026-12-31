@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import * as homeMap from '../web/js/home-map.js';
 import { emptyRecent } from '../web/js/sidebar-map.js';
 import { entriesFor } from '../web/js/action-registry-map.js';
+import { reqVisible } from '../web/js/req-map.js';
 const ENTRIES = { empty: entriesFor('empty') };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -91,6 +92,7 @@ function world({ convs = [conv(1), conv(2), conv(3)], tabs = [], extra = false, 
   const deps = {
     $: (s) => (s === '#empty' ? box : null), T, S, WIN: { extra }, h, withIcon, keyHint: (s) => s, plug, noAgent, NO_AGENT_TEXT: '還沒有啟用任何 agent',
     track, openNewConversation() {}, openPalette() {}, openKnowledge() {}, openVibe() {}, openSpec() {}, openConversation, emptyRecent, ago,
+    reqVisible, reqMenu() {}, // 依據 T-042（S5）：空白頁的需求入口
     renderHome: () => { log.home++; return home.renderHome(); },
   };
   const renderEmptyRaw = new Function(...Object.keys(deps), `${body('renderEmpty')}\nreturn renderEmpty;`)(...Object.values(deps));
@@ -112,11 +114,13 @@ test('AC1.2 renderEmpty 保留入口並由 home.js 畫四區', async () => {
   const HOME = fs.readFileSync(HOME_FILE, 'utf8');
   const re = body('renderEmpty');
   // (1) track 順序＝ENTRIES.empty
-  const ids = [...re.matchAll(/track\('([^']+)'\)/g)].map((m) => m[1]).filter((x, i, a) => a.indexOf(x) === i);
+  // 依據 T-042（S5）：reqMenu(…,'empty') 在該位置記成 'req.menu'（與 action-registry.test.js 同一規則）
+  const ids = [...re.matchAll(/track\('([^']+)'\)|(reqMenu\([^)]*'empty'\))/g)].map((m) => (m[2] ? 'req.menu' : m[1])).filter((x, i, a) => a.indexOf(x) === i);
   assert.deepEqual(ids, ENTRIES.empty);
-  assert.deepEqual(ENTRIES.empty, ['tab.new', 'palette.open', 'kb.open', 'vibe.open', 'spec.open', 'conv.resume']);
-  // (2) click: 恰好 6 個
-  assert.equal((re.match(/click: /g) || []).length, 6, 'renderEmpty 本體 click: 6 個');
+  // 依據 T-042（S5）：vibe.open、spec.open 兩顆收成一個需求入口 'req.menu'（本身不 track），click 6 → 5
+  assert.deepEqual(ENTRIES.empty, ['tab.new', 'palette.open', 'kb.open', 'req.menu', 'conv.resume']);
+  // (2) click: 恰好 5 個
+  assert.equal((re.match(/click: /g) || []).length, 5, 'renderEmpty 本體 click: 5 個');
   // (3) 不再含清單，改 append renderHome()
   assert.ok(!re.includes('div.conv') && !re.includes('recent.map'), '本體不含 emptyRecent 清單節點');
   assert.ok(re.includes('renderHome()'), '本體 append renderHome() 的回傳值');
@@ -128,10 +132,13 @@ test('AC1.2 renderEmpty 保留入口並由 home.js 畫四區', async () => {
   assert.ok(fb.includes(`renderEmpty: '${now}'`), 't040-feedback-topbar 同一串 hash');
   assert.ok(fb.includes('依據 T-041（D3 解凍）'), 't040-feedback-topbar 註明依據');
   assert.notEqual(now, '6a9f0f62082fc29e');
-  // (5) applyPlugins、moreMenu 不變
+  // renderEmpty 2b30cb9bc8e7906b → a3869ea436a833e3：依據 T-042（S5），空白頁兩顆收成一個需求入口（與 action-registry、t040-feedback-topbar 同一串）
+  assert.equal(now, 'a3869ea436a833e3');
+  // (5) applyPlugins、moreMenu
   // applyPlugins 0647d5491c06a370 → f4d11050d9ffd2df：依據 T-042（S4），頂列三顆需求鈕收成 #req-btn（與 action-registry.test.js 同一串）
   assert.equal(sha(body('applyPlugins')), 'f4d11050d9ffd2df');
-  assert.equal(sha(body('moreMenu')), '8046fa8c5f6984d1');
+  // moreMenu 8046fa8c5f6984d1 → e9b58d105755a6eb：依據 T-042（S5），more-vibe／more-spec 收成一項需求
+  assert.equal(sha(body('moreMenu')), 'e9b58d105755a6eb');
   // (8) 不 POST、不 openTriage、不 import 需求／盤點面板或子檔
   assert.ok(!HOME.includes('POST'), "home.js 不含 'POST'");
   assert.ok(!HOME.includes('openTriage'), 'home.js 不含 openTriage');

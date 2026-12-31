@@ -25,8 +25,8 @@ export const CURSOR_FINAL = { up: 'A', down: 'B', right: 'C', left: 'D', home: '
 // 不經 run() 的有 DOM id 用 id（去掉 #）；沒有 DOM id 的（空白頁、更多選單的項目）用它的 track id
 const ENTRIES = {
   topbar: ['issues', 'kb-btn', 'req-btn'], // applyPlugins；依據 T-042：三顆需求鈕（vibe-btn、spec-btn、grill-btn）收成一顆 req-btn
-  empty: ['tab.new', 'palette.open', 'kb.open', 'vibe.open', 'spec.open', 'conv.resume'], // renderEmpty
-  more: ['tab.new', 'kb.open', 'issues', 'vibe.open', 'spec.open', 'feedback.open'], // moreMenu
+  empty: ['tab.new', 'palette.open', 'kb.open', 'req.menu', 'conv.resume'], // renderEmpty；依據 T-042：需求簡報、需求規格兩顆收成一個需求入口（'req.menu' 是選單入口標記，不是 usage id）
+  more: ['tab.new', 'kb.open', 'issues', 'req.menu', 'feedback.open'], // moreMenu；依據 T-042：more-vibe、more-spec 兩項收成一項需求（開第二層）
 };
 
 // 未知的 surface 回空陣列；回的是複本，呼叫端改動不影響表

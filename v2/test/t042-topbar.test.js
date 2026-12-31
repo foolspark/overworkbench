@@ -264,3 +264,137 @@ test('AC2.3 檢查點：lazyCall 載入失敗只 toast、選單已關、track �
   // reqVisible 與 reqItems 一致（全關 → 不顯示）
   assert.equal(reqVisible(() => false, 'top'), false);
 });
+
+// ── S5：空白頁與手機「更多」收成同一個需求入口（AC5.1、AC5.2）──
+// 極簡假 h：回 { sel, on, kids }（false／null 子節點丟掉、陣列攤平），withIcon 直接回文字
+function fakeH(sel, attrs, ...kids) {
+  if (attrs && (typeof attrs !== 'object' || Array.isArray(attrs) || attrs.sel)) { kids.unshift(attrs); attrs = null; }
+  const flat = kids.flat(Infinity).filter((k) => k != null && k !== false);
+  return { sel, on: attrs?.on || {}, kids: flat };
+}
+const textOf = (n) => (typeof n === 'string' ? n : n.kids.map(textOf).join(''));
+const ALL_ON = () => true;
+// 在假作用域跑 renderEmpty：回 { row 的按鈕們, calls }；reqMenu／track 都是記錄用替身
+function runEmpty({ bg = ALL_ON, on = ALL_ON } = {}) {
+  const calls = { track: [], req: [] };
+  let kids = null;
+  const box = { replaceChildren: (...c) => { kids = c; } };
+  const fn = sandbox(`${fnSrc(app(), /^function renderEmpty\(\)/m)}\nreturn renderEmpty;`, {
+    $: () => box, T: { tabs: [] }, S: { app: { openTabs: [] }, byId: new Map() }, WIN: { extra: false }, h: fakeH,
+    withIcon: (_i, t) => t, keyHint: (s) => s, plug: { on, bg }, noAgent: false, NO_AGENT_TEXT: 'x',
+    track: (id) => calls.track.push(id), reqVisible, reqMenu: (...a) => calls.req.push(a), renderHome: () => 'HOME',
+    openNewConversation() {}, openPalette() {}, openKnowledge() {},
+  });
+  fn();
+  const row = kids.find((k) => k && k.sel === 'div.row');
+  return { kids, buttons: row.kids, calls };
+}
+const clickEl = { getBoundingClientRect: () => ({ left: 12, right: 80, top: 4, bottom: 36 }) };
+
+test('AC5.1 空白頁收成單一需求入口、reqMenu(…,\'empty\') 對應 ENTRIES \'req.menu\'、入口本身不 track、其他入口順序不變', async () => {
+  const a = app();
+  const re = fnSrc(a, /^function renderEmpty\(\)/m);
+  // (5) renderEmpty 原始碼恰一個 reqMenu(…,'empty')，沒有舊兩顆
+  assert.equal((re.match(/\breqMenu\([^)]*'empty'\)/g) || []).length, 1, "renderEmpty 恰一個 reqMenu(…,'empty')");
+  assert.ok(!re.includes('需求簡報') && !re.includes('需求規格') && !re.includes('empty-vibe') && !re.includes('empty-spec'), '沒有舊的需求簡報、需求規格兩顆');
+  // (1) 三包全開：入口依序＝新對話、搜尋、知識庫、需求；renderHome() 照舊 append 在後面
+  const full = runEmpty();
+  assert.deepEqual(full.buttons.map(textOf), ['新對話', '搜尋（Ctrl+K）', '知識庫', '需求']);
+  assert.equal(full.kids[full.kids.length - 1], 'HOME', 'renderHome() 照舊 append 在最後');
+  // (2) 點「需求」→ reqMenu(x, y, 'empty')，入口本身 track 0 次
+  const req = full.buttons[3];
+  req.on.click({ currentTarget: clickEl });
+  assert.deepEqual(full.calls.req, [[12, 40, 'empty']]);
+  assert.deepEqual(full.calls.track, [], '需求入口本身不 track');
+  // 傳給 menu() 的項目 label＝reqItems(plug.bg,'empty')，含問答釐清
+  let items = null;
+  const real = makeReqMenu({ menu: (_x, _y, it) => { items = it; }, track() {}, openVibe() {}, openGrillRuns() {}, openSpec() {} });
+  real(12, 40, 'empty');
+  assert.deepEqual(items.map((i) => i.label), reqItems(ALL_ON, 'empty').map((i) => i.label));
+  assert.ok(items.some((i) => i.label === '問答釐清'), '含問答釐清');
+  // 邊界：三包全關 → 沒有需求入口，其他入口順序與 track 不變
+  const none = runEmpty({ bg: () => false });
+  assert.deepEqual(none.buttons.map(textOf), ['新對話', '搜尋（Ctrl+K）', '知識庫']);
+  for (const b of none.buttons) b.on.click({ currentTarget: clickEl });
+  assert.deepEqual(none.calls.track, ['tab.new', 'palette.open', 'kb.open']);
+  assert.deepEqual(none.calls.req, []);
+  // 邊界：只開 grill → 需求入口在、選單只有問答釐清
+  const onlyGrill = (k) => k === 'grill.grill-btn';
+  const g = runEmpty({ bg: onlyGrill });
+  assert.equal(textOf(g.buttons[3]), '需求');
+  makeReqMenu({ bg: onlyGrill, menu: (_x, _y, it) => { items = it; }, track() {}, openVibe() {}, openGrillRuns() {}, openSpec() {} })(0, 0, 'empty');
+  assert.deepEqual(items.map((i) => i.label), ['問答釐清']);
+  // (3)(4)(7) ENTRIES.empty 與快照；t011 兩份相等且 empty 段用 label「需求」
+  const reg = await import('../web/js/action-registry-map.js');
+  assert.deepEqual(reg.entriesFor('empty'), ['tab.new', 'palette.open', 'kb.open', 'req.menu', 'conv.resume']);
+  assert.deepEqual(JSON.parse(read('v2/test/fixtures/t038/plugin-commands.snap.json')).entries.empty, ['tab.new', 'palette.open', 'kb.open', 'req.menu', 'conv.resume']);
+  const s1 = JSON.parse(read('v2/test/t011-entries.snap.json')), s2 = JSON.parse(read('v2/test/t011-entries.after.json'));
+  assert.deepEqual(s1.empty, ['新對話', '搜尋（Ctrl+K）', '知識庫', '需求']);
+  assert.deepEqual(s2, s1, '兩份 t011-entries 相等');
+  // 失敗檢查點：'req.menu' 排在 conv.resume 之後（位置不一致）→ 和原始碼抽出的順序不同
+  assert.notDeepEqual(['tab.new', 'palette.open', 'kb.open', 'conv.resume', 'req.menu'], reg.entriesFor('empty'));
+  // 失敗檢查點：入口 onclick 若呼叫 track → 原始碼斷言抓得到
+  assert.ok(/\btrack\(/.test("click: (e) => { track('x'); reqMenu(1, 2, 'empty'); }"));
+  assert.ok(!/\btrack\b/.test(re.slice(re.indexOf("reqVisible(plug.bg, 'empty')"), re.indexOf("'需求'") + 5)), '需求入口那段沒有 track');
+  // 其他入口：USAGE_IDS 不新增，'req.menu' 不是 usage id
+  const { USAGE_IDS } = await import('../core/usage.js');
+  assert.equal(USAGE_IDS.length, 30);
+  assert.ok(!USAGE_IDS.includes('req.menu'));
+  for (const id of reg.entriesFor('empty').filter((x) => x !== 'req.menu')) assert.ok(USAGE_IDS.includes(id), id);
+});
+
+// 在假作用域跑 moreMenu：回 menu() 收到的項目與座標
+function runMore({ bg = ALL_ON, on = ALL_ON } = {}) {
+  const menus = [], req = [];
+  const ms = { hidden: true, disabled: false, selectedOptions: [{}], value: '', children: [] };
+  const fn = sandbox(`${fnSrc(app(), /^function moreMenu\(/m)}\nreturn moreMenu;`, {
+    $: () => ms, peerMoreItem: () => null, plug: { on, bg }, reqVisible, menu: (...a) => menus.push(a),
+    reqMenu: (...a) => req.push(a), openNewConversation() {}, openKnowledge() {}, run() {}, openFeedback() {}, track() {},
+  });
+  fn(fakeEl('#more-btn'));
+  return { menus, req, items: menus[0][2].filter((i) => i && i !== 'sep') };
+}
+
+test('AC5.2 手機隱藏 #req-btn、更多收成一項需求二層選單 reqMenu(…,\'more\') 對應 ENTRIES \'req.menu\'', async () => {
+  // (1) 手機隱藏規則（依 <link> 順序串接 CSS），第 13、14、25、29 行原文不變
+  const WS = await import('./web-src.js');
+  const css = WS.css();
+  assert.ok(css.includes('\n  #req-btn, #model-sel { display: none; }'));
+  const mobSrc = read('v2/web/css/mobile.css');
+  for (const old of OLD) assert.ok(!mobSrc.includes(`#${old}`), `mobile.css 不含 #${old}`); // spec.css／settings.css 的舊選擇器留給 S6
+  const mob = mobSrc.split('\n');
+  assert.equal(mob[12].trim(), 'button, select { min-height: 44px; }');
+  assert.equal(mob[13].trim(), 'button.icon, button.chip, .palette .it .pt, .nc-it .star { min-width: 44px; }');
+  assert.equal(mob[24].trim(), '#palette-btn { flex: 1 1 44px; min-width: 44px; }');
+  assert.equal(mob[28].trim(), '#palette-btn, #usage { min-height: 30px; height: 30px; padding-top: 0; padding-bottom: 0; align-self: center; }');
+  // (4) moreMenu 原始碼恰一個 reqMenu(…,'more')，沒有舊兩項
+  const mm = fnSrc(app(), /^function moreMenu\(/m);
+  assert.equal((mm.match(/\breqMenu\([^)]*'more'\)/g) || []).length, 1, "moreMenu 恰一個 reqMenu(…,'more')");
+  assert.ok(!mm.includes('more-vibe') && !mm.includes('more-spec') && !mm.includes("'需求簡報'") && !mm.includes("'需求規格'"));
+  // (2) 三包全開：有一項「需求」、舊兩項不在；點下去 reqMenu(x, y, 'more') 與更多選單同位置
+  const full = runMore();
+  const labels = full.items.map((i) => i.label);
+  assert.ok(labels.includes('需求') && !labels.includes('需求簡報') && !labels.includes('需求規格'), labels.join('｜'));
+  assert.deepEqual(labels, ['新對話', '知識庫', '待辦', '需求', '回報問題／提供意見']);
+  full.items.find((i) => i.label === '需求').fn();
+  assert.deepEqual(full.req, [[full.menus[0][0], full.menus[0][1], 'more']], '座標與更多選單相同');
+  assert.deepEqual(full.req[0].slice(0, 2), [80, 40]);
+  // 第二層 label＝reqItems(plug.bg,'more')，三包全開 4 項含問答釐清
+  let items = null;
+  makeReqMenu({ menu: (_x, _y, it) => { items = it; }, track() {}, openVibe() {}, openGrillRuns() {}, openSpec() {} })(80, 40, 'more');
+  assert.deepEqual(items.map((i) => i.label), reqItems(ALL_ON, 'more').map((i) => i.label));
+  assert.equal(items.length, 4);
+  assert.ok(items.some((i) => i.label === '問答釐清'));
+  // 邊界：more 表面的 gate 全關 → 不出現需求項，其餘不變
+  const none = runMore({ bg: () => false });
+  assert.deepEqual(none.items.map((i) => i.label), ['新對話', '知識庫', '待辦', '回報問題／提供意見']);
+  // (3) ENTRIES.more 與快照；(5) t011 快照沒有 more 段，兩份仍相等
+  const reg = await import('../web/js/action-registry-map.js');
+  assert.deepEqual(reg.entriesFor('more'), ['tab.new', 'kb.open', 'issues', 'req.menu', 'feedback.open']);
+  assert.deepEqual(JSON.parse(read('v2/test/fixtures/t038/plugin-commands.snap.json')).entries.more, ['tab.new', 'kb.open', 'issues', 'req.menu', 'feedback.open']);
+  assert.deepEqual(JSON.parse(read('v2/test/t011-entries.after.json')), JSON.parse(read('v2/test/t011-entries.snap.json')));
+  // 失敗檢查點：有兩個 reqMenu(…,'more') 呼叫 → 「恰一個」斷言抓得到
+  assert.equal((`${mm}\n reqMenu(1, 2, 'more');`.match(/\breqMenu\([^)]*'more'\)/g) || []).length, 2);
+  // 更多選單的需求項本身不 track
+  assert.ok(!/\btrack\b/.test(mm.split('\n').find((l) => /reqMenu\(/.test(l))), '需求項本身不 track');
+});

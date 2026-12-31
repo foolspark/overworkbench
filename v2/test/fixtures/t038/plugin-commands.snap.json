@@ -53,16 +53,14 @@
       "tab.new",
       "palette.open",
       "kb.open",
-      "vibe.open",
-      "spec.open",
+      "req.menu",
       "conv.resume"
     ],
     "more": [
       "tab.new",
       "kb.open",
       "issues",
-      "vibe.open",
-      "spec.open",
+      "req.menu",
       "feedback.open"
     ]
   }
