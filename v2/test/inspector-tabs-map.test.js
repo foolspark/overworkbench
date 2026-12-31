@@ -68,3 +68,33 @@ test('AC4.1 脈絡各頁空狀態判定涵蓋失敗與逾時等情境', () => {
     assert.ok(r === null || (typeof r === 'string' && r.length > 0));
   }
 });
+
+test('AC3.2 BLOCK_TAB 新增任務區塊鍵且舊鍵不變', () => {
+  for (const n of ['triage', 'specs', 'taskActions']) assert.equal(tabOfBlock(n), 'task', n);
+  for (const n of ['identity', 'session', 'pid', 'context', 'quota', 'actions', 'reorg']) assert.equal(tabOfBlock(n), 'status', n);
+  for (const n of ['handoff', 'dirIssues']) assert.equal(tabOfBlock(n), 'task', n);
+  for (const n of ['notes', 'related']) assert.equal(tabOfBlock(n), 'doc', n);
+  assert.deepEqual(TABS, [{ key: 'status', label: '狀態' }, { key: 'task', label: '任務' }, { key: 'doc', label: '文件' }]);
+  // 檢查點：未知名稱仍回 null
+  for (const n of ['unknown', 'toString', undefined, null, '']) assert.equal(tabOfBlock(n), null);
+});
+
+test('AC4.1 emptyText 依 ctx.workspace 分支且舊字串不變', () => {
+  const NO_CONV = '尚未開啟對話', NO_TASK = '這個工作區目前沒有任務';
+  const w = (o) => ({ conv: false, workspace: '/a', blocks: [], ...o });
+  assert.equal(emptyText('task', w()), NO_TASK);
+  assert.equal(emptyText('task', w({ blocks: ['dirIssues'] })), null);
+  assert.equal(emptyText('doc', w()), NO_CONV);
+  // 沒有 workspace 欄位：照舊
+  const nc = { conv: false, kind: 'claude', blocks: [], apiError: false };
+  assert.equal(emptyText('task', nc), NO_CONV);
+  assert.equal(emptyText('doc', nc), NO_CONV);
+  // 邊界：workspace 空字串視為沒有
+  assert.equal(emptyText('task', w({ workspace: '' })), NO_CONV);
+  assert.equal(emptyText('doc', w({ workspace: '' })), NO_CONV);
+  // 壞輸入照舊
+  assert.equal(emptyText('task', undefined), NO_CONV);
+  assert.equal(emptyText('task', null), NO_CONV);
+  // 有對話時 workspace 不影響
+  assert.equal(emptyText('task', { conv: true, kind: 'claude', blocks: [], workspace: '/a' }), '這一頁的區塊都已在插件設定關閉');
+});
