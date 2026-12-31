@@ -17,7 +17,8 @@ import { agentBadge } from '../agentbadge.js';
 import { liveNameView, LIVE_NAME_COPIED } from '../livename-map.js';
 import { idSectionOf, shellPidView, PID_COPIED } from '../shellpid-map.js';
 import { setPanel } from '../panelfx.js';
-import { setSelected } from './worktasks.js';
+import { setSelected, ensure } from './worktasks.js';
+import { triageBlock, specsBlock, taskActions, taskWorkspace } from './tasktab.js';
 import { TABS, DEFAULT_TAB, resolveTab, tabOfBlock, emptyText } from '../inspector-tabs-map.js';
 
 // 分頁沒有對話記錄：一般是還沒寫出存檔；存檔會被 agent 自己刪掉的（gemini 的空 session，caps.store.mayVanish）結束後就是被刪了（#87）
@@ -61,7 +62,11 @@ function selectTab(key, bar, panels) {
   for (const b of bar.children) { const on = b.dataset.tab === inspTab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
   for (const [k, p] of Object.entries(panels)) p.hidden = k !== inspTab;
   panels[inspTab].scrollTop = inspScroll[inspTab];
+  // 切到任務頁不重繪：只叫資料層補抓（冪等），資料到了由 wireInspector 的 worktasks 監聽重畫（T-041 GAP-7）
+  if (inspTab === 'task') ensure(taskDir());
 }
+// 任務頁的工作區（R2 選法）：有分頁時以作用中對話的目錄當 activeCwd，沒有分頁時看選中目錄與最近對話
+const taskDir = () => { const t = activeTab(), c = currentConv(); return taskWorkspace(t ? (c && c.projectCwd) || t.cwd : ''); };
 
 // 任務頁入口（T-041 R5）：待辦與盤點的入口共用。有傳 dir 就存成選中目錄；桌面展開右欄（同 toggleLayout 的做法）、手機開 m-insp；最後切到任務頁並重畫
 export function openTaskTab(dir) {
@@ -82,10 +87,11 @@ export function renderInspector() {
   // 用量額度是帳號層級，沒開對話也顯示；額度卡是同一個節點，搬進狀態頁（D10）
   const qc = quotaCard();
   let hint = null;
-  if (!t) { hint = h('div.dim', '開啟一個對話後，這裡會顯示它的接續報告、相關知識與操作。'); put('quota', qc); }
-  else inspBlocks(t, c, qc, put);
+  const ws = taskDir();
+  if (!t) { hint = h('div.dim', '開啟一個對話後，這裡會顯示它的接續報告、相關知識與操作。'); put('quota', qc); noTabBlocks(ws, put); }
+  else inspBlocks(t, c, qc, put, ws);
   // 三個面板依區塊歸屬（tabOfBlock）分好；沒有區塊的頁放空狀態（emptyText），不整頁空白（R4）
-  const ctx = { conv: !!t, kind: !t ? '' : isShell(t) ? 'terminal' : t.agent || c?.agent || 'claude', blocks: blocks.map(([name]) => name), apiError: !!t && apiError && usageFor === t.sessionId };
+  const ctx = { conv: !!t, kind: !t ? '' : isShell(t) ? 'terminal' : t.agent || c?.agent || 'claude', blocks: blocks.map(([name]) => name), apiError: !!t && apiError && usageFor === t.sessionId, workspace: ws || '' };
   const panels = {};
   for (const { key } of TABS) panels[key] = h('div.insp.insp-panel', { role: 'tabpanel', id: `insp-panel-${key}`, 'aria-labelledby': `insp-tab-${key}`, dataset: { tab: key }, hidden: key !== inspTab });
   if (hint) panels[DEFAULT_TAB].appendChild(hint);
@@ -99,7 +105,7 @@ export function renderInspector() {
 }
 
 // 有分頁時的各區塊，依原本順序交給 put(區塊名, 節點)；各區塊的插件閘控照舊
-function inspBlocks(t, c, qc, put) {
+function inspBlocks(t, c, qc, put, ws) {
   put('identity', h('div', h('div.title', { title: '點一下重新命名', on: { click: () => c && renameConv(c) } }, isShell(t) ? shellBadge() : agentBadge(t.agent || c?.agent), tabTitle(t)), // 徽章：啟用兩個以上 agent，或這個分頁不是唯一啟用的 agent 才有（#82、#92）
     dirLine(c ? c.projectCwd || '' : t.cwd || ''),
     branchLine((c && c.projectCwd) || t.cwd),
@@ -128,11 +134,12 @@ function inspBlocks(t, c, qc, put) {
   const hasHo = ho && (ho.next || ho.todo || ho.done);
   if (hasHo) put('handoff', renderHandoff(ho, c, S.actions.list.find((a) => a.id === 'b-resume-handoff')?.text));
 
-  // 新對話還沒寫入時用分頁的 cwd
-  const iss = hoOk && issuesFor((c && c.projectCwd) || t.cwd);
-  if (iss) put('dirIssues', renderDirIssues(iss, c));
+  // 目錄待辦取任務頁的工作區（沒有選中目錄時＝作用中對話的目錄；新對話還沒寫入時用分頁的 cwd）；完整清單鈕統一放在 taskActions
+  const iss = hoOk && issuesFor(ws);
+  if (iss) put('dirIssues', renderDirIssues(iss, c, { more: false }));
   // 插件開著只是還沒有資料：任務頁寫明「還沒有」，不落到「插件已關閉」那句（GAP，見 S7 decisions）
   if (hoOk && !isShell(t) && !hasHo && !iss && !(apiError && usageFor === t.sessionId)) put('handoff', h('div.dim.insp-empty', '這個對話還沒有接續報告，這個目錄也沒有待辦'));
+  workBlocks(ws, put);
 
   if (plug.on('notes.notes') && !isShell(t)) put('notes', renderNotes(t, c)); // Terminal 沒有對話記錄可比對
 
@@ -154,6 +161,20 @@ function inspBlocks(t, c, qc, put) {
       c && life && h('button.danger', { on: { click: () => lifecycle(c, 'delete') } }, withIcon('trash-2', '刪除')))));
   }
   if (plug.on('devflow.reorg')) put('reorg', reorgSummary((c && c.projectCwd) || t.cwd));
+}
+
+// 任務頁接在接續卡與目錄待辦後面的區塊（T-041 R3）：盤點建議、進行中 spec、三顆按鈕；資料只讀 worktasks 快取，閘控在 tasktab／worktasks
+function workBlocks(ws, put) {
+  put('triage', triageBlock(ws));
+  put('specs', specsBlock(ws));
+  put('taskActions', taskActions(ws));
+}
+
+// 沒有分頁（T-041 R4／D17）：任務頁照工作區選法畫精簡版；沒有作用中對話，所以沒有接續卡
+function noTabBlocks(ws, put) {
+  const iss = plug.fits('handoff.handoff-card') && issuesFor(ws);
+  if (iss) put('dirIssues', renderDirIssues(iss, null, { more: false }));
+  workBlocks(ws, put);
 }
 
 // 所在分支（跟 git 狀態同一套更新時機）；不是 git repo 就不顯示
@@ -416,6 +437,7 @@ function updateUsageChip(u) {
 export function wireInspector() {
   bus.on('active', () => refresh());
   bus.on('convs', () => refresh(false));
+  bus.on('worktasks', () => renderInspector()); // 任務頁資料寫進快取後重畫一次（只註冊一次；這時已是 fresh，不再發 GET）
   // 定時重抓（外面改了 git 狀態、分支）只在資訊欄看得到時做；收起或視窗切走時不抓，重新看得到就補抓一次。context 用量徽章不受影響：對話一有新內容就經 convs 更新
   const inspVisible = () => document.visibilityState === 'visible' && (isMobile() ? document.body.classList.contains('m-insp') : !document.body.classList.contains('no-insp'));
   inspShown = inspVisible; // taskVisible() 共用同一個可見判定（T-041）

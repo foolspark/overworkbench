@@ -7,6 +7,7 @@ import { openLayer, menu, ask } from './layer.js';
 import { T, activeTab, activate, inject, startConversation, openConversation, tabTitle, tabOf } from '../tabs.js';
 import { optLabel, isAnsweredOpt, fmtHoTime } from '../handoff-map.js';
 import { BIG_CTX, pickTarget, pickResume, resumePrefill } from '../sendto-map.js';
+import { LIMITS } from '../home-map.js';
 
 export const ST = {
   todo: { sym: '[ ]', label: '待辦' }, doing: { sym: '[~]', label: '進行中' }, wait: { sym: '[?]', label: '等待／待決定' },
@@ -280,13 +281,21 @@ export function renderHandoff(ho, conv, fallbackText) {
   btns.length ? h(st?.options.length && ho.structured ? 'div.btns.ho-opts' : 'div.btns', { style: { marginTop: '6px' } }, btns) : null);
 }
 
-export function renderDirIssues(d, conv = null) {
+// 目錄待辦的標題列與前 LIMITS.issues 條未完成（本對話的排前面）；renderDirIssues 與右欄任務頁共用（T-041 R3）
+export function openIssueRows(d, conv = null) {
   const mine = convIssueIds(conv);
   const open = d.items.filter((it) => OPEN.has(it.status)).sort((a, b) => mine.has(b.id) - mine.has(a.id));
   const nMine = open.filter((it) => mine.has(it.id)).length;
-  return h('div', h('h3', withIcon('clipboard-list', `待辦・${d.project}　`), badges(d.stats, { onClick: () => openIssues(d.dir) }), nMine ? h('span.imine', { style: { marginLeft: '6px' } }, `本對話 ${nMine}`) : null),
-    open.length ? h('div.ilist', open.slice(0, 8).map((it) => issueRow(d.dir, it, { compact: true, mine: mine.has(it.id) }))) : h('div.dim', { style: { fontSize: '12px' } }, `ISSUES.md 的 ${d.stats.total} 條都已結案`),
-    h('div.btns', { style: { marginTop: '6px' } }, h('button', { on: { click: () => openIssues(d.dir) } }, open.length > 8 ? `全部 ${open.length} 條 →` : '完整清單 →')));
+  const head = h('h3', withIcon('clipboard-list', `待辦・${d.project}　`), badges(d.stats, { onClick: () => openIssues(d.dir) }), nMine ? h('span.imine', { style: { marginLeft: '6px' } }, `本對話 ${nMine}`) : null);
+  const list = open.length ? h('div.ilist', open.slice(0, LIMITS.issues).map((it) => issueRow(d.dir, it, { compact: true, mine: mine.has(it.id) }))) : h('div.dim', { style: { fontSize: '12px' } }, `ISSUES.md 的 ${d.stats.total} 條都已結案`);
+  return { head, list, open };
+}
+
+// more:false＝不放自己的「完整清單」鈕（任務頁的 taskActions 已有一顆）
+export function renderDirIssues(d, conv = null, { more = true } = {}) {
+  const { head, list, open } = openIssueRows(d, conv);
+  return h('div', head, list,
+    more && h('div.btns', { style: { marginTop: '6px' } }, h('button', { on: { click: () => openIssues(d.dir) } }, open.length > LIMITS.issues ? `全部 ${open.length} 條 →` : '完整清單 →')));
 }
 
 export function openIssues(dir) {

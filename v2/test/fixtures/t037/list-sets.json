@@ -202,6 +202,7 @@
     "v2/test/t033-merge.test.js",
     "v2/test/t033-scan.test.js",
     "v2/test/task-entry.test.js",
+    "v2/test/task-view.test.js",
     "v2/test/termmirror.test.js",
     "v2/test/termscroll.test.js",
     "v2/test/termshare.test.js",
