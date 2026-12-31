@@ -84,7 +84,9 @@ const noShellInNotDo = (spec) => /並行新殼[^\n]*切換開關[^\n]*取消/.te
 test('AC12.1 原地改不新增新殼且不做段寫明取消', (t) => {
   // id 集合＝基準減 fb-btn，沒有新增 shell 容器 id（CI 也跑）
   const now = idSet(read('v2/web/index.html'));
-  assert.deepEqual(now, BASE_IDS.filter((i) => i !== 'fb-btn').sort(), 'index.html 的 id 集合＝a2bd9bc 減 fb-btn');
+  // 依據 T-042（S4）：頂列 vibe-btn／grill-btn／spec-btn 收成一顆 req-btn，集合再減這三個、加 req-btn（仍不准有其他新 id）
+  const T042 = ['vibe-btn', 'grill-btn', 'spec-btn'];
+  assert.deepEqual(now, [...BASE_IDS.filter((i) => i !== 'fb-btn' && !T042.includes(i)), 'req-btn'].sort(), 'index.html 的 id 集合＝a2bd9bc 減 fb-btn，再依 T-042 換成 req-btn');
   // v2/web 底下只有一份 index.html
   const found = [];
   const walk = (d) => { for (const f of fs.readdirSync(path.join(REPO, d), { withFileTypes: true })) { const p = `${d}/${f.name}`; if (f.isDirectory()) walk(p); else if (/^index.*\.html?$/i.test(f.name)) found.push(p); } };

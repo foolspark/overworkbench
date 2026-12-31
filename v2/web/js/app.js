@@ -24,6 +24,7 @@ import { runsToLoad } from './lazy-map.js';
 import { closeAllLayers, menu } from './ui/layer.js';
 import { track } from './track.js';
 import { PLUGIN_COMMANDS } from './action-registry-map.js';
+import { reqItems, reqVisible } from './req-map.js';
 import { wireGrill } from './ui/grill.js';
 import { wirePeers, peerMoreItem } from './ui/peers.js';
 import { wireCacheHint } from './ui/cachehint.js';
@@ -149,9 +150,7 @@ bus.on('ws:job', ({ job }) => {
 function applyPlugins() {
   $('#issues-btn').classList.toggle('hide', !plug.on('handoff.issues-btn'));
   $('#kb-btn').classList.toggle('hide', !plug.on('knowledge.kb-btn'));
-  $('#vibe-btn').classList.toggle('hide', !plug.bg('vibe.vibe-btn'));
-  $('#spec-btn').classList.toggle('hide', !plug.bg('spec.spec-btn'));
-  $('#grill-btn').classList.toggle('hide', !plug.bg('grill.grill-btn'));
+  $('#req-btn').classList.toggle('hide', !reqVisible(plug.bg, 'top'));
   // 執行紀錄（頂列按鈕狀態、ws:spec／ws:grill-run）：boot 期間先不載，對話清單畫出後補一次（T-013 AC9.16）；之後的 settings／agent 事件照舊
   for (const k of runsToLoad({ booting, grill: plug.on('grill'), spec: plug.on('spec') })) (k === 'grill' ? loadGrillRuns : loadSpecRuns)();
   renderEmpty();
@@ -206,6 +205,17 @@ function moreMenu(btn) {
     // optgroup（其他版本）前加分隔線；不可選的那一行（不在清單，#128）照樣列出但按不了
     !ms.hidden && !ms.disabled && { icon: 'cpu', label: `模型：${!cur ? '' : cur.disabled ? `${cur.value}（不在清單）` : cur.textContent}`, fn: () => at([...ms.children].flatMap((el) => (el.tagName === 'OPTGROUP' ? ['sep', ...el.children] : [el])).map((o) => (o === 'sep' ? o : { icon: o.value === ms.value ? 'check' : '', label: o.textContent, disabled: o.disabled, fn: () => { if (o.disabled || o.value === ms.value) return; ms.value = o.value; ms.dispatchEvent(new Event('change')); } }))) },
   ]);
+}
+
+// 「需求」選單（T-042）：四個深度依 req-map.js 的 reqItems（各表面自己的閘控 key）產生；開選單本身不計數，
+// 選了某項才記那個深度既有的 id（vibe.open／grill.open／spec.open），再開面板（經 lazyCall 包裝，載不到只 toast、下次可重試）
+function reqMenu(x, y, surface) {
+  const open = { openVibe, openGrillRuns, openSpec };
+  const REQ_ICON = { vibe: 'sparkles', grill: 'circle-help', spec: 'compass', auto: 'zap' };
+  menu(x, y, reqItems(plug.bg, surface).map((it) => ({
+    icon: REQ_ICON[it.k], label: it.label, sub: it.sub,
+    fn: () => { track(it.track); return it.pre ? open[it.open](it.pre) : open[it.open](); },
+  })));
 }
 
 // 使用計數（T-034 R8）：run() 是快捷鍵、命令面板、#issues-btn 這類入口的唯一記錄點，同一功能共用 id；走 run() 的入口不另外 track
@@ -305,9 +315,7 @@ async function boot() {
   $('#new-btn').onclick = () => { track('tab.new'); openNewConversation(); };
   $('#kb-btn').onclick = () => { track('kb.open'); openKnowledge(); };
   $('#issues-btn').onclick = () => run('issues');
-  $('#vibe-btn').onclick = () => { track('vibe.open'); openVibe(); };
-  $('#spec-btn').onclick = () => { track('spec.open'); openSpec(); };
-  $('#grill-btn').onclick = () => { track('grill.open'); openGrillRuns(); };
+  $('#req-btn').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); reqMenu(r.left, r.bottom + 4, 'top'); };
   $('#settings-btn').onclick = () => { track('settings.open'); openSettings(); };
   $('#side-toggle').onclick = () => run('toggle-side');
   $('#insp-toggle').onclick = () => run('toggle-insp');

@@ -11,7 +11,8 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g,
 
 // 取自新 main（含 CC-140 的 favicon 行）的 v2/web/index.html 總行數（B7：只改行內文字、不增減行；測試不呼叫 git）
 // 62 → 72：依據 T-040 S2（D4），style.css 拆檔多 10 個 <link>；72 → 71：依據 T-040 S9（D4），頂列移除 #fb-btn
-const INDEX_HTML_LINES = 71;
+// 71 → 69：依據 T-042（S4），頂列三顆需求鈕收成一顆 #req-btn
+const INDEX_HTML_LINES = 69;
 
 const LABELS = { 'toggle-side': { id: 'side-toggle', label: '側欄' }, 'toggle-insp': { id: 'insp-toggle', label: '脈絡' } };
 

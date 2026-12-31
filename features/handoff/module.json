@@ -4,7 +4,7 @@
   "entry": [
     { "mount": "mountHandoffFull", "at": "v2/server/index.js:413" },
     { "mount": "mountIssues", "at": "v2/server/index.js:412" },
-    { "what": "側欄 issues-btn", "at": "v2/web/index.html:53" },
+    { "what": "側欄 issues-btn", "at": "v2/web/index.html:51" },
     { "what": "handoff 監看（claude 的家裡的 handoff/）", "at": "v2/server/watchhub.js" },
     { "what": "盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）", "at": "v2/web/js/ui/triage.js" },
     { "what": "側欄右鍵與 CC-72 小卡「用詳細接續開新對話」", "at": "v2/web/js/ui/handoff-full.js" }

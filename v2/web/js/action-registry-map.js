@@ -24,7 +24,7 @@ export const CURSOR_FINAL = { up: 'A', down: 'B', right: 'C', left: 'D', home: '
 // 各入口的順序，照 app.js 原始碼由上到下：經 run() 分派的用 cmd 字串（CMD_USAGE 的鍵）；
 // 不經 run() 的有 DOM id 用 id（去掉 #）；沒有 DOM id 的（空白頁、更多選單的項目）用它的 track id
 const ENTRIES = {
-  topbar: ['issues', 'kb-btn', 'vibe-btn', 'spec-btn', 'grill-btn'], // applyPlugins
+  topbar: ['issues', 'kb-btn', 'req-btn'], // applyPlugins；依據 T-042：三顆需求鈕（vibe-btn、spec-btn、grill-btn）收成一顆 req-btn
   empty: ['tab.new', 'palette.open', 'kb.open', 'vibe.open', 'spec.open', 'conv.resume'], // renderEmpty
   more: ['tab.new', 'kb.open', 'issues', 'vibe.open', 'spec.open', 'feedback.open'], // moreMenu
 };

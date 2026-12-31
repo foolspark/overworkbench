@@ -2,9 +2,7 @@
  "topbar": [
   "#issues-btn",
   "#kb-btn",
-  "#vibe-btn",
-  "#spec-btn",
-  "#grill-btn"
+  "#req-btn"
  ],
  "empty": [
   "新對話",

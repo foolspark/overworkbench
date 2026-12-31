@@ -47,9 +47,7 @@
     "topbar": [
       "issues",
       "kb-btn",
-      "vibe-btn",
-      "spec-btn",
-      "grill-btn"
+      "req-btn"
     ],
     "empty": [
       "tab.new",

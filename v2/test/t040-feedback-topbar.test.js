@@ -26,8 +26,8 @@ test('AC6.1 頂列移除 fb-btn 並同步 ENTRIES、hash、行數與 at 行號',
   assert.ok(!reg.entriesFor('topbar').includes('fb-btn'), 'ENTRIES.topbar 不含 fb-btn');
   assert.deepEqual(json('v2/test/fixtures/t038/plugin-commands.snap.json').entries.topbar, reg.entriesFor('topbar'), 't038 快照同步');
   for (const f of ['v2/test/t011-entries.snap.json', 'v2/test/t011-entries.after.json']) assert.ok(!json(f).topbar.includes('#fb-btn'), `${f} 拿掉 #fb-btn`);
-  // 行數常數＝S2 值 72 減 1，兩支測試註明依據
-  assert.equal(html.split('\n').length - 1, 71);
+  // 行數常數＝S2 值 72 減 1，兩支測試註明依據；71 → 69：依據 T-042（S4），頂列三顆需求鈕收成一顆 #req-btn
+  assert.equal(html.split('\n').length - 1, 69);
   for (const f of ['v2/test/action-registry.test.js', 'v2/test/tooltip-keys.test.js']) {
     const t = read(f);
     assert.ok(t.includes('依據 T-040 S9'), `${f} 註明依據 T-040 S9`);
@@ -38,8 +38,9 @@ test('AC6.1 頂列移除 fb-btn 並同步 ENTRIES、hash、行數與 at 行號',
   // keys.js MAP 不變（D3）；renderEmpty hash 6a9f0f62082fc29e → 2b30cb9bc8e7906b：依據 T-041（D3 解凍），與 action-registry.test.js 同一串
   assert.ok(ar.includes("renderEmpty: '2b30cb9bc8e7906b'"), 'renderEmpty hash 與 action-registry 一致');
   assert.ok(ar.includes("'keys.js MAP 8 筆字面量'"));
-  // 邊界：vibe／grill／spec 三顆仍在
-  for (const b of ['vibe-btn', 'grill-btn', 'spec-btn']) assert.ok(html.includes(`id="${b}"`), b);
+  // 邊界：vibe／grill／spec 三顆仍在 → 依據 T-042（S4）反轉：三顆不在、需求鈕在
+  for (const b of ['vibe-btn', 'grill-btn', 'spec-btn']) assert.ok(!html.includes(`id="${b}"`), b);
+  assert.ok(html.includes('id="req-btn"'), 'req-btn');
   // at 行號：指向 index.html 的入口，第 N 行都含該 id；原 fb-btn 那一行（41）之後的比基準少 1
   const lines = html.split('\n');
   const decls = loadDecls();

@@ -129,7 +129,8 @@ test('AC1.2 renderEmpty 保留入口並由 home.js 畫四區', async () => {
   assert.ok(fb.includes('依據 T-041（D3 解凍）'), 't040-feedback-topbar 註明依據');
   assert.notEqual(now, '6a9f0f62082fc29e');
   // (5) applyPlugins、moreMenu 不變
-  assert.equal(sha(body('applyPlugins')), '0647d5491c06a370');
+  // applyPlugins 0647d5491c06a370 → f4d11050d9ffd2df：依據 T-042（S4），頂列三顆需求鈕收成 #req-btn（與 action-registry.test.js 同一串）
+  assert.equal(sha(body('applyPlugins')), 'f4d11050d9ffd2df');
   assert.equal(sha(body('moreMenu')), '8046fa8c5f6984d1');
   // (8) 不 POST、不 openTriage、不 import 需求／盤點面板或子檔
   assert.ok(!HOME.includes('POST'), "home.js 不含 'POST'");

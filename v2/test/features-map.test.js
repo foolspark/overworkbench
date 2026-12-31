@@ -146,7 +146,8 @@ test('AC2.2 會碰全域或專案設定的模組都在宣告中被標出', () =>
   }
 });
 
-test('AC2.3 需求三功能標為合併候選且入口未變動', () => {
+// 依據 T-042（S4，D2）：合併候選保留紀錄，note 改成「已由 T-042 收成『需求』入口」；頂列只剩需求鈕、舊三 id 不存在
+test('AC2.3 需求三功能標為合併候選且已由 T-042 收成需求入口', () => {
   const trio = ['vibe', 'grill', 'spec'];
   for (const id of trio) {
     const d = byId(id);
@@ -154,11 +155,29 @@ test('AC2.3 需求三功能標為合併候選且入口未變動', () => {
     for (const o of trio.filter((x) => x !== id)) {
       const m = d.mergeCandidates.find((x) => x.with === o);
       assert.ok(m, `${id} 標 ${o} 為合併候選`);
-      assert.match(m.note, /R4/, `${id}↔${o} 註明交給 R4 的 spec`);
+      assert.match(m.note, /已由 T-042 收成「需求」入口/, `${id}↔${o} 註明已由 T-042 完成`);
+      assert.doesNotMatch(m.note, /R4|這次不動入口/, `${id}↔${o} 不再寫交給 R4／這次不動入口`);
     }
   }
   const html = fs.readFileSync(path.join(REPO, 'v2', 'web', 'index.html'), 'utf8');
-  for (const b of ['vibe-btn', 'grill-btn', 'spec-btn']) assert.ok(html.includes(`id="${b}"`), `頂列仍有 ${b}`);
+  assert.ok(html.includes('id="req-btn"'), '頂列有需求鈕');
+  for (const b of ['vibe-btn', 'grill-btn', 'spec-btn']) assert.ok(!html.includes(`id="${b}"`), `頂列不再有 ${b}`);
+});
+
+// T-042 S4（AC9.1）：index.html 刪 3 行加 1 行後，指向 index.html 的 at 行號同步，且那一行含對應 id
+test('AC9.1 module.json at 行號、mergeCandidates note 與 features.md 同步', () => {
+  const lines = fs.readFileSync(path.join(REPO, 'v2', 'web', 'index.html'), 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const want = { vibe: [30, 'req-btn'], grill: [30, 'req-btn'], spec: [30, 'req-btn'], remote: [29, 'pc-btn'], conversations: [47, 'convlist'], knowledge: [50, 'kb-btn'], handoff: [51, 'issues-btn'], sidebar: [62, 'inspector'] };
+  for (const [id, [n, el]] of Object.entries(want)) {
+    const d = byId(id);
+    const e = (d.entry || []).find((x) => /^v2\/web\/index\.html:\d+$/.test(x.at || ''));
+    assert.ok(e, `${id} 有指 index.html 的入口`);
+    assert.equal(e.at, `v2/web/index.html:${n}`, `${id} 的 at`);
+    assert.ok(lines[n - 1].includes(`id="${el}"`), `${id}：第 ${n} 行含 id="${el}"`);
+  }
+  const md = fs.readFileSync(path.join(REPO, 'docs', 'AI', 'features.md'), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(md, renderFeatures(loadDecls()), 'features.md＝renderFeatures(宣告)');
+  assert.ok(!md.includes('這次不動入口'), 'features.md 不再寫這次不動入口');
 });
 
 test('AC2.4 模組宣告缺欄位時守門測試報紅並點名', () => {

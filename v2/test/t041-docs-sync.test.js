@@ -70,8 +70,10 @@ test('AC8.1 六個新檔存在且不進 index.html、id 與行數不變、頁籤
     assert.ok(!html.includes(path.basename(f)), `${f} 的檔名沒有出現在 index.html`);
     assert.ok(!badSrc(read(f)), `${f} 不含 __CC_TOKEN__ 或白名單外的網址`);
   }
-  assert.equal(html.split('\n').length - (html.endsWith('\n') ? 1 : 0), 71, 'index.html 是 71 行');
-  assert.deepEqual([...new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))].sort(), BASE_IDS_NO_FB, 'id 集合＝a2bd9bc 減 fb-btn');
+  // 71 → 69：依據 T-042（S4），頂列三顆需求鈕（vibe-btn／grill-btn／spec-btn）收成一顆 req-btn；id 集合同步換掉，其他 id 照舊不准增減
+  const T042 = ['vibe-btn', 'grill-btn', 'spec-btn'];
+  assert.equal(html.split('\n').length - (html.endsWith('\n') ? 1 : 0), 69, 'index.html 是 69 行（依據 T-042）');
+  assert.deepEqual([...new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))].sort(), [...BASE_IDS_NO_FB.filter((i) => !T042.includes(i)), 'req-btn'].sort(), 'id 集合＝a2bd9bc 減 fb-btn，再依 T-042 換成 req-btn');
   const labels = [...read('v2/web/js/inspector-tabs-map.js').matchAll(/label:\s*'([^']*)'/g)].map((m) => m[1]);
   assert.equal(labels.length, 3);
   for (const l of labels) assert.ok(!/\d/.test(l), `頁籤 ${l} 不帶數字`);

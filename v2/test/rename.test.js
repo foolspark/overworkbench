@@ -33,7 +33,9 @@ test('AC13.1 顯示名稱改成新名稱', () => {
   }
   for (const [id, name] of Object.entries(NEW)) assert.equal(JSON.parse(read(`../features/${id}/plugin.json`)).name, name);
   const html = read('web/index.html');
-  for (const [id, name] of Object.entries(NEW)) assert.match(html, new RegExp(`id="${id}-btn"[^>]*title="${name}：[^"]*" aria-label="${name}"`));
+  // 依據 T-042（S4）：頂列三顆（id="vibe|grill|spec-btn"）收成一顆 #req-btn「需求」，title 與 aria-label 一致；三個新名稱改在選單與 Ctrl+K 出現
+  for (const id of Object.keys(NEW)) assert.ok(!html.includes(`id="${id}-btn"`), `頂列不再有 ${id}-btn`);
+  assert.match(html, /id="req-btn"[^>]*title="(需求[^"]*)" aria-label="\1"/);
   // T-038 S15：Ctrl+K 的插件指令改由 action-registry-map.js 的 PLUGIN_COMMANDS 產生，名稱字面值搬到那支
   const cmds = read('web/js/action-registry-map.js');
   for (const name of Object.values(NEW)) assert.ok(cmds.includes(`name: '${name}（`), `Ctrl+K 有 ${name}`);
@@ -66,7 +68,10 @@ test('AC13.2 步驟名與 id 不跟著改', async () => {
   const { BG_JOBS } = await import('../core/bgjobs.js');
   for (const id of Object.keys(NEW)) assert.ok(BG_JOBS[id], `背景工作 id ${id}`);
   const app = read('web/js/app.js');
-  for (const id of Object.keys(NEW)) assert.ok(app.includes(`plug.bg('${id}.`), `settings.plugins 的鍵 ${id}`); // T-011：bgPlugOn 改成 plug.bg('<包 id>.<入口 id>')
+  // T-011：bgPlugOn 改成 plug.bg('<包 id>.<入口 id>')；依據 T-042（S4）：頂列入口的閘控 key 搬到 req-map.js 的 GATES（app.js 以 plug.bg 傳入），兩處合看
+  const reqGates = read('web/js/req-map.js');
+  assert.ok(app.includes('reqVisible(plug.bg, ') && app.includes('reqItems(plug.bg, '), 'app.js 以 plug.bg 交給 req-map');
+  for (const id of Object.keys(NEW)) assert.ok(app.includes(`plug.bg('${id}.`) || reqGates.includes(`'${id}.${id}-btn'`), `settings.plugins 的鍵 ${id}`);
 });
 
 test('AC13.3 未啟用訊息用新名稱', () => {

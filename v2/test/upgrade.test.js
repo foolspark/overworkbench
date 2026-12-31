@@ -208,7 +208,24 @@ test('AC11.4 只開 spec 或 grill 時行為不變', async () => {
   assert.equal(calls.length, 1); assert.equal(run.input.brief, null);
   // 頂列入口與 Ctrl+K 照舊要 runner 做得到（T-011：bgPlugOn 改成經 registry 的 plug.bg）
   const a = src('js/app.js');
-  for (const s of ["$('#spec-btn').classList.toggle('hide', !plug.bg('spec.spec-btn'));", "$('#grill-btn').classList.toggle('hide', !plug.bg('grill.grill-btn'));", "$('#grill-btn').onclick = () => { track('grill.open'); openGrillRuns(); };", "$('#spec-btn').onclick = () => { track('spec.open'); openSpec(); };"]) assert.ok(a.includes(s), s);
+  // 依據 T-042（S4）：頂列三顆收成 #req-btn「需求」選單；原本 4 行逐字比對改成跑 reqMenu：閘控照 reqVisible／reqItems（仍是 plug.bg），
+  // 每項先 track 一次再開對應面板（openVibe()、openGrillRuns()、openSpec()、openSpec({mode:'auto'})）
+  assert.ok(a.includes("$('#req-btn').classList.toggle('hide', !reqVisible(plug.bg, 'top'));"), '頂列需求鈕仍依 plug.bg 閘控');
+  {
+    const rs = a.indexOf('function reqMenu(');
+    assert.ok(rs >= 0, 'app.js 有 reqMenu');
+    const rmSrc = a.slice(rs, a.indexOf('\n}', rs) + 2);
+    const { reqItems } = await import('../web/js/req-map.js');
+    const log = []; let items = null;
+    // eslint-disable-next-line no-new-func
+    const reqMenu = new Function('menu', 'track', 'openVibe', 'openGrillRuns', 'openSpec', 'plug', 'reqItems', `${rmSrc}\nreturn reqMenu;`)(
+      (_x, _y, it) => { items = it; }, (id) => log.push(['track', id]), (...x) => log.push(['openVibe', x]), (...x) => log.push(['openGrillRuns', x]), (...x) => log.push(['openSpec', x]), { bg: () => true }, reqItems);
+    reqMenu(0, 0, 'top');
+    assert.deepEqual(log, [], '開選單不計數');
+    const want = [['vibe.open', 'openVibe', []], ['grill.open', 'openGrillRuns', []], ['spec.open', 'openSpec', []], ['spec.open', 'openSpec', [{ mode: 'auto' }]]];
+    assert.equal(items.length, 4);
+    items.forEach((it, i) => { log.length = 0; it.fn(); assert.deepEqual(log, [['track', want[i][0]], [want[i][1], want[i][2]]], it.label); });
+  }
   // T-034 R8：直接開面板的入口先記使用計數（track）再開，開的仍是同一個面板
   // T-038 S15：Ctrl+K 指令改由 pc() 依 action-registry-map 的 PLUGIN_COMMANDS 產生；閘控仍是 plug.bg、track 仍先記再開同一個面板
   assert.match(a, /const PLUG_BG = new Set\(\[[^\]]*'spec\.spec'[^\]]*'grill\.grill'[^\]]*\]\);/);

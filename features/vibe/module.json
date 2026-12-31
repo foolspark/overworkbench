@@ -2,7 +2,7 @@
   "id": "vibe",
   "purpose": "需求簡報：用便宜快速的模型把白話需求整理成可以直接丟給 Claude 開工的簡報（目標、要做／不做、驗收條件、待確認）",
   "entry": [
-    { "what": "頂列 vibe-btn", "at": "v2/web/index.html:30" },
+    { "what": "頂列 req-btn（「需求」選單：快速簡報）", "at": "v2/web/index.html:30" },
     { "what": "POST /api/vibe（掛在 mountMisc 底下，由插件閘門 ^/api/vibe$ 管）", "at": "v2/server/routes/misc.js:121" }
   ],
   "data": ["cc-client 的 brief 紀錄（v2/core/brief.js）"],
@@ -12,7 +12,7 @@
   "docs": ["docs/AI/brief.md", "docs/AI/agents-runner.md"],
   "invariants": ["背景呼叫一律經 core/bgjobs.js 的 runBackground", "空需求在呼叫 agent 前就擋下"],
   "mergeCandidates": [
-    { "with": "grill", "note": "同屬需求三段，入口可收成一顆「需求」按鈕；交給後續 R4 的 spec（D6）" },
-    { "with": "spec", "note": "同屬需求三段，簡報可升級成 spec；交給後續 R4 的 spec（D6）" }
+    { "with": "grill", "note": "同屬需求三段；已由 T-042 收成「需求」入口" },
+    { "with": "spec", "note": "同屬需求三段，簡報可升級成 spec；已由 T-042 收成「需求」入口" }
   ]
 }

@@ -186,7 +186,8 @@ test('AC8.1 前端功能入口一次使用只計一次（含延後面板不重�
   // 入口形狀：boot() 的 onclick、setCommands、renderEmpty 的按鈕、moreMenu 項目
   for (const f of ENTRY_FILES) assert.ok(fs.existsSync(path.join(WEB, f)), f);
   const clicks = boot.split('\n').filter((l) => /\.onclick = /.test(l));
-  assert.ok(clicks.length >= 10, 'boot() 的 onclick');
+  // 10 → 9：依據 T-042（S4），#vibe-btn／#spec-btn／#grill-btn 三個 onclick 收成一個 #req-btn（只開選單、不計數，選單項才 track）
+  assert.ok(clicks.length >= 9, 'boot() 的 onclick');
   for (const l of clicks) checkEntry(l, 'boot() onclick');
   const cmdsStart = app.indexOf('setCommands([');
   const cmds = app.slice(cmdsStart, matchClose(app, cmdsStart + 'setCommands('.length)).split('\n').filter((l) => /\{ name: |^\s*pc\('/.test(l));

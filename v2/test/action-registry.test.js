@@ -132,10 +132,12 @@ test('AC11.2 鍵列與 Ctrl+K 改讀 registry map，SOFT_KEYS、track 與閘控�
 
   // 不准動的三個函式與 keys.js MAP、index.html（applyPlugins 4686d972b3dee318 → 0647d5491c06a370：依據 T-040 S9（D3），頂列移除 #fb-btn）
   // renderEmpty 6a9f0f62082fc29e → 2b30cb9bc8e7906b：依據 T-041（D3 解凍），「接著上次的進度」清單搬到 ui/home.js、改 append renderHome()
-  const hash = { applyPlugins: '0647d5491c06a370', renderEmpty: '2b30cb9bc8e7906b', moreMenu: '8046fa8c5f6984d1' };
+  // applyPlugins 0647d5491c06a370 → f4d11050d9ffd2df：依據 T-042（S4），三行舊需求鈕 toggle 換成一行 #req-btn 依 reqVisible(plug.bg, 'top')
+  const hash = { applyPlugins: 'f4d11050d9ffd2df', renderEmpty: '2b30cb9bc8e7906b', moreMenu: '8046fa8c5f6984d1' };
   for (const [n, h] of Object.entries(hash)) assert.equal(sha(body(n)), h, `${n} 沒被改動`);
   const keys = read('keys.js');
   assert.equal(/const MAP = \[\n([\s\S]*?)\n\];/.exec(keys)[1].split('\n').filter((l) => /^\s*\{ k: '/.test(l)).length, 8, 'keys.js MAP 8 筆字面量');
   // index.html 行數 62 → 72：依據 T-040 S2（D4），樣式拆檔多 10 個 <link>；72 → 71：依據 T-040 S9（D4），頂列移除 #fb-btn
-  assert.equal(fs.readFileSync(path.join(here, '..', 'web', 'index.html'), 'utf8').split('\n').length - 1, 71,'index.html 行數不變');
+  // 71 → 69：依據 T-042（S4），頂列三顆需求鈕（#vibe-btn／#grill-btn／#spec-btn）收成一顆 #req-btn
+  assert.equal(fs.readFileSync(path.join(here, '..', 'web', 'index.html'), 'utf8').split('\n').length - 1, 69,'index.html 行數不變');
 });

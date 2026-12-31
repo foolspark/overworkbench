@@ -3,7 +3,7 @@
   "purpose": "對話清單與對話生命週期：掃描已啟用 agent 的存檔、快照索引、排序、接續、歸檔／還原、刪除進系統回收區、改名與 AI 命名",
   "entry": [
     { "mount": "mountConversations", "at": "v2/server/index.js:408" },
-    { "what": "側欄對話清單 #convlist", "at": "v2/web/index.html:49" }
+    { "what": "側欄對話清單 #convlist", "at": "v2/web/index.html:47" }
   ],
   "data": ["各 agent 自己的對話存檔（claude 的 projects/*.jsonl 等，唯讀為主）", "cc-client/archive/conversations/（歸檔）", "cc-client/v2-state.json", "~/.claude/cache/ 的清單索引（可再生）"],
   "external": [
