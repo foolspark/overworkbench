@@ -73,13 +73,20 @@ export default `(async () => {
       out.dirMine = [...di.querySelectorAll('.issue.mine .iid')].map((x) => x.textContent).join(',') + '|' + ((di.querySelector('h3 .imine') || {}).textContent || '');
     }
   }
-  // 需求 → Spec：插件開著才有 🧭；打開後要有步驟列與輸入表單
-  const sb = q('#spec-btn');
-  out.specBtn = !!sb && !sb.classList.contains('hide');
-  if (out.specBtn) {
-    sb.click(); await sleep(900);
-    out.spec = [qa('.sp .stepper .st').length, !!q('.sp #f-raw'), qa('.sp .mode').length].join('/');
-    q('.layer .box-h button.icon').click(); await sleep(200);
+  // 需求 → 完整規格（T-042）：先點 #req-btn，再在 .menu 內找 label 部分（扣掉 .msub、.mdot 子元素、trim 後）等於「完整規格」的列點下；
+  // 打開後要有步驟列與輸入表單。找不到需求鈕或該列就記 out.fatal（main.js 印出並以非 0 結束），不靜默略過
+  const rb = q('#req-btn');
+  out.specBtn = !!rb && !rb.classList.contains('hide');
+  if (!out.specBtn) { out.fatal = '找不到需求鈕'; console.error('[boot-probe] 找不到需求鈕'); }
+  else {
+    rb.click(); await sleep(300);
+    const row = [...qa('.menu button')].find((b) => { const c = b.cloneNode(true); c.querySelectorAll('.msub, .mdot').forEach((e) => e.remove()); return c.textContent.trim() === '完整規格'; });
+    if (!row) { out.fatal = '找不到完整規格項'; console.error('[boot-probe] 找不到完整規格項'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(150); }
+    else {
+      row.click(); await sleep(900);
+      out.spec = [qa('.sp .stepper .st').length, !!q('.sp #f-raw'), qa('.sp .mode').length].join('/');
+      q('.layer .box-h button.icon').click(); await sleep(200);
+    }
   }
   out.layersLeft = qa('.layer').length;
   if (${JSON.stringify(!!process.env.CC_BOOT_PTY)}) {

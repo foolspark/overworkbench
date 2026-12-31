@@ -55,3 +55,24 @@ test('AC9.3 plugins.md、brief.md、mobile.css 註解、action-registry-map 檔�
   assert.ok(!head.includes('本期仍各自手寫'), '檔頭不再寫本期仍各自手寫');
   assert.ok(head.includes('req-map'), '檔頭寫需求入口由 req-map 產生');
 });
+
+// T-042 S8：自檢入口改點需求鈕（electron 自檢、boot-probe、selftest.md 不在 npm test 內，這裡只做原始碼斷言；實跑證據見 docs/specs/T-042_evidence/S8_shot/）
+test('AC7.1 自檢與 boot-probe 改點需求鈕、依 label 部分選深度項', () => {
+  const OLD = /#vibe-btn|#grill-btn|#spec-btn/;
+  const main = read('electron/main.js');
+  const probe = read('v2/test/boot-probe.js');
+  const doc = read('docs/AI/selftest.md');
+  for (const [n, s] of [['electron/main.js', main], ['boot-probe.js', probe], ['selftest.md', doc]]) {
+    assert.ok(!OLD.test(s), `${n} 不再含舊三個 id`);
+    assert.ok(s.includes('#req-btn'), `${n} 點 #req-btn`);
+    assert.ok(s.includes('.msub') && s.includes('.mdot'), `${n} 取 label 部分時扣掉 .msub、.mdot`);
+    assert.ok(!/\.menu[^\n]*\.textContent\s*===\s*['"`]/.test(s), `${n} 不用整列 textContent 等於 label`);
+  }
+  const shotLine = main.split('\n').find((l) => l.includes("shot('vibe'"));
+  assert.ok(shotLine && shotLine.includes('快速簡報'), 'main.js 自檢選「快速簡報」');
+  assert.ok(probe.includes('完整規格') && doc.includes('完整規格'), 'boot-probe 與 selftest.md 選「完整規格」');
+  assert.ok(probe.includes('找不到需求鈕') && probe.includes('找不到完整規格項'), 'boot-probe 缺元素時印出明確訊息');
+  assert.ok(!/out\.specBtn\s*=\s*!!sb/.test(probe), '不再用按鈕存在與否靜默略過 spec 驗證');
+  // 缺元素 → 非 0 結束：main.js 讀 probe.fatal 後 app.exit(1)
+  assert.ok(/probe\.fatal/.test(main) && /app\.exit\(1\)/.test(main), 'main.js 遇 probe.fatal 以非 0 結束');
+});

@@ -815,6 +815,7 @@ async function runBootTest(ctx) {
     try {
       probe = await win.webContents.executeJavaScript(probeJs, true);
     } catch (e) { bootErrors.push('probe failed: ' + e.message); }
+    if (probe && probe.fatal) { console.error('[boot] ' + probe.fatal); bootErrors.push(probe.fatal); }
     // CC_BOOT_RESULT=<檔案路徑>：自檢結果改寫到這裡（同一個工作樹同時跑兩個自檢時用）；沒設＝repo 根目錄的 electron-boot-ok.txt
     // 有 CC_BOOT_PROBE 時多一行 boot=（whenReadyAt 與 server 的 bootTimings），沒設時結果檔的內容照舊
     const bootLine = process.env.CC_BOOT_PROBE ? `boot=${JSON.stringify({ whenReadyAt: bootMarks.whenReadyAt, bootTimings: server.bootTimings || null })}\n` : '';
@@ -834,7 +835,8 @@ async function runBootTest(ctx) {
       await shot('main');
       await shot('palette', "window.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true}))");
       await shot('kb', "window.cc.closeAllLayers(); document.querySelector('#kb-btn').click()");
-      await shot('vibe', "window.cc.closeAllLayers(); document.querySelector('#vibe-btn').click()");
+      // T-042：先點 #req-btn，再在 .menu 內找 label 部分（扣掉 .msub、.mdot 子元素、trim）等於「快速簡報」的列點下；找不到就丟錯（不靜默略過）
+      await shot('vibe', "(async () => { window.cc.closeAllLayers(); await new Promise((r) => setTimeout(r, 400)); document.querySelector('#req-btn').click(); await new Promise((r) => setTimeout(r, 300)); const row = [...document.querySelectorAll('.menu button')].find((b) => { const c = b.cloneNode(true); c.querySelectorAll('.msub, .mdot').forEach((e) => e.remove()); return c.textContent.trim() === '快速簡報'; }); if (!row) throw new Error('找不到快速簡報項'); row.click(); await new Promise((r) => setTimeout(r, 1500)); })()");
       await shot('issues', "window.cc.closeAllLayers(); document.querySelector('#convlist .grp-h .ibadges')?.click()");
       // CC_BOOT_SHOT_PLUGIN=<插件名稱，例：遠端存取>：多截一張「設定 → 插件」裡那張卡片（預設不截）
       const pname = process.env.CC_BOOT_SHOT_PLUGIN;
@@ -951,7 +953,8 @@ async function runBootTest(ctx) {
     }
     // 截圖與腳本都跑完後再記一次 console 錯誤（T-013 AC9.15）：點面板時的錯誤也有紀錄。寫在截圖資料夾，沒截圖就寫在結果檔旁邊
     await fs.writeFile(path.join(process.env.CC_BOOT_SHOT || path.dirname(resultFile), 'errors-after.txt'), `errors=${bootErrors.length}\n${bootErrors.map((x) => '  ! ' + x).join('\n')}\n`).catch(() => {});
-    app.quit();
+    if (probe && probe.fatal) app.exit(1); // T-042：probe 找不到需求鈕／完整規格項，以非 0 結束
+    else app.quit();
   }, 1500);
 }
 
