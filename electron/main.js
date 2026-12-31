@@ -429,7 +429,7 @@ function createWindow({ extra = false, query = '', at = null } = {}) {
     autoHideMenuBar: true,
     ...(isMac ? {} : { icon: APP_ICON }),
     // 不要系統標題列：macOS 的紅綠燈、Windows 的最小化／最大化／關閉疊在頂列 #top 上（留白、拖曳區、跟著頂列的高度與配色
-    // 都在 preload.cjs＋style.css 的 html.tb-inset）。Linux 照舊用系統標題列
+    // 都在 preload.cjs＋style.css（門面，其餘樣式拆在 css/*.css）的 html.tb-inset）。Linux 照舊用系統標題列
     ...(TB_INSET ? { titleBarStyle: 'hidden' } : {}),
     ...(isMac ? { trafficLightPosition: { x: 18, y: 14 } } : {}),
     ...(process.platform === 'win32' ? { titleBarOverlay: { color: '#1f2335', symbolColor: '#c0caf5', height: 42 } } : {}),
