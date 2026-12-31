@@ -30,6 +30,9 @@ let apiError = false;
 // 脈絡三分頁（T-040 R3）：選中的頁籤與各頁捲動位置只存在記憶體（D14），重繪、換對話都保留，重開回預設頁
 let inspTab = DEFAULT_TAB;
 const inspScroll = { status: 0, task: 0, doc: 0 };
+// 右欄看得到而且停在任務頁（T-041）：唯讀，給 worktasks 的可見判準用；wireInspector 之前一律 false
+let inspShown = () => false;
+export const taskVisible = () => inspTab === 'task' && inspShown();
 
 export function currentConv() {
   const t = activeTab();
@@ -415,6 +418,7 @@ export function wireInspector() {
   bus.on('convs', () => refresh(false));
   // 定時重抓（外面改了 git 狀態、分支）只在資訊欄看得到時做；收起或視窗切走時不抓，重新看得到就補抓一次。context 用量徽章不受影響：對話一有新內容就經 convs 更新
   const inspVisible = () => document.visibilityState === 'visible' && (isMobile() ? document.body.classList.contains('m-insp') : !document.body.classList.contains('no-insp'));
+  inspShown = inspVisible; // taskVisible() 共用同一個可見判定（T-041）
   let shown = inspVisible();
   const onShow = () => { const v = inspVisible(); if (v && !shown && activeTab()) refresh(); shown = v; };
   document.addEventListener('visibilitychange', onShow);

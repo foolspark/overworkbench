@@ -65,6 +65,7 @@
     "v2/test/handoff-missed.test.js",
     "v2/test/handoff-parse.test.js",
     "v2/test/home-map.test.js",
+    "v2/test/home-ui.test.js",
     "v2/test/hooks.test.js",
     "v2/test/icon-anim.test.js",
     "v2/test/inspector-git.test.js",

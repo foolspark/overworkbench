@@ -55,6 +55,7 @@ export function triageState({ loaded, error, pending, at, status, items } = {}) 
   if (error) return 'hidden';
   if (pending) return 'pending';
   if (!at) return 'none';
-  if (status !== 'done' || !Array.isArray(items) || items.length === 0) return 'hidden';
+  // 伺服器（features/handoff/lib/triage.js）存的成功狀態是 'ok'；'done' 是 spec 文字的寫法，兩個都算完成（T-041 GAP-5）
+  if ((status !== 'done' && status !== 'ok') || !Array.isArray(items) || items.length === 0) return 'hidden';
   return 'ready';
 }

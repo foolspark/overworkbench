@@ -1,5 +1,6 @@
 // app.js — 啟動與接線
-import { emptyRecent } from './sidebar-map.js';
+import { renderHome } from './ui/home.js';
+import { setVisibleProbe, markConvsLoaded } from './ui/worktasks.js';
 import { $, h, toast, ago, icon, withIcon, keyHint, IS_MAC } from './util.js';
 import { api, bus, connect } from './api.js';
 import { S, FALLBACK_MODELS, loadConvs, loadSettings, loadActions, preloadActions, setTabAgent, featureOn, agentPrefs, tabTui, loadModels, loadAgentModels, loadIssues, loadRegistry, plug, layoutState, saveLayout, loadUpdate, setUpdate, updateNotify, updateUnseen, updateId, shouldToastUpdate, markUpdateToasted } from './store.js';
@@ -12,7 +13,7 @@ import { setPanel, panelShown } from './panelfx.js';
 import { wireScrollBottom } from './termscroll.js';
 import { wireIconAnim } from './icon-anim.js';
 import { renderSidebar, wireSidebar } from './ui/sidebar.js';
-import { renderInspector, wireInspector, currentConv } from './ui/inspector.js';
+import { renderInspector, wireInspector, currentConv, taskVisible } from './ui/inspector.js';
 import { liveNameView } from './livename-map.js';
 import { wireQuota } from './ui/quota.js';
 import { renderActionbar, syncActionbarAgent } from './ui/actionbar.js';
@@ -177,15 +178,13 @@ function syncNoAgent() {
 }
 function renderEmpty() {
   const box = $('#empty'); if (T.tabs.length) return;
-  const recent = emptyRecent(S.convs, ago);
   // 「恢復上次開著的」是主視窗的分頁（伺服器的 openTabs）；分頁拖出來的額外視窗不提供（#67）
   const reopen = WIN.extra ? [] : (S.app.openTabs || []).map((id) => S.byId.get(id)).filter((c) => c && c.state === 'recent');
   box.replaceChildren(...[
     h('h2', '今天要做什麼？'),
     h('div.row', h('button.primary', { on: { click: () => { track('tab.new'); openNewConversation(); } } }, noAgent ? withIcon('settings', NO_AGENT_TEXT) : withIcon('plus', '新對話')), h('button', { on: { click: () => { track('palette.open'); openPalette(); } } }, withIcon('search', keyHint('搜尋（Ctrl+K）'))), plug.on('knowledge.empty-kb') && h('button', { on: { click: () => { track('kb.open'); openKnowledge(); } } }, withIcon('library', '知識庫')), plug.bg('vibe.empty-vibe') && h('button', { on: { click: () => { track('vibe.open'); openVibe(); } } }, withIcon('sparkles', '需求簡報')), plug.bg('spec.empty-spec') && h('button', { on: { click: () => { track('spec.open'); openSpec(); } } }, withIcon('compass', '需求規格'))),
     reopen.length ? h('div.row', h('button', { on: { click: async () => { track('conv.resume'); for (const c of reopen) await openConversation(c); } } }, withIcon('rotate-ccw', `恢復上次開著的 ${reopen.length} 個對話`))) : null,
-    recent.length ? h('div', { style: { textAlign: 'left', maxWidth: '640px', width: '100%' } }, h('div.dim', { style: { marginBottom: '6px' } }, withIcon('pin', '接著上次的進度')),
-      ...recent.map((r) => h('div.conv', { on: { click: () => { track('conv.resume'); openConversation(r.conv); } } }, h('div.t', r.title), h('div.m', `${r.project}・${r.time}・`, h('span.next', r.next))))) : null,
+    noAgent ? null : renderHome(), // 工作區首頁四區（T-041，ui/home.js）；一個 agent 都沒啟用時只留入口
   ].filter(Boolean));
 }
 
@@ -278,6 +277,9 @@ async function boot() {
   bus.on('app', () => { renderSidebar(); renderEmpty(); });
   bus.on('convs', () => { renderSidebar(); renderTabs(); renderEmpty(); renderModelSel(); });
   bus.on('tabs', () => { renderTabs(); renderSidebar(); renderEmpty(); syncLiveUi(); });
+  // 工作區首頁（T-041）：worktasks 資料寫進快取後重畫首頁；可見判準＝沒有分頁（首頁看得到）或右欄任務頁看得到
+  bus.on('worktasks', renderEmpty);
+  setVisibleProbe(() => !T.tabs.length || taskVisible());
   // 作用中分頁的 agent → curAgent()；agent 真的變了才重抓那個 agent 的動作清單與釘選（#79）
   bus.on('active', () => { setTabAgent(activeTab()?.agent); renderSidebar(); renderModelSel(); renderInspector(); syncActionbarAgent(); });
   // 標成某些 agent 專屬的入口（#86）：頂列按鈕、待辦跟著換；資訊欄在 'active' 已重畫，用量額度卡自己聽（ui/quota.js）
@@ -312,6 +314,7 @@ async function boot() {
   $('#insp-toggle').onclick = () => run('toggle-insp');
   $('#more-btn').onclick = (e) => moreMenu(e.currentTarget);
   await Promise.all([loadConvs(), loadActions(), loadIssues()]);
+  markConvsLoaded(); // 對話清單第一次載完：首頁才畫接著上次／最近對話（之前一律當載入中，不閃空狀態）
   booting = false; applyPlugins(); // 清單已畫出：背景載入需求面板的執行紀錄
   preloadActions().catch(() => {}); // 其他已啟用 agent 的動作清單（#92）：趕在 loadModels 這類可能很久的請求之前送出
   loadUpdate().catch(() => {});

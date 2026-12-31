@@ -84,7 +84,7 @@
   .tab .rz { display: none; }
   .tab .x { min-width: 44px; min-height: 30px; }
   #tabs .newtab { min-width: 44px; min-height: 30px; }
-  #empty { justify-content: safe center; overflow-y: auto; padding: 16px; }
+  #empty { justify-content: flex-start; overflow-y: auto; padding: 16px; }
   #empty .conv .t { padding-right: 0; }
   /* 動作列：單列橫向捲動。終端與動作列之間留給特殊鍵列（T-001 S9）。按鈕高 30px（#53，同分頁列） */
   #actionbar { flex: 0 0 auto; scrollbar-width: none; }

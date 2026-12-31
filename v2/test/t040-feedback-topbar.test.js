@@ -35,8 +35,8 @@ test('AC6.1 頂列移除 fb-btn 並同步 ENTRIES、hash、行數與 at 行號',
   }
   const ar = read('v2/test/action-registry.test.js');
   assert.ok(!ar.includes("applyPlugins: '4686d972b3dee318'"), 'applyPlugins hash 已更新');
-  // renderEmpty hash 與 keys.js MAP 不變（D3）
-  assert.ok(ar.includes("renderEmpty: '6a9f0f62082fc29e'"), 'renderEmpty hash 不變');
+  // keys.js MAP 不變（D3）；renderEmpty hash 6a9f0f62082fc29e → 2b30cb9bc8e7906b：依據 T-041（D3 解凍），與 action-registry.test.js 同一串
+  assert.ok(ar.includes("renderEmpty: '2b30cb9bc8e7906b'"), 'renderEmpty hash 與 action-registry 一致');
   assert.ok(ar.includes("'keys.js MAP 8 筆字面量'"));
   // 邊界：vibe／grill／spec 三顆仍在
   for (const b of ['vibe-btn', 'grill-btn', 'spec-btn']) assert.ok(html.includes(`id="${b}"`), b);

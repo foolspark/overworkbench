@@ -104,7 +104,8 @@ test('CC-92 側欄第二行渲染 wait／missed、不渲染 span.next；空白�
   assert.match(src, /h\('span\.ichip\.wait'/);
   assert.match(src, /h\('span\.missed'/);
   assert.doesNotMatch(src, /span\.next/);
-  assert.match(read('../web/js/app.js'), /h\('span\.next', r\.next\)/);
+  // 空白頁清單在 T-041 S3 從 app.js 的 renderEmpty 搬到 ui/home.js（依據 T-041（D3 解凍））
+  assert.match(read('../web/js/ui/home.js'), /h\('span\.next', r\.next\)/);
   const css = WS.css();
   assert.match(css, /\.conv \.m \{[^}]*display: flex/);
   assert.match(css, /\.conv \.m \.cache \{[^}]*min-width: 0[^}]*text-overflow: ellipsis/);

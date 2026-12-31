@@ -131,7 +131,8 @@ test('AC11.2 鍵列與 Ctrl+K 改讀 registry map，SOFT_KEYS、track 與閘控�
   assert.match(app, /^const run = \(cmd\) => \{ track\(CMD_USAGE\[cmd\]\);/m, 'run() 仍是唯一記錄點');
 
   // 不准動的三個函式與 keys.js MAP、index.html（applyPlugins 4686d972b3dee318 → 0647d5491c06a370：依據 T-040 S9（D3），頂列移除 #fb-btn）
-  const hash = { applyPlugins: '0647d5491c06a370', renderEmpty: '6a9f0f62082fc29e', moreMenu: '8046fa8c5f6984d1' };
+  // renderEmpty 6a9f0f62082fc29e → 2b30cb9bc8e7906b：依據 T-041（D3 解凍），「接著上次的進度」清單搬到 ui/home.js、改 append renderHome()
+  const hash = { applyPlugins: '0647d5491c06a370', renderEmpty: '2b30cb9bc8e7906b', moreMenu: '8046fa8c5f6984d1' };
   for (const [n, h] of Object.entries(hash)) assert.equal(sha(body(n)), h, `${n} 沒被改動`);
   const keys = read('keys.js');
   assert.equal(/const MAP = \[\n([\s\S]*?)\n\];/.exec(keys)[1].split('\n').filter((l) => /^\s*\{ k: '/.test(l)).length, 8, 'keys.js MAP 8 筆字面量');
