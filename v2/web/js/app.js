@@ -231,6 +231,8 @@ setCommands([
   { name: '需求規格（原始需求自動跑成規格）', when: () => plug.bg('spec.spec'), run: () => openSpec() },
   { name: '需求問答（輸入主題，逐輪出題、在面板逐題作答）', when: () => plug.bg('grill.grill'), run: () => openGrillRuns() },
   { name: '回報問題／提供意見', when: () => plug.on('feedback.feedback'), run: () => openFeedback() },
+  // CC-149 先行版：選好 repo 開新對話，第一句帶 CodeQL 自動修正的指示（判誤報 → 修 → push fix/codeql-<日期> 開 PR）
+  { name: '修正 CodeQL 告警（AI 判誤報 → 修正 → 開 PR）', run: () => Promise.all([api.get('/api/codeql/meta'), import('./codeql-map.js')]).then(([m, { codeqlPrompt }]) => openNewConversation({ prefill: codeqlPrompt(m.cli) })).catch((e) => toast(e.message, { err: true })) },
   { name: '設定', run: () => run('settings') },
   { name: '設定：動作管理', run: () => openSettings('動作') },
   { name: '設定：Claude 帳號與長效 token', when: () => featureOn('account', 'claude'), run: () => openSettings('Agent', { agent: 'claude', focus: 'account' }) }, // claude 專屬（#86）；在 Agent 頁的 Claude 列（#120），claude 啟用就列、不看目前分頁

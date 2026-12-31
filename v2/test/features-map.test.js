@@ -13,7 +13,7 @@ const decls = loadDecls();
 const byId = (id) => decls.find((d) => d.id === id);
 const md = () => fs.readFileSync(path.join(REPO, FEATURES_MD), 'utf8').replace(/\r\n/g, '\n');
 const PLUGIN_MOUNTS = { mountKnowledge: 'knowledge', mountIssues: 'handoff', mountHandoffFull: 'handoff', mountNotes: 'notes', mountFeedback: 'feedback', mountSpec: 'spec', mountGrill: 'grill', mountRemote: 'remote', mountQuota: 'quota' };
-const CORE_MOUNTS = ['mountConversations', 'mountMisc', 'mountAccount', 'mountAgentAccount', 'mountGit', 'mountView', 'mountPlugins', 'mountUpdate', 'mountAgents'];
+const CORE_MOUNTS = ['mountCodeql', 'mountConversations', 'mountMisc', 'mountAccount', 'mountAgentAccount', 'mountGit', 'mountView', 'mountPlugins', 'mountUpdate', 'mountAgents'];
 const CORE6 = ['terminal', 'pty', 'agents', 'windows', 'mobile', 'packs'];
 const mountsOf = (d) => (Array.isArray(d.entry) ? d.entry : []).filter((e) => e && e.mount).map((e) => e.mount);
 
@@ -23,7 +23,7 @@ test('AC1.1 功能清單涵蓋全部內建插件、路由群組與核心功能',
   const pluginDecls = decls.filter((d) => d._kind === 'plugin').map((d) => d.id).sort();
   assert.deepEqual(pluginDecls, [...plugins].sort(), '插件層剛好列出這 12 包');
   const mounts = serverMounts();
-  assert.equal(mounts.length, 18, 'index.js 掛了 18 組 mount*（T-026 加 mountHandoffFull）');
+  assert.equal(mounts.length, 19, 'index.js 掛了 19 組 mount*（T-026 加 mountHandoffFull、CC-149 加 mountCodeql）');
   assert.deepEqual(coverageErrors({ plugins, mounts, decls }), [], '每組路由只出現在一份宣告裡、每包插件都有宣告');
   for (const [m, id] of Object.entries(PLUGIN_MOUNTS)) {
     const owner = decls.find((d) => mountsOf(d).includes(m));

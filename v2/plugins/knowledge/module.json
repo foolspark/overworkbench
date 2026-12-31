@@ -2,7 +2,7 @@
   "id": "knowledge",
   "purpose": "知識庫：跨專案的技術筆記、筆記、專案記憶與 Skills 一處瀏覽；把對話裡踩過的坑萃取成技術筆記，並維護 tech-kb/INDEX.md 回流給之後的對話",
   "entry": [
-    { "mount": "mountKnowledge", "at": "v2/server/index.js:454" },
+    { "mount": "mountKnowledge", "at": "v2/server/index.js:455" },
     { "what": "側欄 kb-btn", "at": "v2/web/index.html:42" },
     { "what": "tech-kb 監看與 INDEX 重建", "at": "v2/server/index.js" }
   ],
