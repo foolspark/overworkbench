@@ -3,7 +3,7 @@
   "purpose": "側欄與資訊欄：第二行狀態訊號（CC-92）、最愛與專案內釘選、專案排序、「有新回應」藍點、色條、claude 對話的快取過期倒數與「已壓縮」標示（T-025）、打開快取已過期又大的對話時建議先壓縮或開新對話的小卡（CC-72）、資訊欄的重抓時機、點專案路徑與分支的去向",
   "entry": [
     { "what": "renderSidebar／wireSidebar", "at": "v2/web/js/ui/sidebar.js" },
-    { "what": "renderInspector／wireInspector（#inspector）", "at": "v2/web/index.html:65" }
+    { "what": "renderInspector／wireInspector（#inspector）", "at": "v2/web/index.html:64" }
   ],
   "data": ["cc-client/v2-state.json 的 pinned 與 pinnedConvs"],
   "external": [

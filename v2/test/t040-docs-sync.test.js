@@ -20,7 +20,8 @@ test('AC10.1 module.json 的 index.html 行號與文件路徑同步', () => {
   const decls = loadDecls();
   const html = read('v2/web/index.html').split('\n');
   const ats = htmlAts(decls);
-  assert.ok(ats.length >= 9, '至少 9 個 index.html 入口，避免空集合假綠燈');
+  // 9 → 8：依據 T-040 S9（GAP-4），feedback 入口從頂列 #fb-btn 改指設定 → 關於，不再指 index.html
+  assert.ok(ats.length >= 8, '至少 8 個 index.html 入口，避免空集合假綠燈');
   for (const { d, e } of ats) {
     const n = Number(e.at.split(':')[1]);
     const id = idOf(e.what);

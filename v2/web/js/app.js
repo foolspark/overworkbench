@@ -154,7 +154,6 @@ function applyPlugins() {
   $('#grill-btn').classList.toggle('hide', !plug.bg('grill.grill-btn'));
   // 執行紀錄（頂列按鈕狀態、ws:spec／ws:grill-run）：boot 期間先不載，對話清單畫出後補一次（T-013 AC9.16）；之後的 settings／agent 事件照舊
   for (const k of runsToLoad({ booting, grill: plug.on('grill'), spec: plug.on('spec') })) (k === 'grill' ? loadGrillRuns : loadSpecRuns)();
-  $('#fb-btn').classList.toggle('hide', !plug.on('feedback.fb-btn'));
   renderEmpty();
 }
 async function reloadForPlugins() {
@@ -308,7 +307,6 @@ async function boot() {
   $('#vibe-btn').onclick = () => { track('vibe.open'); openVibe(); };
   $('#spec-btn').onclick = () => { track('spec.open'); openSpec(); };
   $('#grill-btn').onclick = () => { track('grill.open'); openGrillRuns(); };
-  $('#fb-btn').onclick = () => { track('feedback.open'); openFeedback(); };
   $('#settings-btn').onclick = () => { track('settings.open'); openSettings(); };
   $('#side-toggle').onclick = () => run('toggle-side');
   $('#insp-toggle').onclick = () => run('toggle-insp');

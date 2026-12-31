@@ -45,7 +45,7 @@
 
 - 宣告：`features/feedback/module.json`
 - **目的**：意見回報：用白話寫，AI 整理成固定格式並附上遮掉使用者名稱的環境資訊，開好預填內容的 GitHub Issue 頁，由使用者自己按送出
-- **入口**：`mountFeedback`（`v2/server/index.js:418`）；頂列 fb-btn（`v2/web/index.html:41`）
+- **入口**：`mountFeedback`（`v2/server/index.js:418`）；設定 → 關於的意見回報列（about-feedback）（`v2/web/js/ui/settings.js:591`）
 - **資料**：cc-client 的回報副本；cc-client/logs/app.log（CC-65 日誌檔，輪替 3 份）
 - **app 外讀寫**：〔開〕用系統瀏覽器開 GitHub Issue 預填頁（不自動送出）（`v2/core/browser.js`）
 - **檔案**：`features/feedback/server/feedback.js`；`v2/core/feedback.js`；`v2/core/applog.js`；`v2/web/js/ui/feedback.js`；`features/feedback/plugin.json`
@@ -71,7 +71,7 @@
 
 - 宣告：`features/handoff/module.json`
 - **目的**：接續與待辦：對話結尾的「接續」小報告＋各工作目錄的跨對話待辦（ISSUES.md），離開再回來 30 秒看懂停在哪；詳細接續文件（T-026／CC-73、CC-82）：手動「用詳細接續開新對話」時，壓縮過的對話用壓縮摘要，否則本機擷取事實＋最後幾則回覆直接寫檔（CC-83，都不叫模型）
-- **入口**：`mountHandoffFull`（`v2/server/index.js:413`）；`mountIssues`（`v2/server/index.js:412`）；側欄 issues-btn（`v2/web/index.html:54`）；handoff 監看（claude 的家裡的 handoff/）（`v2/server/watchhub.js`）；盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）（`v2/web/js/ui/triage.js`）；側欄右鍵與 CC-72 小卡「用詳細接續開新對話」（`v2/web/js/ui/handoff-full.js`）
+- **入口**：`mountHandoffFull`（`v2/server/index.js:413`）；`mountIssues`（`v2/server/index.js:412`）；側欄 issues-btn（`v2/web/index.html:53`）；handoff 監看（claude 的家裡的 handoff/）（`v2/server/watchhub.js`）；盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）（`v2/web/js/ui/triage.js`）；側欄右鍵與 CC-72 小卡「用詳細接續開新對話」（`v2/web/js/ui/handoff-full.js`）
 - **資料**：各工作目錄的 ISSUES.md 與 ISSUES-archive.md（已結案的歸檔）；claude 的家裡的 handoff/（含 T-026 的 <id>-brief.md；CC-82 之前的 <id>-full.md 不再讀寫）
 - **app 外讀寫**：〔讀寫〕讀寫使用者工作目錄的 ISSUES.md（只限已知專案目錄）（`features/handoff/server/issues.js:27`）；〔寫〕Claude 端 hook（Stop hook 檢查接續報告）經插件安裝進 Claude 的 scope（`v2/plugins/handoff/claude/.claude-plugin/plugin.json`）；〔寫〕SessionStart hook 把已結案的待辦從 ISSUES.md 搬到同目錄 ISSUES-archive.md（已結案達 20 條、非 resume）（`v2/plugins/handoff/claude/scripts/issues-hint.cjs:72`）
 - **檔案**：`v2/server/watchhub.js`；`features/handoff/server/issues.js`；`v2/server/routes/known-dirs.js`；`v2/core/issues.js`；`v2/web/js/ui/issues.js`；`v2/web/js/handoff-map.js`；`v2/web/js/sendto-map.js`；`features/handoff/plugin.json`；`v2/web/js/fullho-map.js`；`features/handoff/lib/fullho.js`；`features/handoff/server/handoff-full.js`；`v2/web/js/ui/handoff-full.js`；`features/handoff/lib/triage.js`；`v2/web/js/triage-map.js`；`v2/web/js/ui/triage.js`；`v2/web/js/issue-line.js`；`tools/gen-hook-parser.mjs`；`v2/web/css/issues.css`；`v2/web/css/triage.css`
@@ -84,7 +84,7 @@
 
 - 宣告：`features/knowledge/module.json`
 - **目的**：知識庫：跨專案的技術筆記、筆記、專案記憶與 Skills 一處瀏覽；把對話裡踩過的坑萃取成技術筆記，並維護 tech-kb/INDEX.md 回流給之後的對話
-- **入口**：`mountKnowledge`（`v2/server/index.js:409`）；側欄 kb-btn（`v2/web/index.html:53`）；tech-kb 監看與 INDEX 重建（`v2/server/watchhub.js`）
+- **入口**：`mountKnowledge`（`v2/server/index.js:409`）；側欄 kb-btn（`v2/web/index.html:52`）；tech-kb 監看與 INDEX 重建（`v2/server/watchhub.js`）
 - **資料**：claude 的家裡的 tech-kb/（技術筆記與 INDEX.md）
 - **app 外讀寫**：〔讀寫〕讀寫 ~/.claude/tech-kb 與讀 ~/.claude 的 skills、專案記憶（claude 沒啟用就不碰）（`v2/core/knowledge.js`）
 - **檔案**：`v2/server/watchhub.js`；`features/knowledge/server/knowledge.js`；`v2/core/knowledge.js`；`v2/core/harvest.js`；`v2/web/js/ui/knowledge.js`；`features/knowledge/plugin.json`
@@ -242,7 +242,7 @@
 
 - 宣告：`v2/modules/conversations.module.json`
 - **目的**：對話清單與對話生命週期：掃描已啟用 agent 的存檔、快照索引、排序、接續、歸檔／還原、刪除進系統回收區、改名與 AI 命名
-- **入口**：`mountConversations`（`v2/server/index.js:408`）；側欄對話清單 #convlist（`v2/web/index.html:50`）
+- **入口**：`mountConversations`（`v2/server/index.js:408`）；側欄對話清單 #convlist（`v2/web/index.html:49`）
 - **資料**：各 agent 自己的對話存檔（claude 的 projects/*.jsonl 等，唯讀為主）；cc-client/archive/conversations/（歸檔）；cc-client/v2-state.json；~/.claude/cache/ 的清單索引（可再生）
 - **app 外讀寫**：〔讀寫〕讀 agent 的對話存檔；歸檔＝搬到 cc-client，刪除＝送進系統回收區（`v2/core/conversations.js:265`）
 - **檔案**：`v2/server/watchhub.js`；`v2/server/routes/conversations.js`；`v2/core/conversations.js`；`v2/core/convindex.js`；`v2/core/convmeta.js`；`v2/core/autotitle.js`；`v2/core/cleararchive.js`；`v2/core/paths.js`；`v2/web/js/ui/sidebar.js`
@@ -385,7 +385,7 @@
 
 - 宣告：`v2/modules/sidebar.module.json`
 - **目的**：側欄與資訊欄：第二行狀態訊號（CC-92）、最愛與專案內釘選、專案排序、「有新回應」藍點、色條、claude 對話的快取過期倒數與「已壓縮」標示（T-025）、打開快取已過期又大的對話時建議先壓縮或開新對話的小卡（CC-72）、資訊欄的重抓時機、點專案路徑與分支的去向
-- **入口**：renderSidebar／wireSidebar（`v2/web/js/ui/sidebar.js`）；renderInspector／wireInspector（#inspector）（`v2/web/index.html:65`）
+- **入口**：renderSidebar／wireSidebar（`v2/web/js/ui/sidebar.js`）；renderInspector／wireInspector（#inspector）（`v2/web/index.html:64`）
 - **資料**：cc-client/v2-state.json 的 pinned 與 pinnedConvs
 - **app 外讀寫**：〔開〕/api/reveal-dir 在檔案總管開專案資料夾（只限本機）（`v2/core/reveal.js`）
 - **檔案**：`v2/web/js/ui/sidebar.js`；`v2/web/js/ui/inspector.js`；`v2/web/js/listfx-map.js`；`v2/web/js/recent-map.js`；`v2/web/js/cachettl-map.js`；`v2/web/js/cachehint-map.js`；`v2/web/js/sidebar-map.js`；`v2/web/js/ui/cachehint.js`；`v2/core/agents/claude/jsonl.js`；`v2/web/css/sidebar.css`；`v2/web/css/inspector.css`
