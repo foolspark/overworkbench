@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   REPO, KEYS, LABELS, loadDecls, builtinPlugins, serverMounts, coverageErrors, declErrors, evidenceErrors, renderFeatures, syncError, FEATURES_MD, testErrors, trustMsLines,
@@ -262,7 +263,7 @@ test('AC6.1 git 與 devflow 宣告的歸屬文字已改寫', () => {
 test('AC6.2 歸屬文字退回舊說法時 features-map 轉紅', () => {
   const gitRaw = readRaw('v2/modules/git.module.json');
   const dev = JSON.parse(readRaw('features/devflow/module.json'));
-  const tmp = fs.mkdtempSync(path.join(REPO, '.git', 'cc-tmp-s7-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-tmp-s7-'));
   try {
     const copy = path.join(tmp, 'git.module.json');
     fs.writeFileSync(copy, gitRaw.replace('/api/git/reorganize 由 devflow 插件的閘門管', '/api/git 由 devflow 插件的閘門管'));
