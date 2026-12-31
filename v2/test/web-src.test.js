@@ -163,6 +163,7 @@ test('AC11.2 被改的測試 assert 數不少於基準 a2bd9bc', (t) => {
   const count = (s) => (s.match(/\bassert(\.\w+)?\(/g) || []).length;
   for (const f of names) {
     if (f.endsWith('/web-src.test.js') || !fs.existsSync(path.join(REPO, f))) continue;
+    try { execFileSync('git', ['cat-file', '-e', `${BASE}:${f}`], { cwd: REPO, stdio: 'ignore' }); } catch { continue; } // 基準沒有的新檔不比
     const before = execFileSync('git', ['show', `${BASE}:${f}`], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 });
     assert.ok(count(fs.readFileSync(path.join(REPO, f), 'utf8')) >= count(before), `${f} 的 assert 變少了`);
   }
