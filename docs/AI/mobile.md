@@ -15,8 +15,8 @@
   - 版面看寬度，外加手機橫向：`(max-width: 768px), (pointer: coarse) and (max-height: 500px)`（`mobile.js` 的 `MOBILE_MQ`／`isMobile()`，與 `css/mobile.css` 的 `@media` 是同一個條件）。不看 user agent、不分遠端與本機。
     第二段是 #47 的裁定：手機橫向的 CSS 寬度多半超過 768px（844×390、932×430），只看寬度會落到桌面三欄、終端只剩約 244px 寬。「觸控且高度 ≤ 500px」只認手機橫向；平板（高度 > 500px）與桌面用滑鼠的矮視窗維持桌面版面。
   - 觸控輸入看指標：`(pointer: coarse)` → `body.touch`。平板橫向（寬、觸控）要有鍵列；桌面窄視窗用滑鼠時不該有。
-- 手機的開合狀態只掛在 body class（`m-side`＝側欄抽屜、`m-insp`＝資訊欄圖層），不寫進 `S.app.layout`：layout 存在伺服器、桌面與手機共用，手機上開關不可以改到桌面記住的狀態與寬度。
-- 抽屜與資訊欄是蓋在上面的圖層，不改 `#terms` 的大小，所以開合不必重新 fit 終端。
+- 手機的開合狀態只掛在 body class（`m-side`＝側欄抽屜、`m-insp`＝脈絡圖層），不寫進 `S.app.layout`：layout 存在伺服器、桌面與手機共用，手機上開關不可以改到桌面記住的狀態與寬度。
+- 抽屜與脈絡是蓋在上面的圖層，不改 `#terms` 的大小，所以開合不必重新 fit 終端。
 - 手機版面一律點一下就開對話，蓋過設定裡的「雙擊開啟」（觸控連點不可靠）。
 - xterm 6 沒有內建觸控捲動：自己把單指上下位移換成 `term.scrollLines`，沒有慣性。
 
@@ -72,7 +72,7 @@
 - 面板各自有 `zoom`（`--ui`／`--fs`）：要撐滿版面的尺寸交給 flex 與 inset，不在有 zoom 的元素上寫 `100vw`／`100vh`；`html.kb-open body` 的高度是 `calc(var(--vvh) / var(--ui))`。
 - 手機區塊不引用桌面拖拉記住的寬高（`--side-w`／`--insp-w`／`--tabs-h`／`--tab-w`）。桌面規則不改，手機規則只加在尾端的區塊裡（AC10.3：桌面截圖逐像素不變）。
 - 可點目標 ≥ 44px、輸入框字級 ≥ 16px（iOS 聚焦時才不會自動放大，含 xterm 的隱藏輸入框）。已知例外：不在 label 裡的單獨 checkbox 是 24px；分頁列（分頁、關閉鈕、新分頁鈕）、特殊鍵列、動作列的按鈕高 30px（#53：終端多留幾行，寬度仍 ≥ 44px；動作列的按鈕上下 padding 縮成 2px 才壓得到 30px）。頂列的搜尋框（`#palette-btn`）與用量鈕（`#usage`）也高 30px（#65：看起來太笨重；其他圖示鈕仍 44px，頂列總高不變）。
-- Esc：只有手機版面且抽屜或資訊欄開著時才攔（沒有圖層時的 Esc 要留給 claude），圖層與選單由 `layer.js` 先處理。
+- Esc：只有手機版面且抽屜或脈絡開著時才攔（沒有圖層時的 Esc 要留給 claude），圖層與選單由 `layer.js` 先處理。
 - 使用者 pinch-zoom 時（`scale≠1`）`keyboardInset` 回 `null`＝維持現狀，不縮也不還原，免得一縮放終端尺寸就跳。
 - **動作列的開合（#56）**：觸控裝置（`body.touch`，不看寬度）上動作列平時收著，按鍵列的「動作」鍵（`id: 'actions'`，不送序列，`fire()` 在算序列前分出去）切換 `html.acts-open`；按鈕 `aria-pressed` 跟著（`render()` 重畫時從 html class 重讀）。沒有鍵列的環境（桌面、窄視窗用滑鼠）動作列照舊常駐。
   - **不可用 `#actionbar.hidden` 表示收合**：那是 `app.js` 的「沒有作用中的對話」。CSS 只寫「藏」的規則（`html:not(.acts-open) body.touch #actionbar, html.kb-open body.touch #actionbar`），`#actionbar[hidden]` 與桌面規則都不碰；放在手機斷點區塊之前（跟鍵列一樣）。
@@ -96,7 +96,7 @@
 - **觸控拖曳排序（`dragsort.js`，#58）**：拿起之後掛 window capture 的 `touchmove`（`passive: false`）擋預設行為，否則瀏覽器接手捲動並發 `pointercancel`、拖不動（#58 之前「更多」裡的拖曳在觸控上長按整列與按把手都不會換位，自檢實測）。拿起之前不擋：手指還沒長按到就移動＝捲動清單。按下就要拿起（`now`）的把手另外要 `touch-action: none`：palette 的 `.grip` 在手機版面是整列高、寬 44px 的熱區（只在手機區塊；平板等寬的觸控裝置走桌面版面，把手照舊，長按整列可拖）。`touchmove` 的處理在 `holdToSort` 裡，所以桌面版面的動作列在觸控上長按按鈕後橫拖也會換位（手機版面由 `actionbar.js` 關掉，見上）。沒長按就滑照常捲動，不會拿起（釘選列往上滑＝捲清單、動作列橫滑＝捲動列，自檢量過 pins 不變、`in` 0 筆）；側欄的專案拖曳在觸控上不啟動，不受影響。
 - `html.kb-tight`：鍵盤上方不到 400px（手機橫向打字）時藏分頁列與動作列。手機橫向沒開鍵盤時不藏：844×390 量到終端 105×14（頂列 48＋分頁列 36＋鍵列 39＋動作列 43，終端剩 224px；#53 前是 105×11）；鍵盤佔 190px 時觸發 `kb-tight`、剩 7 列（#53 前 5 列）。這組數字是 #56 之前量的：之後動作列平時收著，沒開鍵盤時終端多出動作列那 43px。
 - alternate screen／滑鼠回報模式下觸控滑動不轉成滾輪或方向鍵，只擋住頁面捲動。
-- **長按選單（#48）**：`onContextMenu(el, open)` 同時掛 `contextmenu`（滑鼠右鍵，行為不變）與觸控長按。用在分頁、專案標題、資訊欄的相關筆記；對話列（有常駐「更多」鈕）、動作列按鈕（「更多」面板可取消釘選）不用；終端的選單只掛 `contextmenu`，不可加長按（會干擾捲動與文字選取）。
+- **長按選單（#48）**：`onContextMenu(el, open)` 同時掛 `contextmenu`（滑鼠右鍵，行為不變）與觸控長按。用在分頁、專案標題、脈絡的相關筆記；對話列（有常駐「更多」鈕）、動作列按鈕（「更多」面板可取消釘選）不用；終端的選單只掛 `contextmenu`，不可加長按（會干擾捲動與文字選取）。
   - 長按後一定要擋 `touchend` 的預設行為：瀏覽器補發的 `mousedown` 會被 `layer.js` 當成點在選單外而關掉選單，`click` 會切換分頁／收合專案。**光靠它不夠**（真機回報選單一出現就常被關掉）：`touchend` 的 `cancelable` 可能是 false（分頁列可橫捲、瀏覽器已判定捲動或接手），所以 window capture 也擋落在按壓位置 24px 內的 `mousedown`／`mouseup`／`click`（window capture 比 `layer.js` 的 document capture 早）。
   - 觸控開的選單貼在元素下緣（`longpress-map.js` 的 `menuAnchor`），不開在手指底下：否則手指落在選單的圓角（判定為選單外）或第一項上。
   - 選單開了之後一直沒收到 `touchend`／`touchcancel`（被瀏覽器接手）時，下一次 `pointerdown` 一律 `reset()`，不然點選單第一項的 click 會被當成餘波吞掉。

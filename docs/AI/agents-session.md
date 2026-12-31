@@ -62,7 +62,7 @@
 - **背景 session 黑名單**（D24，#119）：`core/bgsessions.js` 的 `cc-client/bg-sessions.json`（`{ v:1, items:[{ agent, id, at }] }`，`keyOf` 驗 agent＋UUID、上限 500 丟最舊、`Store` 原子寫入）記 runner 跑背景工作留下的 session（gemini `-p` 不能不保存）；`scanAll({ bg })` 在 `seen.add` 之後才跳過（清單快取照留，不會每次重新解析），`bg:null`＝不過濾。`add()` 同步進記憶體、寫檔在背景（失敗只 warn），檔案只讀第一次；server 用 `onAdd` 接 `convChanged`；`pty.js` 的 `_findWatched`（`/clear` 後綁新 session）也略過黑名單裡的 id（spec／一次問完的背景工作會在專案 cwd 留 chat 檔）。不刪別家的檔。
 - `activeAt`＝`promptTs` → `firstTs` → mtime。同 id 多處只留生命週期最前面的（recent 優先，再看 mtime）。不給 `folder` 的 agent 與同 cwd 的 claude 對話同一組。
 - 清單索引 `cache/cc-client-v2-index.json` 版號 8（`CACHE_V`；v8 claude 記錄多了 `apiTs`／`compact`，T-025）：`items[file] = { sig:'<mtimeMs>:<size>', agent, data }`；`agent` 不符也重新解析。convmeta 的 title／color 疊在副本上、**不寫進快取**。
-- **mayVanish**（gemini 空 session 結束時自刪）：stat 後 parse 前 `ENOENT`、而且 `caps.store.mayVanish` → 不列、從快取拿掉（其他 agent 照舊記 `error` 記錄）。分頁那邊資訊欄寫「結束時已被 agent 自己刪除」。
+- **mayVanish**（gemini 空 session 結束時自刪）：stat 後 parse 前 `ENOENT`、而且 `caps.store.mayVanish` → 不列、從快取拿掉（其他 agent 照舊記 `error` 記錄）。分頁那邊脈絡寫「結束時已被 agent 自己刪除」。
 - **resumable**（只有 gemini 有這個鍵；`=== false` 才擋，沒有＝可接續）：至少一則內容非空的 user 訊息或有內容／`toolCalls`／`thoughts` 的 gemini 訊息。`v2/server/wshub.js` 的 `resolveStart` 拋 `RESUME_EMPTY`（不 spawn）；前端 `openConversation` 先看 `tabOf`（開著就切過去），否則 toast 不開分頁；側欄列加 `dim noresume`。
 
 ## 存檔監看（`server/watchhub.js` 的 `storeWatch`）
@@ -91,7 +91,7 @@
 
 - `{ v:1, items: { '<agent>:<sessionId>': { title?, color?, native?, mark?, cmd? } } }`。`keyOf` 要 `AGENT_ID_RE`＋UUID 形狀，不合格回 `null`（不寫不查）；讀檔逐鍵重建、查表 `Object.hasOwn`；最多 `MAX_ITEMS`（5000）筆，丟最舊。寫入經 `Store`（原子寫入＋`.bak`），路由寫完呼叫 `convChanged()`。
 - `color` 白名單 `COLOR_NAMES`（＝前端 `CONV_COLORS` 的鍵，測試比對）＋`'default'`（明確不標示，蓋過 jsonl）。`POST /api/conversations/:id/color` 對所有 agent；key 由 server 用記錄的 agent＋id 組，不收前端報的 agent。
-- 資訊欄色塊：`tuiCommand(tabTui(t), 'color')` 有（claude）＝終端活著才顯示，點下 `inject('/color <名>')`（位元組與改動前相同）再 POST，只對作用中分頁做；沒有（codex／gemini）＝只 POST，要有對話記錄才顯示。
+- 脈絡色塊：`tuiCommand(tabTui(t), 'color')` 有（claude）＝終端活著才顯示，點下 `inject('/color <名>')`（位元組與改動前相同）再 POST，只對作用中分頁做；沒有（codex／gemini）＝只 POST，要有對話記錄才顯示。
 - **jsonl → App 單向回寫**（只看有 convmeta 顏色的對話，規則在 `apply`／`isNewColorCmd`）：讀到**新的** `/color` 指令輸出（`colorMark` 與基準不同）才換；只有 `agent-color` 變（claude 補寫 metadata 帶回舊色）只更新基準。不比「與 App 值不同」：App 點色後立刻重掃時 jsonl 還是舊值，會蓋回去。
 - 改名：`conversations.rename`（`cleanTitle`、90 字）→ store 有 `rename` 交給它，否則 `meta.setTitle`。
 - AI 命名一律 `titleExcerpt(c)`＝`excerptOf(storeOf(c).messages())`，經 `runBackground('title', …)`（誰跑由 `pickRunner` 決定，見 agents-runner.md）；`startTitleJob` 結果經 `rename`。右鍵＝執行 agent 的 `fastModel`（`kind:'autotitle'`）；自動＝`tier:'main'`＝`toolModel`（`'autoname'`，成功失敗都不 toast；沒有 runner 就靜默不開）。自動觸發 `createAutoNamer`：只登記 `reason:'bind'`（不批次命名既有對話），每 2 秒查，`autoNameable`（store 沒有 `rename`）且 `turnDone`（`turnEndTs`，退回「`replyTs` 之後 2 分鐘沒新回覆」）才開，已有 convmeta 標題不開；6 小時或連續 15 次查不到放棄，不重試。

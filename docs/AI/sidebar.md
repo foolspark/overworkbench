@@ -1,6 +1,6 @@
-# 側欄與資訊欄
+# 側欄與脈絡
 
-- 涵蓋：側欄（最愛、專案內釘選、專案排序、藍點、色條、快取標示）、資訊欄的重抓時機、專案路徑與分支的點擊去向
+- 涵蓋：側欄（最愛、專案內釘選、專案排序、藍點、色條、快取標示）、脈絡的重抓時機、專案路徑與分支的點擊去向
 
 ## 側欄
 
@@ -10,13 +10,13 @@
 - 開著分頁的對話前面的狀態點（`convDot`）與分頁同一個 `tabState`（livestatus.md「前端」）：綠點／轉圈／waiting 的 pause 圖示，不顯示 unread。
 - 「有新回應」藍點看 `replyTs`（jsonl 最後一則 Claude 文字回覆）；「看過」記在 localStorage `cc2.seenReply`，第一次見到的對話直接當看過。
 - 分頁／側欄色條看 `color`（插件 `tabcolor`；工作台 `cc-client/convmeta.json` 的顏色優先、所有 agent 適用；沒有紀錄時 claude 以最後一次 `/color` 指令輸出為準，`agent-color` 只當退路——claude 補寫 metadata 時會帶回舊色）。
-- 專案標題旁的待辦徽章（`issues.js` 的 `myBadge`）只有一個數字：〔我〕負責、未完成，且有沒回答的待確認或優先為高／中；0 就不顯示。各負責人的完整計數只在待辦面板與資訊欄（`badges`）。
+- 專案標題旁的待辦徽章（`issues.js` 的 `myBadge`）只有一個數字：〔我〕負責、未完成，且有沒回答的待確認或優先為高／中；0 就不顯示。各負責人的完整計數只在待辦面板與脈絡（`badges`）。
 - `replyTs`、`color`、`apiTs`、`compact` 都在清單快取 v8（convmeta 疊在副本上、不進快取）。
 
 ## 第二行只放狀態訊號（CC-92）
 
 - 側欄每列第二行由 `sidebar-map.js` 的 `sideMetaParts` 決定：`[專案・]時間`、`span.ichip.wait.o-<owner>` 狀態 chip（`waitChip`，來源 `handoff.step`）：「等 Claude」「等外部：名字」用負責人色；〔我〕不標「等你」（實測最近 40 筆接續有 39 筆是〔我〕，沒有區分度），改分「待回覆」（`step.ask`，「我」的負責人色 `--c-me`）與「可收尾」（下一步含「開新對話」，淡色），其餘不標。**狀態 chip 只在這個對話動過的 issue（`handoff.issueIds`）在該目錄 ISSUES.md 還有未結案（待辦／進行中／等待）時才出**（`hasOpenIssue`，資料是前端的 `S.issues`）：接續最後一句常是問句，但事情已在別處處理完，只看接續會把已完結的對話一直標成待回覆（真實資料未歸檔 27 筆：待回覆 10 → 3）、`span.missed`「本輪未更新」（`handoff.missedAt`，警示色）、`span.cache` 快取標示。側欄窄時只截快取標示（排最後、可縮），chip 與警示不縮。
-- **不顯示下一步文字，也不顯示最後一句話**（側欄寬度放不下，字多不如直接打開）；完整下一步在整列 title 的 `handoffTip` 與資訊欄接續卡片。
+- **不顯示下一步文字，也不顯示最後一句話**（側欄寬度放不下，字多不如直接打開）；完整下一步在整列 title 的 `handoffTip` 與脈絡接續卡片。
 - 空白頁「接著上次的進度」（`emptyRecent`，`app.js`）照舊是 `專案・時間・span.next`，只有下一步被截。
 
 ## 快取標示（T-025）
@@ -42,13 +42,13 @@
 ## 前端重抓時機
 
 - 前端只在內容變了才發 `convs`（`store.loadConvs` 比對整份回應，至少每 25 秒發一次讓「幾分鐘前」更新）。
-- 資訊欄的用量／筆記只在目前對話的檔案長大時重抓。
-- git 狀態與所在分支（`GET /api/branch` 與 `GET /api/git/status` 都不屬於 devflow 插件、插件關著照常回資料；資訊欄只在 `devflow.git-buttons` 開著時才抓 status 來畫整理按鈕，只有 `/api/git/reorganize` 由 devflow 閘門管）只在換對話、15 秒輪詢、手動重新整理時查。
+- 脈絡的用量／筆記只在目前對話的檔案長大時重抓。
+- git 狀態與所在分支（`GET /api/branch` 與 `GET /api/git/status` 都不屬於 devflow 插件、插件關著照常回資料；脈絡只在 `devflow.git-buttons` 開著時才抓 status 來畫整理按鈕，只有 `/api/git/reorganize` 由 devflow 閘門管）只在換對話、15 秒輪詢、手動重新整理時查。
 
 ## 點擊去向
 
 - 點專案路徑＝`POST /api/reveal-dir` 用這台的檔案管理員開（`reveal.openDir`，macOS `open`），手機版面（`isMobile()`）或遠端裝置改成複製路徑。
 - 點分支＝開 `/api/branch` 回的 `web`（`git.branchPage`：上游 remote 的 GitHub／GitLab／Bitbucket 分支頁，沒推過或 detached 開 repo 首頁，帳密一律去掉），本機經 `POST /api/branch/open` 由伺服器開系統瀏覽器、遠端裝置自己 `window.open`。
 - 點 session ID（#139，`inspector.js` 的 `sessionLine`）＝複製分頁的 `sessionId`：先在手勢內走 clipboard API、失敗退回 `copyText`（iOS Safari）。看分頁的不是 `c.id`，`ws:rebind` 後跟著換；還沒綁定的新分頁（codex `sessionId:null`）不顯示。
-- **資訊欄「SESSION」分類**（#147，`inspector.js` 的 `sessionSection`）：依序＝模型（含狀態、來源）→ session 名稱 → session ID，三項都沒有就整段不畫；設定 `sessionInfo`（預設開、設定 →「資訊欄顯示 SESSION」）關掉整段不顯示。**Terminal 分頁不畫 SESSION，改畫「PID」分類**（不受 `sessionInfo` 控制，見 terminal.md）；選哪一段由 `shellpid-map.js` 的 `idSectionOf` 決定。名稱＝複製 `t.live.name`（`liveNameLine`，判斷在 `livename-map.js`；claude 的 `sessions/<pid>.json` 名稱，`/rename` 後是自訂名），只在 `t.alive && t.live?.name` 時顯示；名稱與 ID 都是點一下複製、不放複製圖示（圖示會讓人以為是 Git SHA）。`app.js` 的 `syncLiveUi` 追蹤名稱，變了才重畫資訊欄。手機版面 `.insp .kv.link` 一律 44px。
+- **脈絡「SESSION」分類**（#147，`inspector.js` 的 `sessionSection`）：依序＝模型（含狀態、來源）→ session 名稱 → session ID，三項都沒有就整段不畫；設定 `sessionInfo`（預設開、設定 →「脈絡顯示 SESSION」）關掉整段不顯示。**Terminal 分頁不畫 SESSION，改畫「PID」分類**（不受 `sessionInfo` 控制，見 terminal.md）；選哪一段由 `shellpid-map.js` 的 `idSectionOf` 決定。名稱＝複製 `t.live.name`（`liveNameLine`，判斷在 `livename-map.js`；claude 的 `sessions/<pid>.json` 名稱，`/rename` 後是自訂名），只在 `t.alive && t.live?.name` 時顯示；名稱與 ID 都是點一下複製、不放複製圖示（圖示會讓人以為是 Git SHA）。`app.js` 的 `syncLiveUi` 追蹤名稱，變了才重畫脈絡。手機版面 `.insp .kv.link` 一律 44px。
 - 路徑與分支兩者遠端裝置都不能叫主機開東西（`local:false`、403）。

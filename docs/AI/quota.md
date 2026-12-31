@@ -28,8 +28,8 @@
 ## 資料流 / 狀態機
 
 ```
-卡片（ui/quota.js）只在看得到時查：資訊欄開著（桌面沒有 body.no-insp／手機 body.m-insp）＋頁面在前景；
-  觸發＝wireQuota 啟動、資訊欄打開（MutationObserver 看 body class）、visibilitychange、plugins-changed、每 15 秒
+卡片（ui/quota.js）只在看得到時查：脈絡開著（桌面沒有 body.no-insp／手機 body.m-insp）＋頁面在前景；
+  觸發＝wireQuota 啟動、脈絡打開（MutationObserver 看 body class）、visibilitychange、plugins-changed、每 15 秒
   GET /api/quota → quota.get()            手動重新整理 → POST /api/quota/refresh → quota.get({ force:true })
 quota.get：沒開 → clear() 並回 { ok:false, off:true }｜有進行中的 → 共用｜非 force 且（閂住 或 未到 nextAt）→ 回快取
 refresh：endpoint() 不合法 → bad-endpoint（閂住）｜有 ENV_AUTH_VARS → env-credentials（閂住）

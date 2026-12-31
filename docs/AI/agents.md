@@ -56,7 +56,7 @@ agents/<id>/index.js  export default 凍結物件 { id, label, caps, launch, req
 | `model`／`effort` | true／true | true／true | true／false | 新對話框與設定 → Agent 顯示哪些欄位 |
 | `lifecycle.archive` | true | false | false | `lifecycleOk`、`canLifecycle`、`/clear` 自動歸檔 |
 | `skillsDir` | true | false | false | `allActions` 列不列 Skills |
-| `store.mayVanish` | false | false | true | `scanAll`、資訊欄 `noRecordText` |
+| `store.mayVanish` | false | false | true | `scanAll`、脈絡 `noRecordText` |
 
 ## `launch(opts) → { bin, args, env }`（同步、不 spawn、不讀憑證庫）
 
@@ -116,8 +116,8 @@ agents/<id>/index.js  export default 凍結物件 { id, label, caps, launch, req
 ## 徽章（R6）
 
 - adapter `badge: { icon, color, label }`（`label` 與 adapter 的 `label` 相同，測試守）。`icon` 要在 `tools/icons.mjs` 的 `NAMES`（否則 `icon()` 靜靜退回 `puzzle`，`agent-badge.test.js` 擋），`color` 只收 `#RRGGBB`（會進 style）。
-- `badgeFor(info, settings, agent)`：**唯一啟用的 agent 就是這一列的 agent → `null`**（#92 使用者裁定），所以只用 claude 時 DOM 與改動前逐字相同、停用 codex 後還開著的 codex 分頁照樣有徽章；不認得、沒宣告、顏色不合格也是 `null`。誰的 agent：分頁 `tab.agent`、側欄 `c.agent`、資訊欄 `t.agent || c?.agent`。設定 → Agent 頁直接讀 `info.list[].badge`、不經 `badgeFor`。
-- `agentBadge(agent)` → `span.abadge`（`title`／`aria-label`＝label、`--agent-color`）；顏色是 D6 的例外，不借 `--tab-color`／`--conv-color`（`/color` 色條照常並存）。分頁與資訊欄只在 `badgesKey()`（`agentbadge.js`，包 `agents-map.js` 的純函式 `badgeKey`＝啟用集合）變了才由 `app.js` 補重畫。畫不了 SVG 的地方（結束訊息 `exitNotice`、toast）用 `agentLabel`。
+- `badgeFor(info, settings, agent)`：**唯一啟用的 agent 就是這一列的 agent → `null`**（#92 使用者裁定），所以只用 claude 時 DOM 與改動前逐字相同、停用 codex 後還開著的 codex 分頁照樣有徽章；不認得、沒宣告、顏色不合格也是 `null`。誰的 agent：分頁 `tab.agent`、側欄 `c.agent`、脈絡 `t.agent || c?.agent`。設定 → Agent 頁直接讀 `info.list[].badge`、不經 `badgeFor`。
+- `agentBadge(agent)` → `span.abadge`（`title`／`aria-label`＝label、`--agent-color`）；顏色是 D6 的例外，不借 `--tab-color`／`--conv-color`（`/color` 色條照常並存）。分頁與脈絡只在 `badgesKey()`（`agentbadge.js`，包 `agents-map.js` 的純函式 `badgeKey`＝啟用集合）變了才由 `app.js` 補重畫。畫不了 SVG 的地方（結束訊息 `exitNotice`、toast）用 `agentLabel`。
 
 ## 新增一個 agent 要動哪些地方
 
