@@ -1,6 +1,6 @@
 // action-registry-map.js — 動作 registry 的純邏輯（T-038 R11）：不 import 任何模組、不碰 DOM，node 測試直接 import（v2/test/action-registry.test.js）。
 // 目前只提供讀取介面：Ctrl+K 的插件指令（app.js setCommands）、手機鍵列會送序列的鍵（softkeys-map.js）、頂列／空白頁／「更多」選單的入口順序。
-// 動作 id、鍵 id、track id 都沿用現有值；頂列、空白頁、更多選單本期仍是各自手寫，這裡只記錄它們的入口順序（D17）。
+// 動作 id、鍵 id、track id 都沿用現有值；頂列、空白頁、更多選單的需求入口由 req-map.js 產生（T-042），這裡只記錄它們的入口順序。
 
 // 插件指令：name＝命令面板顯示名；run＝'包.入口' 字面值（和 plug.on／plug.bg 的 key 同一個）；track＝使用計數 id（沒有就是 null）；when＝控制是否列出的插件 key
 export const PLUGIN_COMMANDS = [

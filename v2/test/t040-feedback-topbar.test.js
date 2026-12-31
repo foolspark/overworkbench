@@ -75,9 +75,16 @@ test('AC6.2 feedback 插件升 1.2.0 並重算鎖檔', (t) => {
   // 邊界：其他插件版號與基準相同，package.json 仍 0.19.3
   assert.equal(json('package.json').version, '0.19.3');
   if (!baseHas()) { t.diagnostic(`沒有基準 ${BASE}，略過版號比對`); return; }
+  // 依據 T-042（S7，D17）：vibe、grill、spec 的 features 文案改成「需求」入口而升版，版號須大於基準且鎖檔 hash 相符；其餘 8 包版號不變
+  const BUMP = ['feedback', 'vibe', 'grill', 'spec'];
+  const gt = (a, b) => { const x = a.split('.').map(Number); const y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
   for (const [id, mm] of Object.entries(readManifests())) {
     if (id === 'feedback') continue;
-    assert.equal(mm.version, JSON.parse(atBase(`features/${id}/plugin.json`)).version, `${id} 版號不變`);
+    const bv = JSON.parse(atBase(`features/${id}/plugin.json`)).version;
+    if (BUMP.includes(id)) {
+      assert.ok(gt(mm.version, bv), `${id} 版號大於基準 ${bv}`);
+      assert.deepEqual(lock[id], { version: mm.version, hash: manifestHash(mm) }, `${id} 鎖檔 hash 相符`);
+    } else assert.equal(mm.version, bv, `${id} 版號不變`);
   }
 });
 

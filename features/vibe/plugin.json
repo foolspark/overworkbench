@@ -2,11 +2,11 @@
   "id": "vibe",
   "name": "需求簡報",
   "icon": "sparkles",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "tier": "recommended",
   "agents": [],
   "desc": "把白話需求用便宜快速的模型整理成可以直接丟給 Claude 開工的需求簡報（目標、要做／不做、驗收條件、待確認）。",
-  "features": ["頂列需求簡報按鈕與 Ctrl+K 指令", "填入目前對話或開新對話帶入"],
+  "features": ["「需求」選單的「快速簡報」與 Ctrl+K 指令", "填入目前對話或開新對話帶入"],
   "contributes": {
     "menu": ["vibe-btn", "empty-vibe", "more-vibe"],
     "command": ["vibe"],

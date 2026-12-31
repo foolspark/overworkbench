@@ -65,7 +65,7 @@
 
 ## 一次問完（`grill`）
 
-- **面板版**（頂列問號、主流程）：照「需求 → Spec」的作法，`features/grill/lib/grill-run.js` 的 `createGrill({store, runClaude, emit})` 每輪跑一次背景工作（`runBackground('grill')`，claude 跑時是 `claude -p`；有給專案才帶唯讀工具），結構化輸出 `{done, questions, summary}`；使用者在 `web/js/ui/grillrun.js` 逐題作答（題目卡 `qCard` 與對話版共用）→ 下一輪 → `done` 時顯示定案。紀錄在 `cc-client/grill/runs/<id>/{run.json, record.md}`（store 沿用 `core/spec/store.js`），移除＝整個資料夾搬進 `grill/trash/`；路由 `/api/grill/runs…`，進度用 WS `{t:'grill-run', ev}`。
+- **面板版**（頂列「需求」選單的「問答釐清」、主流程）：照「需求 → Spec」的作法，`features/grill/lib/grill-run.js` 的 `createGrill({store, runClaude, emit})` 每輪跑一次背景工作（`runBackground('grill')`，claude 跑時是 `claude -p`；有給專案才帶唯讀工具），結構化輸出 `{done, questions, summary}`；使用者在 `web/js/ui/grillrun.js` 逐題作答（題目卡 `qCard` 與對話版共用）→ 下一輪 → `done` 時顯示定案。紀錄在 `cc-client/grill/runs/<id>/{run.json, record.md}`（store 沿用 `core/spec/store.js`），移除＝整個資料夾搬進 `grill/trash/`；路由 `/api/grill/runs…`，進度用 WS `{t:'grill-run', ev}`。
 - **對話版**（skill `grill-board`）：App spawn claude 時（插件開著才）帶 `CC_WB_ASK`＝`cc-client/asks/<終端 id>.json`（用終端 id：`/clear`、continued-in 後不變），claude 把一輪寫成 JSON 到那裡，server 監看 `asks/` 發 WS `{t:'grill'}`，`web/js/ui/grill.js` 在該分頁開面板，送出＝`/api/grill/done` 附加到 `asks/records/<日期>_<主題>.md` 再注入回該終端；沒有 `CC_WB_ASK` 時 skill 改用 AskUserQuestion。伺服器啟動時清掉舊題目檔。
 
 ## 其他 Claude Code 插件（插件頁最下方，#38）

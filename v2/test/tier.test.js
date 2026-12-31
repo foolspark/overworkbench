@@ -40,7 +40,8 @@ const raw = (id) => rawJson(path.join(plugins.FEATURES_ROOT, id, 'plugin.json'))
 const topVersion = (md, head) => { const sec = md.split(/^## /m).find((s) => s.startsWith(head)); const m = sec && sec.match(/^### (\d+\.\d+\.\d+)/m); return m ? m[1] : null; };
 
 // feedback 1.1.0 → 1.2.0：依據 T-040 S9，頂列移除 #fb-btn 時刻意升版
-const APP_VERSIONS = { devflow: ['1.0.4', '1.1.0'], feedback: ['1.0.2', '1.2.0'], grill: ['1.1.2', '1.2.0'], handoff: ['1.5.0', '1.6.0'], knowledge: ['1.0.2', '1.1.0'], notes: ['1.2.2', '1.3.0'], quota: ['0.2.1', '0.3.0'], remote: ['0.1.3', '0.2.0'], spec: ['1.7.0', '1.9.0'], tabcolor: ['1.0.2', '1.1.0'], themes: ['1.0.2', '1.1.0'], vibe: ['1.0.2', '1.1.0'] };
+// vibe 1.1.0 → 1.2.0、grill 1.2.0 → 1.3.0、spec 1.9.0 → 1.10.0：依據 T-042 S7，features 文案改描述「需求」入口時刻意升版
+const APP_VERSIONS = { devflow: ['1.0.4', '1.1.0'], feedback: ['1.0.2', '1.2.0'], grill: ['1.1.2', '1.3.0'], handoff: ['1.5.0', '1.6.0'], knowledge: ['1.0.2', '1.1.0'], notes: ['1.2.2', '1.3.0'], quota: ['0.2.1', '0.3.0'], remote: ['0.1.3', '0.2.0'], spec: ['1.7.0', '1.10.0'], tabcolor: ['1.0.2', '1.1.0'], themes: ['1.0.2', '1.1.0'], vibe: ['1.0.2', '1.2.0'] };
 const CLAUDE_VERSIONS = { handoff: '1.0.18', devflow: '1.0.0', grill: '1.0.0', knowledge: '1.0.0' };
 
 test('AC6.1 plugin.json 改用 tier、升版與鎖檔、registry API 只多 tier', async () => {

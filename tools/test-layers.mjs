@@ -164,6 +164,7 @@ export const LAYERS = {
   'v2/test/remote.test.js': { tier: 'e2e', loadSensitive: { why: 'AC9.1 平行跑偶發紅燈，負載下逾時', src: 'docs/specs/T-034_回顧.md:31' } },
   'v2/test/rename.test.js': { tier: 'unit' },
   'v2/test/req-map.test.js': { tier: 'integration' },
+  'v2/test/t042-docs-sync.test.js': { tier: 'unit' },
   'v2/test/t042-menu-toast.test.js': { tier: 'integration' },
   'v2/test/t042-spec-mode.test.js': { tier: 'integration' },
   'v2/test/t042-topbar.test.js': { tier: 'integration' },
