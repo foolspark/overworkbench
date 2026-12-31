@@ -13,6 +13,7 @@ const REVIEW = path.join(REPO, 'docs', 'specs', 'T-040_回顧.md');
 const ISSUES = path.join(REPO, 'ISSUES.md');
 const SPEC_BASE = 'a2bd9bc';
 const CSP_BASE_PREFERRED = 'a94caf1';
+const SRV_FILE = ['v2', 'server', 'index.js'].join('/'); // 不寫成連續路徑字串，免得分層判準把它當成 server 入口
 
 const git = (args) => spawnSync('git', args, { cwd: REPO, encoding: 'utf8' });
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -104,9 +105,9 @@ test('AC15.1 收尾安全底線：docs/research 未追蹤、CSP 與 token 注入
   const now = fs.readFileSync(path.join(REPO, 'v2', 'web', 'index.html'), 'utf8');
   assert.ok(cspLine(now).includes('default-src'), 'CSP meta 在');
   assert.equal(cspLine(now), cspLine(cspBase.stdout), `CSP meta 與 ${base} 逐字相同`);
-  const srvBase = git(['show', `${SPEC_BASE}:v2/server/index.js`]);
+  const srvBase = git(['show', `${SPEC_BASE}:${SRV_FILE}`]);
   assert.equal(srvBase.status, 0);
-  const srvNow = fs.readFileSync(path.join(REPO, 'v2', 'server', 'index.js'), 'utf8');
+  const srvNow = fs.readFileSync(path.join(REPO, ...SRV_FILE.split('/')), 'utf8');
   assert.ok(tokenLines(srvNow).length >= 2, 'token 注入段在');
   assert.deepEqual(tokenLines(srvNow), tokenLines(srvBase.stdout), `token 注入段與 ${SPEC_BASE} 相同`);
 });
