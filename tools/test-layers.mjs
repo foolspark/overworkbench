@@ -165,6 +165,7 @@ export const LAYERS = {
   'v2/test/rename.test.js': { tier: 'unit' },
   'v2/test/req-map.test.js': { tier: 'integration' },
   'v2/test/t042-menu-toast.test.js': { tier: 'integration' },
+  'v2/test/t042-spec-mode.test.js': { tier: 'integration' },
   'v2/test/rules.test.js': { tier: 'integration' },
   'v2/test/runchild.test.js': { tier: 'integration' },
   'v2/test/sendto-map.test.js': { tier: 'unit' },

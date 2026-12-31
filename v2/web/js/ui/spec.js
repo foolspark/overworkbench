@@ -753,9 +753,24 @@ export async function loadSpecRuns() {
 }
 
 // pre：從需求簡報／需求問答升級過來的預填 { raw, brief, project }（T-007 R8）；不帶＝和以前一樣
+// T-042 R3：pre 只帶 mode（沒有 raw／brief／project）＝「深度選單選了全自動」這類只想預選模式的入口：
+// 不走 prefill、保留表單草稿；mode 不合法就當沒帶 pre（接回上次紀錄，mode 不變）
+const SPEC_MODES = Object.keys(MODE_DESC);
 export async function openSpec(pre = null) {
+  const modeOnly = !!pre && 'mode' in pre && !('raw' in pre || 'brief' in pre || 'project' in pre);
+  const wantMode = modeOnly && SPEC_MODES.includes(pre.mode) ? pre.mode : null;
+  if (modeOnly) pre = null;
   const prefill = () => { S.form = { ...newForm(), raw: pre.raw || '', brief: pre.brief || null, ...(pre.project ? { project: pre.project } : {}), prefill: true }; S.view = 'new'; };
-  if (L) { if (pre) { prefill(); renderNew(); renderList(); } return; }
+  const setMode = () => { S.form ||= newForm(); S.form.mode = wantMode; };
+  if (L) {
+    if (pre) { prefill(); renderNew(); renderList(); }
+    else if (wantMode && S.meta) {
+      setMode();
+      // 進行中的畫面不切走（不清 raw），只記 mode；下次回到起始表單時生效
+      if (!(S.view === 'run' && S.cur?.status === 'running')) { renderNew(); renderList(); }
+    }
+    return;
+  }
   root = document.createElement('div'); root.className = 'sp';
   root.innerHTML = `<aside class="sp-runs"><div class="sp-head"><button class="primary sp-newbtn">${withIconHtml('plus', '新需求')}</button>
     <input class="sp-q" type="search" placeholder="搜尋編號、標題、專案" aria-label="搜尋需求規格紀錄" value="${esc(listFilter.q)}">
@@ -775,10 +790,11 @@ export async function openSpec(pre = null) {
     if (!root) return; // 載入中就被關掉
   }
   if (pre) prefill();
+  else if (wantMode) { setMode(); S.view = 'new'; }
   if (S.meta.mock) L.setTitle('需求規格（假 claude 測試模式）');
   tick = setInterval(() => $$('.elapsed[data-start]').forEach((el) => { el.textContent = dur(el.dataset.start, null, el.dataset.base); }), 1000);
   // 上次看的那筆還在就接回去；沒有就停在新需求
-  const cur = !pre && S.view === 'run' && S.cur && S.runs.find((x) => x.id === S.cur.id);
+  const cur = !pre && !wantMode && S.view === 'run' && S.cur && S.runs.find((x) => x.id === S.cur.id);
   if (cur) await openRun(cur.id); else renderNew();
   renderList();
   call('GET', '/api/spec/runs').then((x) => {
