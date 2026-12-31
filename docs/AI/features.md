@@ -256,14 +256,14 @@
 ### codeql
 
 - 宣告：`v2/modules/codeql.module.json`
-- **目的**：CodeQL 自動修正（CC-149 先行版，不經 spec）：Ctrl+K 開新對話帶指示，AI 跑 codeql-cli 抓 open 告警分批、判誤報、修正，push fix/codeql-<日期> 並開 PR（描述附誤報清單與理由）；下次執行先關掉已合併 PR 列的誤報
-- **入口**：`mountCodeql`（`v2/server/index.js:471`）；Ctrl+K 指令「修正 CodeQL 告警」（`v2/web/js/app.js`）
-- **資料**：目標 repo 的 .git/cc-codeql/（state.json 已處理的合併 PR、batch.json 本批告警、triage.json AI 判定、pr-body.md）
-- **app 外讀寫**：〔讀寫〕在目標 repo 跑 gh：列 code scanning 告警與 PR、以誤報 dismiss 告警、開 PR（`v2/core/codeql/codeql.js`）；〔寫〕在目標 repo 跑 git：fetch、從遠端預設分支開 fix/codeql-<日期>、push 該分支（`v2/core/codeql/codeql.js`）
+- **目的**：自動修正（CC-149 先行版，不經 spec）：Ctrl+K 開新對話帶指示，AI 跑 codeql-cli 判誤報、修正。main 模式抓 open CodeQL 告警＋CodeRabbit Deep Scan 發現分批，push fix/codeql-<日期> 並開 PR；PR 模式抓那張 PR 新增的 CodeQL 告警＋CodeRabbit 未解決審查串，push 回 PR 分支、回覆並解決審查串。PR 描述附誤報表格，合併後下次執行關掉表格裡的誤報
+- **入口**：`mountCodeql`（`v2/server/index.js:471`）；Ctrl+K 指令「修正 CodeQL 告警」「處理 PR 的審查意見」「設定 CodeRabbit API key」（`v2/web/js/app.js`）
+- **資料**：目標 repo 的 .git/cc-codeql/（state.json 已處理的合併 PR、batch.json 本批項目、triage.json AI 判定、pr-body.md）；系統憑證庫 coderabbit:key（CodeRabbit User API key；只在 codeql-cli 行程記憶體裡用，不回前端、不寫檔、不上命令列）
+- **app 外讀寫**：〔讀寫〕在目標 repo 跑 gh：列 code scanning 告警（含 PR ref）、PR 與審查串（GraphQL），以誤報 dismiss 告警、開 PR、改 PR 描述、回覆並解決 CodeRabbit 審查串（`v2/core/codeql/codeql.js`）；〔寫〕在目標 repo 跑 git：fetch、從遠端預設分支開 fix/codeql-<日期> 或切到 PR 分支、push 該分支（不 force）（`v2/core/codeql/codeql.js`）；〔讀寫〕CodeRabbit Deep Scan API（api.coderabbit.ai）：列 open 發現、以 false_positive 關閉；沒存 key 就略過（`v2/core/codeql/codeql.js`）；〔讀寫〕系統憑證庫：存、刪、查 coderabbit:key（`v2/server/routes/codeql.js`）
 - **檔案**：`v2/core/codeql/codeql.js`；`v2/core/codeql/codeql-cli.js`；`v2/server/routes/codeql.js`；`v2/web/js/codeql-map.js`
 - **測試**：`v2/test/codeql.test.js`
 - **文件**：`docs/AI/codeql.md`
-- **不變量**：只 push fix/codeql-* 分支、只經 codeql-cli 的 pr 指令 push 與開 PR，不碰預設分支、不 force push；只 dismiss 已合併的 fix/codeql-* PR 描述上「判為誤報」表格裡還列著的告警（使用者合併前刪掉的列不關）；同一個合併 PR 只處理一次；測試只用假 gh（CC_GH_BIN）與本機 bare remote，不打真的 GitHub
+- **不變量**：只經 codeql-cli 的 pr 指令 push：main 模式只 push fix/codeql-*，PR 模式只 push 回那張同 repo PR 的分支（拒絕 fork 與預設分支）；不 force push；只關閉已合併 PR 描述工具區塊裡「判為誤報」表格還列著的項目（使用者合併前刪掉的列不關）；同一個合併 PR 只處理一次，Deep Scan 項目沒 key 時留待下次；CodeRabbit key 只存系統憑證庫、只送到 api.coderabbit.ai（測試覆寫只收本機位址）；路由不回值、遠端裝置存刪 403；測試只用假 gh（CC_GH_BIN）、本機 bare remote、本機假 CodeRabbit 與假憑證庫，不打真的 GitHub／CodeRabbit
 - **合併候選**：無
 
 ### conversations
