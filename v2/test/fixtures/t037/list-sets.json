@@ -196,6 +196,7 @@
     "v2/test/spec-verify.test.js",
     "v2/test/spec-version.test.js",
     "v2/test/static-cache.test.js",
+    "v2/test/status-map.test.js",
     "v2/test/t011-baseline.test.js",
     "v2/test/t033-angles.test.js",
     "v2/test/t033-docs.test.js",

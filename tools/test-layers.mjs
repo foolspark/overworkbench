@@ -234,6 +234,7 @@ export const LAYERS = {
   'v2/test/spec-verify.test.js': { tier: 'integration' },
   'v2/test/spec-version.test.js': { tier: 'e2e' },
   'v2/test/static-cache.test.js': { tier: 'e2e' },
+  'v2/test/status-map.test.js': { tier: 'unit' },
   'v2/test/t011-baseline.test.js': { tier: 'e2e' },
   'v2/test/t033-angles.test.js': { tier: 'integration' },
   'v2/test/t033-docs.test.js': { tier: 'e2e' },
