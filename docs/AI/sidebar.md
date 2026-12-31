@@ -17,7 +17,7 @@
 
 - 側欄每列第二行由 `sidebar-map.js` 的 `sideMetaParts` 決定：`[專案・]時間`、`span.ichip.wait.o-<owner>` 狀態 chip（`waitChip`，來源 `handoff.step`）：「等 Claude」「等外部：名字」用負責人色；〔我〕不標「等你」（實測最近 40 筆接續有 39 筆是〔我〕，沒有區分度），改分「待回覆」（`step.ask`，「我」的負責人色 `--c-me`）與「可收尾」（下一步含「開新對話」，淡色），其餘不標。**狀態 chip 只在這個對話動過的 issue（`handoff.issueIds`）在該目錄 ISSUES.md 還有未結案（待辦／進行中／等待）時才出**（`hasOpenIssue`，資料是前端的 `S.issues`）：接續最後一句常是問句，但事情已在別處處理完，只看接續會把已完結的對話一直標成待回覆（真實資料未歸檔 27 筆：待回覆 10 → 3）、`span.missed`「本輪未更新」（`handoff.missedAt`，警示色）、`span.cache` 快取標示。側欄窄時只截快取標示（排最後、可縮），chip 與警示不縮。
 - **不顯示下一步文字，也不顯示最後一句話**（側欄寬度放不下，字多不如直接打開）；完整下一步在整列 title 的 `handoffTip` 與脈絡接續卡片。
-- 空白頁「接著上次的進度」（`emptyRecent`，`app.js`）照舊是 `專案・時間・span.next`，只有下一步被截。
+- 空白頁「接著上次的進度」：`emptyRecent` 在 `sidebar-map.js`、首頁清單在 `ui/home.js`（`renderHome`），照舊是 `專案・時間・span.next`，只有下一步被截。
 
 ## 快取標示（T-025）
 
