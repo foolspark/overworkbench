@@ -398,10 +398,10 @@
 
 - 宣告：`v2/modules/terminal.module.json`
 - **目的**：乾淨的 Terminal 分頁（kind:'shell'）：不跑 agent 的 shell 分頁，入口在新對話框、專案右鍵與命令面板
-- **入口**：WS start { kind:'shell' }（`v2/server/wshub.js`）；TermManager.startShell（`v2/core/pty.js`）；前端 openTerminal／isShell（`v2/web/js/tabs.js:28`）
+- **入口**：WS start { kind:'shell' }（`v2/server/wshub.js`）；TermManager.startShell（`v2/core/pty.js`）；前端 openTerminal／isShell（`v2/web/js/tabs/state.js:7`）
 - **資料**：無
 - **app 外讀寫**：無
-- **檔案**：`v2/server/wshub.js`；`v2/core/shell.js`；`v2/core/pty.js`；`v2/web/js/tabs.js`；`v2/web/css/terminal.css`
+- **檔案**：`v2/server/wshub.js`；`v2/core/shell.js`；`v2/core/pty.js`；`v2/web/js/tabs.js`；`v2/web/js/tabs/state.js`；`v2/web/js/tabs/feed.js`；`v2/web/js/tabs/cursor.js`；`v2/web/js/tabs/zoom.js`；`v2/web/js/tabs/title.js`；`v2/web/css/terminal.css`
 - **測試**：`v2/test/shell.test.js`
 - **文件**：`docs/AI/terminal.md`
 - **不變量**：前端一律用 tabs.js 的 isShell(t) 判斷（t.agent 為 null 在舊記錄是 LEGACY_AGENT）；Terminal 分頁只列 App 型動作，文字動作不可打進 shell；不恢復、不拖出
@@ -414,7 +414,7 @@
 - **入口**：WS hi／claim／size 與 tsize 推送（`v2/server/wshub.js`）
 - **資料**：無
 - **app 外讀寫**：無
-- **檔案**：`v2/server/wshub.js`；`v2/core/termshare.js`；`v2/core/termmirror.js`；`v2/web/js/termshare-map.js`；`v2/web/js/tabs.js`
+- **檔案**：`v2/server/wshub.js`；`v2/core/termshare.js`；`v2/core/termmirror.js`；`v2/web/js/termshare-map.js`；`v2/web/js/tabs.js`；`v2/web/js/tabs/share.js`
 - **測試**：`v2/test/termshare.test.js`；`v2/test/termmirror.test.js`
 - **文件**：`docs/AI/termshare.md`
 - **不變量**：只有一個前端時送出的 size 序列必須與沒有這套規則時相同；只有 owner 的版面決定 PTY 尺寸，其他前端送來的 size 丟掉

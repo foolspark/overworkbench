@@ -4,11 +4,11 @@
   "entry": [
     { "what": "WS start { kind:'shell' }", "at": "v2/server/wshub.js" },
     { "what": "TermManager.startShell", "at": "v2/core/pty.js" },
-    { "what": "前端 openTerminal／isShell", "at": "v2/web/js/tabs.js:28" }
+    { "what": "前端 openTerminal／isShell", "at": "v2/web/js/tabs/state.js:7" }
   ],
   "data": "無",
   "external": "無",
-  "files": ["v2/server/wshub.js", "v2/core/shell.js","v2/core/pty.js", "v2/web/js/tabs.js", "v2/web/css/terminal.css"],
+  "files": ["v2/server/wshub.js", "v2/core/shell.js","v2/core/pty.js", "v2/web/js/tabs.js", "v2/web/js/tabs/state.js", "v2/web/js/tabs/feed.js", "v2/web/js/tabs/cursor.js", "v2/web/js/tabs/zoom.js", "v2/web/js/tabs/title.js", "v2/web/css/terminal.css"],
   "tests": ["v2/test/shell.test.js"],
   "docs": ["docs/AI/terminal.md"],
   "invariants": [

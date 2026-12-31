@@ -16,7 +16,7 @@
 
 ## 前端
 
-- `tabs.js`：`isShell(t)`、`openTerminal(cwd?)`（省略＝目前分頁的 cwd → `'last'`；沒有 PTY 時 toast，不退回外部終端）、`shellBadge()`（Lucide `terminal`，`--agent-color: var(--dim)`；`square-terminal` 是 codex 的徽章，不共用）。分頁標題 `Terminal · <資料夾名>`。
+- `tabs.js`（門面；`isShell` 實作在 `tabs/state.js`、`shellBadge` 與分頁標題在 `tabs/title.js`，經門面 re-export）：`isShell(t)`、`openTerminal(cwd?)`（省略＝目前分頁的 cwd → `'last'`；沒有 PTY 時 toast，不退回外部終端）、`shellBadge()`（Lucide `terminal`，`--agent-color: var(--dim)`；`square-terminal` 是 codex 的徽章，不共用）。分頁標題 `Terminal · <資料夾名>`。
 - 不存進 `openTabs`（只存 sessionId）：Ctrl+R、斷線重連會 attach 回去（PTY 常駐在 PTY 主機行程，見 `workflow.md`），**重開 App 不會恢復分頁**（`cc web --restart` 重啟伺服器後主機仍在，終端由新伺服器領養、分頁重新 attach）。
 - 可以拖出成新視窗、拖回合併（#135：搬家用終端 id attach，不靠 sessionId）。關掉放著它的額外視窗＝結束這個 shell（還在執行先問，見 `windows.md`）。
 - `app.js` 的 `syncLiveUi`：Terminal 分頁藏用量徽章、模型選單；動作列與特殊鍵列照留。動作列（含「更多」、命令面板的動作）在 Terminal 分頁只列 App 型動作（`tui-map.js` 的 `shellActions`），`runAction` 對 Terminal 分頁的文字／按鍵動作一律拒絕——文字會被直接打進 shell。`tui:null` 讓 `tabTui()` 回 null，Shift+Enter 換行鍵、`inject` 的暫存鍵（Ctrl+S 在 shell 是 XOFF）都不會送。

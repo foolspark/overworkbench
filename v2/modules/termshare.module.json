@@ -6,7 +6,7 @@
   ],
   "data": "無",
   "external": "無",
-  "files": ["v2/server/wshub.js", "v2/core/termshare.js","v2/core/termmirror.js", "v2/web/js/termshare-map.js", "v2/web/js/tabs.js"],
+  "files": ["v2/server/wshub.js", "v2/core/termshare.js","v2/core/termmirror.js", "v2/web/js/termshare-map.js", "v2/web/js/tabs.js", "v2/web/js/tabs/share.js"],
   "tests": ["v2/test/termshare.test.js", "v2/test/termmirror.test.js"],
   "docs": ["docs/AI/termshare.md"],
   "invariants": ["只有一個前端時送出的 size 序列必須與沒有這套規則時相同", "只有 owner 的版面決定 PTY 尺寸，其他前端送來的 size 丟掉"],

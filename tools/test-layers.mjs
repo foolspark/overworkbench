@@ -234,6 +234,7 @@ export const LAYERS = {
   'v2/test/t039-docs-sync.test.js': { tier: 'integration' },
   'v2/test/t033-merge.test.js': { tier: 'integration' },
   'v2/test/t033-scan.test.js': { tier: 'e2e' },
+  'v2/test/tabs-split.test.js': { tier: 'unit' },
   'v2/test/termmirror.test.js': { tier: 'unit' },
   'v2/test/termscroll.test.js': { tier: 'unit' },
   'v2/test/termshare.test.js': { tier: 'e2e', loadSensitive: { why: 'owner 頁重新整理偶發失敗，重跑綠燈', src: 'docs/specs/T-035_回顧.md:75' } },
