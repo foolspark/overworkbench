@@ -843,6 +843,7 @@ input.ag-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .relay-list { display: flex; flex-direction: column; gap: 4px; max-height: 38vh; overflow-y: auto; margin-bottom: 10px; }
 .relay-row { display: flex; align-items: center; gap: 8px; flex: none; text-align: left; }
 .relay-row .relay-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.relay-row > .dim { flex: 0 1 auto; max-width: 40%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 專案名稱很長時截它，不把對話標題擠掉 */
 .relay-row > .ic:last-child { visibility: hidden; color: var(--accent); }
 .relay-row.on { border-color: var(--accent); }
 .relay-row.on > .ic:last-child { visibility: visible; }
