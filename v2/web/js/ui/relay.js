@@ -1,5 +1,5 @@
 import { h, icon, toast, keyHint, isModEnter } from '../util.js';
-import { api, bus, wsSend } from '../api.js';
+import { api, bus, wsSend, wsOpen } from '../api.js';
 import { T, tabTitle, adoptTab, inject, isShell } from '../tabs.js';
 import { agentBadge } from '../agentbadge.js';
 import { S } from '../store.js';
@@ -28,7 +28,9 @@ async function messagesOf(tab) {
 }
 
 let refSeq = 0;
+// 連線沒開著就直接當成沒回應：進了離線佇列的步驟在逾時之後、重連時才送出，使用者已經看到失敗又重試會送兩次
 function writeStep(id, d) {
+  if (!wsOpen()) return Promise.resolve('offline');
   return new Promise((resolve) => {
     const ref = `relay-${++refSeq}`;
     const finish = (refused) => { clearTimeout(timer); off(); resolve(refused); };

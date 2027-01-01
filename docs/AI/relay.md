@@ -24,7 +24,7 @@ codex 的即時狀態要打開 `codexLive` 才有，gemini 沒有 `adapter.live`
 
 ## WS
 
-`{ t:'relay', ref, id, d }` → `{ t:'relayed', ref, id, refused }`，`refused` 是 `null`、`'waiting'` 或 `'gone'`。不要求先 attach，也不改變終端尺寸的 owner。前端每一步（暫存鍵、本文、Enter）都等到回覆才送下一步，被拒絕就停。
+`{ t:'relay', ref, id, d }` → `{ t:'relayed', ref, id, refused }`，`refused` 是 `null`、`'waiting'` 或 `'gone'`。不要求先 attach，也不改變終端尺寸的 owner。前端每一步（暫存鍵、本文、Enter）都等到回覆才送下一步，被拒絕就停。連線沒開著時不送（`wsOpen`），直接當成 `offline`，免得逾時後還留在離線佇列裡、重連時才送出。
 
 伺服器處理每一步之前先當場重讀目標的即時狀態（`freshLive` → live 監看的 `refresh`，最多等 1 秒），不只信 watch／輪詢的快取，再交給 `TermManager.relay` 判斷。剩下的競態窗口（長度沒有量測）：
 
