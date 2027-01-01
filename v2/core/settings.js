@@ -136,10 +136,11 @@ export function mergePinsByAgent(cur, v) {
 }
 // 每個 agent 一份動作列釘選（#79）：沒有那個 agent 的鍵＝沒存過（用 adapter 的 catalog.defaultPins）；[]＝使用者清空，要與沒存過分開。
 // 舊版的 pins（只有 claude）在 pinsByAgent.claude 不存在時搬過去（AC4.4）
+export const MAX_PINS = 30; // 每個 agent 的釘選上限（存檔正規化截掉超過的）
 function normalizePinsByAgent(s) {
   const out = {};
-  for (const [id, v] of Object.entries(isObj(s.pinsByAgent) ? s.pinsByAgent : {}).slice(0, 20)) if (AGENT_ID_RE.test(id) && Array.isArray(v)) out[id] = strArr(v, 30);
-  if (!Object.hasOwn(out, 'claude') && Array.isArray(s.pins)) out.claude = strArr(s.pins, 30);
+  for (const [id, v] of Object.entries(isObj(s.pinsByAgent) ? s.pinsByAgent : {}).slice(0, 20)) if (AGENT_ID_RE.test(id) && Array.isArray(v)) out[id] = strArr(v, MAX_PINS);
+  if (!Object.hasOwn(out, 'claude') && Array.isArray(s.pins)) out.claude = strArr(s.pins, MAX_PINS);
   return out;
 }
 export const PLUGIN_ID_RE = /^[a-z][a-z0-9-]{0,30}$/;

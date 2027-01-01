@@ -101,6 +101,21 @@ test('applyNewPins：已存過釘選的 agent 補在最後、每個 id 只補一
   assert.deepEqual(fresh, { pinsByAgent: {}, pinsAdded: ['b-terminal'] });
 });
 
+test('applyNewPins：釘選已滿（30 個）的 agent 不補也不記旗標，騰出位置後下次再補', async () => {
+  const { applyNewPins } = await import('../core/migrate.js');
+  const full = Array.from({ length: 30 }, (_, i) => `a${i}`);
+  const s = { pinsByAgent: { claude: [...full], codex: ['x-mode'] }, pinsAdded: ['b-terminal'] };
+  applyNewPins(s, ['b-terminal', 'b-relay']);
+  assert.deepEqual(s.pinsByAgent.claude, full, '滿了不擠進第 31 個（存檔正規化會截掉）');
+  assert.deepEqual(s.pinsByAgent.codex, ['x-mode', 'b-relay']);
+  assert.deepEqual(s.pinsAdded, ['b-terminal'], '有 agent 沒補進去就不記已補');
+  s.pinsByAgent.claude.pop();
+  assert.equal(applyNewPins(s, ['b-terminal', 'b-relay']), true);
+  assert.equal(s.pinsByAgent.claude.at(-1), 'b-relay');
+  assert.deepEqual(s.pinsByAgent.codex, ['x-mode', 'b-relay'], '已經補過的不重複');
+  assert.deepEqual(s.pinsAdded, ['b-terminal', 'b-relay']);
+});
+
 // ── 伺服器：WS start { kind:'shell' } ──
 let srv, port;
 const spawned = [];
