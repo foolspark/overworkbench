@@ -67,10 +67,14 @@ test('AC5.2 start 依 CC_PTY_HOST 與 ptySpawn 選路且主機和 migrate 並行
     assert.ok(hostStart > 0 && hostStart < hostMigrateEnd, '連主機的起點早於 migrate 終點');
     assert.equal(jsons().length, 1, 'CC_PTY_HOST=1 恰好 1 份連線檔');
   } finally {
-    for (const s of servers) await s.shutdown({ waitPty: true }).catch(() => {});
-    for (let i = 0; i < 60 && jsons().length; i++) await sleep(100);
-    delete process.env.CC_PTY_HOST;
-    try { fs.rmSync(HOME, { recursive: true, force: true }); } catch { /* */ }
+    try {
+      for (const s of servers) await s.shutdown({ waitPty: true }).catch(() => {});
+      for (let i = 0; i < 60 && jsons().length; i++) await sleep(100);
+      // 刪測試目錄之前斷言：刪了之後 jsons() 會把不存在當空陣列，蓋掉主機收尾的回歸
+      assert.deepEqual(jsons(), [], '收尾後主機已結束、連線檔已清掉');
+    } finally {
+      delete process.env.CC_PTY_HOST;
+      try { fs.rmSync(HOME, { recursive: true, force: true }); } catch { /* */ }
+    }
   }
-  assert.deepEqual(jsons(), [], '收尾後主機已結束、連線檔已清掉');
 });

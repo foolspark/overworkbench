@@ -52,19 +52,21 @@ test('AC9.3 tierGroups 對空清單與未知 tier 的處理', () => {
   assert.match(SETTINGS, /tierGroups\(builtin\)/);
 });
 
-test('AC9.2 插件頁三區截圖（桌面與手機）', () => {
+test('AC9.2 插件頁三區截圖（桌面與手機）', async (t) => {
   assert.match(SETTINGS, /dataset: \{ tier: 'core' \}/);
   assert.match(SETTINGS, /dataset: \{ tier: 'recommended' \}/);
   assert.match(SETTINGS, /dataset: \{ tier: 'optional' \}/);
   const dir = path.join(REPO, 'docs/specs/T-038_evidence');
   for (const [f, size, name] of [['plugins-desktop.shot.json', '1280x800', 'plugins-desktop'], ['plugins-mobile.shot.json', '390x844', 'plugins-mobile']]) {
-    const p = path.join(dir, f);
-    if (!fs.existsSync(p)) continue; // 證據只留本機，CI 沒有
-    const m = JSON.parse(fs.readFileSync(p, 'utf8'));
-    assert.equal(m.size, size);
-    const { plan, errors } = normalizeManifest(m, dir);
-    assert.ok(plan, (errors || []).join('；'));
-    const sels = JSON.stringify(m.shots.find((s) => s.name === name).expect);
-    for (const z of ['core', 'recommended', 'optional']) assert.ok(sels.includes(z), `${name} 量測 ${z} 區`);
+    await t.test(name, (st) => {
+      const p = path.join(dir, f);
+      if (!fs.existsSync(p)) return st.skip(`缺 ${f}：證據只留本機，CI 沒有`);
+      const m = JSON.parse(fs.readFileSync(p, 'utf8'));
+      assert.equal(m.size, size);
+      const { plan, errors } = normalizeManifest(m, dir);
+      assert.ok(plan, (errors || []).join('；'));
+      const sels = JSON.stringify(m.shots.find((s) => s.name === name).expect);
+      for (const z of ['core', 'recommended', 'optional']) assert.ok(sels.includes(z), `${name} 量測 ${z} 區`);
+    });
   }
 });

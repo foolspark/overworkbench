@@ -57,7 +57,10 @@ const SPEC = 'docs/specs/T-038_功能收進 features、三級開關、動作 reg
 const ids = [...Array.from({ length: 17 }, (_, i) => i + 1), 19];
 const askLines = () => {
   const md = read('ISSUES.md');
-  const s = md.indexOf('- [?] T-038 '), rest = md.slice(s);
+  // 本機待辦已改狀態或沒有 T-038 時回 null，由呼叫端略過（正常待辦更新不該讓測試轉紅）
+  const s = md.indexOf('- [?] T-038 ');
+  if (s === -1) return null;
+  const rest = md.slice(s);
   const e = rest.search(/\n- \[/ ) ;
   const block = e === -1 ? rest : rest.slice(0, e + 1);
   return block.split('\n').filter((l) => /^ {4}\d+\. /.test(l));
@@ -70,6 +73,7 @@ test('AC15.1 不做段與 ISSUES 待確認寫齊', (t) => {
   assert.ok(/第 5 張 T-039.*O-12.*O-20/.test(dont), '不做段列第 5 張 T-039（O-12、O-20）');
   assert.ok(/第 6～8 張 T-040～T-042/.test(dont), '不做段列第 6～8 張 T-040～T-042');
   const lines = askLines();
+  if (!lines) return t.skip('本機 ISSUES.md 沒有 [?] T-038 區塊（已結案或移除）');
   for (const n of ids) assert.ok(lines.some((l) => l.includes(`〔D${n}〕`)), `待確認含 D${n}`);
   assert.ok(lines.some((l) => l.includes('真 claude 重登記實測')), '待確認含真 claude 重登記實測');
   assert.ok(lines.some((l) => l.includes('D10／D17 鍵列範圍')), '待確認含 D10／D17 鍵列範圍');
@@ -78,6 +82,7 @@ test('AC15.1 不做段與 ISSUES 待確認寫齊', (t) => {
 test('AC15.2 ISSUES 待確認只收 AI 定案且不重複', (t) => {
   if (!fs.existsSync(path.join(REPO, 'ISSUES.md'))) return t.skip('ISSUES.md 只在本機（已 gitignore）');
   const lines = askLines();
+  if (!lines) return t.skip('本機 ISSUES.md 沒有 [?] T-038 區塊（已結案或移除）');
   assert.ok(!lines.some((l) => l.includes('〔D18〕')), 'D18 不在待確認');
   for (const n of ids) assert.equal(lines.filter((l) => l.includes(`〔D${n}〕`)).length, 1, `D${n} 只出現一次`);
 });

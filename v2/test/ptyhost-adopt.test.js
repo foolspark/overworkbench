@@ -24,7 +24,12 @@ const agents = await import('../core/agents/index.js');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 5000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('until 逾時'); await sleep(20); } };
-const TERM_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// 主機先清記憶體的 serverPid、之後才非同步改寫連線檔；領養讀的是連線檔，所以要等磁碟上的也放手了
+const released = (host) => {
+  if (host.info.serverPid !== null || !host.info.lastDisconnectAt) return false;
+  try { const j = JSON.parse(fs.readFileSync(host.connFile, 'utf8')); return j.serverPid == null && j.lastDisconnectAt === host.info.lastDisconnectAt; } catch { return false; }
+};
+const TERM_RE =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const U = '11111111-2222-4333-8444-555555555555';
 
 // 同行程的假 PTY：onData 註冊的回呼存在 emit 裡，測試用 emit 灌輸出
@@ -55,7 +60,7 @@ test('AC6.1 伺服器離線期間輸出仍進主機鏡像', async () => {
   try {
     const c1 = await seedHost({ host, dir, fake, meta: { id: U, cwd: HOME, title: 't' }, first: 'A' });
     c1.close(); // 伺服器只放手
-    await until(() => host.info.serverPid === null && host.info.lastDisconnectAt);
+    await until(() => released(host));
     fake.ptys[0].emit('B'); // 離線期間的輸出
     adopted = await adoptHost({ dir });
     assert.ok(adopted.ok, `領養：${adopted.reason}`);
@@ -86,7 +91,7 @@ test('AC7.1 領養在 hello 前完成，沿用 UUID、meta 與 lastOutAt', async
   try {
     const c1 = await seedHost({ host, dir: PTYHOST_DIR, fake, meta, first: 'hello' });
     c1.close();
-    await until(() => host.info.serverPid === null);
+    await until(() => released(host));
     const lastOutAt = host.terms.get(U).lastOutAt;
     assert.ok(lastOutAt >= t0 - 1000 - 50 && lastOutAt <= Date.now() - 900, '主機補的是 1 秒前的輸出時間');
     srv = await start({ port: 0 });

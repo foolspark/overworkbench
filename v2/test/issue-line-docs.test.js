@@ -50,15 +50,14 @@ test('AC7.1 宣告與文件改寫成單一來源且 features.md 同步', () => {
 test('AC7.2 每個改宣告引用檔的切片 commit 上 features.md 都同步', { timeout: 300000 }, (t) => {
   const base = git(['cat-file', '-t', '533c7cb']);
   if (base.status !== 0) return t.skip('找不到基準 commit 533c7cb（淺層 clone），待 CI 驗');
-  const log = git(['log', '--format=%H%x09%s', '533c7cb..HEAD']);
-  const found = {};
-  for (const row of log.stdout.split('\n')) {
-    const [h, s] = row.split('\t');
-    const m = /\[(S[3458])\]/.exec(s || '');
-    if (m && !found[m[1]]) found[m[1]] = h;
-  }
-  const need = ['S3', 'S4', 'S5'];
-  for (const k of need) if (!found[k]) return t.skip(`找不到 ${k} 的 commit，待 CI 驗`);
+  // T-037 的切片用明確 commit 清單：其他 Spec 也用 [S3]…[S8] 標記，只比階段標記會選到別人的切片
+  const found = {
+    S3: 'f56bc7397fd21929eafb1ed918a4b4d7602b4a6e',
+    S4: 'ec10e98ec90ff9de663224f0fc2bc5dc7f3cf9b5',
+    S5: 'a182acd374d7b1da6a6bf36bed3cf164541f2fd4',
+    S8: '15051ed819c74102b22bdae22fbedc670e228537',
+  };
+  for (const [k, h] of Object.entries(found)) if (git(['cat-file', '-t', h]).status !== 0) return t.skip(`找不到 T-037 ${k} 的 commit ${h.slice(0, 7)}，待 CI 驗`);
   // 殘留檢查比對測試前後的 worktree 清單：使用者自己另開的 worktree 不算這支測試的殘留，這支加的一個都不能留
   const wtNow = () => git(['worktree', 'list', '--porcelain']).stdout.split('\n').filter((l) => l.startsWith('worktree ')).sort();
   const before = { head: git(['rev-parse', '--abbrev-ref', 'HEAD']).stdout, st: git(['status', '--porcelain']).stdout, wt: wtNow() };
@@ -69,21 +68,28 @@ test('AC7.2 每個改宣告引用檔的切片 commit 上 features.md 都同步',
   for (const [k, hash] of wtList) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), `s8-${k}-`));
     const wt = path.join(dir, 'wt');
-    const add = git(['worktree', 'add', '--detach', wt, hash]);
-    assert.equal(add.status, 0, add.stderr);
     try {
+      // 獨立 clone（.git 是目錄）：歷史切片的 features-map.test.js 會在 REPO/.git 底下建暫存資料夾，linked worktree 的 .git 是檔案會 ENOTDIR
+      const clone = git(['clone', '-q', '--shared', '--no-checkout', REPO, wt], dir);
+      assert.equal(clone.status, 0, clone.stderr);
+      const co = git(['-c', 'advice.detachedHead=false', 'checkout', '-q', '--detach', hash], wt);
+      assert.equal(co.status, 0, co.stderr);
       fs.symlinkSync(nm, path.join(wt, 'node_modules'), 'junction');
       const mdPath = path.join(wt, 'docs/AI/features.md');
       const committed = fs.readFileSync(mdPath, 'utf8').replace(/\r\n/g, '\n');
       const gen = spawnSync(process.execPath, ['tools/features.mjs'], { cwd: wt, encoding: 'utf8' });
       assert.equal(gen.status, 0, `${k} features.mjs：${gen.stderr}`);
       assert.equal(fs.readFileSync(mdPath, 'utf8').replace(/\r\n/g, '\n'), committed, `${k}（${hash.slice(0, 7)}）features.md 與重產結果不同`);
-      const r = spawnSync(process.execPath, ['--test', 'v2/test/features-map.test.js'], { cwd: wt, encoding: 'utf8', env: { ...process.env, CC_NO_FIRST_RUN: '1', CC_NO_UPDATE_CHECK: '1' } });
+      // 繼承 NODE_TEST_CONTEXT 會讓子行程當成遞迴測試、什麼都不跑就回 0
+      const env = { ...process.env, CC_NO_FIRST_RUN: '1', CC_NO_UPDATE_CHECK: '1' };
+      delete env.NODE_TEST_CONTEXT;
+      const r = spawnSync(process.execPath, ['--test', 'v2/test/features-map.test.js'], { cwd: wt, encoding: 'utf8', env });
       assert.equal(r.status, 0, `${k} features-map.test.js 紅：${(r.stdout || '').slice(-1500)}`);
+      const ran = /^[^\S\r\n]*(?:ℹ|#) tests (\d+)/m.exec(r.stdout || '');
+      assert.ok(ran && Number(ran[1]) > 0, `${k} features-map.test.js 沒有實際跑到測試：${(r.stdout || '').slice(-500)}`);
       assert.ok(!/ERR_MODULE_NOT_FOUND/.test(`${r.stdout}${r.stderr}`), `${k} 有 ERR_MODULE_NOT_FOUND`);
     } finally {
       try { fs.rmSync(path.join(wt, 'node_modules'), { force: true }); } catch { /* 連結已不在 */ }
-      git(['worktree', 'remove', '--force', wt]);
       fs.rmSync(dir, { recursive: true, force: true });
     }
   }

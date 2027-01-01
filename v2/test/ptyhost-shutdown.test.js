@@ -130,7 +130,7 @@ test('AC9.3 伺服器崩潰時 exit 掛鉤只放手不殺主機', async () => {
       const pdir = (await until(() => { const c = fs.readdirSync(home, { recursive: true }).find((f) => String(f).endsWith('.json') && /ptyhost/.test(String(f))); return c ? path.join(home, String(c)) : null; }));
       hostInfo = JSON.parse(fs.readFileSync(pdir, 'utf8'));
       secret = fs.readFileSync(pdir.replace(/\.json$/, '.secret'), 'utf8').trim();
-      assert.ok(fs.existsSync(path.join(fakeDir, 'spawned-1.json')), '終端已在主機上 spawn');
+      await until(() => fs.existsSync(path.join(fakeDir, 'spawned-1.json'))).catch(() => assert.fail('終端已在主機上 spawn')); // READY 只代表伺服器送出 spawn，主機建好要再等
       const T0 = Date.now();
       if (how === 'SIGKILL') child.kill('SIGKILL'); else child.stdin.write('exit\n');
       await new Promise((r) => child.once('exit', r));

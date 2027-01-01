@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-v2-roots-'));
 process.env.CC_HOME = HOME;
@@ -52,12 +52,11 @@ test('AC3.1 features 根讀 manifest、marketplace 根讀 Claude 端，常數不
   assert.deepEqual(await run([]), ['plugin marketplace list', `plugin marketplace add ${path.join(REPO, 'v2/plugins')}`, 'plugin install cc-handoff@overworkbench --scope user']);
   assert.deepEqual(await run([{ name: 'overworkbench', path: roots.MARKETPLACE_ROOT }]), ['plugin marketplace list', 'plugin install cc-handoff@overworkbench --scope user']);
   // 子行程：cwd 在 os.tmpdir() 也印出同樣的值
-  const code = `import(${JSON.stringify(pathToUrl(ROOTS))}).then((m) => console.log(JSON.stringify([m.REPO_ROOT, m.FEATURES_ROOT, m.MARKETPLACE_ROOT])))`;
+  const code = `import(${JSON.stringify(pathToFileURL(ROOTS).href)}).then((m) => console.log(JSON.stringify([m.REPO_ROOT, m.FEATURES_ROOT, m.MARKETPLACE_ROOT])))`;
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: os.tmpdir(), encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(r.stdout), [roots.REPO_ROOT, roots.FEATURES_ROOT, roots.MARKETPLACE_ROOT]);
 });
-const pathToUrl = (p) => new URL(`file:///${p.replace(/\\/g, '/')}`).href;
 
 test('AC3.2 manifest 缺漏或 id 不符時大聲報錯且 start 拒絕啟動', async () => {
   const fake = fs.mkdtempSync(path.join(HOME, 'fake-features-'));

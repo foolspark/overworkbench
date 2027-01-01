@@ -330,9 +330,10 @@ test('CC-95 ⑥ 切片子代理：沒裝就寫、相同不重寫、舊版覆寫�
 
 // T-039 S4（AC2.2）：agent.js 搬進 toolchain/ 後，hook 路徑仍指回根目錄的 slice-guard.js（拋棄式 CC_HOME）
 test('AC2.2 toolchain/agent.js 寫入的 slice-guard 路徑不變', async () => {
-  assert.ok(process.env.CC_HOME && process.env.CC_HOME.startsWith(os.tmpdir()), '必須是 fake-env 的拋棄式 CC_HOME，不碰真家目錄');
   const { ensureSliceAgent, SLICE_AGENT } = await import('../core/spec/toolchain/agent.js');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-agent22-'));
+  // 檢查實際傳給 ensureSliceAgent 的 home（全域 CC_HOME 可能是使用者另設的拋棄式目錄，這裡不用它）
+  assert.notEqual(path.resolve(home), path.resolve(os.homedir(), '.claude'), '傳入的 home 是拋棄式目錄，不碰真家目錄');
   try {
     assert.equal(ensureSliceAgent(home), 'cc-slice');
     const f = path.join(home, 'agents', `${SLICE_AGENT}.md`);

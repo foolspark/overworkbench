@@ -224,11 +224,16 @@ test('AC8.1 前端功能入口一次使用只計一次（含延後面板不重�
   const draw = fnBody(settings, /^\s*const draw = async/m);
   assert.match(draw, /if \(drawn !== page\) \{[^}]*track\(`settings\.page\.\$\{PAGE_IDS\[page\]\}`\)/, 'draw() 換頁時 track 頁名');
 
-  // 動作列：只呼叫 track('action')，不帶動作名稱
+  // 動作：共用的 runAction() 記 track('action')（不帶動作名稱），動作列、命令面板／「更多」都經它，入口本身不另記（避免重複）
+  const pal = read('js/ui/palette.js');
+  const runBody = fnBody(pal, /^export function runAction\(a\)/m);
+  assert.match(runBody, /^export function runAction\(a\) \{\s*track\('action'\);/,'runAction() 一進來就記 action');
+  assert.match(pal, /run: \(\) => runAction\(a\)/, '命令面板的動作列經 runAction');
   const bar = read('js/ui/actionbar.js');
-  const calls = [...bar.matchAll(/\btrack\(([^)]*)\)/g)].map((m) => m[1].trim());
-  assert.ok(calls.length >= 1, '動作列有 track');
-  assert.deepEqual([...new Set(calls)], ["'action'"], '動作列只記 action');
+  assert.deepEqual([...bar.matchAll(/\btrack\(([^)]*)\)/g)].map((m) => m[1].trim()), [], '動作列不另記，交給 runAction');
+  assert.match(bar, /click: \(\) => \{?\s*runAction\(a\)/, '動作列按鈕經 runAction');
+  const actionCalls = walk(WEB).reduce((n, f) => n + (fs.readFileSync(f, 'utf8').match(/\btrack\('action'\)/g) || []).length, 0);
+  assert.equal(actionCalls, 1, "track('action') 只在 runAction 記一次");
   setTransport(counting);
 });
 

@@ -61,12 +61,20 @@ async function setup(hostId, termId) {
   fs.writeFileSync(serverLog, 'server-line\n');
   const sizeBefore = fs.statSync(serverLog).size;
   const h = forkHost(hostId, home, fakeDir);
-  await h.ready();
-  const c = dial(h.conn().pipe); await c.connected;
-  c.send({ t: 'handshake', protocol: PROTOCOL_VERSION, secret: h.secret(), role: 'server', kind: 'cc-web', pid: 4242 });
-  const r = await c.next((m) => m.t === 'handshake-reply'); assert.equal(r.ok, true);
-  c.send({ t: 'spawn', id: termId, bin: 'node', args: [], cwd: home, env: { TEST_SECRET_KEY: SECRET, LANG: 'C', FLAG: '1' }, cols: 80, rows: 24, meta: {} });
-  await c.next((m) => m.t === 'pid' && m.id === termId);
+  let c = null;
+  try {
+    await h.ready();
+    c = dial(h.conn().pipe); await c.connected;
+    c.send({ t: 'handshake', protocol: PROTOCOL_VERSION, secret: h.secret(), role: 'server', kind: 'cc-web', pid: 4242 });
+    const r = await c.next((m) => m.t === 'handshake-reply'); assert.equal(r.ok, true);
+    c.send({ t: 'spawn', id: termId, bin: 'node', args: [], cwd: home, env: { TEST_SECRET_KEY: SECRET, LANG: 'C', FLAG: '1' }, cols: 80, rows: 24, meta: {} });
+    await c.next((m) => m.t === 'pid' && m.id === termId);
+  } catch (e) {
+    // 初始化失敗時呼叫端的 finally 還沒接手：這裡關掉連線、殺主機並等它結束，再把錯誤丟回去
+    try { c?.sock.destroy(); } catch { /* 已關 */ }
+    h.kill(); await h.exitedP;
+    throw e;
+  }
   const hostLog = path.join(logDir, 'ptyhost', 'app.log');
   return { h, c, home, fakeDir, serverLog, sizeBefore, hostLog };
 }

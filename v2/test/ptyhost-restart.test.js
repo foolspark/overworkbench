@@ -151,7 +151,7 @@ test('AC11.1 cc web --restart 接回同一台主機與終端', async () => {
     hostInfo = JSON.parse(fs.readFileSync(pdir, 'utf8'));
     secret = fs.readFileSync(pdir.replace(/\.json$/, '.secret'), 'utf8').trim();
     assert.equal(hostInfo.serverKind, 'cc-web');
-    assert.ok(fs.existsSync(path.join(fakeDir, 'spawned-1.json')));
+    await until(() => fs.existsSync(path.join(fakeDir, 'spawned-1.json'))); // started 只代表伺服器送出 spawn，主機建好要再等
     first.ws.close();
 
     restart = run(['web', '--restart']);
@@ -175,7 +175,18 @@ test('AC11.1 cc web --restart 接回同一台主機與終端', async () => {
   } finally {
     for (const c of [web, restart]) { try { if (c && c.exitCode === null) c.kill('SIGKILL'); } catch { /* */ } }
     await sleep(200);
-    if (hostInfo) await killHost(hostInfo.pipe, secret, hostInfo.pid);
+    // 還沒讀到 hostInfo 就失敗（hello 或 started 逾時）時，主機可能已經起來：刪 home 之前先從這次的主機目錄補讀並收掉
+    if (!hostInfo) {
+      try {
+        const c = fs.readdirSync(home, { recursive: true }).find((f) => String(f).endsWith('.json') && /ptyhost/.test(String(f)));
+        if (c) {
+          const p = path.join(home, String(c));
+          hostInfo = JSON.parse(fs.readFileSync(p, 'utf8'));
+          try { secret = fs.readFileSync(p.replace(/\.json$/, '.secret'), 'utf8').trim(); } catch { /* 沒有秘密檔就靠下面的 SIGKILL 後備 */ }
+        }
+      } catch { /* 目錄或檔案不完整 */ }
+    }
+    if (hostInfo && Number.isInteger(hostInfo.pid)) await killHost(hostInfo.pipe, secret, hostInfo.pid);
     try { fs.rmSync(home, { recursive: true, force: true }); } catch { /* */ }
   }
 });

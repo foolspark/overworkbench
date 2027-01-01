@@ -71,6 +71,9 @@ function client() {
 const norm = normalizer();
 const rec = {}; // 這一輪錄到的（RECORD 時寫檔，否則逐欄比對）
 const kinds = (arr) => arr.map((m) => m.t);
+// 重錄只在全部情境都跑完且成功時才覆寫快照：任何情境失敗（或 before 失敗沒跑到）都保留原基準
+let planned = 0, passed = 0;
+const scenario = (name, fn) => { planned++; return test(name, async (t) => { await fn(t); passed++; }); };
 
 before(async () => {
   fs.mkdirSync(PROJ, { recursive: true });
@@ -84,7 +87,8 @@ before(async () => {
 after(async () => {
   for (const ws of opened) { try { ws.terminate(); } catch { /* */ } }
   await srv?.shutdown();
-  if (RECORD) fs.writeFileSync(SNAP, JSON.stringify(rec, null, 2) + '\n');
+  if (RECORD && passed === planned) fs.writeFileSync(SNAP, JSON.stringify(rec, null, 2) + '\n');
+  else if (RECORD) console.error(`ws-sequence：${planned - passed} 個情境未成功，保留原快照不覆寫`);
   try { fs.rmSync(HOME, { recursive: true, force: true }); } catch { /* */ }
 });
 
@@ -100,7 +104,7 @@ function check(name, value) {
 
 let T1, A, B; // 共用狀態：第一個終端的原始 id
 
-test('hello：欄位與順序（連上第一則）', async () => {
+scenario('hello：欄位與順序（連上第一則）', async () => {
   A = await client().ready;
   const hello = A.got[0];
   assert.deepEqual(Object.keys(hello), ['t', 'pty', 'ptyMode', 'ptyReason', 'terms']);
@@ -108,7 +112,7 @@ test('hello：欄位與順序（連上第一則）', async () => {
   assert.equal(A.got.length, 1, '連上只有一則 hello');
 });
 
-test('start 新對話：started → term 廣播（沒有輸出時不送 replay）', async () => {
+scenario('start 新對話：started → term 廣播（沒有輸出時不送 replay）', async () => {
   const n = A.mark();
   A.send({ t: 'start', ref: 1, cwd: PROJ, cols: 100, rows: 30 });
   await A.next((m) => m.t === 'started');
@@ -119,7 +123,7 @@ test('start 新對話：started → term 廣播（沒有輸出時不送 replay�
   check('startNew', norm(got));
 });
 
-test('start 乾淨 Terminal（kind:shell）：started → term', async () => {
+scenario('start 乾淨 Terminal（kind:shell）：started → term', async () => {
   const n = A.mark();
   A.send({ t: 'start', kind: 'shell', ref: 2, cwd: PROJ, cols: 90, rows: 20 });
   await A.next((m) => m.t === 'started' && m.ref === 2);
@@ -129,7 +133,7 @@ test('start 乾淨 Terminal（kind:shell）：started → term', async () => {
   check('startShell', norm(got));
 });
 
-test('start 既有對話（sessionId）：started → term → 之後同一筆接上只有 started、replay', async () => {
+scenario('start 既有對話（sessionId）：started → term → 之後同一筆接上只有 started、replay', async () => {
   const n = A.mark();
   A.send({ t: 'start', ref: 3, sessionId: SID, cols: 100, rows: 30 });
   await A.next((m) => m.t === 'started' && m.ref === 3);
@@ -147,7 +151,7 @@ test('start 既有對話（sessionId）：started → term → 之後同一筆�
   check('startResume', norm({ first, joinB, joinA }));
 });
 
-test('error：找不到對話回 {t:error, ref, id, m}', async () => {
+scenario('error：找不到對話回 {t:error, ref, id, m}', async () => {
   const n = A.mark();
   A.send({ t: 'start', ref: 9, sessionId: SID_BAD, cols: 80, rows: 24 });
   await A.next((m) => m.t === 'error');
@@ -158,7 +162,7 @@ test('error：找不到對話回 {t:error, ref, id, m}', async () => {
   check('error', norm(got));
 });
 
-test('attach：存在的終端回 replay（帶 term），不存在回 gone；detach 之後不再收到該終端的輸出', async () => {
+scenario('attach：存在的終端回 replay（帶 term），不存在回 gone；detach 之後不再收到該終端的輸出', async () => {
   const C = await client().ready;
  
   let n = C.mark();
@@ -171,6 +175,7 @@ test('attach：存在的終端回 replay（帶 term），不存在回 gone；det
   await C.next((m) => m.t === 'gone');
   await sleep(100);
   const gone = C.since(n);
+  assert.equal(gone.find((m) => m.t === 'gone').id, 'no-such-term', 'gone 要回請求的 id（正規化前比對）');
   n = C.mark();
   C.send({ t: 'in', id: T1, d: 'hi' });
   await C.next((m) => m.t === 'out');
@@ -189,7 +194,7 @@ test('attach：存在的終端回 replay（帶 term），不存在回 gone；det
   C.ws.terminate();
 });
 
-test('畸形 JSON 直接丟掉，不回 error、不影響之後的訊息', async () => {
+scenario('畸形 JSON 直接丟掉，不回 error、不影響之後的訊息', async () => {
   const C = await client().ready;
  
   const n = C.mark();
@@ -200,11 +205,12 @@ test('畸形 JSON 直接丟掉，不回 error、不影響之後的訊息', async
   await sleep(150);
   const got = C.since(n);
   assert.deepEqual(kinds(got), ['gone']);
+  assert.equal(got[0].id, 'nope', 'gone 要回請求的 id（正規化前比對）');
   check('malformed', norm(got));
   C.ws.terminate();
 });
 
-test('bye 只跑一次：多前端共用的終端，其中一個斷線，另一個只收到一次 tsize', async () => {
+scenario('bye 只跑一次：多前端共用的終端，其中一個斷線，另一個只收到一次 tsize', async () => {
   const D = await client().ready;
   const E = await client().ready;
   D.send({ t: 'start', ref: 20, cwd: PROJ, cols: 80, rows: 24 });
@@ -221,7 +227,7 @@ test('bye 只跑一次：多前端共用的終端，其中一個斷線，另一�
   D.ws.terminate();
 });
 
-test('kill：廣播 term-closed', async () => {
+scenario('kill：廣播 term-closed', async () => {
   const n = A.mark();
   A.send({ t: 'kill', id: T1 });
   await A.next((m) => m.t === 'term-closed');
@@ -229,7 +235,7 @@ test('kill：廣播 term-closed', async () => {
   check('kill', norm(A.since(n).filter((m) => m.t === 'term-closed')));
 });
 
-test('並行 start 等待：同 sessionId 第二個 start 等第一個開好再接上（兩邊的訊息種類與順序）', async () => {
+scenario('並行 start 等待：同 sessionId 第二個 start 等第一個開好再接上（兩邊的訊息種類與順序）', async () => {
   const SID2 = '36363636-0000-4000-8000-000000000002';
   const dir = path.join(HOME, 'projects', PROJ.replace(/[^A-Za-z0-9]/g, '-'));
   fs.writeFileSync(path.join(dir, SID2 + '.jsonl'), JSON.stringify({ type: 'user', sessionId: SID2, cwd: PROJ, timestamp: '2026-11-14T00:00:00Z', message: { role: 'user', content: '並行' } }) + '\n');

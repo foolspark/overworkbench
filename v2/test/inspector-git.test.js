@@ -19,6 +19,10 @@ function checkGitBlock(src) {
   // 抓取所在的 if / else if 判斷：往上最多 1 行（else if 的前一行是 if 條件）
   const cond = lines.slice(Math.max(0, fetchIdx - 1), fetchIdx + 1).join('\n');
   assert.ok(cond.includes(GATE), '抓狀態的呼叫不在 git-buttons 判斷內');
+  // 條件方向：清除狀態的分支用否定條件，抓取在它的 else 分支
+  const prev = lines[fetchIdx - 1] || '';
+  assert.ok(prev.includes('!' + GATE) && /git\s*=\s*null/.test(prev), '清除 git 狀態的分支不是 !git-buttons 否定條件');
+  assert.ok(/^\s*else\b/.test(lines[fetchIdx]), '抓狀態的呼叫不在否定條件的 else 分支');
   const drawIdx = lines.findIndex((l, i) => i !== fetchIdx && l.includes(GATE) && l.includes("bgOk('reorganize')") && l.includes('gitButtons('));
   assert.ok(drawIdx >= 0, '畫整理按鈕沒有獨立的 git-buttons + bgOk(reorganize) 判斷');
   const branchLines = lines.filter((l) => l.includes("api.get('/api/branch"));
@@ -41,4 +45,13 @@ test('AC5.2 抓狀態被移出 git-buttons 判斷時斷言轉紅', () => {
   lines[fi - 1] = lines[fi - 1].replace(GATE, 'true');
   lines[fi] = lines[fi].replace(GATE, 'true');
   assert.throws(() => checkGitBlock(lines.join('\n')), /抓狀態的呼叫不在 git-buttons 判斷內/);
+});
+
+test('AC5.2 git-buttons 判斷方向反過來時斷言轉紅', () => {
+  const src = fs.readFileSync(FILE, 'utf8');
+  const lines = src.split(/\r?\n/);
+  const fi = lines.findIndex((l) => l.includes("api.get('/api/git/status"));
+  assert.ok(lines[fi - 1].includes('!' + GATE));
+  lines[fi - 1] = lines[fi - 1].replace('!' + GATE, GATE);
+  assert.throws(() => checkGitBlock(lines.join('\n')), /否定條件/);
 });

@@ -8,7 +8,6 @@ import { lazyCall } from '../lazy.js';
 const editAction = (...a) => lazyCall('settings', 'editAction', ...a); // 設定頁用到才載（T-013）
 import { holdToSort, flashDrop } from './dragsort.js';
 import { isMobile } from '../mobile.js';
-import { track } from '../track.js';
 
 let drawnFor = null; // 畫動作列時依的 TuiProfile（JSON）：切分頁時 agent 不同才重畫
 export function renderActionbar() {
@@ -17,7 +16,7 @@ export function renderActionbar() {
   const pins = S.actions.pins.map((id) => byId.get(id)).filter(Boolean);
   $('#actionbar').replaceChildren(
     ...pins.map((a) => {
-      const b = h('button', { title: (a.desc ? a.desc + '\n' : '') + (a.text || '').slice(0, 300) + (a.submit === false ? '\n（只填入、不送出）' : '') + '\n（桌面版面：長按可左右拖曳調整順序；手機版面到「更多」裡排）', on: { click: () => { track('action'); runAction(a); } } }, actionLabel(a)); // 使用計數只記「動作」類別，不記動作名稱（D7）
+      const b = h('button', { title: (a.desc ? a.desc + '\n' : '') + (a.text || '').slice(0, 300) + (a.submit === false ? '\n（只填入、不送出）' : '') + '\n（桌面版面：長按可左右拖曳調整順序；手機版面到「更多」裡排）', on: { click: () => runAction(a) } }, actionLabel(a)); // 使用計數在共用的 runAction() 記（D7），這裡不另記
       b.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         menu(e.clientX, e.clientY, [

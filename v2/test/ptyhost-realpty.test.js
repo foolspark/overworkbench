@@ -27,13 +27,15 @@ test('AC18.1 agent-readonly 真 PTY 題會執行且經主機開真 PTY 冒煙通
     const script = "process.stdin.on('data',d=>process.stdout.write('GOT:'+d));setInterval(()=>{},1000)";
     const p = h.client.spawnFn(process.execPath, ['-e', script], { cwd: HOME, env: { ...process.env }, cols: 80, rows: 24 });
     let out = ''; let exited = null;
+    // 去掉終端控制序列後找子行程的輸出 GOT:ping；PTY 的輸入回顯也含 ping，不能只找 ping
+    const got = () => out.replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07/g, '').includes('GOT:ping');
     p.onData((d) => { out += d; });
     p.onExit((e) => { exited = e || {}; });
     await sleep(300);
     p.write('ping\r');
     const end = Date.now() + 5000;
-    while (Date.now() < end && !out.includes('ping')) await sleep(30);
-    assert.ok(out.includes('ping'), `5 秒內要收到含 ping 的回顯：${JSON.stringify(out)}`);
+    while (Date.now() < end && !got()) await sleep(30);
+    assert.ok(got(), `5 秒內要收到子行程讀 stdin 後印的 GOT:ping（回顯不算）：${JSON.stringify(out)}`);
     p.kill();
     const end2 = Date.now() + 5000;
     while (Date.now() < end2 && !exited) await sleep(30);

@@ -30,7 +30,7 @@ test('AC11.1 文件、假 claude 說明與表單提示同步角度、合併與�
   assert.ok(ui.includes('第 8 項的檢查固定用便宜的 Haiku'));
 });
 
-test('AC11.2 表單舊句移除、新句只出現一次、模型選項與版號不變', { skip: noCommit('483e6b3') }, () => {
+test('AC11.2 表單舊句移除、新句只出現一次、模型選項與版號不變', { skip: noCommit('483e6b3', '70ea2f0') }, () => {
   const ui = read('v2/web/js/ui/spec.js');
   assert.ok(!ui.includes(OLD));
   assert.equal(ui.split(NEW2).length - 1, 1);
@@ -39,6 +39,7 @@ test('AC11.2 表單舊句移除、新句只出現一次、模型選項與版號�
   assert.ok(values(ui).length >= 4);
   // 版號讀 AC11.2 那一筆（70ea2f0）而非工作樹：之後正常升版不算違反（CC-134）
   const at = (p) => JSON.parse(execFileSync('git', ['-C', ROOT, 'show', '70ea2f0:' + p], { encoding: 'utf8' }));
-  assert.equal(at('features/spec/plugin.json').version, '1.7.0');
+  // 用那一筆當時的路徑：70ea2f0（T-033）早於 T-038 把 manifest 搬進 features/ 根（b7f3034），當時在 v2/plugins/spec/
+  assert.equal(at('v2/plugins/spec/plugin.json').version, '1.7.0');
   assert.equal(at('package.json').version, '0.19.0');
 });

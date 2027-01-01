@@ -99,8 +99,8 @@ test('AC5.1 打包清單、換行與忽略規則涵蓋 features', () => {
   assert.ok(pkg.build.files.includes('features/**'));
   assert.match(read('.gitattributes'), /^features\/\*\*\/\*\.md\s+text\s+eol=lf\s*$/m);
   for (const f of ['features/handoff/plugin.json', 'features/handoff/CHANGELOG.md']) {
-    const r = spawnSync('git', ['check-ignore', '-q', f], { cwd: ROOT });
-    assert.notEqual(r.status, 0, `${f} 不能被忽略規則排除`);
+    const r = spawnSync('git', ['check-ignore', '--no-index', '-q', f], { cwd: ROOT });
+    assert.equal(r.status, 1, `${f} 不能被忽略規則排除（1＝未忽略；128＝git 執行失敗）：${r.stderr}`);
   }
 });
 

@@ -42,7 +42,7 @@ test('AC17.2 新追蹤檔不被排除、證據檔被排除且閘門 0 筆', { sk
   const fixtures = git(['ls-files', 'v2/test/fixtures/t037']).stdout.split(/\r?\n/).filter(Boolean);
   assert.ok(fixtures.length > 0, 'fixtures/t037 底下有追蹤檔');
   for (const f of [...tracked, ...fixtures]) {
-    assert.notEqual(git(['check-ignore', '-q', f]).status, 0, `${f} 不該被排除`);
+    assert.equal(git(['check-ignore', '--no-index', '-q', f]).status, 1, `${f} 不該被排除（1＝未忽略；128＝git 執行失敗）`);
     assert.ok(git(['ls-files', f]).stdout.trim() === f, `${f} 要列得到`);
   }
   for (const f of ['docs/specs/T-037_evidence/slow-files.txt', 'docs/specs/T-037_evidence/bench.json']) {
