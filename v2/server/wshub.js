@@ -76,6 +76,7 @@ export function createWsHub(deps) {
     return t.screen.snapshotSeq().then((snap) => {
       done();
       if (!clients.has(c) || !c.attached.has(t.id)) return; // 等的期間斷線或已 detach：不送
+      if (deps.terms.get(t.id) !== t) { c.attached.delete(t.id); return send(c.ws, { t: 'gone', id: t.id }); } // 等的期間終端被收掉或換掉：快照已過期
       emit(snap.text);
       for (const o of h.buf) if (o.seq > snap.seq) send(c.ws, o.msg);
     }, () => { done(); });

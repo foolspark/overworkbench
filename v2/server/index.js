@@ -105,10 +105,11 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   const hostFailTag = (r) => (/handshake-timeout|ready-timeout/.test(r) ? 'handshake-timeout' : /protocol/.test(r) ? 'protocol' : 'fork'); // no-pty（結束碼 3）、host-exited、connect-failed 都算 fork
   let hostClient = null, adoption = null, adoptFail = null;
   const ptyP = ptySpawn ? Promise.resolve(ptySpawn) : (async () => {
-    if (wantMode.mode === 'host') {
+    // --restart 明確指定了主機（adoptHostId）時一律先領養它，不看 CC_PTY_HOST：否則舊伺服器已放手，新伺服器卻沒接回任何終端
+    if (wantMode.mode === 'host' || adoptHostId) {
       // 領養（T-035 R7）：先處理 PTYHOST_DIR 裡既有的主機，完成後才 listen、送 hello；領不到才起新主機
       const a = await ptyAdopt({ log: (m) => appLog.write('INFO', m), kind: process.versions.electron ? 'electron' : 'cc-web', ...(adoptHostId ? { adoptHostId } : {}) }).catch((e) => ({ ok: false, reason: e.message }));
-      if (a.ok) { hostClient = a.client; adoption = a; return a.client.spawnFn; }
+      if (a.ok) { hostClient = a.client; adoption = a; if (ptyInfo.mode !== 'host') { ptyInfo.mode = 'host'; ptyInfo.reason = 'adopt'; } return a.client.spawnFn; }
       if (adoptHostId) { adoptFail = a.reason || 'adopt-failed'; return null; } // --restart（R11）：只領養指定的主機，領不到不自己起新主機
       const h = await ptyHost().catch((e) => ({ ok: false, reason: String((e && e.message) || e) }));
       if (h.ok) { hostClient = h.client; return h.client.spawnFn; }
@@ -224,23 +225,31 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
     }
   });
   const recover = async () => {
+    if (life.closing) return null; // 已在關閉：不重起、不退回行程內
     if (restarts < 1) {
       restarts++;
       const h = await ptyRestart({ serverKind: process.versions.electron ? 'electron' : 'cc-web' }).catch((e) => ({ ok: false, reason: String((e && e.message) || e) }));
+      // 等重起的期間伺服器關了：這台新主機不在關閉流程裡，自己收掉，不 bind、不 spawn
+      if (h && h.ok && life.closing) { h.client.killAllAndExit().catch(() => {}); return null; }
+      if (life.closing) return null;
       if (h && h.ok) { hostClient = h.client; hookCrash(hostClient); hostClient.onRelease(onHostRelease); hostState = 'up'; recoverP = null; return (...a) => hostClient.spawnFn(...a); }
       console.warn(`[cc2] PTY 主機重起失敗（${h && h.reason}），改用行程內 PTY`);
     }
     hostClient = null; terms.hostOps = null; hostState = 'inproc';
     ptyInfo.mode = 'inproc'; ptyInfo.reason = 'host-crashed';
     inprocFn = await Promise.resolve().then(() => loadPty()).catch(() => null);
-    if (!inprocFn) { ptyInfo.mode = 'none'; ptyInfo.reason = 'node-pty-unavailable'; }
-    return inprocFn;
+    if (!inprocFn) {
+      ptyInfo.mode = 'none'; ptyInfo.reason = 'node-pty-unavailable';
+      terms.spawnFn = null; // available 改回 false：hello 與 /api/conversations 才會回 pty:false，前端改走外部終端退路
+      convChanged(); // 已開著的前端重抓 /api/conversations（store.js 從它更新 S.pty）
+    }
+    return life.closing ? null : inprocFn;
   };
   const hostSpawn = (bin, args, opts) => {
     if (hostState === 'up') return hostClient.spawnFn(bin, args, opts);
     if (hostState === 'inproc' && inprocFn) return inprocFn(bin, args, opts);
     const d = createDeferredPty();
-    if (recoverP || hostState === 'down') (recoverP ||= recover()).then((fn) => (fn ? d.bind(fn(bin, args, opts)) : d.fail('host-crashed')), () => d.fail('host-crashed'));
+    if (recoverP || hostState === 'down') (recoverP ||= recover()).then((fn) => (fn && !life.closing ? d.bind(fn(bin, args, opts)) : d.fail('host-crashed')), () => d.fail('host-crashed'));
     else d.fail('host-crashed'); // 行程內 node-pty 也載不到（mode 'none'）
     return d;
   };
@@ -259,7 +268,13 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
         }
         return;
       }
-      toAttached(t.id, { ...ev, id: t.id });
+      if (ev.t === 'exit') { // 正在等快照的連線：exit 暫存（seq 當無限大），排在 replay 之後送，前端才不會先收 exit 再被 replay 蓋掉
+        for (const c of clients) {
+          if (!c.attached.has(t.id)) continue;
+          const hs = c.holds?.get(t.id);
+          if (hs?.size) for (const h of hs) h.buf.push({ seq: Infinity, msg: { ...ev, id: t.id } }); else send(c.ws, { ...ev, id: t.id });
+        }
+      } else toAttached(t.id, { ...ev, id: t.id });
       if (ev.t === 'rebind' && lives.get(t.agent)?.by === 'sessionId') { liveDrop(t.id); liveTrack(t); }
       if (ev.t === 'rebind') { broadcast({ t: 'term', term: termInfo(t) }); onRebind(ev.from, t.agent); if (ev.reason === 'bind') { storeWatch.sync(); autoNamer.watch(ev.sessionId); } } // 綁定＝那個 agent 第一次寫出存檔：資料夾可能剛建立（#83）；新對話第一回合後自動命名（#85）
       if (ev.t === 'exit') broadcast({ t: 'term', term: termInfo(t) });

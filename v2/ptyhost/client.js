@@ -126,8 +126,8 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
         return;
       }
       case 'snapshot': {
-        p._snap = typeof m.text === 'string' ? m.text : ''; p.seq = m.seq;
-        const w = p._snapWaiters.shift(); if (w) w({ text: p._snap, seq: p.seq });
+        p._snap = typeof m.text === 'string' ? m.text : ''; p._snapSeq = Number(m.seq) || 0; p.seq = m.seq;
+        const w = p._snapWaiters.shift(); if (w) w({ text: p._snap, seq: p._snapSeq });
         return;
       }
       case 'exit': {
@@ -146,7 +146,7 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     for (const f of ackWaiters.splice(0)) f();
     for (const f of killedWaiters.splice(0)) f(undefined); // 沒收到 killed 通道就斷了：呼叫端以送出當下的終端數當 pending
     for (const w of listWaiters.splice(0)) w([]);
-    for (const p of proxies.values()) for (const w of p._snapWaiters.splice(0)) w({ text: p._snap, seq: p.seq });
+    for (const p of proxies.values()) for (const w of p._snapWaiters.splice(0)) w({ text: p._snap, seq: p._snapSeq });
     for (const p of proxies.values()) finish(p, { exitCode: null, error: 'host-lost' });
     // 崩潰（R14）：通道非預期 close——沒收到 killed／kill-all-ack，也不是 released（伺服器自己 shutdown({release:true}) 放手）；終端先標成結束再通知
     // 伺服器還沒掛上回呼就斷線（啟動期間）：記下事件，onCrash 登記時補送
@@ -155,7 +155,8 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
 
   const makeProxy = (id) => {
     const p = {
-      id, pid: undefined, alive: true, lastOutAt: 0, seq: 0, _snap: '', _exit: null, _dataCbs: [], _exitCbs: [], _snapWaiters: [],
+      // _snapSeq：_snap 那份快照的 seq（seq 是最新輸出的）
+      id, pid: undefined, alive: true, lastOutAt: 0, seq: 0, _snap: '', _snapSeq: 0, _exit: null, _dataCbs: [], _exitCbs: [], _snapWaiters: [],
       onData: (cb) => { p._dataCbs.push(cb); },
       onExit: (cb) => { p._exitCbs.push(cb); if (p._exit) { try { cb(p._exit); } catch { /* */ } } },
       write: (data) => { if (p.alive) send({ t: 'write', id, data }); },
@@ -166,12 +167,12 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
       // 待回覆的快照先以快取結束：移除後主機的回覆找不到代理，通道關閉時也不會再清到它（replayTo 的 done 才會跑）
       remove: () => {
         p.removed = true;
-        for (const w of p._snapWaiters.splice(0)) w({ text: p._snap, seq: p.seq });
+        for (const w of p._snapWaiters.splice(0)) w({ text: p._snap, seq: p._snapSeq });
         proxies.delete(id); if (!lost) send({ t: 'remove', id });
       },
       // 向主機要目前的鏡像快照（含 seq）；通道斷了就回最近快取。主機模式的 t.screen 代理用它（R6）
       snapshotSeq: () => new Promise((resolve) => {
-        if (lost || p.removed) return resolve({ text: p._snap, seq: p.seq });
+        if (lost || p.removed) return resolve({ text: p._snap, seq: p._snapSeq }); // 快取退路：文字與序號來自同一份快照
         p._snapWaiters.push(resolve); send({ t: 'snapshot', id });
       }),
     };
@@ -195,7 +196,7 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     if (!p) { p = makeProxy(id); proxies.set(id, p); }
     p.lastOutAt = Number(e.lastOutAt) || 0; p.seq = Number(e.seq) || 0;
     const pid = e.meta && e.meta.pid; if (Number.isSafeInteger(pid) && pid > 0) p.pid = pid;
-    if (e.alive === false) { p.alive = false; p._exit = { exitCode: null }; }
+    if (e.alive === false) { p.alive = false; p._exit = { exitCode: Number.isInteger(e.exitCode) ? e.exitCode : null }; }
     return p;
   }
   // 向主機要名下終端清單（領養用）：回 [{ id, meta, alive, lastOutAt, seq, proxy }]；通道斷了回空陣列

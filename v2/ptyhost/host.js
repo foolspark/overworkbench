@@ -82,7 +82,12 @@ export async function startHost({
   const conns = new Set();
   const controls = new Set(); // 已通過握手的 control 連線
   const info = { hostId, pid: process.pid, pipe, protocol: PROTOCOL_VERSION, serverKind: null, serverPid: null, lastDisconnectAt: now(), exiting: false };
-  const writeConn = () => atomicWrite(connFile, JSON.stringify(info), 0).catch((e) => log.write('ERROR', 'conn file', e));
+  // 連線檔寫入排成一條佇列（共用同一個暫存檔，重疊會互相 rename 失敗）；回 true／false 表示這次有沒有寫成
+  let connChain = Promise.resolve(true);
+  const writeConn = () => {
+    connChain = connChain.then(() => atomicWrite(connFile, JSON.stringify(info), 0)).then(() => true, (e) => { log.write('ERROR', 'conn file', e); return false; });
+    return connChain;
+  };
 
   const send = (c, msg) => { try { if (c && !c.destroyed) c.write(encode(msg) + '\n'); } catch { /* 連線已斷 */ } };
   const emit = (msg) => send(server && server.sock, msg);
@@ -116,13 +121,14 @@ export async function startHost({
       if (t.onDead) t.onDead();
       const e = ev || {};
       const msg = { t: 'exit', id, exitCode: e.exitCode ?? null };
+      t.exitCode = msg.exitCode; // 領養清單要帶，新伺服器才還原得出結束訊息
       if (e.signal) msg.signal = e.signal;
       emit(msg);
       log.write('INFO', 'exit', id, msg.exitCode);
     });
   };
 
-  const listMsg = () => ({ t: 'list', terms: [...terms.values()].map((x) => ({ id: x.id, meta: x.meta, alive: x.alive, lastOutAt: x.lastOutAt, seq: x.seq })) });
+  const listMsg = () => ({ t: 'list', terms: [...terms.values()].map((x) => ({ id: x.id, meta: x.meta, alive: x.alive, lastOutAt: x.lastOutAt, seq: x.seq, ...(x.alive ? {} : { exitCode: x.exitCode ?? null }) })) });
   const snap = (t) => ({ t: 'snapshot', id: t.id, text: t.mirror.snapshot(), seq: t.seq });
   const handle = (conn, m) => {
     if (conn.role !== 'server') { // control：list 照回；release-request（R11）轉 release 給目前的 server，沒有 server 就直接回 server-gone
@@ -138,7 +144,7 @@ export async function startHost({
         case 'spawn': return doSpawn(m);
         case 'attach': return t ? send(conn.sock, snap(t)) : send(conn.sock, { t: 'exit', id: m.id, exitCode: -1, error: 'no-such-term' });
         case 'write': if (t && t.alive && typeof m.data === 'string') t.pty.write(m.data); return;
-        case 'resize': if (t && t.alive) { const c = m.cols | 0, r = m.rows | 0; if (c > 0 && r > 0) { t.pty.resize(c, r); t.mirror.resize(c, r); } } return;
+        case 'resize': if (t && t.alive) { const c = m.cols | 0, r = m.rows | 0; if (c > 0 && r > 0) { t.pty.resize(c, r); t.mirror.resize(c, r); t.meta = { ...t.meta, cols: c, rows: r }; } } return; // meta 同步：領養用它還原尺寸
         case 'kill': if (t && t.alive) t.pty.kill(m.signal); return;
         case 'remove': { // 分頁關了：收掉 PTY（還活著的話）、刪紀錄、釋放鏡像，之後不再出現在 list
           if (!t) return;
@@ -208,7 +214,8 @@ export async function startHost({
       if (server === conn) {
         server = null; info.serverKind = null; info.serverPid = null; info.lastDisconnectAt = now();
         // R9：先寫好連線檔（serverPid null、lastDisconnectAt 現在），之後才通知 control 連線 server-gone
-        if (!info.exiting) { armIdle(); writeConn().then(() => { for (const c of controls) send(c.sock, { t: 'server-gone' }); }); }
+        // 寫入失敗就不送：server-gone 代表連線檔已更新（cc web --restart 等不到會逾時放棄，不會讀到舊的 serverPid）
+        if (!info.exiting) { armIdle(); writeConn().then((ok) => { if (ok) for (const c of controls) send(c.sock, { t: 'server-gone' }); }); }
       }
     });
     sock.on('error', () => {});

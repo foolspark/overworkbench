@@ -134,7 +134,7 @@ export class TermManager {
       const ag = m.agent ? agents.get(m.agent) : null;
       const t = {
         cols, rows, id, sessionId: m.sessionId || null, cwd, folder: folderOf(cwd), title: m.title || '',
-        model: m.model || null, startedAt: Number(m.startedAt) || Date.now(), lastOutAt: Number(e.lastOutAt) || 0, alive: e.alive !== false, exitCode: null,
+        model: m.model || null, startedAt: Number(m.startedAt) || Date.now(), lastOutAt: Number(e.lastOutAt) || 0, alive: e.alive !== false, exitCode: e.alive === false && Number.isInteger(e.exitCode) ? e.exitCode : null,
         pty: p, lineBuf: '', clearedFrom: null, clearAt: 0, clearTimer: null, exited: null, resolveExited: null, adopted: true,
         screen: { write() {}, resize() {}, dispose() {}, snapshot: async () => (await p.snapshotSeq()).text, snapshotSeq: () => p.snapshotSeq() },
       };
@@ -147,6 +147,8 @@ export class TermManager {
       if (t.alive) {
         p.onData((d) => { t.lastOutAt = Date.now(); if (!t.pid && this._takePid(t)) this.onEvent(t, { t: 'pid' }); this._out(t, d); });
         p.onExit(({ exitCode }) => { t.alive = false; t.exitCode = exitCode; t.resolveExited(); this._stopClearWatch(t); this._stopWatchNew(t); this.onEvent(t, { t: 'exit', code: exitCode }); });
+        // 還沒綁到存檔的新對話（伺服器重啟前的監看隨舊伺服器沒了）：以現在的快照重新監看，armed 規則同 start（不知道有沒有送過第一句，照沒送過算）
+        if (ag && !t.sessionId && t.kind !== 'shell') this._watchNewSession(t, { snap: this._snapshot(ag.store, cwd), armed: ag.caps?.sessionFileOn !== 'firstMessage' });
       }
       out.push(t);
     }

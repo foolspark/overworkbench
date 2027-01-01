@@ -228,3 +228,112 @@ test('AC3.3 listen 前主機通道中斷不會丟 TDZ 錯誤', async () => {
   assert.ok(killedBeforeListen, '中斷發生在 listen 完成之前');
   assert.equal(restarts, 1, '早期崩潰有被 hookCrash 處理（下次新開對話重起一次）');
 });
+
+test('主機重起與行程內 PTY 都失敗時 TermManager 改成不可用並通知前端重讀', async () => {
+  const hostA = fakeHost(1000);
+  await withServer({
+    ptyHost: async () => ({ ok: true, client: hostA.client }),
+    ptyRestart: async () => ({ ok: false, reason: 'fork-fail' }),
+    loadPty: async () => null,
+  }, async ({ srv, connect, health }) => {
+    const { events } = await connect();
+    hostA.kill();
+    const t = srv.termMgr.startShell({ cwd: HOME }, SHELL);
+    await until(() => t.alive === false || srv.termMgr.available === false);
+    await until(() => srv.termMgr.available === false);
+    const h = await health();
+    assert.equal(h.ptyMode, 'none');
+    await until(() => events.some((m) => m.t === 'changed' && m.what === 'conversations'));
+    const r = await (await fetch(new URL('/api/conversations', srv.url), { headers: { 'x-cc-token': srv.token } })).json();
+    assert.equal(r.pty, false, '/api/conversations 回報 PTY 不可用');
+  });
+});
+
+test('關閉伺服器後才完成的主機重起：不再 spawn，新主機也收掉', async () => {
+  const hostA = fakeHost(1000), hostB = fakeHost(2000);
+  let release; const gate = new Promise((r) => { release = r; });
+  let srvRef = null;
+  await withServer({
+    ptyHost: async () => ({ ok: true, client: hostA.client }),
+    ptyRestart: async () => { await gate; return { ok: true, client: hostB.client }; },
+    loadPty: async () => null,
+  }, async ({ srv }) => {
+    srvRef = srv;
+    hostA.kill();
+    srv.termMgr.startShell({ cwd: HOME }, SHELL); // 觸發 recover，卡在 ptyRestart
+    await sleep(20);
+    await srv.shutdown();
+    release();
+    await sleep(50);
+    assert.ok(!hostB.types().includes('spawn'), `關閉後新主機不該收到 spawn：${hostB.types().join(',')}`);
+    assert.ok(hostB.types().includes('kill-all-and-exit'), '關閉期間才拿到的新主機要收掉');
+  });
+  void srvRef;
+});
+
+test('cc web --restart 指定主機時，CC_PTY_HOST=0 也先領養它並回報主機模式', async () => {
+  const hostA = fakeHost(1000);
+  process.env.CC_PTY_HOST = '0';
+  let asked = null;
+  const srv = await start({ port: 0, adoptHostId: 'a1b2c3d4e5f6', ptyAdopt: async (o) => { asked = o; return { ok: true, client: hostA.client, terms: [] }; }, loadPty: async () => { throw new Error('不該退回行程內'); } });
+  try {
+    assert.equal(asked && asked.adoptHostId, 'a1b2c3d4e5f6', '有照指定的主機領養');
+    const h = await (await fetch(new URL('/api/health', srv.url), { headers: { 'x-cc-token': srv.token } })).json();
+    assert.equal(h.ptyMode, 'host');
+    assert.equal(srv.hasPty, true);
+  } finally {
+    delete process.env.CC_PTY_HOST;
+    await srv.shutdown({ release: true }).catch(() => {});
+  }
+});
+
+test('cc web --restart 指定主機但 CC_PTY_HOST=0 且領養失敗時，啟動失敗而不是回報成功', async () => {
+  process.env.CC_PTY_HOST = '0';
+  try {
+    await assert.rejects(start({ port: 0, adoptHostId: 'a1b2c3d4e5f6', ptyAdopt: async () => ({ ok: false, reason: 'no-candidate' }) }), /領養 PTY 主機/);
+  } finally { delete process.env.CC_PTY_HOST; }
+});
+
+// 領養一台假主機上的一個活終端；attach 後主機收到 snapshot 請求，由測試決定何時回
+async function withAdopted(fn) {
+  const hostA = fakeHost(1000);
+  const ID = '77777777-2222-4333-8444-555555555555';
+  await withServer({
+    ptyAdopt: async () => {
+      const p = hostA.client.list();
+      hostA.emit(JSON.stringify({ t: 'list', terms: [{ id: ID, meta: { id: ID, cwd: HOME, title: 't' }, alive: true, lastOutAt: 0, seq: 3 }] }));
+      return { ok: true, client: hostA.client, terms: await p };
+    },
+    ptyHost: async () => ({ ok: false, reason: 'n/a' }),
+  }, async (ctx) => {
+    const { ws, events } = await ctx.connect();
+    ws.send(JSON.stringify({ t: 'attach', id: ID }));
+    await until(() => hostA.types().includes('snapshot'));
+    const reply = (text, seq) => hostA.emit(JSON.stringify({ t: 'snapshot', id: ID, text, seq }));
+    await fn({ ...ctx, hostA, ID, events, reply });
+  });
+}
+
+test('replay 等快照期間終端被收掉：回 gone，不送過期的 replay', async () => {
+  await withAdopted(async ({ srv, ID, events, reply }) => {
+    srv.termMgr.kill(ID);
+    reply('OLD', 3);
+    await until(() => events.some((m) => m.id === ID && (m.t === 'gone' || m.t === 'replay')));
+    await sleep(50);
+    assert.ok(!events.some((m) => m.t === 'replay' && m.id === ID), '不送過期的 replay');
+    assert.ok(events.some((m) => m.t === 'gone' && m.id === ID), '改送 gone');
+  });
+});
+
+test('replay 等快照期間終端結束：exit 排在 replay 之後送', async () => {
+  await withAdopted(async ({ hostA, ID, events, reply }) => {
+    hostA.emit(JSON.stringify({ t: 'out', id: ID, data: 'Z', seq: 4 }));
+    hostA.emit(JSON.stringify({ t: 'exit', id: ID, exitCode: 0 }));
+    await sleep(30);
+    reply('ABCZ', 4);
+    await until(() => events.some((m) => m.t === 'replay' && m.id === ID));
+    await sleep(50);
+    const flow = events.filter((m) => m.id === ID && ['replay', 'out', 'exit'].includes(m.t)).map((m) => m.t);
+    assert.deepEqual(flow, ['replay', 'exit'], `順序：${flow.join(',')}`);
+  });
+});

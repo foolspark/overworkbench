@@ -263,3 +263,53 @@ test('收尾開始後既有連線送來的 spawn 被拒：不建 PTY、回 exit 
     await host.close();
   }
 });
+
+test('list 保留已結束終端的結束碼，resize 後 meta 的欄列同步更新', async () => {
+  const dir = tmp();
+  const fp = fakePty();
+  const host = await startHost({ hostId: 'e1b2c3d4e5f6', ptySpawn: fp.spawn, dir, logDir: path.join(dir, 'log') });
+  let c;
+  try {
+    c = dial(host.pipe); await c.connected;
+    c.send(hs(fs.readFileSync(host.secretFile, 'utf8')));
+    assert.equal((await c.next((m) => m.t === 'handshake-reply')).ok, true);
+    c.send({ t: 'spawn', id: 'r1', bin: 'node', args: [], cwd: dir, env: {}, cols: 80, rows: 24, meta: { cols: 80, rows: 24 } });
+    c.send({ t: 'spawn', id: 'x1', bin: 'node', args: [], cwd: dir, env: {}, cols: 80, rows: 24, meta: {} });
+    await c.next((m) => m.t === 'pid' && m.id === 'r1');
+    await c.next((m) => m.t === 'pid' && m.id === 'x1');
+    c.send({ t: 'resize', id: 'r1', cols: 120, rows: 40 });
+    c.send({ t: 'kill', id: 'x1' }); // 假 PTY 以結束碼 0 結束
+    assert.equal((await c.next((m) => m.t === 'exit' && m.id === 'x1')).exitCode, 0);
+    c.send({ t: 'list' });
+    const l = await c.next((m) => m.t === 'list');
+    const r1 = l.terms.find((t) => t.id === 'r1');
+    assert.equal(r1.meta.cols, 120); assert.equal(r1.meta.rows, 40);
+    const x1 = l.terms.find((t) => t.id === 'x1');
+    assert.equal(x1.alive, false);
+    assert.equal(x1.exitCode, 0, '已結束的終端帶結束碼');
+  } finally {
+    if (c) c.sock.destroy();
+    await host.close();
+  }
+});
+
+test('連線檔寫入序列化：server 連線快速進出後連線檔仍是完整 JSON', async () => {
+  const dir = tmp();
+  const fp = fakePty();
+  const host = await startHost({ hostId: 'f1b2c3d4e5f6', ptySpawn: fp.spawn, dir, logDir: path.join(dir, 'log') });
+  try {
+    const secret = fs.readFileSync(host.secretFile, 'utf8');
+    for (let i = 0; i < 15; i++) {
+      const c = dial(host.pipe); await c.connected;
+      c.send(hs(secret, { pid: process.pid }));
+      await c.next((m) => m.t === 'handshake-reply');
+      c.sock.destroy(); await c.closedP;
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    const info = JSON.parse(fs.readFileSync(host.connFile, 'utf8'));
+    assert.equal(info.serverPid, null, '最後一次斷線的狀態寫進連線檔');
+    await host.close();
+    const logTxt = fs.existsSync(path.join(dir, 'log')) ? fs.readdirSync(path.join(dir, 'log')).map((f) => fs.readFileSync(path.join(dir, 'log', f), 'utf8')).join('') : '';
+    assert.ok(!/conn file/.test(logTxt), `連線檔寫入不該失敗：${logTxt}`);
+  } finally { await host.close(); }
+});

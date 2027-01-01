@@ -168,3 +168,32 @@ test('關閉分頁：移除代理前先結束待回覆的快照請求，移除�
   assert.deepEqual(await p.snapshotSeq(), { text: 'old', seq: 3 });
   assert.equal(ch.sent.filter((m) => m.t === 'snapshot').length, before, '移除後不再向主機要快照');
 });
+
+test('快取退路回傳的 seq 是那份快照的 seq，不是之後輸出的 seq', async () => {
+  const ch = fakeChannel();
+  const client = createHostClient({ channel: ch, idGen: () => 'h1' });
+  const p = client.spawnFn('sh', [], {});
+  ch.feed({ t: 'snapshot', id: 'h1', text: 'A', seq: 1 });
+  const pending = p.snapshotSeq(); // 主機還沒回
+  ch.feed({ t: 'out', id: 'h1', data: 'B', seq: 2 });
+  ch.drop();
+  assert.deepEqual(await pending, { text: 'A', seq: 1 }, '斷線退路：快照文字配快照序號');
+  assert.deepEqual(await p.snapshotSeq(), { text: 'A', seq: 1 }, '斷線後的請求也一樣');
+});
+
+test('領養已結束的終端時還原主機保存的結束碼', () => {
+  const ch = fakeChannel();
+  const client = createHostClient({ channel: ch, idGen: () => 'x' });
+  let got = null;
+  client.list().then((terms) => { got = terms; });
+  ch.feed({ t: 'list', terms: [{ id: 'd1', meta: { cwd: '/' }, alive: false, exitCode: 7, lastOutAt: 0, seq: 0 }] });
+  return Promise.resolve().then(() => {
+    assert.ok(got, 'list 有回');
+    let ev = null;
+    got[0].proxy.onExit((e) => { ev = e; });
+    assert.equal(ev && ev.exitCode, 7);
+    const tm = new TermManager({ spawnFn: () => { throw new Error('不該 spawn'); } });
+    const [t] = tm.adopt(got);
+    assert.equal(t.exitCode, 7, 'TermManager.adopt 還原結束碼');
+  });
+});
