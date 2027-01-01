@@ -20,6 +20,8 @@ Claude Code 的 `SendMessage` 以 session 名稱定址，Codex 用 `codex queue 
 | `idle`，沒有暫存鍵，確定沒有草稿 | 直接送 |
 | 其他（狀態不明、可能有草稿、codex 忙碌） | 切到目標並填入，由使用者按 Enter |
 
+填入也經 WS 的 `relay` 寫入（不附 Enter），切過去的期間目標變成 `waiting` 一樣被擋，不會回報「已填入」。
+
 codex 的即時狀態要打開 `codexLive` 才有，gemini 沒有 `adapter.live`，所以這兩家平常走「填入」。
 
 ## WS

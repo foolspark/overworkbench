@@ -1,6 +1,6 @@
 import { h, icon, toast, keyHint, isModEnter } from '../util.js';
 import { api, bus, wsSend, wsOpen } from '../api.js';
-import { T, tabTitle, adoptTab, inject, isShell } from '../tabs.js';
+import { T, tabTitle, adoptTab, isShell } from '../tabs.js';
 import { agentBadge } from '../agentbadge.js';
 import { S } from '../store.js';
 import { waitingTitle } from '../livestate-map.js';
@@ -45,10 +45,14 @@ function toastWithJump(message, id, opts) {
   toast(h('span', message, ' ', h('button.relay-jump', { on: { click: jump } }, '切過去看')), { ms: 6000, ...opts });
 }
 
-async function fillAndShow(id, title, message) {
+// 填入也走 relay（伺服器的等待守門），不經 inject 的一般輸入：切過去的期間變成 waiting 就不寫，也不報「已填入」
+async function fillAndShow(id, title, message, tui) {
   const tab = await adoptTab(id);
   if (!tab) { toast(`「${title}」已經關閉了`, { err: true }); return false; }
-  if (!inject(message, { tab, submit: false })) return false;
+  const refused = await deliverSteps(injectPlan(message, tui, { submit: false }), (d) => writeStep(id, d), sleep);
+  if (refused) { toast(`沒有填入「${title}」：${REFUSED[refused]}`, { err: true }); return false; }
+  Object.assign(tab, { draft: true, lastIn: '' });
+  tab.term?.focus();
   toast(`已填入「${title}」，看過畫面後按 Enter 送出`, { ms: 6000 });
   return true;
 }
@@ -59,7 +63,7 @@ async function deliver(id, message) {
   const title = tabTitle(term);
   const local = T.tabs.find((t) => t.id === id);
   const mode = relayMode({ live: term.live, tui: term.tui, draft: local?.draft });
-  if (mode === 'fill') return fillAndShow(id, title, message);
+  if (mode === 'fill') return fillAndShow(id, title, message, term.tui);
   const refused = mode === 'blocked' ? 'waiting' : await deliverSteps(injectPlan(message, term.tui, { draft: local?.draft }), (d) => writeStep(id, d), sleep);
   if (refused) { toastWithJump(`沒有傳給「${title}」：${REFUSED[refused]}`, id, { err: true }); return false; }
   if (local) Object.assign(local, { draft: true, lastIn: '' });
