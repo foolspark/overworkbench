@@ -30,15 +30,17 @@ const termOpts = { name: 'xterm-256color', cols: 80, rows: 24, cwd, env };
 /** 把 onData 累積成緩衝，wait(token) 等到緩衝出現 token 為止 */
 function probe(onData) {
   let buf = ''; let waiter = null;
+  // tok 可以是字串或 RegExp：PTY 輸出可能分段到，要等 pid 完整（後面接到非數字）時用 RegExp
+  const hit = (tok) => (tok instanceof RegExp ? tok.test(buf) : buf.includes(tok));
   onData((d) => {
     buf += d;
-    if (waiter && buf.includes(waiter.tok)) { const w = waiter; waiter = null; clearTimeout(w.timer); w.resolve(true); }
+    if (waiter && hit(waiter.tok)) { const w = waiter; waiter = null; clearTimeout(w.timer); w.resolve(true); }
   });
   return {
     get text() { return buf; },
     reset() { buf = ''; },
     wait: (tok, ms = 8000) => new Promise((resolve) => {
-      if (buf.includes(tok)) return resolve(true);
+      if (hit(tok)) return resolve(true);
       waiter = { tok, resolve, timer: setTimeout(() => { waiter = null; resolve(false); }, ms) };
     }),
   };
@@ -105,7 +107,7 @@ async function oneSurvival(n) {
     h = await startHost();
     const px = h.client.spawnFn(process.execPath, [ECHO], { cwd, env, cols: 80, rows: 24 });
     const p1 = probe((cb) => px.onData(cb));
-    if (!(await p1.wait('ECHO-READY'))) return res;
+    if (!(await p1.wait(/ECHO-READY pid=\d+\D/))) return res;
     const ptyPid = Number(/ECHO-READY pid=(\d+)/.exec(p1.text)?.[1]);
     const tok = `before${n}z`;
     px.write(tok);
@@ -127,8 +129,9 @@ async function oneSurvival(n) {
     const p2 = probe((cb) => term.proxy.onData(cb));
     const tok2 = `after${n}z`;
     term.proxy.write(tok2);
-    if (await p2.wait(tok2)) {
-      const line = new RegExp(`${tok2} pid=(\\d+)`).exec(p2.text);
+    const line2 = new RegExp(`${tok2} pid=(\\d+)\\D`);
+    if (await p2.wait(line2)) {
+      const line = line2.exec(p2.text);
       res.pidSame = !!line && Number(line[1]) === ptyPid && pidAlive(ptyPid);
     }
     res.survived = res.idSame && res.pidSame && res.replaySame;

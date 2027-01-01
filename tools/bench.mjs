@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { autoConcurrency, REPO } from './test.mjs';
-import { argValue, pickConcurrency, composeTestResult, machineInfo, runTestMeasure, formatReport, buildBootSpawn, sampleMemory, measureBoot, summarizeRuns, judgeFeasibility, compareToBaseline, testSpawnArgs, normalizeTestNumbers } from './bench-lib.mjs';
+import { argValue, pickConcurrency, composeTestResult, machineInfo, runTestMeasure, formatReport, buildBootSpawn, sampleMemory, measureBoot, summarizeRuns, judgeFeasibility, compareToBaseline, testSpawnArgs, normalizeTestNumbers, makeRedactor } from './bench-lib.mjs';
 
 /** Windows 行程列表：[{pid, ppid, ws}]；其他平台不量記憶體，不會呼叫 */
 function listProcs() {
@@ -25,11 +25,13 @@ function listProcs() {
   });
 }
 
-/** 收掉整棵行程樹：Windows 用 taskkill /T /F，其他平台直接 kill */
+/** 收掉整棵行程樹：Windows 用 taskkill /T /F；其他平台先收整個程序群組（npm test 以 detached 起、自成一組），不是組長時退回只收它自己 */
 function killTree(pid) {
   return new Promise((resolve) => {
     if (process.platform === 'win32') execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => resolve());
-    else { try { process.kill(pid, 'SIGKILL'); } catch { /* 已結束 */ } resolve();
+    else {
+      try { process.kill(-pid, 'SIGKILL'); } catch { try { process.kill(pid, 'SIGKILL'); } catch { /* 已結束 */ } }
+      resolve();
     }
   });
 }
@@ -94,7 +96,7 @@ async function oneRun({ pick, timeoutSec, skipTest }) {
     let test = null;
     if (!skipTest) {
       const m = await runTestMeasure({
-        spawn: () => spawn(process.execPath, testSpawnArgs(REPO, pick.n), { cwd: REPO, stdio: ['inherit', 'pipe', 'inherit'], windowsHide: true }),
+        spawn: () => spawn(process.execPath, testSpawnArgs(REPO, pick.n), { cwd: REPO, stdio: ['inherit', 'pipe', 'inherit'], windowsHide: true, detached: process.platform !== 'win32' }),
           onOutput: (t) => process.stdout.write(t),
         killTree, timeoutMs: timeoutSec * 1000, listProcs,
       });
@@ -113,7 +115,7 @@ async function main(argv) {
   const basePath = argValue(argv, 'baseline');
   let baseline = null;
   if (basePath) {
-    try { baseline = JSON.parse(fs.readFileSync(path.resolve(basePath), 'utf8')); } catch (e) { console.error(`讀不到基準檔：${e.message}`); return 2; }
+    try { baseline = JSON.parse(fs.readFileSync(path.resolve(basePath), 'utf8')); } catch (e) { console.error(`讀不到基準檔：${makeRedactor({ home: os.homedir(), host: os.hostname() })(e.message)}`); return 2; }
   }
   let pick;
   try { pick = pickConcurrency({ argv, baseline, auto: autoConcurrency() }); } catch (e) { console.error(e.message); return 2; }

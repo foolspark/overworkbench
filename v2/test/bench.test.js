@@ -393,7 +393,9 @@ test('AC21.3 基準無效的 npm test 項目不算差值，報告同時有同定
   assert.deepEqual(Object.keys(JSON.parse(formatReport({ mode: 'electron' }).json)), ['schema', 'mode', 'machine', 'boot', 'memory', 'test', 'runs']);
 });
 
-test('AC1.1 原型量測輸出含主機 RSS、輸入延遲、重啟存活新鍵', async () => {
+// @lydell/node-pty 是選用依賴：量測子行程直接載入它，載不到時明確略過（可用時照常完整驗證）
+const ptySkip = await import('@lydell/node-pty').then(() => false, () => 'node-pty 不可用（載入失敗），略過 PTY 主機原型量測');
+test('AC1.1 原型量測輸出含主機 RSS、輸入延遲、重啟存活新鍵', { skip: ptySkip }, async () => {
   const { execFile } = await import('node:child_process');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-bench-test-'));
   try {
@@ -475,4 +477,21 @@ test('AC15.4 達標判定函式在等於與 +10% 邊界與 invalid 時的結果'
   assert.equal(judgeAgainstBefore({ ms: 1, peak: 1, valid: false }, { ms: 1, peak: 1, valid: true }).verdict, 'invalid');
   // bench.json 形狀也認得
   assert.equal(judgeAgainstBefore({ test: { wallMs: 100, peakMB: 10, valid: true } }, { test: { wallMs: 100, peakMB: 10, valid: true } }).verdict, 'met');
+});
+
+test('讀不到基準檔時錯誤訊息照樣遮蔽家目錄', async () => {
+  const { execFile } = await import('node:child_process');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-bench-redact-'));
+  try {
+    const missing = path.join(root, 'no-such-baseline.json');
+    const env = { ...process.env, HOME: root, USERPROFILE: root, CC_NO_FIRST_RUN: '1', CC_NO_UPDATE_CHECK: '1', CC_HOME: path.join(root, 'cc-home') };
+    const r = await new Promise((resolve) => {
+      execFile(process.execPath, [path.join(REPO, 'tools', 'bench.mjs'), `--baseline=${missing}`], { env, cwd: REPO, windowsHide: true, timeout: 30000 },
+        (err, so, se) => resolve({ code: err ? err.code : 0, se }));
+    });
+    assert.equal(r.code, 2);
+    assert.match(r.se, /讀不到基準檔/, '仍看得到原因');
+    assert.match(r.se, /<HOME>/, '家目錄換成 <HOME>');
+    assert.ok(!r.se.toLowerCase().includes(root.toLowerCase()), '輸出不含原始家目錄');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
