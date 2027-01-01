@@ -64,9 +64,14 @@ export function trackHoveredLink() {
   return { hover: (_event, text) => { url = text; }, leave: () => { url = null; }, current: () => url };
 }
 
-export function linkAtPoint({ pane, hoveredLink }, clientX, clientY) {
+export function linkAtPoint({ pane, hoveredLink, term }, clientX, clientY) {
   const screen = pane.querySelector('.xterm-screen');
   if (!screen || !screen.contains(document.elementFromPoint(clientX, clientY))) return null;
-  screen.dispatchEvent(new MouseEvent('mousemove', { clientX, clientY, bubbles: false }));
+  const move = y => screen.dispatchEvent(new MouseEvent('mousemove', { clientX, clientY: y, bubbles: false }));
+  // xterm 會略過同一格的 mousemove，同一列也沿用上次的查詢結果；先移到相鄰列，回來時才會重新查詢目前的內容。
+  const { top, height } = screen.getBoundingClientRect();
+  const cell = height / term.rows;
+  if (term.rows > 1) move(clientY + cell < top + height ? clientY + cell : clientY - cell);
+  move(clientY);
   return hoveredLink.current();
 }
