@@ -31,6 +31,8 @@ export async function startPtyHost({ serverKind = process.versions.electron ? 'e
   let exitEv = null;
   const { hostId, child } = launch({ serverKind });
   child.on?.('exit', (code, signal) => { exitEv = { code, signal }; });
+  // 啟動失敗（execPath 不存在等）以非同步 error 事件回報：沒接住會直接結束伺服器，這裡當成主機已結束、讓等待提早放棄
+  child.on?.('error', () => { if (!exitEv) exitEv = { code: null, signal: null }; });
   const r = await connect({ hostId, exitInfo: () => exitEv, kind: serverKind, ...rest });
   return r.ok ? { ok: true, client: r.client, hostId, child } : { ok: false, reason: r.reason };
 }
@@ -158,6 +160,8 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
       resize: (cols, rows) => { if (p.alive) send({ t: 'resize', id, cols, rows }); },
       meta: (patch) => { if (p.alive && patch && typeof patch === 'object') send({ t: 'meta-update', id, patch }); }, // pid／rebind 後更新主機保存的 meta（GAP-1）
       kill: (signal) => { if (p.alive) send(signal ? { t: 'kill', id, signal } : { t: 'kill', id }); },
+      // 關閉分頁：主機收掉 PTY（還活著的話）並刪紀錄、釋放鏡像，之後不再被領養；PTY 已自行結束也要送
+      remove: () => { proxies.delete(id); if (!lost) send({ t: 'remove', id }); },
       // 向主機要目前的鏡像快照（含 seq）；通道斷了就回最近快取。主機模式的 t.screen 代理用它（R6）
       snapshotSeq: () => new Promise((resolve) => {
         if (lost) return resolve({ text: p._snap, seq: p.seq });
@@ -243,7 +247,7 @@ export function createDeferredPty() {
     get seq() { return real?.seq; },
     onData: (cb) => { if (real) real.onData(cb); else dataCbs.push(cb); },
     onExit: (cb) => { if (real) real.onExit(cb); else if (exitEv) { try { cb(exitEv); } catch { /* */ } } else exitCbs.push(cb); },
-    write: (x) => run('write', [x]), resize: (c, r) => run('resize', [c, r]), meta: (p) => run('meta', [p]), kill: (s) => run('kill', s ? [s] : []),
+    write: (x) => run('write', [x]), resize: (c, r) => run('resize', [c, r]), meta: (p) => run('meta', [p]), kill: (s) => run('kill', s ? [s] : []), remove: () => run('remove', []),
     bind(p) {
       if (real || failed) return;
       real = p;

@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TermManager } from '../core/pty.js';
 import * as P from '../ptyhost/protocol.js';
-import { launchHost, connectHost, createHostClient, waitForConn } from '../ptyhost/client.js';
+import { EventEmitter } from 'node:events';
+import { launchHost, connectHost, createHostClient, waitForConn, startPtyHost } from '../ptyhost/client.js';
 
 // 假通道：client 寫出的行收進 sent；測試用 feed(msg) 當主機回話
 function fakeChannel() {
@@ -125,4 +126,32 @@ test('connectHost：成功握手、逾時、結束碼 3、bad-secret 的退化�
   const p5 = connectHost(deps); await new Promise((r) => setImmediate(r));
   ch.feed({ t: 'handshake-reply', ok: false, reason: 'bad-secret', protocol: 1 });
   const r5 = await p5; assert.deepEqual([r5.ok, r5.reason], [false, 'bad-secret']);
+});
+
+test('startPtyHost：主機行程啟動失敗（非同步 error 事件）轉成 { ok:false }，不丟出未處理的 error', async () => {
+  const child = new EventEmitter();
+  const launch = () => ({ hostId: 'e1', child });
+  const r = await startPtyHost({
+    launch, readyMs: 2000,
+    connect: (o) => connectHost({ ...o, readConn: async () => null, sleep: async () => { child.emit('error', Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' })); } }),
+  });
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'host-exited');
+});
+
+test('關閉分頁：TermManager.kill 對主機送 remove（PTY 已自行結束也送），代理從清單移除', () => {
+  const ch = fakeChannel();
+  let n = 0;
+  const client = createHostClient({ channel: ch, idGen: () => `h${++n}` });
+  const tm = new TermManager({ spawnFn: client.spawnFn, onEvent: () => {} });
+  const a = tm.start({ cwd: process.cwd(), shell: true, agent: undefined });
+  const b = tm.start({ cwd: process.cwd(), shell: true, agent: undefined });
+  ch.feed({ t: 'exit', id: b.id, exitCode: 0 }); // b 自己結束了，分頁還開著
+  assert.equal(b.alive, false);
+  tm.kill(a.id); tm.kill(b.id);
+  const removes = ch.sent.filter((m) => m.t === 'remove').map((m) => m.id);
+  assert.deepEqual(removes, [a.id, b.id]);
+  assert.ok(!ch.sent.some((m) => m.t === 'kill'), 'remove 由主機負責收掉 PTY，不另送 kill');
+  assert.equal(client.proxies.has(a.id), false); assert.equal(client.proxies.has(b.id), false);
+  assert.equal(P.canSend('remove', { role: 'server', compatible: true }), true);
 });

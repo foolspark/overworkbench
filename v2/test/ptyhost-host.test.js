@@ -150,3 +150,54 @@ test('主機載不到 node-pty：不建任何檔、結束碼 3', () => {
   assert.equal(r.status, 3);
   assert.equal(fs.existsSync(path.join(home, 'cc-client', 'ptyhost')), false);
 });
+
+test('跨 chunk 的 UTF-8 字元完整送進 PTY', async () => {
+  const dir = tmp();
+  const fp = fakePty();
+  const host = await startHost({ hostId: 'c9b2c3d4e5f6', ptySpawn: fp.spawn, dir, logDir: path.join(dir, 'log') });
+  let c;
+  try {
+    c = dial(host.pipe); await c.connected;
+    c.send(hs(fs.readFileSync(host.secretFile, 'utf8')));
+    assert.equal((await c.next((m) => m.t === 'handshake-reply')).ok, true);
+    c.send({ t: 'spawn', id: 't1', bin: 'node', args: [], cwd: dir, env: {}, cols: 80, rows: 24, meta: {} });
+    await c.next((m) => m.t === 'pid');
+    const raw = Buffer.from(encode({ t: 'write', id: 't1', data: '中' }) + '\n', 'utf8');
+    const cut = raw.indexOf(Buffer.from('中')) + 1; // 切在「中」的第一個 byte 後
+    c.sock.write(raw.subarray(0, cut));
+    await new Promise((r) => setTimeout(r, 80));
+    c.sock.write(raw.subarray(cut));
+    for (let i = 0; i < 50 && !fp.ptys[0].written.length; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(fp.ptys[0].written, ['中']);
+  } finally {
+    if (c) c.sock.destroy();
+    await host.close();
+  }
+});
+
+test('remove：主機刪掉終端紀錄並釋放鏡像（已結束的也一樣），活著的先收掉 PTY', async () => {
+  const dir = tmp();
+  const fp = fakePty();
+  const host = await startHost({ hostId: 'd9b2c3d4e5f6', ptySpawn: fp.spawn, dir, logDir: path.join(dir, 'log') });
+  let c;
+  try {
+    c = dial(host.pipe); await c.connected;
+    c.send(hs(fs.readFileSync(host.secretFile, 'utf8')));
+    assert.equal((await c.next((m) => m.t === 'handshake-reply')).ok, true);
+    for (const id of ['t1', 't2', 't3']) {
+      c.send({ t: 'spawn', id, bin: 'node', args: [], cwd: dir, env: {}, cols: 80, rows: 24, meta: {} });
+      await c.next((m) => m.t === 'pid' && m.id === id);
+    }
+    c.send({ t: 'kill', id: 't1' }); await c.next((m) => m.t === 'exit' && m.id === 't1'); // t1 已結束、分頁還在
+    c.send({ t: 'remove', id: 't1' });
+    c.send({ t: 'remove', id: 't2' });
+    c.send({ t: 'list' });
+    const l = await c.next((m) => m.t === 'list');
+    assert.deepEqual(l.terms.map((x) => x.id), ['t3']);
+    assert.equal(host.terms.size, 1);
+    assert.equal(fp.ptys[1].killed, 1, '活著的 t2 被收掉');
+  } finally {
+    if (c) c.sock.destroy();
+    await host.close();
+  }
+});

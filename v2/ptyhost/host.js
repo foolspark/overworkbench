@@ -138,6 +138,14 @@ export async function startHost({
         case 'write': if (t && t.alive && typeof m.data === 'string') t.pty.write(m.data); return;
         case 'resize': if (t && t.alive) { const c = m.cols | 0, r = m.rows | 0; if (c > 0 && r > 0) { t.pty.resize(c, r); t.mirror.resize(c, r); } } return;
         case 'kill': if (t && t.alive) t.pty.kill(m.signal); return;
+        case 'remove': { // 分頁關了：收掉 PTY（還活著的話）、刪紀錄、釋放鏡像，之後不再出現在 list
+          if (!t) return;
+          terms.delete(t.id);
+          const wasAlive = t.alive; t.alive = false; // 之後的輸出不再寫進已釋放的鏡像
+          if (wasAlive) { try { t.pty.kill(); } catch (e) { log.write('ERROR', 'kill', t.id, e); } }
+          try { t.mirror.dispose(); } catch { /* */ }
+          return;
+        }
         case 'meta-update': if (t && m.patch && typeof m.patch === 'object') t.meta = { ...t.meta, ...m.patch }; return;
         case 'list': return send(conn.sock, listMsg());
         case 'snapshot': return t ? send(conn.sock, snap(t)) : undefined;
@@ -150,6 +158,7 @@ export async function startHost({
     if (info.exiting) return sock.destroy();
     const conn = { sock, authed: false, role: null, mismatch: false };
     conns.add(sock);
+    sock.setEncoding('utf8'); // 跨 chunk 保存 UTF-8 解碼狀態：被切開的多位元組字元不會變成替代字元
     let buf = '';
     const timer = setTimeout(() => sock.destroy(), HANDSHAKE_TIMEOUT_MS);
     const drop = () => { clearTimeout(timer); conns.delete(sock); };
@@ -178,7 +187,7 @@ export async function startHost({
       }
     };
     sock.on('data', (chunk) => {
-      buf += chunk.toString('utf8');
+      buf += chunk;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i); buf = buf.slice(i + 1);

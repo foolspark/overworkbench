@@ -200,7 +200,9 @@ export class TermManager {
   kill(id, { signal = true } = {}) {
     const t = this.terms.get(id); if (!t) return;
     this._stopClearWatch(t); this._stopWatchNew(t); clearTimeout(t.contTimer);
-    if (signal && t.alive) { try { t.pty.kill(); } catch { /* */ } }
+    // 主機模式的代理有 remove：主機收掉 PTY 並刪紀錄、釋放鏡像（PTY 已自行結束也要送，否則重啟後會被領養回來）
+    if (signal && typeof t.pty?.remove === 'function') { try { t.pty.remove(); } catch { /* */ } }
+    else if (signal && t.alive) { try { t.pty.kill(); } catch { /* */ } }
     this.terms.delete(id); t.screen.dispose();
     try { this.onKill(id); } catch { /* */ }
   }
