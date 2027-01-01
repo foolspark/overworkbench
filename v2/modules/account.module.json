@@ -2,7 +2,7 @@
   "id": "account",
   "purpose": "三家 agent 的帳號區（單一 mount）：/api/agents/:id/account… 查登入狀態、存 token 或 API key、測試連線、登入、登出、搬進工作台與外部終端，登入方式 authMethod；舊 /api/account… 保留一輪，當作 claude 的同 handler 別名",
   "entry": [
-    { "mount": "mountAccount", "at": "v2/server/index.js:422" }
+    { "mount": "mountAccount", "at": "v2/server/index.js:437" }
   ],
   "data": ["系統憑證庫（金鑰）", "cc-client/v2-settings.json 的 agents.<id>.creds（只存末 4 碼＋日期）"],
   "external": [
