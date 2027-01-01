@@ -241,7 +241,7 @@ test('「壓縮」「清空」「內容用量」：codex 分頁送 /compact／/c
   for (const c of ['/rollout', '/new', '/resume', '/fork']) assert.ok(!texts.includes(c), c);
   const icons = new Set([...fs.readFileSync(new URL('../web/icons.svg', import.meta.url), 'utf8').matchAll(/id="i-([a-z0-9-]+)"/g)].map((m) => m[1]));
   for (const a of cat) assert.ok(icons.has(a.icon), `圖示在 sprite：${a.icon}`);
-  assert.ok(codex.catalog.defaultPins.every((id) => cat.some((a) => a.id === id) || id === 'b-terminal'), 'defaultPins 只放 codex 自己的動作（外加 App 型動作「開 Terminal」）');
+  assert.ok(codex.catalog.defaultPins.every((id) => cat.some((a) => a.id === id) || ['b-terminal', 'b-relay'].includes(id)), 'defaultPins 只放 codex 自己的動作（外加 App 型動作「開 Terminal」）');
 });
 
 test('AC4.3：codex 的動作清單＝codex 目錄＋與 agent 無關的 App 動作＋自訂（不列 b-advisor 與 Skills）；pins 第一次用 defaultPins、之後用 pinsByAgent.codex；claude 那份不變', async () => {

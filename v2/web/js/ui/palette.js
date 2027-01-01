@@ -34,20 +34,17 @@ export const tuiOf = tabTui; // 規則見 store.js 的 tabTui（#90：tab.tui �
 export const visibleActions = () => (!actionsReady() ? [] : isShell(activeTab()) ? shellActions(S.actions.list) : actionsFor(S.actions.list, tuiOf(activeTab())));
 
 export function runAction(a) {
-  // App 型動作（core/actions.js 的 app 欄位）：不需要作用中的對話，也不送任何東西進 PTY
   if (a.app === 'terminal') { openTerminal(); bus.emit('action-run'); return; }
   const t = activeTab();
   if (!t) { toast('先開一個對話再執行動作'); return; }
-  if (isShell(t)) { toast('Terminal 分頁不能執行送進對話的動作'); return; } // 釘選或命令面板的舊清單：文字不能打進 shell
-  const r = resolveAction(a, tuiOf(t)); // canonical → 這個 agent 的位元組／指令文字（T-002 #77）
+  if (a.app === 'relay') { lazyCall('relay', 'openRelay', t, t.term.getSelection()); bus.emit('action-run'); return; }
+  if (isShell(t)) { toast('Terminal 分頁不能執行送進對話的動作'); return; }
+  const r = resolveAction(a, tuiOf(t));
   if (!r) { toast('這個對話的 agent 不支援這個動作'); return; }
-  a = { ...a, ...r }; // 之後的 key＝要送的序列、text＝要送的文字
-  // 按鍵型動作（#66，b-mode 的 Shift+Tab）：序列直接進 PTY——inject 會先送 \x13 暫存草稿、還會補 Enter。
-  // 觸控裝置不 focus（會叫出螢幕鍵盤）；keep：模式常要連按，動作列不收
+  a = { ...a, ...r };
   if (a.key) { feed(t, a.key); if (!document.body.classList.contains('touch')) t.term.focus(); bus.emit('action-run', { keep: true }); return; }
-  // 依接續繼續（CC-77）：上下文太大或下一步是另一件工作時，確認框預設開新對話
   if (a.fill === 'handoff-step') { resumeHandoff(undefined, a.text, { submit: a.submit !== false }); bus.emit('action-run'); return; }
-  inject(actionText(a), { submit: a.submit !== false }); bus.emit('action-run'); // 手機上展開的動作列執行後收起（softkeys.js，#56）
+  inject(actionText(a), { submit: a.submit !== false }); bus.emit('action-run');
 }
 
 // lock：鎖定在單一類別（例：動作列的「全部動作」只列動作，不混入對話／知識），不顯示類別切換、前綴與 Tab 失效

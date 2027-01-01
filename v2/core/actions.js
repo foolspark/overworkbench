@@ -29,6 +29,7 @@ export const APP_ACTIONS = [
   { id: 'b-kb-extract', icon: 'library', name: '萃取技術知識', text: KB_EXTRACT_PROMPT, group: '知識', desc: '把這段對話值得沉澱的技術點寫進 tech-kb', plugin: 'knowledge' },
   // App 型動作（app 欄位）：不送任何東西進對話，前端 runAction 直接做那件事。'terminal'＝在目前分頁的工作目錄開乾淨的 Terminal 分頁（docs/AI/terminal.md）
   { id: 'b-terminal', icon: 'terminal', name: '開 Terminal', app: 'terminal', group: '工具', desc: '在目前分頁的工作目錄開一個乾淨的 shell（不跑 agent）', agents: [] },
+  { id: 'b-relay', icon: 'send', name: '傳給…', app: 'relay', group: '工具', desc: '把選取的文字或最後一則回覆，傳給另一個開著的對話', agents: [] },
 ].map(builtin);
 // 每個 agent 的目錄動作（補過 desc／submit／builtin），adapter 沒有 catalog＝空
 const CATALOG_ACTIONS = new Map(agents.list().map((ad) => [ad.id, (ad.catalog?.actions || []).map(builtin)]));

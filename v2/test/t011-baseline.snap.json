@@ -335,7 +335,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -350,7 +351,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、handoff、knowledge、notes、spec、tabcolor、themes、vibe",
@@ -403,7 +405,8 @@
     "b-resume-handoff",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -416,7 +419,8 @@
     "x-diff",
     "b-resume-handoff",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "feedback、grill、handoff、knowledge、notes、spec、tabcolor、themes、vibe",
@@ -450,7 +454,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -465,7 +470,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": null,
@@ -499,7 +505,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -514,7 +521,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、handoff、knowledge、notes、spec、tabcolor、themes、vibe",
@@ -547,7 +555,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -561,7 +570,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、knowledge、notes、spec、tabcolor、themes、vibe",
@@ -594,7 +604,8 @@
     "b-review",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -609,7 +620,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、handoff、notes、spec、tabcolor、themes、vibe",
@@ -643,7 +655,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -658,7 +671,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、handoff、knowledge、spec、tabcolor、themes、vibe",
@@ -692,7 +706,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -707,7 +722,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、handoff、knowledge、notes、spec、tabcolor、themes、vibe",
@@ -741,7 +757,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -756,7 +773,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、handoff、knowledge、notes、spec、tabcolor、themes、vibe",
@@ -790,7 +808,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -805,7 +824,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、handoff、knowledge、notes、tabcolor、themes、vibe",
@@ -839,7 +859,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -854,7 +875,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、handoff、knowledge、notes、spec、themes、vibe",
@@ -888,7 +910,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -903,7 +926,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、handoff、knowledge、notes、spec、tabcolor、vibe",
@@ -937,7 +961,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -952,7 +977,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、handoff、knowledge、notes、spec、tabcolor、themes",
@@ -1305,7 +1331,8 @@
     "b-test",
     "b-explain",
     "b-kb-extract",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -1320,7 +1347,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、handoff、knowledge、notes、quota、remote、spec、tabcolor、themes、vibe",
@@ -1690,7 +1718,8 @@
     "b-effort",
     "b-advisor",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -1702,7 +1731,8 @@
     "x-review",
     "x-diff",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": null,
@@ -2075,7 +2105,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ],
    "codex": [
     "x-mode",
@@ -2090,7 +2121,8 @@
     "b-wrap",
     "b-test",
     "b-explain",
-    "b-terminal"
+    "b-terminal",
+    "b-relay"
    ]
   },
   "env": "devflow、feedback、grill、notes、spec、tabcolor、themes、vibe",

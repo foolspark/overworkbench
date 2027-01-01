@@ -1,0 +1,21 @@
+{
+  "id": "relay",
+  "purpose": "「傳給…」：把選取的文字或這個對話的最後一則回覆，傳到另一個開著的對話（任何 agent 之間都可以），使用者只選對話、不碰 session ID 與指令",
+  "entry": [
+    { "what": "動作 b-relay（app:'relay'）", "at": "v2/core/actions.js" },
+    { "what": "前端 openRelay", "at": "v2/web/js/ui/relay.js" },
+    { "what": "WS relay → relayed", "at": "v2/server/index.js" },
+    { "what": "TermManager.relay", "at": "v2/core/pty.js" }
+  ],
+  "data": "無",
+  "external": "無",
+  "files": ["v2/web/js/relay-map.js", "v2/web/js/ui/relay.js", "v2/core/pty.js"],
+  "tests": ["v2/test/relay.test.js"],
+  "docs": ["docs/AI/relay.md"],
+  "invariants": [
+    "目標在等使用者授權或回答時絕不寫入任何位元組（Enter 會直接按下同意），前端與 TermManager.relay 各擋一次",
+    "狀態不明時只填入、不送出，由使用者看過畫面後自己按 Enter；不可把「不知道」當成閒置",
+    "只由使用者按下「傳送」觸發，agent 不能自己傳"
+  ],
+  "mergeCandidates": "無"
+}

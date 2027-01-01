@@ -13,7 +13,7 @@ export const NAMES = [
   'compass', 'copy', 'cpu', 'download', 'ellipsis', 'eraser', 'eye', 'eye-off', 'file', 'file-text', 'flag', 'flask-conical', 'folder-open', 'gauge', 'git-branch', 'globe',
   'graduation-cap', 'grip-vertical', 'house-arrow-right', 'image', 'import', 'info', 'keyboard', 'library', 'lightbulb', 'link', 'loader-circle', 'menu', 'monitor',
   'notebook-pen', 'palette', 'pencil', 'pin', 'pin-off', 'play', 'pause', 'plus', 'puzzle', 'refresh-cw', 'rotate-ccw', 'save', 'scan-search',
-  'search', 'settings', 'share', 'shrink', 'sliders-horizontal', 'sparkles', 'star', 'star-off', 'swatch-book', 'text-select', 'trash-2',
+  'search', 'send', 'settings', 'share', 'shrink', 'sliders-horizontal', 'sparkles', 'star', 'star-off', 'swatch-book', 'text-select', 'trash-2',
   'triangle-alert', 'user', 'user-star', 'wand-sparkles', 'wrench', 'x', 'zap',
   // agent 徽章（T-002 #82，adapter 的 badge.icon）：claude＝bot（上面已有）、codex＝square-terminal、gemini＝sparkle
   'square-terminal', 'sparkle',
