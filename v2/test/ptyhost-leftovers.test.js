@@ -28,6 +28,18 @@ test('AC22.2 殘留檢查只整段比對本次 tag 並以非零碼結束', () =>
   assert.deepEqual(parseCimJson(JSON.stringify({ ProcessId: 9, CommandLine: 'z' })), [{ pid: 9, cmd: 'z' }], '只有一列時 PowerShell 回單一物件');
 });
 
+test('列舉行程失敗時殘留檢查回非零，不當成沒有殘留', async () => {
+  const { checkLeftovers } = await import('../../tools/test.mjs');
+  const origErr = console.error; console.error = () => {};
+  let found;
+  try { found = await checkLeftovers('test-x', { list: async () => { throw new Error('spawn ps ENOENT'); } }); } finally { console.error = origErr; }
+  assert.equal(found.length, 1);
+  assert.equal(found[0].enumFailed, true);
+  assert.notEqual(leftoverExitCode(found), 0);
+  assert.throws(() => parseCimJson('not json', true), '嚴格模式下壞掉的輸出要丟例外');
+  assert.deepEqual(parseCimJson('not json'), [], '非嚴格模式維持舊行為');
+});
+
 test('AC22.1 npm test 不殘留主機且守門全綠', () => {
   const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
   // fake-env 預設 CC_PTY_HOST=0

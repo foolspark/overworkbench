@@ -269,6 +269,15 @@ export async function runPhases({ files, layers = LAYERS, concurrency, pass = []
   const ownReporter = pass.some((a) => a.startsWith('--test-reporter'));
   const reporter = ownReporter ? [] : ['--test-reporter=spec', '--test-reporter-destination=stdout'];
   const groups = splitPhases(files, layers);
+  // 各階段是獨立的 node --test 子行程：報表寫進檔案時後一階段會覆寫前一階段，合併不了就明確拒絕（寫到 stdout／stderr 不受影響）
+  const fileDest = pass.some((a, i) => {
+    const v = a.startsWith('--test-reporter-destination=') ? a.slice('--test-reporter-destination='.length) : a === '--test-reporter-destination' ? pass[i + 1] : null;
+    return v != null && v !== 'stdout' && v !== 'stderr';
+  });
+  if (fileDest && ['unit', 'main', 'loadSensitive'].filter((n) => groups[n].length).length > 1) {
+    write('# --test-reporter-destination 指到檔案時，分階段執行會讓後一階段覆寫前一階段的報表；請改寫到 stdout，或用 --tier／模組 id 縮到只剩一個階段\n');
+    return { code: 2, outputs: [] };
+  }
   const outputs = [];
   let code = 0;
   for (const name of ['unit', 'main', 'loadSensitive']) {
@@ -290,12 +299,18 @@ export async function runPhases({ files, layers = LAYERS, concurrency, pass = []
 
 export const LEFTOVER_RETRY_MS = 500;
 export const LEFTOVER_WAIT_MS = 5000;
-/** 殘留檢查：有命中每 500ms 重查，最多等 5000ms；仍在就印 pid 並回殘留列 */
+/** 殘留檢查：有命中每 500ms 重查，最多等 5000ms；仍在就印 pid 並回殘留列。列舉行程失敗時印錯誤並回一筆 enumFailed 列（非零結束，不當成沒有殘留） */
 export async function checkLeftovers(tag, { list = listProcesses, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), retryMs = LEFTOVER_RETRY_MS, waitMs = LEFTOVER_WAIT_MS } = {}) {
-  let found = findLeftovers(await list(), tag);
-  for (let waited = 0; found.length && waited < waitMs; waited += retryMs) {
-    await sleep(retryMs);
+  let found;
+  try {
     found = findLeftovers(await list(), tag);
+    for (let waited = 0; found.length && waited < waitMs; waited += retryMs) {
+      await sleep(retryMs);
+      found = findLeftovers(await list(), tag);
+    }
+  } catch (e) {
+    console.error(`# PTY 主機殘留檢查失敗（tag ${tag}）：無法列舉行程：${e && e.message ? e.message : e}`);
+    return [{ pid: null, cmd: null, enumFailed: true }];
   }
   if (found.length) console.error(`# PTY 主機殘留（tag ${tag}）：pid ${found.map((r) => r.pid).join(', ')}`);
   return found;

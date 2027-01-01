@@ -22,15 +22,20 @@ export function parsePsOutput(text) {
 }
 
 /** PowerShell `Get-CimInstance Win32_Process | ConvertTo-Json` 的輸出 → rows（只有一列時 PowerShell 回單一物件） */
-export function parseCimJson(text) {
-  let v; try { v = JSON.parse(String(text || '').trim() || '[]'); } catch { return []; }
+export function parseCimJson(text, strict = false) {
+  let v; try { v = JSON.parse(String(text || '').trim() || '[]'); } catch (e) { if (strict) throw e; return []; }
   return (Array.isArray(v) ? v : [v]).map((x) => ({ pid: Number(x.ProcessId), cmd: x.CommandLine == null ? null : String(x.CommandLine) }));
 }
 
-/** 列出目前系統行程（Windows：PowerShell Get-CimInstance；其他：ps） */
+/** 列出目前系統行程（Windows：PowerShell Get-CimInstance；其他：ps）。列舉失敗（指令跑不起來、輸出壞掉或一列都沒有）一律 reject，不當成沒有殘留 */
 export function listProcesses() {
-  return new Promise((resolve) => {
-    const done = (err, out, parse) => resolve(err ? [] : parse(out));
+  return new Promise((resolve, reject) => {
+    const done = (err, out, parse) => {
+      if (err) return reject(err);
+      let rows; try { rows = parse(out, true); } catch (e) { return reject(e); }
+      if (!rows.length) return reject(new Error('行程列表是空的'));
+      resolve(rows);
+    };
     if (process.platform === 'win32') {
       execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress'],
         { maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (e, out) => done(e, out, parseCimJson));

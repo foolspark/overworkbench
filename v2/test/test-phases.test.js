@@ -72,6 +72,21 @@ test('AC11.1 三階段依序執行不重疊且聯集為全部', async () => {
   assert.equal(lines.filter((s) => /^# 階段 (unit|main|loadSensitive) \d+ms$/m.test(s)).length, 3);
 });
 
+test('報表寫進檔案又跨多個階段時明確拒絕，不讓後一階段覆寫', async () => {
+  const lines = [];
+  const { calls, spawn } = fakeSpawn();
+  const files = allTests(REPO);
+  const pass = ['--test-reporter=junit', '--test-reporter-destination=result.xml'];
+  const r = await runPhases({ files, layers: LAYERS, concurrency: CONC, pass, env: {}, isTTY: false, write: (s) => lines.push(s), spawn, findLeftovers: async () => [] });
+  assert.notEqual(r.code, 0);
+  assert.equal(calls.length, 0, '不啟動任何階段');
+  assert.ok(lines.some((s) => /test-reporter-destination/.test(s)));
+  // 只剩一個階段時照跑
+  const one = await runPhases({ files: ['v2/test/spec-flow.test.js'], layers: LAYERS, concurrency: CONC, pass, env: {}, isTTY: false, write: () => {}, spawn, findLeftovers: async () => [] });
+  assert.equal(one.code, 0);
+  assert.equal(calls.length, 1);
+});
+
 test('AC11.1 空階段不啟動子行程也不印耗時行', async () => {
   const lines = [];
   const { calls, spawn } = fakeSpawn();
