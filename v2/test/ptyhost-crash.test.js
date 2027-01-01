@@ -171,6 +171,16 @@ test('延遲代理依序送出排隊的操作，失敗時以錯誤結束', () =>
   assert.equal(f.alive, false);
 });
 
+test('延遲代理的 remove：真正的 PTY 沒有 remove（行程內 node-pty）就退回 kill，綁定前後都一樣', () => {
+  const inproc = () => { const p = { kills: 0, pid: 1, onData() {}, onExit() {}, write() {}, resize() {}, kill: () => { p.kills++; } }; return p; };
+  const a = createDeferredPty(); a.remove(); const ra = inproc(); a.bind(ra);
+  assert.equal(ra.kills, 1, '綁定前排隊的 remove 重播時改呼叫 kill');
+  const b = createDeferredPty(); const rb = inproc(); b.bind(rb); b.remove();
+  assert.equal(rb.kills, 1, '綁定後的 remove 改呼叫 kill');
+  const c = createDeferredPty(); const rc = { ...inproc(), removes: 0, remove() { rc.removes++; } }; c.bind(rc); c.remove();
+  assert.deepEqual([rc.removes, rc.kills], [1, 0], '有 remove（主機代理）就用 remove');
+});
+
 test('AC3.3 listen 前主機通道中斷不會丟 TDZ 錯誤', async () => {
   const errs = [];
   const onErr = (e) => errs.push(e);

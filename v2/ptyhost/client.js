@@ -245,14 +245,18 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
 export function createDeferredPty() {
   let real = null, failed = null, exitEv = null;
   const ops = [], dataCbs = [], exitCbs = [];
-  const run = (name, args) => { if (real) { try { if (typeof real[name] === 'function') real[name](...args); } catch { /* */ } } else if (!failed) ops.push([name, args]); };
+  // name 可給多個候選（依序取真正的 PTY 有的第一個）：remove 綁到行程內 node-pty 時退回 kill，排隊重播也照這個規則
+  const run = (name, args) => {
+    if (real) { try { const n = [].concat(name).find((x) => typeof real[x] === 'function'); if (n) real[n](...args); } catch { /* */ } }
+    else if (!failed) ops.push([name, args]);
+  };
   const d = {
     get pid() { return real ? real.pid : undefined; },
     get alive() { return real ? real.alive !== false : !failed; },
     get seq() { return real?.seq; },
     onData: (cb) => { if (real) real.onData(cb); else dataCbs.push(cb); },
     onExit: (cb) => { if (real) real.onExit(cb); else if (exitEv) { try { cb(exitEv); } catch { /* */ } } else exitCbs.push(cb); },
-    write: (x) => run('write', [x]), resize: (c, r) => run('resize', [c, r]), meta: (p) => run('meta', [p]), kill: (s) => run('kill', s ? [s] : []), remove: () => run('remove', []),
+    write: (x) => run('write', [x]), resize: (c, r) => run('resize', [c, r]), meta: (p) => run('meta', [p]), kill: (s) => run('kill', s ? [s] : []), remove: () => run(['remove', 'kill'], []),
     bind(p) {
       if (real || failed) return;
       real = p;
