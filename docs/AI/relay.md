@@ -16,13 +16,14 @@ Claude Code 的 `SendMessage` 以 session 名稱定址，Codex 用 `codex queue 
 | 目標狀態 | 作法 |
 |---|---|
 | `waiting` | 不寫入，提示先去處理 |
-| `idle`、`busy`，有暫存鍵（claude） | 直接送；忙碌時由 CLI 自己排隊 |
-| `idle`，沒有暫存鍵，確定沒有草稿 | 直接送 |
-| 其他（狀態不明、可能有草稿、codex 忙碌） | 切到目標並填入，由使用者按 Enter |
+| `idle`、`busy`，有暫存鍵（claude） | 一律先送暫存鍵再直接送；忙碌時由 CLI 自己排隊 |
+| 其他（狀態不明、沒有暫存鍵） | 切到目標並填入，由使用者按 Enter |
+
+目標輸入框有沒有草稿一律當作不知道：分頁的 `draft` 只由這個視窗自己的輸入推測，看不到別的視窗打的字，也看不到上次傳到一半（本文送到、Enter 被拒）留下的本文，所以不拿它決定略過暫存鍵或直接送。
 
 填入也經 WS 的 `relay` 寫入（不附 Enter），切過去的期間目標變成 `waiting` 一樣被擋，不會回報「已填入」。
 
-codex 的即時狀態要打開 `codexLive` 才有，gemini 沒有 `adapter.live`，所以這兩家平常走「填入」。
+codex 與 gemini 沒有暫存鍵，所以一律走「填入」（codex 的即時狀態另外要打開 `codexLive` 才有，gemini 沒有 `adapter.live`）。
 
 ## WS
 

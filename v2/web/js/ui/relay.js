@@ -5,7 +5,7 @@ import { agentBadge } from '../agentbadge.js';
 import { S } from '../store.js';
 import { waitingTitle } from '../livestate-map.js';
 import { injectPlan } from '../tui-map.js';
-import { cleanText, relayMessage, relayTargets, relayMode, lastReply, lastSender, defaultTarget, deliverSteps } from '../relay-map.js';
+import { cleanText, relayMessage, relayTargets, relayMode, relaySteps, lastReply, lastSender, defaultTarget, deliverSteps } from '../relay-map.js';
 import { openLayer, closeAllLayers } from './layer.js';
 
 const ACK_TIMEOUT_MS = 4000;
@@ -62,9 +62,9 @@ async function deliver(id, message) {
   if (!term) { toast('這個對話已經關閉了', { err: true }); return false; }
   const title = tabTitle(term);
   const local = T.tabs.find((t) => t.id === id);
-  const mode = relayMode({ live: term.live, tui: term.tui, draft: local?.draft });
+  const mode = relayMode({ live: term.live, tui: term.tui });
   if (mode === 'fill') return fillAndShow(id, title, message, term.tui);
-  const refused = mode === 'blocked' ? 'waiting' : await deliverSteps(injectPlan(message, term.tui, { draft: local?.draft }), (d) => writeStep(id, d), sleep);
+  const refused = mode === 'blocked' ? 'waiting' : await deliverSteps(relaySteps(message, term.tui), (d) => writeStep(id, d), sleep);
   if (refused) { toastWithJump(`沒有傳給「${title}」：${REFUSED[refused]}`, id, { err: true }); return false; }
   if (local) Object.assign(local, { draft: true, lastIn: '' });
   toastWithJump(`已傳給「${title}」`, id);

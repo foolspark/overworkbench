@@ -12,7 +12,7 @@ process.env.CC_NO_SHELL_PATH = '1';
 process.env.CC_NO_UPDATE_CHECK = '1';
 process.env.CC_NO_FIRST_RUN = '1';
 
-const { cleanText, relayMessage, relayTargets, relayMode, lastReply, lastSender, defaultTarget, deliverSteps } = await import('../web/js/relay-map.js');
+const { cleanText, relayMessage, relayTargets, relayMode, relaySteps, lastReply, lastSender, defaultTarget, deliverSteps } = await import('../web/js/relay-map.js');
 const { TermManager } = await import('../core/pty.js');
 const { TUI: CLAUDE } = await import('../core/agents/claude/tui.js');
 const { TUI: CODEX } = await import('../core/agents/codex/tui.js');
@@ -27,11 +27,15 @@ test('等授權時一律擋下；狀態不明時只填入，不當成閒置', ()
   }
 });
 
-test('能暫存草稿的 agent 閒置或忙碌都直接送；不能的只有閒置且確定沒有草稿才送', () => {
-  for (const status of ['idle', 'busy']) assert.equal(relayMode({ live: { status }, tui: CLAUDE, draft: true }), 'send');
-  assert.equal(relayMode({ live: { status: 'idle' }, tui: CODEX, draft: false }), 'send');
-  for (const draft of [true, undefined]) assert.equal(relayMode({ live: { status: 'idle' }, tui: CODEX, draft }), 'fill');
-  assert.equal(relayMode({ live: { status: 'busy' }, tui: CODEX, draft: false }), 'fill');
+test('能暫存草稿的 agent 閒置或忙碌都直接送；不能的一律填入（本地的 draft:false 不能證明共享的輸入框是空的）', () => {
+  for (const status of ['idle', 'busy']) for (const draft of [true, false, undefined]) assert.equal(relayMode({ live: { status }, tui: CLAUDE, draft }), 'send');
+  for (const status of ['idle', 'busy']) for (const draft of [true, false, undefined]) assert.equal(relayMode({ live: { status }, tui: CODEX, draft }), 'fill');
+});
+
+test('直接送一律先送暫存鍵（不看本地 draft）：上次本文送到、Enter 被拒，重試時殘留的本文會被暫存而不是一起送出', () => {
+  const steps = relaySteps('【來自「甲」的訊息】\n內容', CLAUDE);
+  assert.equal(steps[0].d, CLAUDE.keys.stash);
+  assert.equal(steps.at(-1).d, '\r');
 });
 
 test('內容裡的控制字元不能跳出貼上範圍或替使用者按 Enter', () => {
