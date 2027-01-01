@@ -28,14 +28,18 @@ on:
       pr:
         description: PR 編號
         required: true
+      sha:
+        description: 要判定的 commit SHA（排程 sweep 帶入，和同一 commit 的事件執行共用排隊）
+        required: false
 
 permissions:
   pull-requests: read
   statuses: write
 
-# 同一個 commit 的判定排隊執行（後到的取代還在等的），避免舊執行晚寫入、蓋掉新結果
+# 同一個 commit 的判定排隊執行（後到的取代還在等的），避免舊執行晚寫入、蓋掉新結果；
+# sweep 的 dispatch 帶 sha 才會和事件執行同組，只帶 pr 的手動 dispatch 以 PR 編號分組
 concurrency:
-  group: review-gate-${{ github.event.workflow_run.head_sha || github.event.sha || inputs.pr }}
+  group: review-gate-${{ github.event.workflow_run.head_sha || github.event.sha || inputs.sha || inputs.pr }}
   cancel-in-progress: false
 
 env:
@@ -64,7 +68,7 @@ jobs:
               state=$(gh api "repos/$REPO/commits/$sha/status?per_page=100" --jq '[.statuses[] | select(.context == "review-gate")][0].state // ""')
               if [ "$state" = success ]; then continue; fi
               echo "#$pr $sha：review-gate=${state:-無}，重新判定"
-              gh workflow run review-gate.yml --repo "$REPO" -f pr="$pr" < /dev/null
+              gh workflow run review-gate.yml --repo "$REPO" -f pr="$pr" -f sha="$sha" < /dev/null
             done
 
   gate:
@@ -76,7 +80,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          SHA_EVENT: ${{ github.event.workflow_run.head_sha || github.event.sha }}
+          SHA_EVENT: ${{ github.event.workflow_run.head_sha || github.event.sha || inputs.sha }}
           PR_INPUT: ${{ inputs.pr }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
