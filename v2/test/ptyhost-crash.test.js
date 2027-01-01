@@ -159,6 +159,18 @@ test('AC14.3 release 之後的 close 與收尾的 close 不算崩潰', async () 
   assert.deepEqual(calls3, [{ ids: ['T1'] }]);
 });
 
+test('登記 crash 回呼前就非預期斷線：登記時補送；release／killed 之後的 close 登記時也不補', () => {
+  const h = fakeHost(40); h.client.spawnFn('sh', [], { id: 'T9' }); h.kill();
+  const calls = []; h.client.onCrash((e) => calls.push(e));
+  assert.deepEqual(calls, [{ ids: ['T9'] }]);
+  const r = fakeHost(50); r.client.released = true; r.kill();
+  const rc = []; r.client.onCrash((e) => rc.push(e));
+  assert.deepEqual(rc, []);
+  const k = fakeHost(60); k.emit(JSON.stringify({ t: 'kill-all-ack' })); k.kill();
+  const kc = []; k.client.onCrash((e) => kc.push(e));
+  assert.deepEqual(kc, []);
+});
+
 test('延遲代理依序送出排隊的操作，失敗時以錯誤結束', () => {
   const d = createDeferredPty(); const log = [];
   const exits = []; d.onExit((e) => exits.push(e));

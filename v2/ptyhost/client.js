@@ -90,6 +90,7 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
   let lost = false;
   const releaseCbs = []; // onRelease 的回呼
   const crashCbs = []; // onCrash 的回呼（R14）
+  let crashEv = null; // 非預期斷線的事件：晚登記的 onCrash 也收得到
   let gotKilled = false; // 收到 killed／kill-all-ack：之後的 close 是預期內的收尾，不算崩潰
   const listWaiters = []; // list() 在等的 resolver（先進先出）
   const ackWaiters = [], killedWaiters = []; // kill-all-ack／killed 在等的 resolver（R9）
@@ -148,7 +149,8 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     for (const p of proxies.values()) for (const w of p._snapWaiters.splice(0)) w({ text: p._snap, seq: p.seq });
     for (const p of proxies.values()) finish(p, { exitCode: null, error: 'host-lost' });
     // 崩潰（R14）：通道非預期 close——沒收到 killed／kill-all-ack，也不是 released（伺服器自己 shutdown({release:true}) 放手）；終端先標成結束再通知
-    if (!gotKilled && !api.released) for (const f of crashCbs.slice()) { try { f({ ids: lostIds }); } catch { /* */ } }
+    // 伺服器還沒掛上回呼就斷線（啟動期間）：記下事件，onCrash 登記時補送
+    if (!gotKilled && !api.released) { crashEv = { ids: lostIds }; for (const f of crashCbs.slice()) { try { f(crashEv); } catch { /* */ } } }
   });
 
   const makeProxy = (id) => {
@@ -233,7 +235,7 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
     return Promise.race([done, new Promise((r) => { timer = setTimeout(() => r({ pending: n }), waitMs); })]).finally(() => clearTimeout(timer));
   };
   const onRelease = (cb) => { releaseCbs.push(cb); };
-  const onCrash = (cb) => { crashCbs.push(cb); };
+  const onCrash = (cb) => { crashCbs.push(cb); if (crashEv) { try { cb(crashEv); } catch { /* */ } } };
   const api = { released: false, onCrash, spawnFn, adopt, adoptTerm, list, proxies, send, killAllAndExit, killAllAndWait, onRelease, closed, close: () => channel.close(), get lost() { return lost; } };
   return api;
 }
