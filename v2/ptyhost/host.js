@@ -77,6 +77,7 @@ export async function startHost({
 
   const pipe = process.platform === 'win32' ? `\\\\.\\pipe\\cc-ptyhost-${hostId}` : path.join(dir, `${hostId}.sock`);
   const terms = new Map(); // id -> { id, pty, mirror, meta, alive, lastOutAt, seq, pid }
+  const dying = new Set(); // remove 了但 PTY 還沒 onExit 的終端：不再出現在 list，收尾時仍要再收一次、算進 pending
   let server = null; // 目前的 server 連線
   const conns = new Set();
   const controls = new Set(); // 已通過握手的 control 連線
@@ -102,7 +103,7 @@ export async function startHost({
     if (t.pid) emit({ t: 'pid', id, pid: t.pid });
     pty.onData((data) => {
       try {
-        if (!t.alive) return;
+        if (!t.alive || t.removed) return;
         if (pty.pid && pty.pid !== t.pid) { t.pid = pty.pid; emit({ t: 'pid', id, pid: t.pid }); } // Windows pid 晚到：事件順序 pid、out
         t.seq += 1; t.lastOutAt = now();
         t.mirror.write(data);
@@ -110,7 +111,7 @@ export async function startHost({
       } catch (e) { log.write('ERROR', 'onData', id, e); }
     });
     pty.onExit((ev) => {
-      t.alive = false;
+      t.alive = false; dying.delete(t);
       if (t.onDead) t.onDead();
       const e = ev || {};
       const msg = { t: 'exit', id, exitCode: e.exitCode ?? null };
@@ -141,8 +142,8 @@ export async function startHost({
         case 'remove': { // 分頁關了：收掉 PTY（還活著的話）、刪紀錄、釋放鏡像，之後不再出現在 list
           if (!t) return;
           terms.delete(t.id);
-          const wasAlive = t.alive; t.alive = false; // 之後的輸出不再寫進已釋放的鏡像
-          if (wasAlive) { try { t.pty.kill(); } catch (e) { log.write('ERROR', 'kill', t.id, e); } }
+          t.removed = true; // 之後的輸出不再寫進已釋放的鏡像；alive 留到 onExit，收尾流程才看得到沒退出的 PTY
+          if (t.alive) { dying.add(t); try { t.pty.kill(); } catch (e) { log.write('ERROR', 'kill', t.id, e); } }
           try { t.mirror.dispose(); } catch { /* */ }
           return;
         }
@@ -240,7 +241,7 @@ export async function startHost({
       cancelIdle();
       log.write('INFO', reportTo ? 'kill-all-and-wait' : 'kill-all-and-exit');
       await writeConn();
-      const live = [...terms.values()].filter((t) => t.alive);
+      const live = [...terms.values(), ...dying].filter((t) => t.alive);
       const first = waitDead(live, KILL_WAIT_MS);
       for (const t of live) { try { t.pty.kill(); } catch (e) { log.write('ERROR', 'kill', t.id, e); } }
       await first;

@@ -201,3 +201,35 @@ test('remove：主機刪掉終端紀錄並釋放鏡像（已結束的也一樣�
     await host.close();
   }
 });
+
+test('remove 後還沒退出的 PTY 仍受收尾管理：kill-all-and-wait 再收一次、計入 pending（非 Windows 補 SIGKILL）', async () => {
+  const dir = tmp();
+  const ptys = [];
+  const spawn = () => { // 不理會第一次（無訊號）kill 的 PTY；只有 SIGKILL 才結束
+    let exitCb = () => {};
+    const p = { pid: 2000 + ptys.length, signals: [], onData() {}, onExit: (f) => { exitCb = f; }, write() {}, resize() {},
+      kill: (sig) => { p.signals.push(sig ?? null); if (sig === 'SIGKILL') exitCb({ exitCode: null, signal: 9 }); } };
+    ptys.push(p); return p;
+  };
+  const host = await startHost({ hostId: 'e9b2c3d4e5f6', ptySpawn: spawn, dir, logDir: path.join(dir, 'log') });
+  let c;
+  try {
+    c = dial(host.pipe); await c.connected;
+    c.send(hs(fs.readFileSync(host.secretFile, 'utf8')));
+    assert.equal((await c.next((m) => m.t === 'handshake-reply')).ok, true);
+    c.send({ t: 'spawn', id: 't1', bin: 'node', args: [], cwd: dir, env: {}, cols: 80, rows: 24, meta: {} });
+    await c.next((m) => m.t === 'pid' && m.id === 't1');
+    c.send({ t: 'remove', id: 't1' });
+    c.send({ t: 'list' });
+    assert.deepEqual((await c.next((m) => m.t === 'list')).terms, [], '已關閉的分頁不再被領養');
+    assert.deepEqual(ptys[0].signals, [null]);
+    c.send({ t: 'kill-all-and-wait' });
+    const k = await c.next((m) => m.t === 'killed');
+    assert.ok(ptys[0].signals.length >= 2, `收尾時再送一次 kill：${JSON.stringify(ptys[0].signals)}`);
+    if (process.platform === 'win32') assert.equal(k.pending, 1, 'Windows 不補 SIGKILL：仍算進 pending');
+    else { assert.ok(ptys[0].signals.includes('SIGKILL')); assert.equal(k.pending, 0); }
+  } finally {
+    if (c) c.sock.destroy();
+    await host.close();
+  }
+});
