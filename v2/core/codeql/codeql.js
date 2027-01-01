@@ -68,8 +68,8 @@ export function fromReviewThread(t, target) {
   return {
     key: `cr:${c.databaseId}`, src: 'coderabbit', rule: 'coderabbit/review', severity: lv.name, rank: lv.lvl * 10 + 1,
     title: 'CodeRabbit 審查意見', path: str(t.path), line: t.line || t.originalLine || 0, endLine: t.line || t.originalLine || 0,
-    // 開頭的等級列（「_⚠️ Potential issue_ | _🟠 Major_」）已轉成 rank，訊息裡拿掉
-    message: cleanReview(str(c.body).replace(/^\s*_[^\n]*_\s*(?:\|\s*_[^\n]*_\s*)*\n/, '')), url: str(c.url), cwe: '', target, threadId: str(t.id), commentId: c.databaseId,
+    // 開頭的等級列已轉成 rank，訊息裡拿掉：舊版「_⚠️ Potential issue_ | _🟠 Major_」、新版（去掉圖示後）「** Minor** · **類別** · **…**」
+    message: cleanReview(c.body).replace(/^(?:_[^\n]*_(?:\s*\|\s*_[^\n]*_)*|\*\*[^\n]*\*\*(?:\s*·\s*\*\*[^\n]*\*\*)+)[ \t]*(?:\n+|$)/, ''), url: str(c.url), cwe: '', target, threadId: str(t.id), commentId: c.databaseId,
   };
 }
 export const isCodeRabbit = (t) => /^coderabbitai/.test(str(t.comments?.nodes?.[0]?.author?.login));
@@ -236,6 +236,8 @@ export const git = (cwd, args) => { try { return run('git', ['-c', 'core.quotePa
 const jsonLines = (out) => out.split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l));
 
 export const openAlerts = (cwd, ref = null) => jsonLines(gh(cwd, ['api', '--paginate', `repos/{owner}/{repo}/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100${ref ? `&ref=${encodeURIComponent(ref)}` : ''}`, '--jq', '.[]']));
+/** PR 上的 open 告警：依 workflow 寫法，CodeQL 掃的是 refs/pull/N/head 或 /merge，兩個都查、依編號合併 */
+const prAlerts = (cwd, n) => [...new Map(['head', 'merge'].flatMap((r) => openAlerts(cwd, `refs/pull/${n}/${r}`)).map((a) => [String(a.number), a])).values()];
 const prList = (cwd, state, fields) => list(JSON.parse(gh(cwd, ['pr', 'list', '--state', state, '--limit', '100', '--json', fields]) || '[]'));
 /** 帶工具區塊的 PR（或舊版 fix/codeql-* 分支） */
 export const isToolPr = (p) => str(p.headRefName).startsWith(BRANCH_PREFIX) || str(p.body).includes(MARK_START);
@@ -355,7 +357,7 @@ export async function collect(cwd, { ks = keystore, now = new Date() } = {}) {
   for (const p of open.filter((x) => !x.isCrossRepository && x.headRefName !== base).slice(0, PR_MAX)) {
     const target = { kind: 'pr', pr: p.number, head: p.headRefName, url: str(p.url), title: str(p.title) };
     try {
-      items.push(...openAlerts(top, `refs/pull/${p.number}/merge`).filter((a) => !openNs.has(String(a.number))).map((a) => fromCodeql(a, target)));
+      items.push(...prAlerts(top, p.number).filter((a) => !openNs.has(String(a.number))).map((a) => fromCodeql(a, target)));
       items.push(...reviewThreads(top, repo, p.number).filter((t) => !t.isResolved && !t.isOutdated && isCodeRabbit(t)).map((t) => fromReviewThread(t, target)));
     } catch (e) { lines.push(`PR ${p.number}：${e.message}`); }
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // v2/test/fake-gh.cjs — 假 gh（自動修正的測試用，CC_GH_BIN 指到這支）。狀態在 FAKE_GH_DIR/state.json：
-// { alerts: [main 的告警（含 state）], prAlerts: { 'refs/pull/N/merge': [告警] }, prs: [{ number, state:'open'|'merged', headRefName, body, url }],
+// { alerts: [main 的告警（含 state）], prAlerts: { 'refs/pull/N/head'（或 /merge）: [告警] }, prs: [{ number, state:'open'|'merged', headRefName, body, url }],
 //   threads: { PR 編號: [GraphQL reviewThreads 的節點] }, replies: [], defaultBranch, owner, name }；
 // 每次呼叫的參數附加到 FAKE_GH_DIR/calls.jsonl。只認 codeql.js 會用到的子指令，其他一律結束碼 1。
 const fs = require('node:fs');

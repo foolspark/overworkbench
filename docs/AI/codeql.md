@@ -15,7 +15,7 @@
 | --- | --- | --- | --- |
 | CodeQL 告警 | 累積（main） | 告警編號 | `code-scanning/alerts?state=open&tool_name=CodeQL` |
 | CodeRabbit Deep Scan | 累積 | `ds:<id>` | `GET /v1/security/findings?state=open`（翻 `next_cursor`，`repo_name` 比對 `owner/name` 或 `name`）；沒存 key 就略過 |
-| PR 新增的 CodeQL 告警 | 那張 PR | 告警編號 | 同上加 `ref=refs/pull/N/merge`，減掉 main 上 open 的 |
+| PR 新增的 CodeQL 告警 | 那張 PR | 告警編號 | 同上加 `ref=refs/pull/N/head` 與 `/merge`（依 workflow 寫法掃的 ref 不同，兩個都查），減掉 main 上 open 的 |
 | CodeRabbit 審查串 | 那張 PR | `cr:<第一則留言 databaseId>` | GraphQL `reviewThreads`，只收作者 `coderabbitai*`、未解決、未過期 |
 
 只看開著、同 repo（非 fork）的 PR，最多 20 張；工具自己開的 PR（`fix/codeql-*` 或帶工具區塊）不當審核中的 PR。Deep Scan 的 key 只在 codeql-cli 行程記憶體裡用，只送到 `api.coderabbit.ai`；`CC_CODERABBIT_URL` 覆寫只收本機位址（測試用）。本工具只讀列表與改狀態，不觸發掃描。
@@ -23,7 +23,7 @@
 ## 優先級與分級
 
 - 排序：審核中的 PR（編號小的先）＞ 累積；同層照 rank 高到低，再照 `firstSeen` 早到晚。
-- rank：CodeQL 依 security severity（critical／high／medium／low），Deep Scan 依 severity，CodeRabbit 依留言開頭的等級（Critical 4、Major／Potential issue 3、Minor 2、Trivial／Nitpick 1，rank＝等級×10＋1）。面板分級：≥30 嚴重、≥20 中、其餘建議。
+- rank：CodeQL 依 security severity（critical／high／medium／low），Deep Scan 依 severity，CodeRabbit 依留言開頭的等級列（舊版 `_⚠️ Potential issue_ | _🟠 Major_`、新版 `Minor · 類別 · …`；Critical 4、Major／Potential issue 3、Minor 2、Trivial／Nitpick 1，rank＝等級×10＋1）。面板分級：≥30 嚴重、≥20 中、其餘建議。
 - 自動挑選：照排序取前 N 筆可修的，跳過帶備註（之前判「未修正」）的。
 
 ## 避免重複修正

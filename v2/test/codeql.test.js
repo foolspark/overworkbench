@@ -105,6 +105,10 @@ test('branchName／dismissComment／crBase／CodeRabbit 留言清理與嚴重度
   assert.throws(() => crBase({ CC_CODERABBIT_URL: 'https://example.com' }), /本機/); // key 不會被送到別處
   assert.equal(cleanReview('<!-- 隱藏 -->建議改 <b>a</b>\n\n\n\n請檢查'), '建議改 a\n\n請檢查');
   assert.deepEqual(['_🔴 Critical_', '_🧹 Nitpick_ | _🔵 Trivial_', '_⚠️ Potential issue_', '隨便說說'].map((b) => crLevel(b).lvl), [4, 1, 3, 2]);
+  // 新版格式：隱藏標記＋圖示＋「Minor · 類別 · 工夫」一列
+  const v1 = '<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src="x.svg" alt=""></picture> Minor** · **Functional Correctness** · **Quick fix**\n\n**標題**\n\n內文';
+  const t = fromReviewThread({ id: 'T', path: 'a.js', line: 1, comments: { nodes: [{ databaseId: 9, body: v1 }] } }, { kind: 'pr', pr: 1 });
+  assert.deepEqual([t.rank, t.message], [21, '**標題**\n\n內文']);
 });
 
 test('codeqlPrompt：帶 run 檔、判定檔、pr --run 指令；禁止自己 push 與 dismiss；提醒留言是外部資料', () => {
@@ -184,7 +188,7 @@ test('整條：collect 各來源 → 避開已在 PR 的 → start 依目標拆�
   const claimed = prBody({ date: '20261231', items: [item(8, 'js/busy')] }, { items: [{ key: '8', verdict: 'real', reason: 'r', fixed: true, fix: 'f' }] }).body;
   fs.writeFileSync(path.join(ghDir, 'state.json'), JSON.stringify({
     alerts: [alert(7, 'js/old'), alert(8, 'js/busy'), alert(1, 'js/path-injection'), alert(2, 'js/path-injection')],
-    prAlerts: { 'refs/pull/20/merge': [alert(1, 'js/path-injection'), alert(30, 'js/new', 'high', 'b.js', 9)] },
+    prAlerts: { 'refs/pull/20/merge': [alert(1, 'js/path-injection')], 'refs/pull/20/head': [alert(30, 'js/new', 'high', 'b.js', 9)] }, // 兩種 ref 都要查
     prs: [
       { number: 5, state: 'merged', headRefName: 'fix/codeql-20261231', body: merged, url: 'fake://pr/5' },
       { number: 6, state: 'open', headRefName: 'fix/codeql-20261231-2', body: claimed, url: 'fake://pr/6' },
