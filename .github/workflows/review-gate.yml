@@ -15,14 +15,14 @@ name: Review Gate
 # 經 workflow_run 在 base repo 以寫入權重跑；只採用 GitHub 給的 head_sha，判定全部重查 API。
 # 接力跑的是 PR 裡的 review-event.yml，PR 能改掉它讓要求修改傳不到這裡，所以改到它的 PR 一律 failure、要 admin bypass。
 # 有合併衝突的 PR 不會觸發 pull_request（連 closed 也不會），它關掉後共用同一 commit 的 PR 可能留著舊判定：
-# 排程的 sweep 每小時把 review-gate 不是 success 的開放 PR 各 dispatch 一次重新判定。
+# 排程的 sweep 每天一次（UTC 03:17）把 review-gate 不是 success 的開放 PR 各 dispatch 一次重新判定。
 on:
   workflow_run:
     workflows: [Review Event]
     types: [completed]
   status:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       pr:
