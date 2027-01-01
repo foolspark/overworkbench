@@ -27,7 +27,7 @@
 - 新對話框底部「開 Terminal」（用框裡選定的目錄；零 agent 啟用時新對話框本身不開，改用其他入口）。
 - 側欄專案群組右鍵（觸控長按）「在這裡開 Terminal」。
 - 命令面板（Ctrl+K）只在「動作」區列「開 Terminal」（與動作列同一個動作 `b-terminal`），不再有 `>` 指令版本。
-- 動作列：內建 App 型動作 `b-terminal`（`core/actions.js`，`app:'terminal'`、`agents:[]`），在三個 agent 的 `defaultPins` 最後；已存過釘選的使用者由 `migrate.js` 的 `addNewPins` 補進一次（拿掉後不再補回）。
+- 動作列：內建 App 型動作 `b-terminal`（`core/actions.js`，`app:'terminal'`、`agents:[]`），在三個 agent 的 `defaultPins`（後面只有 `b-relay`）；已存過釘選的使用者由 `migrate.js` 的 `addNewPins` 補進一次（拿掉後不再補回）。
 
 ## 測試
 

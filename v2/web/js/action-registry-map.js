@@ -14,11 +14,11 @@ export const PLUGIN_COMMANDS = [
 ];
 
 // 手機鍵列會送序列的鍵（kbd、actions、paste、upload、select、settings 是純 UI 鍵，不收）
-export const SEQ_KEYS = ['esc', 'tab', 'up', 'down', 'left', 'right', 'home', 'end', 'newline', 'enter'].map((id) => ({ id, kind: 'key' }));
+export const SEQ_KEYS = ['esc', 'tab', 'up', 'down', 'left', 'right', 'shift-left', 'home', 'end', 'newline', 'enter'].map((id) => ({ id, kind: 'key' }));
 
 // 序列鍵送進 PTY 的位元組（softkeys-map.js 的 softKeySeq 讀這兩張表）：
 // KEY_SEQ＝固定序列（newline 是桌面 Shift+Enter 送的 ESC+CR，claude 當成換行不送出）；CURSOR_FINAL＝方向鍵與 Home／End 的結尾字元，前綴看 application cursor keys
-export const KEY_SEQ = { esc: '\x1b', tab: '\t', newline: '\x1b\r', enter: '\r' };
+export const KEY_SEQ = { esc: '\x1b', tab: '\t', newline: '\x1b\r', enter: '\r', 'shift-left': '\x1b[1;2D' };
 export const CURSOR_FINAL = { up: 'A', down: 'B', right: 'C', left: 'D', home: 'H', end: 'F' };
 
 // 各入口的順序，照 app.js 原始碼由上到下：經 run() 分派的用 cmd 字串（CMD_USAGE 的鍵）；

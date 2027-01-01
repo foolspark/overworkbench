@@ -49,7 +49,8 @@ const same = (a, b) => (a === b) || (!!a && !!b && JSON.stringify(a) === JSON.st
  * 全部可注入（測試）：read(p)→Promise<string>、stat(p)→Promise<{mtimeMs,size}>、watch(dir, cb)→{ close, on('error') }、timers={ setInterval, clearInterval }。
  * onChange(pid, value|null) 只在輸出真的變了才呼叫。目錄不存在時不建立（那是 claude 的家），輪詢每次重試 watch。
  * stop() 後 get 一律 null，原本有值的發 onChange(null)（追蹤清單保留，再 start 重讀）；重新 track 同一個 pid 也一樣；untrack 不發。
- * @returns {{ track(pid:number, opts?:{startedAt?:number}):void, untrack(pid:number):void, start():void, stop():void, get(pid:number):object|null }}
+ * refresh(pid) 不等 watch／輪詢、當場重讀，回讀完的值（讀失敗、寫到一半沿用上一次）：relay 寫入前用（docs/AI/relay.md）。
+ * @returns {{ track(pid:number, opts?:{startedAt?:number}):void, untrack(pid:number):void, start():void, stop():void, get(pid:number):object|null, refresh(pid:number):Promise<object|null> }}
  */
 export function createLiveWatch({
   dir,
@@ -82,7 +83,8 @@ export function createLiveWatch({
     if (!force && t.inflight > 0) return;
     const seq = ++t.seq;
     t.inflight++;
-    try { await check(pid, t, seq, force); } finally { t.inflight--; }
+    t.last = check(pid, t, seq, force);
+    try { await t.last; } finally { t.inflight--; }
   }
   async function check(pid, t, seq, force) {
     let sig = null, gone = false;
@@ -136,6 +138,14 @@ export function createLiveWatch({
     /** 不發 onChange：呼叫端自己決定不看了。 */
     untrack(pid) { tracked.delete(pid); },
     get(pid) { return tracked.get(pid)?.value ?? null; },
+    // 讀的期間 watch 事件又開了一次讀檔（序號遞增、這次作廢）：等到最後那次讀完才回，不回舊值。
+    // 只追最新一次（t.last）有沒有被取代，不看 inflight：較舊的讀檔還在途時它大於零，拿它當條件會一直 await 已完成的 t.last 空轉卡死事件迴圈；
+    // 較舊的讀檔回來時序號已過期、結果會丟掉，不必等
+    async refresh(pid) {
+      await refresh(pid);
+      for (let done, t = tracked.get(pid); t && t.last !== done; t = tracked.get(pid)) { done = t.last; await done; }
+      return tracked.get(pid)?.value ?? null;
+    },
     start() {
       if (running) return;
       running = true;

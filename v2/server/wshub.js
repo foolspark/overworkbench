@@ -23,7 +23,7 @@ const sameSpec = (term, cwd, id) => dirKey(term.cwd) === dirKey(cwd) && String(t
 
 /**
  * deps：clients（Set，index.js 建立）、terms（TermManager，getter）、index（ConversationIndex）、token、isLocal、testHooks、
- * ownerGrace、ptyInfo、findConv、liveTrack(t)、remoteChanged()、revoked（Set，getter）。
+ * ownerGrace、ptyInfo、findConv、liveTrack(t)、freshLive(id)（relay 寫入前重讀即時狀態）、remoteChanged()、revoked（Set，getter）。
  * 回傳 { wss, send, broadcast, toAttached, acceptWs, wsAuthorized, dropShare }（dropShare 給 terms.onKill 清共用終端的記帳）
  */
 export function createWsHub(deps) {
@@ -159,7 +159,8 @@ export function createWsHub(deps) {
           const d = String(m.d || '');
           if (isUserInput(d)) takeOver(c, m.id); // xterm 的自動回覆（焦點、游標位置…）不算操作
           terms.write(m.id, d);
-        } else if (m.t === 'claim') takeOver(c, m.id);
+        } else if (m.t === 'relay') { await deps.freshLive(m.id); send(ws, { t: 'relayed', ref: m.ref, id: m.id, refused: terms.relay(m.id, String(m.d || '')) }); }
+        else if (m.t === 'claim') takeOver(c, m.id);
         else if (m.t === 'size') {
           // 只有 owner 的版面決定 PTY 尺寸；其他前端送來的丟掉（它們的版面變化不可以動到 PTY）
           const t = terms.get(m.id);

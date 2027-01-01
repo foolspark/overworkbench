@@ -34,15 +34,15 @@ const getJ = (p) => fetch(base + p, { headers: H }).then((r) => r.json());
 const post = (p, b) => fetch(base + p, { method: 'POST', headers: H, body: JSON.stringify(b) }).then((r) => r.json());
 
 test('AC10.1 動作歸屬改讀 contributes.actions、/api/actions 零差異且隨開關出現', async () => {
-  // 原始碼斷言：APP_ACTIONS 仍 7 筆、id 與順序不變、沒有 plugin 欄位；actions.js 原始碼沒有 plugin: 字面值
-  assert.deepEqual(APP_ACTIONS.map((a) => a.id), ['b-resume-handoff', 'b-wrap', 'b-review', 'b-test', 'b-explain', 'b-kb-extract', 'b-terminal']);
+  // 原始碼斷言：APP_ACTIONS 8 筆（原 7 筆＋main #18 的 b-relay）、id 與順序不變、沒有 plugin 欄位；actions.js 原始碼沒有 plugin: 字面值
+  assert.deepEqual(APP_ACTIONS.map((a) => a.id), ['b-resume-handoff', 'b-wrap', 'b-review', 'b-test', 'b-explain', 'b-kb-extract', 'b-terminal', 'b-relay']);
   assert.ok(APP_ACTIONS.every((a) => !Object.hasOwn(a, 'plugin')), 'APP_ACTIONS 沒有 plugin 欄位');
   const src = fs.readFileSync(path.join(HERE, '../core/actions.js'), 'utf8');
   assert.ok(!/\bplugin:\s*'/.test(src), 'actions.js 不再寫死歸屬');
   assert.ok(!/from '\.\/actions\.js'/.test(fs.readFileSync(path.join(HERE, '../core/plugins.js'), 'utf8')), 'plugins.js 不 import actions.js（避免循環）');
   // 歸屬由 registry 依 contributes.actions 推導
   const owners = Object.fromEntries(APP_ACTIONS.map((a) => [a.id, registry.actionOwner(a.id)]));
-  assert.deepEqual(owners, { 'b-resume-handoff': 'handoff', 'b-wrap': 'devflow', 'b-review': 'devflow', 'b-test': 'devflow', 'b-explain': null, 'b-kb-extract': 'knowledge', 'b-terminal': null });
+  assert.deepEqual(owners, { 'b-resume-handoff': 'handoff', 'b-wrap': 'devflow', 'b-review': 'devflow', 'b-test': 'devflow', 'b-explain': null, 'b-kb-extract': 'knowledge', 'b-terminal': null, 'b-relay': null });
   // 全部關閉
   const off = await getJ('/api/actions');
   const ids = off.list.map((a) => a.id);

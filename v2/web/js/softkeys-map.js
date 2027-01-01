@@ -24,6 +24,7 @@ export const SOFT_KEYS = [
   { id: 'down', icon: 'arrow-down', aria: '下', repeat: true },
   { id: 'left', icon: 'arrow-left', aria: '左', repeat: true },
   { id: 'right', icon: 'arrow-right', aria: '右', repeat: true },
+  { id: 'shift-left', label: 'Shift', icon: 'arrow-left', aria: 'Shift＋左方向鍵（codex 回答問題、編輯排隊訊息）' },
   { id: 'home', label: 'Home', aria: 'Home（到行首）' },
   { id: 'end', label: 'End', aria: 'End（到行尾）' },
   { id: 'newline', label: '換行', aria: '換行（不送出）' },

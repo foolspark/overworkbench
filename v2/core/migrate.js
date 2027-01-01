@@ -2,7 +2,7 @@
 // 對話檔不在這裡搬：舊版 archive/ 原樣可讀；trash/ 由 conversations.absorbTrash() 收進歸檔。
 import fsp from 'node:fs/promises';
 import { LEGACY_PREFS, TIPS_FILE } from './paths.js';
-import { settings, state, normalizeAction } from './settings.js';
+import { settings, state, normalizeAction, MAX_PINS } from './settings.js';
 import { BUILTIN_ACTIONS } from './actions.js';
 import * as agents from './agents/index.js';
 
@@ -14,13 +14,21 @@ const AGENT_PREF_MAP = [['newConvModel', 'model'], ['newConvEffort', 'effort'], 
 
 // 新的內建動作要出現在「已經存過釘選」的動作列上（沒存過的 agent 用 adapter 的 defaultPins，本來就有）：
 // 每個 id 只補一次，接在該 agent 現有釘選的最後；補過記在 state.pinsAdded，使用者之後拿掉就不再補回。
-export const NEW_PINS = ['b-terminal'];
+// 釘選已滿（MAX_PINS）的 agent 不擠（存檔會截掉），那個 id 就不記已補，下次啟動再試。
+export const NEW_PINS = ['b-terminal', 'b-relay'];
 export function applyNewPins(s, ids = NEW_PINS) {
   const todo = ids.filter((id) => !s.pinsAdded.includes(id));
   if (!todo.length) return false;
-  for (const pins of Object.values(s.pinsByAgent)) for (const id of todo) if (!pins.includes(id)) pins.push(id);
-  s.pinsAdded.push(...todo);
-  return true;
+  let changed = false;
+  for (const id of todo) {
+    let fits = true;
+    for (const pins of Object.values(s.pinsByAgent)) {
+      if (pins.includes(id)) continue;
+      if (pins.length < MAX_PINS) { pins.push(id); changed = true; } else fits = false;
+    }
+    if (fits) { s.pinsAdded.push(id); changed = true; }
+  }
+  return changed;
 }
 export async function addNewPins() {
   const st = await state.get();

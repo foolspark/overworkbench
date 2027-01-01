@@ -1,62 +1,95 @@
 name: Review Gate
 
-# main ruleset 的必過檢查 review-gate（test、version-guard 是另外兩個必過檢查，這支不管）。以下任一成立就通過：
-#   ① PR 作者是協作者，而且 CodeRabbit 最新一次審查是核准（.coderabbit.yaml 開了 auto_approvals）
-#   ② 有協作者核准（①② 的核准都只算對 PR 最新 commit 送的，之後再 push 就要重審）
-#   ③ 本機 AI 審查（tools/ai-review.mjs）對 PR 最新 commit 回報的 ai-review-local 是 success
-# 協作者「要求修改」一律擋；都還沒有就是 pending。admin 照常在 ruleset 的 bypass 名單，不經這支。
-# 「協作者」看 GitHub 附在 PR 與審查上的 author_association（TRUSTED 列的值），不另查權限；
-# ③ 不必看身份：GitHub 規定要有寫入權才能寫 commit 狀態，非協作者寫不進 ai-review-local。
+# main ruleset 的必過檢查 review-gate（test、version-guard 是另外兩個必過檢查，這支不管）。
+# 先要「AI 通過」：CodeRabbit 最新一次審查是核准（.coderabbit.yaml 開了 auto_approvals），
+#   或本機 AI 審查（tools/ai-review.mjs）對 PR 最新 commit 回報的 ai-review-local 是 success。再看作者的等級：
+#   ① 作者在 repo 是 admin（組織 owner 也是）：AI 通過就放行
+#   ② 其他作者（write、maintain、外部 fork）：AI 通過，而且有一位 admin 核准
+# 核准都只算對 PR 最新 commit 送的，之後再 push 就要重審。有寫入權的人「要求修改」一律擋；條件不足就是 pending。
+# admin 照常在 ruleset 的 bypass 名單。
+# 等級一律查 repo 權限（collaborators/<login>/permission），不看 author_association：
+# 組織 repo 的隱藏成員在 GITHUB_TOKEN 眼裡是 CONTRIBUTOR，認不出來。查不到權限時核准不算、要求修改照擋。
+# 本機 AI 不必看身份：GitHub 規定要有寫入權才能寫 commit 狀態，非協作者寫不進 ai-review-local。
 # 結果寫成 commit 上的 review-gate 狀態，描述列出所有成立的條件，連回這次執行的 log。
 # 狀態綁在 commit 上：同一個 commit 是多個開放 PR 的 head 時一起判定，failure 優先、其次 pending，全過才 success。
 # 每次先把狀態改回 pending 再判定，中途查詢失敗就停在 pending（擋住），不會留下舊的 success。
-# 只讀 GitHub API、不 checkout PR 的程式碼，所以可以用 pull_request_target（fork 來的 PR 也能寫狀態）。
-# 審查事件由 review-event.yml 接力：fork PR 的 pull_request_review 只拿得到唯讀 token，
+# PR 與審查事件都由 review-event.yml 接力（公開 repo 預設封鎖 pull_request_target，不能直接接 PR 事件）：
+# fork PR 的 pull_request／pull_request_review 只拿得到唯讀 token，
 # 經 workflow_run 在 base repo 以寫入權重跑；只採用 GitHub 給的 head_sha，判定全部重查 API。
 # 接力跑的是 PR 裡的 review-event.yml，PR 能改掉它讓要求修改傳不到這裡，所以改到它的 PR 一律 failure、要 admin bypass。
+# 有合併衝突的 PR 不會觸發 pull_request（連 closed 也不會），它關掉後共用同一 commit 的 PR 可能留著舊判定：
+# 排程的 sweep 每天一次（UTC 03:17）把 review-gate 不是 success 的開放 PR 各 dispatch 一次重新判定。
 on:
-  pull_request_target:
-    # closed：共用同一個 commit 的 PR 關掉後，剩下的 PR 要重新判定
-    types: [opened, synchronize, reopened, closed]
   workflow_run:
     workflows: [Review Event]
     types: [completed]
   status:
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       pr:
         description: PR 編號
         required: true
+      sha:
+        description: 要判定的 commit SHA（排程 sweep 帶入，和同一 commit 的事件執行共用排隊）
+        required: false
 
 permissions:
   pull-requests: read
   statuses: write
 
-# 同一個 commit 的判定排隊執行（後到的取代還在等的），避免舊執行晚寫入、蓋掉新結果
+# 同一個 commit 的判定排隊執行（後到的取代還在等的），避免舊執行晚寫入、蓋掉新結果；
+# sweep 的 dispatch 帶 sha 才會和事件執行同組，只帶 pr 的手動 dispatch 以 PR 編號分組
 concurrency:
-  group: review-gate-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.event.sha || inputs.pr }}
+  group: review-gate-${{ github.event.workflow_run.head_sha || github.event.sha || inputs.sha || inputs.pr }}
   cancel-in-progress: false
 
-env:
-  # 算作協作者的 author_association，逗號分隔；repo 若搬到組織底下要加 MEMBER
-  TRUSTED: OWNER,COLLABORATOR
-
 jobs:
+  sweep:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+      statuses: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # 同一個 commit 只 dispatch 一個 PR（gate 會把以它為 head 的開放 PR 一起判定）
+          # GITHUB_TOKEN 發的 workflow_dispatch 照樣會起 workflow（GitHub 的例外）
+          gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[] | "\(.head.sha) \(.number)"' \
+            | sort -u -k1,1 | while read -r sha pr; do
+              state=$(gh api "repos/$REPO/commits/$sha/status?per_page=100" --jq '[.statuses[] | select(.context == "review-gate")][0].state // ""')
+              if [ "$state" = success ]; then continue; fi
+              echo "#$pr $sha：review-gate=${state:-無}，重新判定"
+              gh workflow run review-gate.yml --repo "$REPO" -f pr="$pr" -f sha="$sha" < /dev/null
+            done
+
   gate:
-    # 自己寫的 review-gate 狀態也會觸發 status 事件（GITHUB_TOKEN 觸發的不會再起 workflow，這裡再保險一次）
-    if: github.event_name != 'status' || github.event.context != 'review-gate'
+    # 自己寫的 review-gate 狀態也會觸發 status 事件（GITHUB_TOKEN 觸發的不會再起 workflow，這裡再保險一次）；排程只跑 sweep
+    if: github.event_name != 'schedule' && (github.event_name != 'status' || github.event.context != 'review-gate')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          SHA_EVENT: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.event.sha }}
+          SHA_EVENT: ${{ github.event.workflow_run.head_sha || github.event.sha || inputs.sha }}
           PR_INPUT: ${{ inputs.pr }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          trusted() { [[ ",$TRUSTED," == *",$1,"* ]]; }
+          # repo 權限：admin／maintain／write／triage／read／none；查不到（外部帳號、bot、API 失敗）回 unknown
+          perm() {
+            local p
+            p=$(gh api "repos/$REPO/collaborators/$1/permission" --jq .permission 2>/dev/null) || p=""
+            case "$p" in admin|maintain|write|triage|read|none) echo "$p" ;; *) echo unknown ;; esac
+          }
           # 全形頓號串接（IFS 只取第一個位元組，要用 printf）
           join() { local s; s=$(printf '%s、' "$@"); echo "${s%、}"; }
           post() { gh api "repos/$REPO/statuses/$sha" -f state="$1" -f context=review-gate -f description="${2:0:140}" -f target_url="$RUN_URL" > /dev/null; }
@@ -78,9 +111,9 @@ jobs:
 
           fails=(); pends=(); oks=()
           for pr in $prs; do
-            info=$(gh api "repos/$REPO/pulls/$pr" --jq '"\(.user.login) \(.author_association)"')
-            read -r author author_assoc <<< "$info"
-            # 審查事件靠 review-event.yml 接力，而 pull_request_review 跑的是 PR 裡的版本：PR 動到它就擋，交給 admin bypass
+            author=$(gh api "repos/$REPO/pulls/$pr" --jq .user.login)
+            author_perm=$(perm "$author")
+            # PR 與審查事件靠 review-event.yml 接力，而 pull_request／pull_request_review 跑的是 PR 裡的版本：PR 動到它就擋，交給 admin bypass
             files=$(gh api --paginate "repos/$REPO/pulls/$pr/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
             if grep -Fxq .github/workflows/review-event.yml <<< "$files"; then
               tag=""
@@ -94,25 +127,27 @@ jobs:
             latest=$(gh api --paginate "repos/$REPO/pulls/$pr/reviews?per_page=100" \
               | jq -s --arg sha "$sha" '[add[] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")]
                        | group_by(.user.login) | map(max_by(.submitted_at))
-                       | map({login: .user.login, assoc: .author_association,
+                       | map({login: .user.login,
                               state: (if .state == "APPROVED" and .commit_id != $sha then "STALE" else .state end)})')
             coderabbit=$(echo "$latest" | jq -r '.[] | select(.login == "coderabbitai[bot]") | .state')
+            reviews=$(echo "$latest" | jq -r '.[] | select(.login != "coderabbitai[bot]") | "\(.login) \(.state)"')
             approvers=(); blockers=()
-            while read -r login assoc state; do
+            while read -r login state; do
               [ -n "$login" ] || continue
-              trusted "$assoc" || continue
               case "$state" in
-                APPROVED) approvers+=("$login") ;;
-                CHANGES_REQUESTED) blockers+=("$login") ;;
+                APPROVED) if [ "$(perm "$login")" = admin ]; then approvers+=("$login"); fi ;;
+                CHANGES_REQUESTED) case "$(perm "$login")" in admin|maintain|write|unknown) blockers+=("$login") ;; esac ;;
               esac
-            done < <(echo "$latest" | jq -r '.[] | "\(.login) \(.assoc) \(.state)"')
+            done <<< "$reviews"
 
+            ai=()
+            if [ "$coderabbit" = APPROVED ]; then ai+=("CodeRabbit 核准"); fi
+            if [ "$local_state" = success ]; then ai+=("$local_by 本機 AI 審查"); fi
             passed=()
-            if trusted "$author_assoc" && [ "$coderabbit" = APPROVED ]; then
-              passed+=("① 作者 $author＋CodeRabbit 核准")
+            if [ ${#ai[@]} -gt 0 ]; then
+              if [ "$author_perm" = admin ]; then passed+=("① admin $author＋$(join "${ai[@]}")"); fi
+              if [ ${#approvers[@]} -gt 0 ]; then passed+=("② $(join "${approvers[@]}") 核准＋$(join "${ai[@]}")"); fi
             fi
-            if [ ${#approvers[@]} -gt 0 ]; then passed+=("② $(join "${approvers[@]}") 核准"); fi
-            if [ "$local_state" = success ]; then passed+=("③ $local_by 本機 AI 審查通過"); fi
 
             # 同一個 commit 有多個 PR 時，描述前面標 PR 編號
             tag=""
@@ -121,12 +156,13 @@ jobs:
               fails+=("${tag}$(join "${blockers[@]}") 要求修改")
             elif [ ${#passed[@]} -gt 0 ]; then
               oks+=("${tag}通過：$(join "${passed[@]}")")
-            elif trusted "$author_assoc"; then
-              pends+=("${tag}等待 CodeRabbit 核准、協作者核准或本機 AI 審查")
             else
-              pends+=("${tag}等待協作者核准或本機 AI 審查")
+              need=()
+              if [ ${#ai[@]} -eq 0 ]; then need+=("CodeRabbit 核准或本機 AI 審查"); fi
+              if [ "$author_perm" != admin ] && [ ${#approvers[@]} -eq 0 ]; then need+=("admin 核准"); fi
+              pends+=("${tag}等待 $(join "${need[@]}")")
             fi
-            echo "#$pr $sha：作者=$author($author_assoc) CodeRabbit=${coderabbit:-無} 核准=${approvers[*]:-無} 要求修改=${blockers[*]:-無} 本機AI=${local_state:-無}(${local_by:-無})"
+            echo "#$pr $sha：作者=$author($author_perm) CodeRabbit=${coderabbit:-無} admin核准=${approvers[*]:-無} 要求修改=${blockers[*]:-無} 本機AI=${local_state:-無}(${local_by:-無})"
           done
 
           if [ ${#fails[@]} -gt 0 ]; then state=failure; desc=$(join "${fails[@]}")

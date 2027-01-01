@@ -152,6 +152,7 @@ export const LAYERS = {
   'v2/test/tier-server.test.js': { tier: 'e2e' },
   'v2/test/tier.test.js': { tier: 'e2e' },
   'v2/test/relaunch.test.js': { tier: 'integration' },
+  'v2/test/relay.test.js': { tier: 'e2e' },
   'v2/test/release-tool.test.js': { tier: 'unit' },
   'v2/test/remote-wizard.test.js': { tier: 'unit' },
   'v2/test/remote.test.js': { tier: 'e2e', loadSensitive: { why: 'AC9.1 平行跑偶發紅燈，負載下逾時', src: 'docs/specs/T-034_回顧.md:31' } },

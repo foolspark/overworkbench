@@ -39,7 +39,7 @@ test('AC11.1 純邏輯動作 registry map 與現有指令表、入口順序逐�
   for (const c of reg.PLUGIN_COMMANDS) assert.match(c.run, /^[a-z]+\.[\w-]+$/, '包.入口 字面值');
 
   assert.ok(Array.isArray(reg.SEQ_KEYS));
-  assert.deepEqual(reg.SEQ_KEYS, ['esc', 'tab', 'up', 'down', 'left', 'right', 'home', 'end', 'newline', 'enter'].map((id) => ({ id, kind: 'key' })));
+  assert.deepEqual(reg.SEQ_KEYS, ['esc', 'tab', 'up', 'down', 'left', 'right', 'shift-left', 'home', 'end', 'newline', 'enter'].map((id) => ({ id, kind: 'key' })));
   const soft = read('softkeys-map.js');
   for (const k of reg.SEQ_KEYS) assert.ok(new RegExp(`\\{ id: '${k.id}'`).test(soft), `SOFT_KEYS 有 ${k.id}`);
   for (const d of ['up', 'down', 'left', 'right']) assert.ok(soft.includes(`id: '${d}'`));
@@ -64,7 +64,7 @@ test('AC11.4 registry map 未知入口與純 UI 鍵不收錄', () => {
 
 // ── AC11.2（T-038 S15）：app.js 與 softkeys-map.js 改讀 registry map ──
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
-// 7855689 的 SOFT_KEYS（16 筆，順序與旗標）
+// 7855689 的 SOFT_KEYS（16 筆，順序與旗標），加上 main #22 之後新增的 shift-left（共 17 筆）
 const SOFT_KEYS_BASE = [
   { id: 'kbd', icon: 'keyboard', aria: '叫出或收起螢幕鍵盤' },
   { id: 'actions', label: '動作', aria: '顯示或收起動作列' },
@@ -77,6 +77,7 @@ const SOFT_KEYS_BASE = [
   { id: 'down', icon: 'arrow-down', aria: '下', repeat: true },
   { id: 'left', icon: 'arrow-left', aria: '左', repeat: true },
   { id: 'right', icon: 'arrow-right', aria: '右', repeat: true },
+  { id: 'shift-left', label: 'Shift', icon: 'arrow-left', aria: 'Shift＋左方向鍵（codex 回答問題、編輯排隊訊息）' },
   { id: 'home', label: 'Home', aria: 'Home（到行首）' },
   { id: 'end', label: 'End', aria: 'End（到行尾）' },
   { id: 'newline', label: '換行', aria: '換行（不送出）' },
@@ -95,8 +96,8 @@ test('AC11.2 鍵列與 Ctrl+K 改讀 registry map，SOFT_KEYS、track 與閘控�
   assert.ok(!/^const (SEQ|CURSOR) = \{/m.test(soft), '序列表不再手寫在 softkeys-map.js');
 
   const sk = await import('../web/js/softkeys-map.js');
-  assert.deepEqual(sk.SOFT_KEYS, SOFT_KEYS_BASE, 'SOFT_KEYS 與 7855689 逐筆相同');
-  assert.equal(sk.SOFT_KEYS.length, 16);
+  assert.deepEqual(sk.SOFT_KEYS, SOFT_KEYS_BASE, 'SOFT_KEYS 與 7855689（＋shift-left）逐筆相同');
+  assert.equal(sk.SOFT_KEYS.length, 17);
 
   // softKeySeq 對序列鍵：tui=null、claude、codex 三種情況（含 appCursor）輸出不變
   const claude = { keys: { newline: '\x1b\r' } }, codex = { keys: { newline: '\n' } };

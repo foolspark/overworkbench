@@ -64,6 +64,8 @@ const APP_ROOT = process.env.CC_APP_ROOT || path.join(here, '..', '..');
 const NM = path.join(APP_ROOT, 'node_modules');
 // 整個請求收完的時限：Node 預設 300 秒，手機慢速上傳 100MB 的檔案（/api/upload-file）會被切斷。兩個 listener 都只綁 127.0.0.1
 const UPLOAD_REQUEST_TIMEOUT = 30 * 60 * 1000;
+// relay 寫入前重讀即時狀態最多等多久（freshLive）
+const RELAY_FRESH_MS = 1000;
 
 const okHost = (h) => /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(h || '');
 function isLocal(req) {
@@ -158,7 +160,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
   const wsHub = createWsHub({
     clients, index, token, isLocal, testHooks, ownerGrace, ptyInfo, findConv,
     get terms() { return terms; }, get revoked() { return revoked; },
-    liveTrack: (t) => liveTrack(t), remoteChanged: () => remoteChanged(),
+    liveTrack: (t) => liveTrack(t), freshLive: (id) => freshLive(id), remoteChanged: () => remoteChanged(),
   });
   const { send, broadcast, toAttached, acceptWs, wsAuthorized, dropShare } = wsHub;
 
@@ -187,6 +189,15 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
     if (!key || t.kind === 'shell' || !t.alive) return;
     l.keys.set(key, t.id);
     l.watch.track(key, { startedAt: t.startedAt });
+  };
+  // relay 寫入前當場重讀即時狀態（不只信 watch／輪詢的快取）：讀到的新值經 onChange → setLive 更新 t.live，TermManager.relay 再判斷。
+  // 沒有 refresh 的（codex 靠 daemon 推播）照用快取；最多等 RELAY_FRESH_MS，讀檔卡住時不讓傳送掛著。剩下的競態見 docs/AI/relay.md
+  const freshLive = async (id) => {
+    const t = terms.get(id), l = t && lives.get(t.agent), key = l && t[l.by];
+    if (!key || !l.watch.refresh) return;
+    let timer;
+    try { await Promise.race([l.watch.refresh(key), new Promise((r) => { timer = setTimeout(r, RELAY_FRESH_MS); })]); }
+    catch { /* 讀不到：沿用快取 */ } finally { clearTimeout(timer); }
   };
   // 終端結束或被關掉：不再追蹤（untrack 不發 onChange，自己清掉並通知）
   const liveDrop = (id) => {

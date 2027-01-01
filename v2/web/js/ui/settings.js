@@ -81,7 +81,7 @@ function general(b) {
     row('側欄專案順序', sel([['talk', '最後對話'], ['updated', '最後更新'], ['name', '名稱']], se.projectSort || 'talk', (v) => save({ projectSort: v })), '最後對話＝你最後一次發言；最後更新＝對話檔最後寫入（含 Claude 回覆）。專案內的對話一律依最後對話。釘選的專案（專案標題右鍵或釘選鈕）固定在最上面，長按可拖曳排序。'),
     row('刪除對話前確認', chk(se.confirmDelete, (v) => save({ confirmDelete: v }))),
     row('關閉 App 前確認進行中的對話', chk(se.confirmQuitBusy !== false, (v) => save({ confirmQuitBusy: v })), '關閉 App（或 macOS 關最後一個視窗）時，若有本機對話正在思考或執行工具，先跳出確認。在確認視窗勾「不再提醒」會關掉這個選項。'),
-    row('資訊欄顯示 SESSION', chk(se.sessionInfo !== false, (v) => save({ sessionInfo: v })), '資訊欄的「SESSION」分類：模型、session 名稱、session ID（點名稱或 ID 可複製，拿去給別的 agent 交接用）。'),
+    row('資訊欄顯示 SESSION', chk(se.sessionInfo !== false, (v) => save({ sessionInfo: v })), '資訊欄的「SESSION」分類：模型、session 名稱、session ID（點名稱或 ID 可複製）。要把內容交給別的對話，用動作列的「傳給…」。'),
     row('送出前先確認內容', chk(se.editBeforeSend, (v) => save({ editBeforeSend: v })), '按「接續」的選項或待辦「交給 Claude」時，先跳輸入框讓你修改字句；關閉則直接送出。'),
   );
 }

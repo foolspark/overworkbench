@@ -119,6 +119,18 @@ test('claude 終端：狀態檔寫入 → 只推給接著的前端 {t:live,id,li
   assert.deepEqual(lives(B, CL.term.id), [], '沒接著這個終端的前端收不到');
 });
 
+test('relay：寫入前當場重讀狀態檔，不等 watch 事件——剛變成 waiting 就拒絕、回到 idle 才寫入', WS, async () => {
+  const before = CL.pty.writes.length;
+  writeLive(CL.pty.pid, { status: 'waiting' });
+  A.send({ t: 'relay', ref: 'fresh-1', id: CL.term.id, d: '\r' }); // 緊接著送：watch 事件多半還沒處理
+  assert.equal((await A.next((m) => m.t === 'relayed' && m.ref === 'fresh-1')).refused, 'waiting');
+  assert.equal(CL.pty.writes.length, before, '等授權時一個字都不寫');
+  writeLive(CL.pty.pid, { status: 'idle' });
+  A.send({ t: 'relay', ref: 'fresh-2', id: CL.term.id, d: 'hi' });
+  assert.equal((await A.next((m) => m.t === 'relayed' && m.ref === 'fresh-2')).refused, null);
+  assert.deepEqual(CL.pty.writes.slice(before), ['hi']);
+});
+
 test('claude 的即時狀態不受 codexLive 控制：預設（關）照常推；切換 codexLive 不推 null、之後照常更新', WS, async () => {
   const se = await fetch(base + '/api/settings', { headers: H }).then((r) => r.json());
   assert.equal(se.settings.codexLive, false, '上一個測試就是在 codexLive 關著時跑的');

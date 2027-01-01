@@ -18,7 +18,7 @@
 
 - **改一個功能前先讀它的宣告**：在 `docs/AI/features.md` 找 id；「不變量」欄就是那個模組最不能破的事，細節再讀「文件」欄指的 `docs/AI/` 文件（索引 `docs/AI/INDEX.md`）。
 - 位置：插件 `features/<id>/module.json`、Claude 端留在 `v2/plugins`、核心 `v2/modules/` 底下一份一個 `<id>.module.json`。新功能先寫宣告（含 tests），再寫程式；改了宣告或動到 `v2/server/index.js` 的行號就跑 `node tools/features.mjs --sync-lines`。格式見 `docs/AI/workflow.md`。
-- 索引——插件：devflow、feedback、grill、handoff、knowledge、notes、quota、remote、spec、tabcolor、themes、vibe；核心：terminal、pty、agents、windows、mobile、packs、conversations、misc、account、git、viewer、plugins、discover、update、bgjobs、termshare、motion、brief、sidebar、ctxwin、packaging。
+- 索引——插件：devflow、feedback、grill、handoff、knowledge、notes、quota、remote、spec、tabcolor、themes、vibe；核心：terminal、pty、agents、windows、mobile、packs、conversations、misc、account、git、viewer、plugins、discover、update、bgjobs、termshare、motion、brief、sidebar、ctxwin、packaging、relay。
 
 ## 架構不變量
 

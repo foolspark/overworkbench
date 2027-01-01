@@ -16,5 +16,5 @@ export const CATALOG = deepFreeze({
     { id: 'b-advisor', icon: 'user-star', name: '顧問模型', cmd: 'advisor', group: '對話', desc: '設定或開關 advisor 顧問模型' },
   ],
   // 可以含不在目錄裡的 id（App 動作）；不在清單上的（插件關著）由 allActions 濾掉
-  defaultPins: ['b-mode', 'b-compact', 'b-clear', 'b-wrap', 'b-kb-extract', 'b-resume-handoff', 'b-terminal'],
+  defaultPins: ['b-mode', 'b-compact', 'b-clear', 'b-wrap', 'b-kb-extract', 'b-resume-handoff', 'b-terminal', 'b-relay'],
 });

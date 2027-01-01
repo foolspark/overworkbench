@@ -27,25 +27,30 @@ test('Home／End 的序列與實體鍵盤經 xterm 6 送出的相同：一般 ES
   assert.deepEqual(['home', 'end'].map((k) => softKeySeq(k, { appCursor: true })), ['\x1bOH', '\x1bOF']);
 });
 
+test('Shift＋左方向鍵送帶修飾鍵的 CSI，application cursor keys 開著也不變', () => {
+  assert.equal(softKeySeq('shift-left'), '\x1b[1;2D');
+  assert.equal(softKeySeq('shift-left', { appCursor: true }), '\x1b[1;2D');
+});
+
 test('程式開了 application cursor keys 時，方向鍵跟實體鍵盤一樣改送 SS3；其他鍵不變 [T-001 AC11.1]', () => {
   const o = { appCursor: true };
   assert.deepEqual(['up', 'down', 'right', 'left'].map((k) => softKeySeq(k, o)), ['\x1bOA', '\x1bOB', '\x1bOC', '\x1bOD']);
   assert.deepEqual(['esc', 'newline', 'enter'].map((k) => softKeySeq(k, o)), ['\x1b', '\x1b\r', '\r']);
 });
 
-test('鍵列的內容與順序：鍵盤、動作、Esc、Tab、貼上、上傳、選取、上下左右、Home、End、換行、齒輪、Enter；只有方向鍵長按連發 [T-001 AC11.1] (#52) (#50) (#56) (#55) (#66)', () => {
+test('鍵列的內容與順序：鍵盤、動作、Esc、Tab、貼上、上傳、選取、上下左右、Shift＋左、Home、End、換行、齒輪、Enter；只有方向鍵長按連發 [T-001 AC11.1] (#52) (#50) (#56) (#55) (#66)', () => {
   // #56 使用者留言：鍵盤鈕預設放第一個、Enter 在最右側；新的「動作」鍵緊接在鍵盤鈕後面（兩顆都是不送序列、只管畫面的鍵）
   // #55 追加：Tab 加回來、放在 Esc 後面（#50 之前的位置）；齒輪鈕放在可排序的鍵的最後（Enter 固定在最右，排在它前面）
-  assert.deepEqual(SOFT_KEYS.map((k) => k.id), ['kbd', 'actions', 'esc', 'tab', 'paste', 'upload', 'select', 'up', 'down', 'left', 'right', 'home', 'end', 'newline', 'settings', 'enter']);
+  assert.deepEqual(SOFT_KEYS.map((k) => k.id), ['kbd', 'actions', 'esc', 'tab', 'paste', 'upload', 'select', 'up', 'down', 'left', 'right', 'shift-left', 'home', 'end', 'newline', 'settings', 'enter']);
   assert.ok(!SOFT_KEYS.some((k) => k.id === 'shift-tab'), '#66：「模式」（Shift+Tab）移到動作 b-mode');
   assert.equal(softKeySeq('shift-tab'), '', '鍵列不再送 Shift+Tab');
   assert.deepEqual(['home', 'end'].map((id) => SOFT_KEYS.find((k) => k.id === id).label), ['Home', 'End'], 'Home／End 用文字標籤');
   assert.deepEqual(SOFT_KEYS.filter((k) => k.repeat).map((k) => k.id), ['up', 'down', 'left', 'right']);
   for (const k of SOFT_KEYS) {
     assert.ok(k.aria, k.id + ' 要有給讀屏的名稱');
-    assert.ok(k.icon ? !k.label : k.label, k.id + ' 圖示與文字標籤擇一');
+    assert.ok(k.id === 'shift-left' ? k.icon && k.label : !k.icon !== !k.label, k.id + ' 圖示與文字標籤擇一；組合鍵兩者都有');
   }
-  assert.deepEqual(SOFT_KEYS.filter((k) => k.icon).map((k) => k.icon), ['keyboard', 'arrow-up', 'arrow-down', 'arrow-left', 'arrow-right', 'settings']);
+  assert.deepEqual(SOFT_KEYS.filter((k) => k.icon).map((k) => k.icon), ['keyboard', 'arrow-up', 'arrow-down', 'arrow-left', 'arrow-right', 'arrow-left', 'settings']);
   assert.ok(SOFT_KEYS.every((k) => !('hold' in k)), '沒有鍵有長按的另外作用：長按 kbd 進排序模式已移除 (#55 定案)');
   const tab = SOFT_KEYS.find((k) => k.id === 'tab');
   assert.deepEqual([tab.label, tab.aria, !!tab.repeat], ['Tab', 'Tab', false], 'Tab 不連發');
@@ -224,14 +229,14 @@ test('鍵列順序是不是預設：比的是合併後的順序——沒存、�
 test('鍵列加了新鍵（Tab、齒輪）時，存過的順序照舊、新鍵接在最後，Enter 仍在最右 (#55)', () => {
   const ids = (ks) => ks.map((k) => k.id);
   const before56 = ['kbd', 'actions', 'esc', 'paste', 'shift-tab', 'up', 'down', 'left', 'right', 'home', 'end', 'newline', 'enter']; // #56 的預設、有人存過
-  assert.deepEqual(ids(mergeSoftKeyOrder(before56)), [...before56.filter((x) => x !== 'shift-tab').slice(0, -1), 'tab', 'upload', 'select', 'settings', 'enter'], '存檔裡的 shift-tab（#66 移除）丟掉');
+  assert.deepEqual(ids(mergeSoftKeyOrder(before56)), [...before56.filter((x) => x !== 'shift-tab').slice(0, -1), 'tab', 'upload', 'select', 'shift-left', 'settings', 'enter'], '存檔裡的 shift-tab（#66 移除）丟掉');
   assert.deepEqual(ids(mergeSoftKeyOrder(['enter', 'home', 'esc'])).slice(-3), ['newline', 'settings', 'enter'], '存了一部分：其餘依預設順序接上，Enter 最後');
 });
 
 test('存過的順序與隱藏設定裡有已移除的 shift-tab（#66）：讀回不報錯、丟掉它、其他鍵的相對順序不變', () => {
   const ids = (ks) => ks.map((k) => k.id);
   const saved = ['enter', 'shift-tab', 'home', 'kbd', 'esc', 'tab', 'paste', 'select', 'actions', 'up', 'down', 'left', 'right', 'end', 'newline', 'settings'];
-  assert.deepEqual(ids(mergeSoftKeyOrder(saved)), [...saved.filter((x) => x !== 'shift-tab' && x !== 'enter'), 'upload', 'enter'], '存檔裡沒有的上傳鍵接在最後');
+  assert.deepEqual(ids(mergeSoftKeyOrder(saved)), [...saved.filter((x) => x !== 'shift-tab' && x !== 'enter'), 'upload', 'shift-left', 'enter'], '存檔裡沒有的上傳鍵與 Shift＋左接在最後');
   assert.deepEqual(normalizeSoftKeyHidden(['shift-tab', 'home']), ['home']);
   assert.deepEqual(ids(visibleSoftKeys(saved, ['shift-tab'])), ids(mergeSoftKeyOrder(saved)), '只隱藏了 shift-tab＝全部顯示');
   assert.equal(isDefaultSoftKeyOrder([...ids(SOFT_KEYS).slice(0, 6), 'shift-tab', ...ids(SOFT_KEYS).slice(6)]), true, '舊預設（含 shift-tab）合併後就是新預設');

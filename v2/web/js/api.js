@@ -53,6 +53,8 @@ const VIEW = (() => {
 // 伺服器推送一律轉成 bus 事件 'ws:<t>'；斷線指數退避重連
 let ws = null, backoff = 500, queue = [];
 export const wsSend = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); else queue.push(m); };
+// 連線開著嗎：不能等重連才送的訊息（relay 的每一步）先問這個，沒開就不送、不進佇列
+export const wsOpen = () => !!ws && ws.readyState === 1;
 export function connect() {
   ws = new WebSocket(wsUrl(location, TOKEN));
   ws.onopen = () => { backoff = 500; ws.send(JSON.stringify({ t: 'hi', view: VIEW })); const q = queue; queue = []; q.forEach(wsSend); bus.emit('ws-open'); };

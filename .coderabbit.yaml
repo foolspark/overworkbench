@@ -1,5 +1,5 @@
 # CodeRabbit 自動審查設定（GitHub App，V3 格式，和後台設定一致）
-# 它的核准是 review-gate 放行條件①（見 .github/workflows/review-gate.yml）
+# 它的核准算 review-gate 的「AI 通過」（見 .github/workflows/review-gate.yml）
 version: 3
 inheritance: true
 language: zh-TW
