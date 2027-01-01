@@ -1,6 +1,13 @@
 // v2/core/codeql/run.js — 伺服器在子行程跑 codeql-cli.js（--json）：gh／git 是同步呼叫，放子行程才不卡伺服器（路由不直接 spawn）
-import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
+/** 同一個 repo 的鎖定鍵：共用 git 目錄的絕對路徑（根目錄、子目錄、linked worktree 都同一把；狀態檔也放在那裡）。不是 git repo 就用資料夾本身 */
+export function repoKey(dir) {
+  const norm = (p) => { const r = path.resolve(p); return process.platform === 'win32' ? r.toLowerCase() : r; };
+  return new Promise((resolve) => execFile('git', ['rev-parse', '--git-common-dir'], { cwd: dir, windowsHide: true }, (e, out) => resolve(norm(e || !out.trim() ? dir : path.resolve(dir, out.trim())))));
+}
 
 const cliPath = fileURLToPath(new URL('./codeql-cli.js', import.meta.url));
 /** 給 AI 對話用的指令路徑（正斜線） */

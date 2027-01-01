@@ -31,7 +31,7 @@ const groupOf = (it) => (it.target?.kind === 'pr' ? `pr:${it.target.pr}` : 'main
  *  之前修過沒修好的（note）不自動挑，留給人決定 */
 export function autoPick(items, n, { perPr = PICK_PER_PR, perRun = PICK_PER_RUN } = {}) {
   const sorted = sortItems(items.filter((it) => pickable(it) && !it.note));
-  const max = Math.max(0, n), picked = new Set(), count = new Map();
+  const max = Math.max(0, Math.floor(Number(n) || 0)), picked = new Set(), count = new Map(); // 小數往下取整：總數不超過 n
   const take = (it, cap) => {
     const g = groupOf(it), c = count.get(g) || 0;
     if (picked.size >= max || picked.has(it) || c >= cap) return;

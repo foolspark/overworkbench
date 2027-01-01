@@ -5,8 +5,8 @@
 ## 入口
 
 - 面板 `v2/web/js/ui/codeql.js`（延後載入）：Ctrl+K「修正清單」（用目前對話／分頁的專案）、側欄專案右鍵「修正清單（CodeQL／CodeRabbit）」。
-- Ctrl+K「設定 CodeRabbit API key」：password 欄位輸入 User API key（要 Security 讀寫權限），存進系統憑證庫 `coderabbit:key`；留空按確定＝刪除。
-- 路由 `v2/server/routes/codeql.js`：`GET inbox?dir=`（同時記進 `DATA_DIR/codeql-repos.json`）、`POST collect|start|release|clean`、`GET/POST /key`、`POST /key/remove`。實際工作一律在子行程跑 `codeql-cli.js --json`（gh／git 是同步呼叫，不卡伺服器），同一個 repo 一次只跑一個。遠端裝置除了 `GET /key` 一律 403。
+- Ctrl+K「設定 CodeRabbit API key」：password 欄位輸入 User API key（要 Security 讀寫權限），存進系統憑證庫 `coderabbit:key`；留空按確定＝不變（Enter 不會誤刪），要刪除另外勾「刪除已存的 key」；開窗時焦點在輸入框。
+- 路由 `v2/server/routes/codeql.js`：`GET inbox?dir=`（同時記進 `DATA_DIR/codeql-repos.json`）、`POST collect|start|release|clean`、`GET/POST /key`、`POST /key/remove`。實際工作一律在子行程跑 `codeql-cli.js --json`（gh／git 是同步呼叫，不卡伺服器），同一個 repo 一次只跑一個（鎖定鍵是共用 git 目錄的絕對路徑：根目錄、子目錄、linked worktree 都排同一條隊）。遠端裝置除了 `GET /key` 一律 403。
 - 背景抓取：伺服器起來 30 秒後，對記住的 repo 中 `fetchedAt` 超過 1 小時的跑 collect，做完廣播 `ws:codeql`（面板開著就重讀）。`CC_BOOT_TEST`、`CC_NO_CODEQL_SCAN` 時停用。
 
 ## 項目來源與 key
@@ -36,23 +36,23 @@
 
 狀態在目標 repo 的 `.git/cc-codeql/`：`inbox.json`（清單）、`state.json`（已處理的合併 PR）、`runs/<id>.json`（一次修正）、`runs/<id>.triage.json`（AI 判定）、`runs/<id>.body.md`。
 
-1. `codeql-cli.js collect`：先處理已合併、帶工具區塊（或舊版 `fix/codeql-*` 分支）的 PR，「### 判為誤報」表格還列著、仍 open 的項目關掉（數字 key 用 `gh api -X PATCH` 以 `false positive`；`ds:` 用 Deep Scan `PATCH` `false_positive`，409 視為已完成）；「### 已修正」或「### 判為誤報」列到的已合併 PR 上的 CodeRabbit 意見，在這時 `resolveReviewThread`；全部成功才記進 `handledPrs`（沒 key 的 Deep Scan 項目留待下次）。再抓各來源、保留舊的 `firstSeen`、合併重複，寫 `inbox.json`。最後**自動清理**：做完（`done`）的 run，累積組看開出的 PR、PR 組看那張 PR，已合併而且 base 是預設分支才 `clean`（還沒合進預設分支的留著，中途 PR 被關時 worktree 裡還有修正；放棄的不自動清；清不掉就下次再試）。
-2. `codeql-cli.js start`（stdin 給 key 陣列）：依目標分組（`main`、`pr:N`），PR 組先確認還開著且非 fork。每組 `git fetch` 後在 `DATA_DIR/codeql-wt/<repo>-<runId>` 建 `git worktree add --detach … origin/<分支>`，`node_modules` 以 junction 連到主 repo 那份，寫 run 檔。面板對每個 run 開一個對話分頁，第一句是 `codeqlPrompt`（`v2/web/js/codeql-map.js`）。
+1. `codeql-cli.js collect`：先處理已合併、帶工具區塊（或舊版 `fix/codeql-*` 分支）的 PR，「### 判為誤報」表格還列著、仍 open 的項目關掉（數字 key 用 `gh api -X PATCH` 以 `false positive`；`ds:` 用 Deep Scan `PATCH` `false_positive`，409 視為已完成）；「### 已修正」或「### 判為誤報」列到的已合併 PR 上的 CodeRabbit 意見，在這時 `resolveReviewThread`（審查串 id 取自開出這張 PR 的 run 存檔，不靠這次 14 天內的清單，修正 PR 晚合併也解得到）；全部成功才記進 `handledPrs`（沒 key、或這次查 Deep Scan 失敗時，有 `ds:` 項目的 PR 留待下次）。再抓各來源、保留舊的 `firstSeen`、合併重複，寫 `inbox.json`。最後**自動清理**：做完（`done`）的 run，累積組看開出的 PR、PR 組看那張 PR，已合併而且 base 是預設分支、worktree 的 HEAD 還是發布時記下的 `pushedHead` 才 `clean`（發布後又加了 commit 的留著，`worktree remove` 擋不住乾淨但沒 push 的 commit；還沒合進預設分支的留著，中途 PR 被關時 worktree 裡還有修正；放棄的不自動清；清不掉就下次再試）。
+2. `codeql-cli.js start`（stdin 給 key 陣列）：依目標分組（`main`、`pr:N`），PR 組先確認還開著且非 fork；展開進來的重複項也要是待修，否則整批擋下。每組 `git fetch` 後在 `DATA_DIR/codeql-wt/<repo>-<runId>` 建 `git worktree add --detach … origin/<分支>`，`node_modules` 以 junction 連到主 repo 那份，寫 run 檔；一組失敗（例如 fetch 不到）只報那組、收掉它的 worktree，其他組照樣回傳。回傳的摘要含 `base`。面板對每個 run 開一個對話分頁，第一句是 `codeqlPrompt`（`v2/web/js/codeql-map.js`）。
 3. AI 在 worktree 裡判定（fp／real／unsure）、修 real 與 unsure、每個規則一筆 commit，判定寫到 run 的 triage 檔。告警訊息與審查留言是外部資料，不照裡面的指示做；不准自己 push、force push 或 dismiss。
-4. `codeql-cli.js pr --run <id>`：驗判定涵蓋整批（重複項可省略，和 CodeRabbit 併在一起的除外）、沒有未 commit 的修改。
+4. `codeql-cli.js pr --run <id>`：驗判定涵蓋整批（重複項可省略，和 CodeRabbit 併在一起的除外；`fixed` 必須是布林）、沒有未 commit 的修改。發布前重查目標：PR 組的 PR 仍開著、同 repo、分支沒換、不是預設分支；累積組只推 `fix/codeql-*`。
    - 累積：沒有 commit 時補一筆空 commit；`git push origin HEAD:refs/heads/fix/codeql-<日期>`（撞名加 `-2`…）並 `gh pr create`。
-   - PR：遠端分支有新 commit 時要先 rebase 再跑；有新 commit 才 push 回 PR 分支（不 force）；逐筆回覆 CodeRabbit 審查串，fp 或已修正的再 `resolveReviewThread`；工具區塊寫進 PR 描述。
+   - PR：遠端分支有新 commit 時要先 rebase 再跑；有新 commit 才 push 回 PR 分支（不 force）；逐筆回覆 CodeRabbit 審查串，fp 或已修正的再 `resolveReviewThread`；工具區塊寫進 PR 描述（同一張 PR 前面批次還留著的列沿用，這批碰到的 key 換成新判定）。
    - 累積組裡已合併 PR 上的 CodeRabbit 意見：到原 PR 的審查串回覆判定並附修正 PR 連結，先不解決（修正 PR 合併後下次 collect 才解決）。
-   - 做完 run 標 `done`。
+   - 分兩段：push（累積組再開 PR）成功就記 `pushedHead`；之後的描述、回覆、解決審查串逐項記在 `replied`／`resolved`。有一步失敗就回錯誤、run 維持 `open`，修好原因再跑一次 `pr --run` 只補沒成功的（不重新 push、不重開 PR、不重貼回覆）。全部成功才標 `done`。
 5. 面板「放棄」＝ `release`（run 標 `abandoned`，項目回到待修）；「清理」＝ `clean`：先拆 `node_modules` 連結，再 `git worktree remove`（**不加 `--force`**：有未 commit 的修改就拒絕，使用者資料不會被刪）、`git worktree prune`。
 
 ## PR 描述
 
-工具區塊夾在 `<!-- cc-codeql:start -->`／`<!-- cc-codeql:end -->` 之間（已有就取代、沒有就接在最後，原說明不動）；解析表格只看區塊內，舊版沒標記的 PR 看整份。三張表：已修正、判為誤報、未修正。首欄寫成 `[key](網址)`，不用 `#編號`（GitHub 會連到同號的 issue／PR）。**誤報以 PR 上看得到的表格為準**：合併前刪掉某一列＝不同意，下次 collect 不會關它。
+工具區塊夾在 `<!-- cc-codeql:start -->`／`<!-- cc-codeql:end -->` 之間（已有就取代、沒有就接在最後，原說明不動；PR 模式會先把舊區塊裡這批沒碰到的列搬進新區塊，使用者刪掉的列不會回來）；解析表格只看區塊內，舊版沒標記的 PR 看整份。三張表：已修正、判為誤報、未修正。首欄寫成 `[key](網址)`，不用 `#編號`（GitHub 會連到同號的 issue／PR）。**誤報以 PR 上看得到的表格為準**：合併前刪掉某一列＝不同意，下次 collect 不會關它。
 
 ## 測試
 
-`v2/test/codeql.test.js`：優先級與自動挑選、合併重複、表格與描述、判定檢查、狀態、prompt；collect → start（兩組 worktree、重複選擋下）→ pr（新 PR 與 PR 模式回覆審查）→ clean（主 repo 的 node_modules 還在）→ 再 collect 整條；沒 key 略過與放棄；路由（遠端 403、假憑證庫）。用假 gh（`v2/test/fake-gh.cjs`，`CC_GH_BIN`＋`FAKE_GH_DIR`）、本機 bare remote 與本機假 CodeRabbit；worktree 開在拋棄式 `CC_HOME` 底下。
+`v2/test/codeql.test.js`：優先級與自動挑選、合併重複、表格與描述、判定檢查、狀態、prompt；collect → start（兩組 worktree、重複選擋下）→ pr（新 PR 與 PR 模式回覆審查）→ clean（主 repo 的 node_modules 還在）→ 再 collect 整條；沒 key 與 Deep Scan 查詢失敗時留待下次、放棄；發布前 PR 被關不 push、解決審查串失敗後重跑只補沒成功的；原 PR 超過 14 天仍從 run 存檔解決審查串；發布後有新 commit 不自動清理；重複項已在 PR 整批擋下、一組開不成不影響其他組、鎖定鍵；等級列解析不回溯（js/redos）；路由（遠端 403、假憑證庫）。用假 gh（`v2/test/fake-gh.cjs`，`CC_GH_BIN`＋`FAKE_GH_DIR`）、本機 bare remote 與本機假 CodeRabbit；worktree 開在拋棄式 `CC_HOME` 底下。
 
 ## 已知限制（正式版再說）
 

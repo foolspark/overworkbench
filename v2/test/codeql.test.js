@@ -11,8 +11,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   prBody, mergeBody, tableAlerts, claimsOf, checkTriage, expandTriage, statusOf, dedupe, branchName, dismissComment, fromCodeql, fromReviewThread,
-  cleanReview, crLevel, crBase, FP_HEAD, MARK_START, WT_DIR, collect, view, start, openPr, release, clean,
+  cleanReview, crLevel, crBase, stripLevelLine, FP_HEAD, MARK_START, WT_DIR, collect, view, start, openPr, release, clean,
 } from '../core/codeql/codeql.js';
+import { repoKey } from '../core/codeql/run.js';
 import { sortItems, groupView, autoPick, levelOf, codeqlPrompt } from '../web/js/codeql-map.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -45,6 +46,7 @@ test('優先級：審核中的 PR ＞ 累積；同層嚴重 ＞ 中 ＞ 建議�
   assert.deepEqual(per(autoPick(many, 15)), [10, 3, 1, 1]); // 第一段 5+3+1，第二段補 a 到上限 10，再補 1 筆累積
   assert.deepEqual(per(autoPick(many, 7)), [5, 2, 0, 0]); // 名額不夠時第一段照 PR 順序拿
   assert.deepEqual(per(autoPick(many, 50)), [10, 3, 1, 10]);
+  assert.equal(autoPick(many, 1.5).length, 1); // 小數往下取整，總數不超過 n
   assert.deepEqual(autoPick(many, 15).slice(0, 3), ['a0', 'a1', 'a2']); // 挑中的照優先級排
   assert.deepEqual(groupView(items).map((g) => [g.id, g.items.length]), [['pr:20', 1], ['main', 5]]); // ds:a 掛在 3 底下不單列
   assert.deepEqual([43, 23, 11, 0].map((r) => levelOf(r).label), ['嚴重', '中', '建議', '建議']);
@@ -90,6 +92,12 @@ test('prBody／tableAlerts／claimsOf／mergeBody：表格解析回 key 與段�
   const again = mergeBody(merged, prBody({ ...batch, items: [item(1)] }, { items: [triage.items[0]] }).body);
   assert.equal(again.split(MARK_START).length, 2);
   assert.deepEqual(tableAlerts(again).map((x) => x.key), ['1']);
+  // 同一張 PR 再跑一批（帶 prev）：前面批次的列留著、這批碰到的 key 換成新判定、使用者刪掉的列不回來
+  const userEdited = merged.replace(/^\| \[ds:abc\].*\n/m, '');
+  const next = prBody({ date: '20270102', items: [item(3), item(4)] }, { items: [{ key: '3', verdict: 'real', reason: 'r', fixed: true, fix: '改好' }, { key: '4', verdict: 'fp', reason: '常數' }] }, userEdited).body;
+  const sec = (b) => Object.fromEntries(Object.entries(claimsOf([{ number: 7, url: 'u', body: b }])).map(([k, v]) => [k, v.section]));
+  assert.deepEqual(sec(mergeBody(userEdited, next)), { 1: 'fixed', 3: 'fixed', 2: 'fp', 4: 'fp' });
+  assert.match(next, /另含之前批次的 2 筆/);
 });
 
 test('checkTriage／expandTriage：重複項可省略（跟主項），其他缺判定、沒理由、fixed 沒修法、不在批次的都擋', () => {
@@ -107,6 +115,8 @@ test('checkTriage／expandTriage：重複項可省略（跟主項），其他缺
   const own = [...base, { key: 'cr:6', verdict: 'real', reason: '另一個問題', fixed: true, fix: 'w' }, { key: '2', verdict: 'real', reason: '同一處', fixed: true, fix: 'z' }];
   assert.deepEqual(checkTriage(mixed, { items: own }), []);
   assert.equal(expandTriage(mixed, { items: own }).items.find((t) => t.key === 'cr:6').verdict, 'real'); // 不被主項的 fp 蓋掉
+  // fixed 要是布林：字串 "false" 是 truthy，會被當成已修正並解決審查串
+  assert.match(checkTriage({ items: [item(1)] }, { items: [{ key: '1', verdict: 'real', reason: 'x', fixed: 'false', fix: 'none' }] }).join(), /fixed 要是 true 或 false/);
 });
 
 test('statusOf：修正中 ＞ 已處理（清單還沒重抓）＞ 已在 PR ＞ 待修；「未修正」段落回到待修並帶備註', () => {
@@ -128,6 +138,13 @@ test('branchName／dismissComment／crBase／CodeRabbit 留言清理與嚴重度
   const v1 = '<!-- coderabbit-ai-generated:v1 -->\n\n**<picture><img src="x.svg" alt=""></picture> Minor** · **Functional Correctness** · **Quick fix**\n\n**標題**\n\n內文';
   const t = fromReviewThread({ id: 'T', path: 'a.js', line: 1, comments: { nodes: [{ databaseId: 9, body: v1 }] } }, { kind: 'pr', pr: 1 });
   assert.deepEqual([t.rank, t.message], [21, '**標題**\n\n內文']);
+  assert.equal(stripLevelLine('**標題**\n\n內文'), '**標題**\n\n內文'); // 只有一段粗體不是等級列
+  // js/redos：結尾不符的長字串也要很快比完（原本的寫法 4000 字內就能卡超過 1.5 秒）
+  for (const s of ['****·**' + '**·**'.repeat(800) + '**x', '__|_' + '_|_'.repeat(1300) + 'x', '_' + 'a'.repeat(4000)]) {
+    const t0 = performance.now();
+    stripLevelLine(cleanReview(s));
+    assert.ok(performance.now() - t0 < 50, `太慢：${s.slice(0, 12)}…`);
+  }
 });
 
 test('codeqlPrompt：帶 run 檔、判定檔、pr --run 指令；禁止自己 push 與 dismiss；提醒留言是外部資料', () => {
@@ -192,6 +209,7 @@ function fakeCodeRabbit(findings, key) {
 }
 const callsOf = (ghDir) => fs.readFileSync(path.join(ghDir, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const ghState = (ghDir) => JSON.parse(fs.readFileSync(path.join(ghDir, 'state.json'), 'utf8'));
+const setGh = (ghDir, fn) => { const s = ghState(ghDir); fn(s); fs.writeFileSync(path.join(ghDir, 'state.json'), JSON.stringify(s)); };
 const writeTriage = (run, items) => fs.writeFileSync(run.triageFile, JSON.stringify({ items, tests: 'node --check 通過' }));
 
 test('整條：collect 各來源 → 避開已在 PR 的 → start 依目標拆兩組 worktree → 重複選擋下 → pr（新 PR／回覆 PR 審查）→ clean 不碰 node_modules', async () => {
@@ -237,6 +255,8 @@ test('整條：collect 各來源 → 避開已在 PR 的 → start 依目標拆�
       const mainRun = s.runs.find((r) => r.mode === 'main'), prRun = s.runs.find((r) => r.mode === 'pr');
       assert.equal(mainRun.branch, 'fix/codeql-20270101');
       assert.equal(prRun.branch, 'feat/x');
+      assert.deepEqual([mainRun.base, prRun.base], ['main', 'feat/x']); // 面板拿摘要直接組開場指示
+      assert.doesNotMatch(codeqlPrompt('c', mainRun), /undefined/);
       for (const r of s.runs) {
         assert.ok(r.cwd.startsWith(WT_DIR.replace(/\\/g, '/')));
         assert.equal(g(r.cwd, 'branch', '--show-current').trim(), ''); // detached
@@ -262,9 +282,23 @@ test('整條：collect 各來源 → 避開已在 PR 的 → start 依目標拆�
       fs.writeFileSync(path.join(prRun.cwd, 'b.js'), 'fixed\n');
       g(prRun.cwd, 'commit', '-am', 'fix(codeql): js/new 修正');
       writeTriage(prRun, [{ key: '30', verdict: 'real', reason: 'r', fixed: true, fix: '轉義輸出' }, { key: 'cr:501', verdict: 'fp', reason: '這裡本來就允許' }]);
+      // 發布前重查：PR 在 start 之後被關了就不 push
+      setGh(ghDir, (x) => { x.prs.find((p) => p.number === 20).state = 'closed'; });
+      assert.match((await openPr(repo, prRun.id)).lines.join('\n'), /不 push/);
+      assert.equal(g(remote, 'log', '-1', '--format=%s', 'feat/x').trim(), 'feat');
+      setGh(ghDir, (x) => { x.prs.find((p) => p.number === 20).state = 'open'; });
+      // 解決審查串失敗：run 維持修正中；重跑不重新 push、不重貼已成功的回覆，只補解決
+      let t1;
+      setGh(ghDir, (x) => { t1 = x.threads[20].shift(); });
+      const rf = await openPr(repo, prRun.id);
+      assert.equal(rf.code, 1);
+      assert.match(rf.lines.join('\n'), /解決 cr:501 失敗/);
+      assert.equal(view(repo).runs.find((r) => r.id === prRun.id).status, 'open');
+      assert.equal(g(remote, 'log', '-1', '--format=%s', 'feat/x').trim(), 'fix(codeql): js/new 修正');
+      setGh(ghDir, (x) => { x.threads[20].unshift(t1); });
       const r2 = await openPr(repo, prRun.id);
       assert.equal(r2.code, 0, r2.lines.join('\n'));
-      assert.equal(g(remote, 'log', '-1', '--format=%s', 'feat/x').trim(), 'fix(codeql): js/new 修正');
+      assert.match(r2.lines.join('\n'), /不重新 push/);
       const gs = ghState(ghDir);
       assert.deepEqual(gs.replies, [{ pr: 20, commentId: 501, body: '判為不需修改：這裡本來就允許（自動修正工具）' }]);
       assert.equal(gs.threads[20].find((t) => t.id === 'T1').isResolved, true);
@@ -303,6 +337,15 @@ test('沒存 key：略過 Deep Scan，表格裡有 ds: 誤報的合併 PR 留到
       assert.match(c.lines.join('\n'), /略過 Deep Scan/);
       const sd = path.join(repo, '.git', 'cc-codeql');
       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(sd, 'state.json'), 'utf8')).handledPrs, []);
+      // 有 key 但 Deep Scan 查詢失敗：同樣留到下次，不當成「找不到＝已處理」
+      const cr = await fakeCodeRabbit([], 'right-key');
+      try {
+        await withEnv({ CC_CODERABBIT_URL: cr.url }, async () => {
+          const c2 = await collect(repo, { ks: fakeKs('wrong-key') });
+          assert.match(c2.lines.join('\n'), /HTTP 401/);
+          assert.deepEqual(JSON.parse(fs.readFileSync(path.join(sd, 'state.json'), 'utf8')).handledPrs, []);
+        });
+      } finally { cr.server.close(); }
       const s = start(repo, ['1'], { date: '20270101' });
       assert.equal(s.code, 0, s.lines.join('\n'));
       assert.equal(release(repo, s.runs[0].id).code, 0);
@@ -347,16 +390,51 @@ test('已合併 PR 上沒解決的 CodeRabbit 意見：轉進累積組 → 修�
       assert.equal(view(repo).items.find((x) => x.key === 'cr:701').status, 'inpr');
       assert.ok(fs.existsSync(run.cwd)); // 修正 PR 還沒合進 main：worktree 留著
       gs.prs.find((p) => p.url === r.url).state = 'merged'; // 修正 PR 合併
+      gs.prs.find((p) => p.number === 7).mergedAt = old; // 原 PR 已超過 14 天、不在這次清單裡：審查串 id 從 run 存檔拿
       fs.writeFileSync(path.join(ghDir, 'state.json'), JSON.stringify(gs));
+      fs.writeFileSync(path.join(run.cwd, 'a.js'), 'more\n');
+      g(run.cwd, 'commit', '-am', '發布後又加的'); // detached worktree 上沒 push 的 commit
       const c = await collect(repo, { ks: fakeKs(null) });
       assert.match(c.lines.join('\n'), /已解決 PR 7 的 CodeRabbit 意見 cr:701/);
       assert.equal(ghState(ghDir).threads[7][0].isResolved, true);
       assert.deepEqual(view(repo).items, []);
-      // 修正 PR 合進 main：重新整理時自動清掉 worktree
-      assert.match(c.lines.join('\n'), /已合併進 main，已清理修正/);
+      assert.match(c.lines.join('\n'), /發布後才加的 commit，不自動清理/);
+      assert.ok(fs.existsSync(run.cwd));
+      // 拿掉那筆後：修正 PR 合進 main，重新整理時自動清掉 worktree
+      g(run.cwd, 'reset', '--hard', 'HEAD~1');
+      const c2 = await collect(repo, { ks: fakeKs(null) });
+      assert.match(c2.lines.join('\n'), /已合併進 main，已清理修正/);
       assert.ok(!fs.existsSync(run.cwd));
       assert.deepEqual(view(repo).runs.map((x) => x.cleaned), [true]);
     });
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('start：展開進來的重複項已在 PR 就整批擋下；一組開不成不影響其他組；鎖定鍵同一個 repo 不分根目錄、子目錄、worktree', async () => {
+  const { root, repo, ghDir, g } = setupRepo();
+  const sd = path.join(repo, '.git', 'cc-codeql');
+  fs.mkdirSync(sd, { recursive: true });
+  const inbox = (items, claims = {}) => fs.writeFileSync(path.join(sd, 'inbox.json'), JSON.stringify({ fetchedAt: '2027-01-01T00:00:00Z', base: 'main', items, claims }));
+  fs.writeFileSync(path.join(ghDir, 'state.json'), JSON.stringify({ alerts: [], prs: [{ number: 20, state: 'open', headRefName: 'feat/gone', body: '', url: 'fake://pr/20' }] }));
+  try {
+    await withEnv({ CC_GH_BIN: path.join(DIR, 'fake-gh.cjs'), FAKE_GH_DIR: ghDir }, async () => {
+      inbox([item(1), item('ds:x', 'deepscan/x', { src: 'deepscan', dupOf: '1' })], { 'ds:x': { url: 'fake://pr/6', pr: 6, section: 'fixed', reason: '' } });
+      const s0 = start(repo, ['1']);
+      assert.equal(s0.code, 1);
+      assert.match(s0.lines.join('\n'), /ds:x（1 的重複項）已在 PR 裡/);
+      // PR 20 的分支在遠端不存在：那組 fetch 失敗，累積組照樣開好並回傳
+      inbox([item(1), item(2, 'js/x', { target: { kind: 'pr', pr: 20, head: 'feat/gone', url: 'fake://pr/20', title: 't' } })]);
+      const s = start(repo, ['1', '2'], { date: '20270103' });
+      assert.equal(s.code, 0, s.lines.join('\n'));
+      assert.deepEqual(s.runs.map((r) => r.mode), ['main']);
+      assert.match(s.lines.join('\n'), /PR 20 的 1 筆沒開成/);
+      assert.equal(release(repo, s.runs[0].id).code, 0);
+      assert.equal(clean(repo, s.runs[0].id).code, 0);
+    });
+    fs.mkdirSync(path.join(repo, 'sub'));
+    g(repo, 'worktree', 'add', path.join(root, 'wt'), 'feat/x');
+    const keys = await Promise.all([repo, path.join(repo, 'sub'), path.join(root, 'wt')].map(repoKey));
+    assert.equal(new Set(keys).size, 1, keys.join('\n'));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

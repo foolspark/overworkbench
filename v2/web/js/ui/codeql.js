@@ -21,7 +21,10 @@ export function openCodeql(dir) {
   const q = '?dir=' + encodeURIComponent(dir);
 
   async function reload() {
-    const [r, k] = await Promise.all([api.get('/api/codeql/inbox' + q), api.get('/api/codeql/key')]);
+    let r, k;
+    // 網路中斷時 api 會丟例外：清掉「讀取中…」、顯示錯誤，按鈕回到可按（重新整理可重試）
+    try { [r, k] = await Promise.all([api.get('/api/codeql/inbox' + q), api.get('/api/codeql/key')]); }
+    catch (e) { if (closed) return; st.loading = false; st.error = `讀取清單失敗：${e.message || e}`; render(); return; }
     if (closed) return;
     st.loading = false; st.keySaved = !!k.saved;
     if (!r.ok) { st.data = null; st.error = r.error || '讀取清單失敗'; render(); return; }
@@ -33,7 +36,7 @@ export function openCodeql(dir) {
   async function act(label, fn) {
     if (st.busy) return;
     st.busy = label; render();
-    try { await fn(); } finally { st.busy = ''; if (!closed) await reload(); }
+    try { await fn(); } catch (e) { toast(`操作失敗：${e.message || e}`, { err: true, ms: 8000 }); } finally { st.busy = ''; if (!closed) await reload(); }
   }
   const refresh = () => act('正在從各來源抓取…', async () => {
     const r = await api.post('/api/codeql/collect', { dir });
@@ -72,7 +75,7 @@ export function openCodeql(dir) {
     const expanded = st.open.has(it.key);
     return [h('tr', { class: can ? '' : 'off' },
       h('td', h('input', { type: 'checkbox', checked: st.checked.has(it.key), disabled: !can || !!st.busy,
-        on: { change: (e) => { if (e.target.checked) st.checked.add(it.key); else st.checked.delete(it.key); renderFoot(); } } })),
+        on: { change: (e) => { if (e.target.checked) st.checked.add(it.key); else st.checked.delete(it.key); renderFoot(); } } })), // 不整個重畫：焦點留在這一格
       h('td', h('span.cq-lv', { dataset: { lv: lv.id } }, lv.label)),
       h('td', h('span.cq-src', SRC_LABEL[it.src] || it.src), dups.length ? h('span.cq-dup', { title: dups.map((d) => `${SRC_LABEL[d.src] || d.src} ${d.key}`).join('\n') }, `＋${dups.length}`) : null),
       h('td', h('div.cq-t', { title: '點一下看訊息', on: { click: () => { if (expanded) st.open.delete(it.key); else st.open.add(it.key); render(); } } }, link(it.url, it.key), ' ', it.src === 'coderabbit' ? it.message.split('\n').find((l) => l.trim()) || it.title : it.title),
@@ -81,23 +84,30 @@ export function openCodeql(dir) {
     expanded && h('tr.cq-msg', h('td'), h('td', { colSpan: 4 }, h('pre', it.message || '（沒有訊息）')))];
   }
 
+  const groupBoxes = []; // 每組的全選框與它可勾的項目：逐列勾選時同步
   function listView(items) {
+    groupBoxes.length = 0;
     if (!items.length) return h('div.dim', st.data?.fetchedAt ? '清單是空的：沒有開著的告警或審查意見' : '還沒抓過，按「重新整理」');
     const dupMap = new Map(items.map((x) => [x.key, x]));
     return groupView(items).map((g) => {
       const can = g.items.filter(pickable);
       const all = can.length && can.every((x) => st.checked.has(x.key));
+      const box = h('input', { type: 'checkbox', checked: !!all, disabled: !can.length || !!st.busy,
+        on: { change: (e) => { for (const x of can) { if (e.target.checked) st.checked.add(x.key); else st.checked.delete(x.key); } render(); } } });
+      groupBoxes.push({ box, can });
       return h('div.cq-grp',
-        h('h4', h('label', h('input', { type: 'checkbox', checked: !!all, disabled: !can.length || !!st.busy,
-          on: { change: (e) => { for (const x of can) { if (e.target.checked) st.checked.add(x.key); else st.checked.delete(x.key); } render(); } } }), ' ', link(g.url, g.title)),
+        h('h4', h('label', box, ' ', link(g.url, g.title)),
           h('span.dim', `・${g.items.length} 筆，可修 ${can.length}`)),
         h('table.tri-tbl', h('tbody', g.items.flatMap((it) => row(it, dupMap)))));
     });
   }
 
-  const foot = { n: null, start: null };
+  const foot = { n: null, start: null, clear: null };
+  // 跟著勾選變的控制項：開始按鈕的筆數、清除勾選、各組全選框
   function renderFoot() {
     if (foot.start) foot.start.replaceChildren(withIcon('play', `開始修正（${st.checked.size} 筆）`));
+    if (foot.clear) foot.clear.disabled = !!st.busy || !st.checked.size;
+    for (const { box, can } of groupBoxes) box.checked = can.length > 0 && can.every((x) => st.checked.has(x.key));
   }
   function render() {
     const d = st.data;
@@ -112,13 +122,14 @@ export function openCodeql(dir) {
       notes.length ? h('div.tri-note', notes.join('\n')) : null,
       d && runsView(d.runs || []),
       d && h('div.cq-list', listView(d.items || []))].filter(Boolean));
-    foot.n = h('input.cq-n', { type: 'number', min: 1, max: 50, value: st.n, on: { change: (e) => { st.n = Math.max(1, Math.min(50, Number(e.target.value) || 15)); } } });
+    foot.n = h('input.cq-n', { type: 'number', min: 1, max: 50, step: 1, value: st.n, on: { change: (e) => { st.n = Math.max(1, Math.min(50, Math.floor(Number(e.target.value)) || 15)); e.target.value = st.n; } } });
     foot.start = h('button.primary', { disabled: !!st.busy, on: { click: startFix } });
+    foot.clear = h('button', { on: { click: () => { st.checked.clear(); render(); } } }, '清除勾選');
     renderFoot();
     L.setFoot(
       h('span.dim', '自動挑前'), foot.n, h('span.dim', '筆'),
       h('button', { disabled: !!st.busy || !d, title: '兩段式：每張審核中的 PR 先各取最嚴重的 5 筆，剩下名額照優先級補（PR ＞ 累積、嚴重 ＞ 建議）；每個對話最多 10 筆；之前沒修好的不自動挑', on: { click: () => { st.checked = new Set(autoPick(d.items, st.n)); render(); } } }, withIcon('wand-sparkles', '自動挑選')),
-      h('button', { disabled: !!st.busy || !st.checked.size, on: { click: () => { st.checked.clear(); render(); } } }, '清除勾選'),
+      foot.clear,
       foot.start);
   }
   render();

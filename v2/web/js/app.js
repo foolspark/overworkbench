@@ -224,15 +224,19 @@ const run = (cmd) => ({
 })[cmd]?.();
 // 修正清單（CC-149 先行版）：目前對話／分頁的專案；都沒有就請使用者從側欄專案右鍵開
 const openCodeqlHere = () => { const dir = currentConv()?.projectCwd || activeTab()?.cwd; return dir ? lazyCall('codeql', 'openCodeql', dir) : toast('先開一個那個專案的分頁，或在側欄專案上按右鍵「修正清單」', { err: true }); };
-// CodeRabbit User API key：只進系統憑證庫，值不回前端；輸入框用 password 不顯示原文；留空送出＝刪除
+// CodeRabbit User API key：只進系統憑證庫，值不回前端；輸入框用 password 不顯示原文。
+// 留空按確定＝不變（Enter 不會誤刪）；刪除要另外勾「刪除已存的 key」
 async function codeqlKey() {
   try {
     const { saved } = await api.get('/api/codeql/key');
-    const field = h('input.full', { type: 'password', placeholder: saved ? '已存一把；留空按確定＝刪除' : 'cr- 開頭的 User API key', autocomplete: 'off' });
-    const ok = await ask({ title: 'CodeRabbit API key', message: '給「修正清單」抓 Deep Scan 發現、關閉誤報用（要 User key、需 Security 讀寫權限）。只存在系統憑證庫。', extra: field });
-    if (ok !== true) return;
+    const field = h('input.full', { type: 'password', placeholder: saved ? '已存一把；輸入新的＝換掉，留空＝不變' : 'cr- 開頭的 User API key', autocomplete: 'off' });
+    const del = saved ? h('input', { type: 'checkbox' }) : null;
+    const extra = h('div', field, del && h('label.dim', { style: { display: 'block', marginTop: '8px' } }, del, ' 刪除已存的 key'));
+    const asked = ask({ title: 'CodeRabbit API key', message: '給「修正清單」抓 Deep Scan 發現、關閉誤報用（要 User key、需 Security 讀寫權限）。只存在系統憑證庫。', extra });
+    setTimeout(() => field.focus(), 0); // ask 預設把焦點放在確定鈕；排在它之後改到輸入框
+    if ((await asked) !== true) return;
     const v = field.value.trim();
-    const r = !v && saved ? await api.post('/api/codeql/key/remove') : v ? await api.post('/api/codeql/key', { value: v }) : null;
+    const r = v ? await api.post('/api/codeql/key', { value: v }) : del?.checked ? await api.post('/api/codeql/key/remove') : null;
     if (r) toast(r.ok ? (v ? '已存進系統憑證庫' : '已刪除 CodeRabbit API key') : r.error, r.ok ? {} : { err: true });
   } catch (e) { toast(e.message, { err: true }); }
 }

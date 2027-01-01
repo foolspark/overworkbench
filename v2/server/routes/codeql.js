@@ -6,7 +6,7 @@ import path from 'node:path';
 import { Store } from '../../core/store.js';
 import { DATA_DIR } from '../../core/paths.js';
 import { saveCrKey, removeCrKey, hasCrKey } from '../../core/codeql/codeql.js';
-import { runCli, CLI as cli } from '../../core/codeql/run.js';
+import { runCli, repoKey, CLI as cli } from '../../core/codeql/run.js';
 
 const LOCAL_ONLY = '只能在主機上操作';
 const STALE_MS = 60 * 60 * 1000;
@@ -17,7 +17,13 @@ export default function mountCodeql(app, ctx = {}) {
   const broadcast = ctx.broadcast || (() => {});
   const repos = new Store(path.join(DATA_DIR, 'codeql-repos.json'), (v) => ({ repos: Array.isArray(v?.repos) ? v.repos : [] }));
   const locks = new Map();
-  const serial = (dir, fn) => { const k = dir.toLowerCase(); const p = (locks.get(k) || Promise.resolve()).then(fn, fn); locks.set(k, p.catch(() => {})); return p; };
+  // 鎖定鍵＝共用 git 目錄：同一個 repo 從根目錄、子目錄或 worktree 進來都排同一條隊（改的是同一份 .git/cc-codeql）
+  const serial = async (dir, fn) => {
+    const k = await repoKey(dir);
+    const p = (locks.get(k) || Promise.resolve()).then(fn, fn);
+    locks.set(k, p.catch(() => {}));
+    return p;
+  };
   const dirOf = (req) => { const d = String(req.query.dir || req.body?.dir || ''); return d && path.isAbsolute(d) && fs.existsSync(d) && fs.statSync(d).isDirectory() ? path.resolve(d) : null; };
   const remember = (dir) => repos.update((s) => { if (!s.repos.some((r) => r.dir.toLowerCase() === dir.toLowerCase())) s.repos.push({ dir }); }).catch(() => {});
   const doCollect = (dir) => serial(dir, () => runCli(dir, ['collect'])).then((r) => { broadcast({ t: 'codeql', dir }); return r; });
