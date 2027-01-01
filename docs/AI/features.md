@@ -51,7 +51,7 @@
 - **檔案**：`features/feedback/server/feedback.js`；`v2/core/feedback.js`；`v2/core/applog.js`；`v2/web/js/ui/feedback.js`；`features/feedback/plugin.json`
 - **測試**：`v2/test/api.test.js`；`v2/test/applog.test.js`
 - **文件**：`docs/AI/plugins.md`
-- **不變量**：空內容在呼叫 agent／開瀏覽器前就擋下；環境資訊不含家目錄與使用者名稱；全新安裝也預設打開（manifest 的 defaultOn）；日誌寫入前遮掉家目錄、使用者名稱、這次的 token 與常見金鑰；只有使用者勾選才附進回報
+- **不變量**：空內容在呼叫 agent／開瀏覽器前就擋下；環境資訊不含家目錄與使用者名稱；全新安裝也預設打開（manifest 的 tier: recommended；舊規則 pluginBase 為 null 時由 v2/core/plugins.js 的 LEGACY_DEFAULT_ON 推導）；日誌寫入前遮掉家目錄、使用者名稱、這次的 token 與常見金鑰；只有使用者勾選才附進回報
 - **合併候選**：無
 
 ### grill
