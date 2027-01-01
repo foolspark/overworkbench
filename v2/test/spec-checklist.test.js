@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHECKLIST, reviewPrompt, patchPrompt } from '../core/spec/flow/prompts.js';
-import { renderSpec, lintSpec } from '../core/spec/flow/render.js';
+import { renderSpec, lintSpec, baselineLines } from '../core/spec/flow/render.js';
 import { createStore } from '../core/spec/store.js';
 import { createEngine } from '../core/spec/flow/pipeline.js';
 import { runClaude } from '../core/spec/flow/claude.js';
@@ -206,4 +206,12 @@ test('CC-102 草案與細分帶四類事實與用法；spec 本文輸出結構�
   const md = renderSpec(run, scaled(3), { meta: { version: 'v1' } });
   for (const k of ['## 結構事實', '區網與線上共用同一組按鈕、Explicit 導覽｜限制：不能只改線上', '## 專案管線連帶', '工具：tools/sort-loc 會重排整檔', '## 測試可行性', 'R1 EditMode：無先例｜測法：改原始碼斷言', '｜守：整份 Match.unity diff', '｜會紅：R1 改暫停頁就紅']) assert.ok(md.includes(k), k);
   assert.ok(md.indexOf('## 結構事實') < md.indexOf('## 相關測試') && md.indexOf('## 相關測試') < md.indexOf('## 變更紀錄'));
+});
+
+test('單行化：大量空白不會讓正規式回溯到平方時間（CodeQL polynomial-redos），輸出照舊', () => {
+  assert.equal(baselineLines({ id: 'B1', text: ' a \r\n\n  b\t\n c ' })[0], '- **B1** a b c');
+  assert.equal(baselineLines({ id: 'B1', text: 'a  b' })[0], '- **B1** a  b', '行內空白不動');
+  const t0 = performance.now();
+  baselineLines({ id: 'B1', text: ' '.repeat(100000) + 'x' });
+  assert.ok(performance.now() - t0 < 500, `花了 ${Math.round(performance.now() - t0)}ms`);
 });

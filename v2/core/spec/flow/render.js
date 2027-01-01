@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { CHECKLIST, AC_LIMIT, SLICE_AC_MAX } from './prompts.js';
 import { mustAnswer } from '../../brief.js';
 
-const one = (s) => String(s ?? '').replace(/\s*\r?\n\s*/g, ' ').trim();
+// 單行化：換行連同前後空白壓成一個空格。逐行 trim 再接起來，避免 /\s*\r?\n\s*/ 在大量空白上回溯成平方時間
+const one = (s) => String(s ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(' ');
 // 假設的信心標籤：待查證＝第 5 步讀不到檔的推測，開工時讀檔確認（不問人、不擋定案）
 const asmTag = (a) => (a.confidence === '待查證' ? '（開工時查證）' : `（信心：${a.confidence}）`);
 const cell = (s) => one(s).replace(/\|/g, '\\|') || '—';
