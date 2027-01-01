@@ -1,4 +1,5 @@
 // T-028 R10／R11、CC-92：側欄第二行與空白頁「接著上次的進度」的純邏輯特性測試（鎖現行輸出）
+import * as WS from './web-src.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sideMetaParts, emptyRecent, waitChip, hasOpenIssue } from '../web/js/sidebar-map.js';
@@ -95,7 +96,7 @@ test('AC10.2 側欄整列 title 只把 handoff.raw 那段換成 handoffTip，其
   assert.match(src, /import \{ handoffTip \} from '\.\.\/handoff-map\.js';/);
   assert.match(src, /title: \[c\.title, c\.projectCwd, when, handoffTip\(c\.handoff, new Date\(\)\), blocked && resumeBlockedText\(S\.agents, c\)\]\.filter\(Boolean\)\.join\('\\n'\)/);
   assert.doesNotMatch(src, /c\.handoff\?\.raw/);
-  assert.match(read('../web/js/tabs.js'), /接續：/);
+  assert.match(WS.js('js/tabs.js'), /接續：/);
 });
 
 test('CC-92 側欄第二行渲染 wait／missed、不渲染 span.next；空白頁仍是 span.next 且只截它', () => {
@@ -103,8 +104,9 @@ test('CC-92 側欄第二行渲染 wait／missed、不渲染 span.next；空白�
   assert.match(src, /h\('span\.ichip\.wait'/);
   assert.match(src, /h\('span\.missed'/);
   assert.doesNotMatch(src, /span\.next/);
-  assert.match(read('../web/js/app.js'), /h\('span\.next', r\.next\)/);
-  const css = read('../web/style.css');
+  // 空白頁清單在 T-041 S3 從 app.js 的 renderEmpty 搬到 ui/home.js（依據 T-041（D3 解凍））
+  assert.match(read('../web/js/ui/home.js'), /h\('span\.next', r\.next\)/);
+  const css = WS.css();
   assert.match(css, /\.conv \.m \{[^}]*display: flex/);
   assert.match(css, /\.conv \.m \.cache \{[^}]*min-width: 0[^}]*text-overflow: ellipsis/);
   assert.match(css, /\.conv \.m \.missed \{[^}]*flex: none[^}]*color: var\(--warn\)/);

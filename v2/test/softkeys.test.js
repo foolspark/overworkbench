@@ -1,5 +1,6 @@
 // 手機終端輸入（T-001 R11）：特殊鍵列的鍵→序列、長按連發、螢幕鍵盤避讓的計算、觸控位移→捲動行數都是純函式（web/js/softkeys-map.js），在這裡測。
 // 畫面與真的送進 PTY 的路徑靠 Electron 自檢（CC_BOOT_TOUCH＋CC_BOOT_SHOT_SCRIPT）；螢幕鍵盤、IME 只能真機驗。
+import * as WS from './web-src.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -68,7 +69,7 @@ test('換行鍵送的與桌面 Shift+Enter 相同（ESC+CR，claude 換行不送
   const { TUI } = await import('../core/agents/claude/tui.js');
   assert.equal(TUI.keys.newline, '\x1b\r'); assert.equal(softKeySeq('newline', { tui: TUI }), '\x1b\r');
   // #90：分頁的 profile 一律經 store.js 的 tabTui 取（tab.tui 整個不存在時退回）
-  assert.match(read('js/tabs.js'), /const nl = newlineKey\(tabTui\(tab\)\);\n[^\n]*e\.shiftKey[^\n]*feed\(tab, nl\)/, 'tabs.js 的 Shift+Enter 送 tui.keys.newline');
+  assert.match(WS.js('js/tabs.js').replace(/\r\n/g, '\n'), /const nl = newlineKey\(tabTui\(tab\)\);\n[^\n]*e\.shiftKey[^\n]*feed\(tab, nl\)/, 'tabs.js 的 Shift+Enter 送 tui.keys.newline');
   assert.match(read('js/softkeys.js'), /softKeySeq\(id, \{[^}]*tui: tabTui\(t\) \}\)/, '鍵列的換行帶分頁的 tui');
 });
 
@@ -90,13 +91,13 @@ test('鍵列只經 feed() 送輸入：不直接寫 WebSocket、不帶 fromPaste�
   const calls = js.match(/\bfeed\([^)]*\)/g) || [];
   assert.ok(calls.length >= 1, '要經 feed() 送');
   for (const c of calls) assert.equal(c.split(',').length, 2, 'feed() 只帶 (tab, 序列)，不可帶第三個參數：' + c);
-  const tabs = read('js/tabs.js');
+  const tabs = WS.js('js/tabs.js').replace(/\r\n/g, '\n');
   assert.ok(tabs.includes("if (norm && (fromPaste || d !== norm)) {"), '貼上去重只比對來自剪貼簿或帶 bracketed 標記的輸入');
   assert.ok(tabs.includes("if (norm === tab.lastPaste.key && now - tab.lastPaste.at < 800) { tab.lastPaste.at = now; return; }"));
 });
 
 test('鍵列的樣式跟寬度無關（放在手機斷點區塊之前）、只在 body.touch 顯示、鍵寬至少 44px、高 30px（#53） [T-001 AC11.1]', () => {
-  const css = read('style.css');
+  const css = WS.css().replace(/\r\n/g, '\n');
   const desk = css.slice(0, css.indexOf('@media not all and (max-width: 768px)'));
   assert.ok(desk.includes('#softkeys { display: none; }'), '預設不顯示');
   assert.match(desk, /body\.touch #softkeys:not\(\[hidden\]\) \{ display: flex;[^}]*overflow-x: auto;/);
@@ -269,7 +270,7 @@ test('鍵列是不是預設 (#55 追加)：順序與顯示都要是預設（設�
 });
 
 test('鍵列上沒有排序模式（#55 定案）：長按 kbd 不做事、鍵列只有點按／連發／左右滑動；排序與顯示在齒輪鈕開的清單裡', () => {
-  const js = read('js/softkeys.js'), css = read('style.css');
+  const js = read('js/softkeys.js'), css = WS.css().replace(/\r\n/g, '\n');
   for (const gone of ['sort-mode', 'sk-tools', 'sk-done', 'setSorting', 'onHold']) {
     assert.ok(!js.includes(gone), 'softkeys.js 不再有 ' + gone);
     assert.ok(!css.includes(gone), 'style.css 不再有 ' + gone);
@@ -293,7 +294,7 @@ test('齒輪鈕（#55 定案）：在 click 才開清單（pointerup 就開的�
   assert.match(sheet, /holdToSort\(e, r, \{[^}]*axis: 'y'/, '上下拖曳，沿用 dragsort.js');
   assert.match(sheet, /items: \(\) => \[\.\.\.list\.querySelectorAll\('\.skl-row:not\(\.fixed\)'\)\]/, 'Enter（固定在最右）不參與排序，別的鍵拖過去也不跟它換位');
   assert.match(sheet, /disabled: !!k\.keep/, '齒輪鈕的顯示切換停用');
-  assert.match(read('style.css'), /\.skl-box button:disabled \{ pointer-events: none; \}/, '停用的切換鈕不吃觸控：disabled 按鈕收不到 mousedown，圖層擋不到焦點轉移（自檢實測點了焦點跑到 body）');
+  assert.match(WS.css().replace(/\r\n/g, '\n'), /\.skl-box button:disabled \{ pointer-events: none; \}/, '停用的切換鈕不吃觸控：disabled 按鈕收不到 mousedown，圖層擋不到焦點轉移（自檢實測點了焦點跑到 body）');
   assert.match(sheet, /'aria-pressed': String\(!hidden\)/);
 });
 
@@ -355,7 +356,7 @@ test('動作列自動收起（#56）：螢幕鍵盤一開就收、切分頁、�
 });
 
 test('動作列的開合樣式（#56）：只在 body.touch 收著、鍵盤開著時連「動作」鍵一起藏；不改 #actionbar[hidden] 與桌面；Enter 釘在鍵列右緣', () => {
-  const css = read('style.css');
+  const css = WS.css().replace(/\r\n/g, '\n');
   const desk = css.slice(0, css.indexOf('@media not all and (max-width: 768px)'));
   assert.ok(desk.includes('html:not(.acts-open) body.touch #actionbar, html.kb-open body.touch #actionbar { display: none; }'), '觸控裝置上平時收著、鍵盤開著一律不顯示；只寫「藏」的規則');
   assert.ok(desk.includes('html.kb-open #softkeys button[data-k="actions"] { display: none; }'), '鍵盤開著時「動作」鍵也藏');

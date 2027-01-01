@@ -5,7 +5,7 @@
 ## 範圍
 
 - 涵蓋：`v2/web/style.css` 開頭的 `:root` motion tokens 與全域 `@media (prefers-reduced-motion: reduce)`、全站所有 `transition`／`animation` 的引用方式、`v2/test/motion.test.js`（靜態守門）、`electron/main.js` 的 `CC_BOOT_REDUCED_MOTION`（自檢模擬減少動態）
-- 相關 issue：spec #96（動態規範）與子票 #101（本文件、tokens、CSS 遷移）、#102（JS 動畫時長模組）、#103（按鈕 hover／`:active`／`:focus-visible` 與審計附錄）、#104（圖層、選單、toast 的進出場）、#105（桌面側欄／資訊欄開關的進出場）、#106（分頁與對話清單項目的進出場）；#99（側欄／資訊欄、分頁、清單的結構動態，含 `#terms` 實測）；#95（圖示點擊動態）
+- 相關 issue：spec #96（動態規範）與子票 #101（本文件、tokens、CSS 遷移）、#102（JS 動畫時長模組）、#103（按鈕 hover／`:active`／`:focus-visible` 與審計附錄）、#104（圖層、選單、toast 的進出場）、#105（桌面側欄／脈絡開關的進出場）、#106（分頁與對話清單項目的進出場）；#99（側欄／脈絡、分頁、清單的結構動態，含 `#terms` 實測）；#95（圖示點擊動態）
 - 相關人類文件：無
 
 ## Tokens（命名是契約，下游票照名字引用，不要改名）
@@ -58,7 +58,7 @@
 
 ## 與終端 refit 的關係（#99 實測）
 
-- #99 實測（#105 之前的舊行為，現況見下方「側欄與資訊欄開關」）：桌面側欄／資訊欄開關（`toggleLayout`，body 的 `no-side`／`no-insp`）是 `display: none` 直接切換；`#terms` 寬度一步跳變，ResizeObserver 只觸發一次，`tabs.js` 的 ResizeObserver 還有 60ms debounce，所以 `fitTab()` 只在版面落定後跑一次。
+- #99 實測（#105 之前的舊行為，現況見下方「側欄與脈絡開關」）：桌面側欄／脈絡開關（`toggleLayout`，body 的 `no-side`／`no-insp`）是 `display: none` 直接切換；`#terms` 寬度一步跳變，ResizeObserver 只觸發一次，`tabs.js` 的 ResizeObserver 還有 60ms debounce，所以 `fitTab()` 只在版面落定後跑一次。
 - `fitTab()` 會送 PTY `size`，牽動多前端共用終端的尺寸規則（#49，`docs/AI/termshare.md`）。所以**任何會讓 `#terms` 或其祖先寬高連續變化的動畫都不可以做**：版面一步到位，只對面板內容做 `transform`／`opacity`；關閉要先播退場（animation＋`animationend`＋逾時保險）再切版面 class。
 - 手機抽屜是 `position: absolute` 疊在內容上、只動 `transform`，不改 `#terms` 尺寸，所以可以有過渡。
 
@@ -103,7 +103,7 @@
 
 1. 圖層關閉方式：原為同步 `layer.remove()`，#104 改為先退場再移除（見下節）。
 2. `.menu`、`.toast`：原無進出場，#104 補上。
-3. 桌面側欄／資訊欄開合：原為 `display: none` 直接切換，#105 補上進出場（見「側欄與資訊欄開關」）。
+3. 桌面側欄／脈絡開合：原為 `display: none` 直接切換，#105 補上進出場（見「側欄與脈絡開關」）。
 4. 分頁、列表項目不可鍵盤聚焦：`:focus-visible` 規則已備好，但要有 `tabindex`＋Enter／Space 處理才有意義，屬鍵盤操作的產品決策，本票不做。
 5. 觸控 `:active`：Electron 自檢用 CDP 觸控注入量不到 `:active`（`:hover` 也是 false），只能實機驗；按鈕 44px 尺寸未變。
 6. 自檢工具：`mouse`／`tap` 步驟新增 `during`（按住 `hold` 毫秒時量一次）；`mouse` 座標依 `webContents.getZoomFactor()` 換算（頁面縮放≠1 時原本會點歪）。
@@ -116,9 +116,9 @@
 - 量測（Electron，`CC_BOOT_SHOT_SCRIPT` 的 `js` 步驟；`CC_BOOT_REDUCED_MOTION` 是「有設就開」，要關得 unset 而非設 0）：一般模式圖層 `layer-out` 0.156s、關閉當下元素仍在、`inert`、`pointer-events: none`，約 165ms 後移除；選單 0.104s、toast 0.104s；連續 12 次開關＋重複 close：`onClose` 12 次、`#layers` 無殘留。減少動態：全部同步移除（0ms）。
 - 測試：`test/leave.test.js`（假元素：移除時機、逾時保險、減少動態、守門 layer.js 不直接 remove）、`motion-map.test.js` 的 `leaveDeadline`、`motion.test.js` 的 #104 CSS 守門。
 
-## 側欄與資訊欄開關（#105，`v2/web/js/panelfx.js`）
+## 側欄與脈絡開關（#105，`v2/web/js/panelfx.js`）
 
-- 版面仍一步到位，只動面板內容：開＝當下拿掉 `no-side`／`no-insp`（#terms 變一次）再加 `.entering`（`panel-in`，slow＋ease-out）；關＝先加 `.leaving`＋`inert`（`panel-out`，slow-out＋ease-in、forwards、`pointer-events: none`），等面板**自己的、名稱相符的** `animationend`（或逾時保險）才加 class，終端那時才 fit。位移 `--panel-dx`（側欄 -12px、資訊欄 12px，往所在邊緣）；退場中旁邊的 gutter 不能拖。
+- 版面仍一步到位，只動面板內容：開＝當下拿掉 `no-side`／`no-insp`（#terms 變一次）再加 `.entering`（`panel-in`，slow＋ease-out）；關＝先加 `.leaving`＋`inert`（`panel-out`，slow-out＋ease-in、forwards、`pointer-events: none`），等面板**自己的、名稱相符的** `animationend`（或逾時保險）才加 class，終端那時才 fit。位移 `--panel-dx`（側欄 -12px、脈絡 12px，往所在邊緣）；退場中旁邊的 gutter 不能拖。
 - `toggleLayout` 的方向看 `panelShown()`（退場中＝已關），**不看 body 的 class**；layout 按下當下就存；`setPanel` 的 `onLayout` 只在 class 真的切換時呼叫（補 window `resize`）。退場中再按＝取消退場（版面沒動、0 次 RO；內容從透明度 0 重新進場）；進場中再按＝轉退場（從透明度 1 起播）。這兩個跳點是已知取捨，手感留給 #99 的人工驗收。減少動態＝同步切換，與 #105 之前完全相同。
 - 「等自己的 animationend 或逾時」的核心在 `leave.js` 的 `whenAnimationDone(el, name, ms, fn)`（回傳取消函式），`leave()` 也用它。
 - 手機區塊對 `.entering`／`.leaving` 設 `animation: none`（JS 在手機只走抽屜，這只防跨斷點時殘留的一次，由逾時保險收尾）。

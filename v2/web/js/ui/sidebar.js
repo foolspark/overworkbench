@@ -4,10 +4,10 @@ import { api, bus } from '../api.js';
 import { S, loadConvs, saveAppState, plug, convColor, canLifecycle, bgOk } from '../store.js';
 import { tabOf, openConversation, activeTab, openTerminal } from '../tabs.js';
 import { menu, ask, confirmBox } from './layer.js';
-import { lazyCall } from '../lazy.js';
 import { openTranscript } from './transcript.js';
 import { openNewConversation } from './newconv.js';
-import { myBadge, issuesFor, openIssues } from './issues.js';
+import { myBadge, issuesFor } from './issues.js';
+import { openTaskTab } from './inspector.js';
 import { holdToSort, flashDrop } from './dragsort.js';
 import { isMobile } from '../mobile.js';
 import { onContextMenu } from '../longpress.js';
@@ -124,10 +124,10 @@ function group(key, title, convs, { act, cwd, defaultClosed = false, showProject
   const head = h('div.grp-h', { title: ppin ? '長按可上下拖曳調整釘選專案的順序' : null, on: { click: () => toggleGroup(key, defaultClosed) } },
     h('span.tw', icon('chevron-down')), convs.some(isUnread) && h('span.newr', { title: '這裡有 Claude 的新回應還沒看' }),
     h('span.gt', title), h('span.n', `(${convs.length})`),
-    cwd && myBadge(issuesFor(cwd), { onClick: (e) => { e.stopPropagation(); openIssues(cwd); } }),
+    cwd && myBadge(issuesFor(cwd), { onClick: (e) => { e.stopPropagation(); openTaskTab(cwd); } }),
     // 按鈕平常不佔位，滑過才出現；釘選鈕兼當釘選標記、放最右邊，常駐且不會因「＋」出現而移位
     cwd && h('span.gacts',
-      plug.on('handoff.triage-btn', 'claude') && h('button.icon.gact', { title: '盤點這個專案的對話、待辦與 git', on: { click: (e) => { e.stopPropagation(); lazyCall('triage', 'openTriage', cwd); } } }, icon('scan-search')), // CC-113
+      plug.on('handoff.triage-btn', 'claude') && h('button.icon.gact', { title: '盤點這個專案的對話、待辦與 git', on: { click: (e) => { e.stopPropagation(); openTaskTab(cwd); } } }, icon('scan-search')), // CC-113
       h('button.icon.gact', { title: '在這個專案開新對話', on: { click: (e) => { e.stopPropagation(); openNewConversation({ cwd }); } } }, icon('plus')),
       pkey && h('button.icon.gact', { class: ppin ? 'pinned' : '', title: ppin ? '取消釘選專案' : '釘選專案（排到最上面）', on: { click: (e) => { e.stopPropagation(); pinProject(pkey); } } }, ppin ? [icon('pin', 'pin-on'), icon('pin-off', 'pin-off')] : icon('pin'))));
   const rows = () => (split ? [...byProject(convs)].map(([k, cs]) => folder(key + ':' + k, cs, { act, defaultClosed }))
@@ -137,7 +137,7 @@ function group(key, title, convs, { act, cwd, defaultClosed = false, showProject
   if (pkey) onContextMenu(head, (x, y) => { // 右鍵；觸控長按（手機沒有右鍵）
     menu(x, y, [
       cwd && { icon: 'terminal', label: '在這裡開 Terminal', fn: () => openTerminal(cwd) }, // 乾淨的 shell（docs/AI/terminal.md）
-      plug.on('handoff.triage-menu', 'claude') && cwd && { icon: 'scan-search', label: '盤點', fn: () => lazyCall('triage', 'openTriage', cwd) }, // T-031：對話／待辦／git 一鍵盤點
+      plug.on('handoff.triage-menu', 'claude') && cwd && { icon: 'scan-search', label: '盤點', fn: () => openTaskTab(cwd) }, // T-031：對話／待辦／git 一鍵盤點
       { icon: ppin ? 'pin-off' : 'pin', label: ppin ? '取消釘選專案' : '釘選專案（排到最上面）', fn: () => pinProject(pkey) },
       ...(convs.some(canLifecycle) ? ['sep', { icon: 'archive', label: `全部歸檔（${convs.filter(canLifecycle).length}）…`, fn: () => archiveAll(convs[0].project, convs) }] : []), // 存檔唯讀的 agent 不算（#86）
     ]);

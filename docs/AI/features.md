@@ -45,7 +45,7 @@
 
 - 宣告：`features/feedback/module.json`
 - **目的**：意見回報：用白話寫，AI 整理成固定格式並附上遮掉使用者名稱的環境資訊，開好預填內容的 GitHub Issue 頁，由使用者自己按送出
-- **入口**：`mountFeedback`（`v2/server/index.js:418`）；頂列 fb-btn（`v2/web/index.html:30`）
+- **入口**：`mountFeedback`（`v2/server/index.js:418`）；設定 → 關於的意見回報列（about-feedback）（`v2/web/js/ui/settings.js:591`）
 - **資料**：cc-client 的回報副本；cc-client/logs/app.log（CC-65 日誌檔，輪替 3 份）
 - **app 外讀寫**：〔開〕用系統瀏覽器開 GitHub Issue 預填頁（不自動送出）（`v2/core/browser.js`）
 - **檔案**：`features/feedback/server/feedback.js`；`v2/core/feedback.js`；`v2/core/applog.js`；`v2/web/js/ui/feedback.js`；`features/feedback/plugin.json`
@@ -58,23 +58,23 @@
 
 - 宣告：`features/grill/module.json`
 - **目的**：需求問答：照 grilling 設計樹逐輪出題，在面板逐題點選作答直到有共識；另含對話版「一次問完」（Claude 寫題目檔、工作台開面板）
-- **入口**：`mountGrill`（`v2/server/index.js:420`）；頂列 grill-btn（`v2/web/index.html:20`）；對話版一次問完：asks/<終端 id>.json 監看，開分頁時注入 CC_WB_ASK（`v2/server/watchhub.js`）
+- **入口**：`mountGrill`（`v2/server/index.js:420`）；頂列 req-btn（「需求」選單：問答釐清）（`v2/web/index.html:30`）；對話版一次問完：asks/<終端 id>.json 監看，開分頁時注入 CC_WB_ASK（`v2/server/watchhub.js`）
 - **資料**：cc-client 的 grill 執行紀錄（features/grill/lib/grill-run.js）；cc-client/asks/<終端 id>.json（一次問完的題目檔）
 - **app 外讀寫**：〔寫〕Claude 端元件（skill）經插件安裝進 Claude 的 scope（`v2/plugins/grill/claude/.claude-plugin/plugin.json`）
 - **檔案**：`v2/server/watchhub.js`；`features/grill/server/grill.js`；`v2/core/grill.js`；`features/grill/lib/grill-run.js`；`v2/web/js/ui/grill.js`；`v2/web/js/ui/grillrun.js`；`features/grill/plugin.json`
 - **測試**：`v2/test/grill.test.js`；`v2/test/grill-run.test.js`；`v2/test/grill-brief.test.js`；`v2/test/grill-prefs-api.test.js`
 - **文件**：`docs/AI/plugins.md`；`docs/AI/brief.md`
 - **不變量**：面板版全程不碰對話；對話版只在插件開著時才把題目檔位置（CC_WB_ASK）告訴 claude，看開關不看 declOn；背景呼叫一律經 core/bgjobs.js 的 runBackground
-- **合併候選**：`vibe`：同屬需求三段，入口可收成一顆「需求」按鈕；交給後續 R4 的 spec（D6）；`spec`：同屬需求三段，共用 brief 與升級按鈕；交給後續 R4 的 spec（D6）
+- **合併候選**：`vibe`：同屬需求三段；已由 T-042 收成「需求」入口；`spec`：同屬需求三段，共用 brief 與升級按鈕；已由 T-042 收成「需求」入口
 
 ### handoff
 
 - 宣告：`features/handoff/module.json`
 - **目的**：接續與待辦：對話結尾的「接續」小報告＋各工作目錄的跨對話待辦（ISSUES.md），離開再回來 30 秒看懂停在哪；詳細接續文件（T-026／CC-73、CC-82）：手動「用詳細接續開新對話」時，壓縮過的對話用壓縮摘要，否則本機擷取事實＋最後幾則回覆直接寫檔（CC-83，都不叫模型）
-- **入口**：`mountHandoffFull`（`v2/server/index.js:413`）；`mountIssues`（`v2/server/index.js:412`）；側欄 issues-btn（`v2/web/index.html:43`）；handoff 監看（claude 的家裡的 handoff/）（`v2/server/watchhub.js`）；盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）（`v2/web/js/ui/triage.js`）；側欄右鍵與 CC-72 小卡「用詳細接續開新對話」（`v2/web/js/ui/handoff-full.js`）
+- **入口**：`mountHandoffFull`（`v2/server/index.js:413`）；`mountIssues`（`v2/server/index.js:412`）；側欄 issues-btn（`v2/web/index.html:51`）；handoff 監看（claude 的家裡的 handoff/）（`v2/server/watchhub.js`）；盤點面板（待辦標題列與側欄專案標題列圖示 triage-btn、側欄專案右鍵 triage-menu，經 lazy.js 載入；建議順序以表格呈現，每列帶編號、驗收方案（步驟＋通過條件）與「交給 Claude」按鈕，被擋住或等外部時不能按）（`v2/web/js/ui/triage.js`）；側欄右鍵與 CC-72 小卡「用詳細接續開新對話」（`v2/web/js/ui/handoff-full.js`）
 - **資料**：各工作目錄的 ISSUES.md 與 ISSUES-archive.md（已結案的歸檔）；claude 的家裡的 handoff/（含 T-026 的 <id>-brief.md；CC-82 之前的 <id>-full.md 不再讀寫）
 - **app 外讀寫**：〔讀寫〕讀寫使用者工作目錄的 ISSUES.md（只限已知專案目錄）（`features/handoff/server/issues.js:27`）；〔寫〕Claude 端 hook（Stop hook 檢查接續報告）經插件安裝進 Claude 的 scope（`v2/plugins/handoff/claude/.claude-plugin/plugin.json`）；〔寫〕SessionStart hook 把已結案的待辦從 ISSUES.md 搬到同目錄 ISSUES-archive.md（已結案達 20 條、非 resume）（`v2/plugins/handoff/claude/scripts/issues-hint.cjs:72`）
-- **檔案**：`v2/server/watchhub.js`；`features/handoff/server/issues.js`；`v2/server/routes/known-dirs.js`；`v2/core/issues.js`；`v2/web/js/ui/issues.js`；`v2/web/js/handoff-map.js`；`v2/web/js/sendto-map.js`；`features/handoff/plugin.json`；`v2/web/js/fullho-map.js`；`features/handoff/lib/fullho.js`；`features/handoff/server/handoff-full.js`；`v2/web/js/ui/handoff-full.js`；`features/handoff/lib/triage.js`；`v2/web/js/triage-map.js`；`v2/web/js/ui/triage.js`；`v2/web/js/issue-line.js`；`tools/gen-hook-parser.mjs`
+- **檔案**：`v2/server/watchhub.js`；`features/handoff/server/issues.js`；`v2/server/routes/known-dirs.js`；`v2/core/issues.js`；`v2/web/js/ui/issues.js`；`v2/web/js/handoff-map.js`；`v2/web/js/sendto-map.js`；`features/handoff/plugin.json`；`v2/web/js/fullho-map.js`；`features/handoff/lib/fullho.js`；`features/handoff/server/handoff-full.js`；`v2/web/js/ui/handoff-full.js`；`features/handoff/lib/triage.js`；`v2/web/js/triage-map.js`；`v2/web/js/ui/triage.js`；`v2/web/js/issue-line.js`；`tools/gen-hook-parser.mjs`；`v2/web/css/issues.css`；`v2/web/css/triage.css`
 - **測試**：`v2/test/issue-line.test.js`；`v2/test/issue-line-single-source.test.js`；`v2/test/issue-line-docs.test.js`；`v2/test/triage-id-source.test.js`；`v2/test/api.test.js`；`v2/test/core.test.js`；`v2/test/plugins.test.js`；`v2/test/handoff-map.test.js`；`v2/test/sendto-map.test.js`；`v2/test/fullho-map.test.js`；`v2/test/fullho.test.js`；`v2/test/triage-route.test.js`；`v2/test/triage-ui.test.js`；`v2/test/triage-map.test.js`
 - **文件**：`docs/AI/plugins.md`；`docs/AI/handoff-full.md`
 - **不變量**：共用：v2/server/routes/known-dirs.js（knownDirsOf 已知專案白名單）同時被 routes/git.js 用，故留在核心路由目錄、features/handoff 與核心都從那裡 import；待辦行格式與 ISSUE_RE／ASK_HEAD_RE 以 v2/web/js/issue-line.js 為單一來源（core、盤點、前端直接引用；兩支 hook 的內嵌區塊由 tools/gen-hook-parser.mjs 產生），守門測試 v2/test/issue-line.test.js、v2/test/issue-line-single-source.test.js 比對三端一致；插件開關一變就 touch 對話快照，觸發重掃（v2/server/index.js 的 handoffOn）；未知目錄的寫入一律拒絕；編號與查詢一律把 ISSUES-archive.md 一起算（歸檔在前、同 id 以 ISSUES.md 為準），不然新編號會撞到已歸檔的條目；詳細接續零注入：只在使用者按「用詳細接續開新對話」時讀存檔寫 brief，絕不往任何終端寫字、沒有背景排程；擷取不帶工具輸出、檔案內容、憑證，也不叫模型（docs/specs/T-026_詳細接續文件.md 的 CC-82、CC-83 變更）
@@ -84,7 +84,7 @@
 
 - 宣告：`features/knowledge/module.json`
 - **目的**：知識庫：跨專案的技術筆記、筆記、專案記憶與 Skills 一處瀏覽；把對話裡踩過的坑萃取成技術筆記，並維護 tech-kb/INDEX.md 回流給之後的對話
-- **入口**：`mountKnowledge`（`v2/server/index.js:409`）；側欄 kb-btn（`v2/web/index.html:42`）；tech-kb 監看與 INDEX 重建（`v2/server/watchhub.js`）
+- **入口**：`mountKnowledge`（`v2/server/index.js:409`）；側欄 kb-btn（`v2/web/index.html:50`）；tech-kb 監看與 INDEX 重建（`v2/server/watchhub.js`）
 - **資料**：claude 的家裡的 tech-kb/（技術筆記與 INDEX.md）
 - **app 外讀寫**：〔讀寫〕讀寫 ~/.claude/tech-kb 與讀 ~/.claude 的 skills、專案記憶（claude 沒啟用就不碰）（`v2/core/knowledge.js`）
 - **檔案**：`v2/server/watchhub.js`；`features/knowledge/server/knowledge.js`；`v2/core/knowledge.js`；`v2/core/harvest.js`；`v2/web/js/ui/knowledge.js`；`features/knowledge/plugin.json`
@@ -123,10 +123,10 @@
 
 - 宣告：`features/remote/module.json`
 - **目的**：遠端存取：經 Tailscale 讓配對過的手機或另一台電腦用瀏覽器操作這台電腦上的工作台；兩個 listener、閘門、配對、裝置管理、自動管理 tailscale serve、切換電腦
-- **入口**：`mountRemote`（`v2/server/index.js:421`）；遠端入口 listener 與閘門（remoteHandler）（`v2/server/index.js`）；設定 → 遠端存取、頂列 pc-btn（切換電腦）（`v2/web/index.html:18`）
+- **入口**：`mountRemote`（`v2/server/index.js:421`）；遠端入口 listener 與閘門（remoteHandler）（`v2/server/index.js`）；設定 → 遠端存取、頂列 pc-btn（切換電腦）（`v2/web/index.html:29`）
 - **資料**：cc-client 的 devices.json（配對過的裝置）
 - **app 外讀寫**：〔寫〕執行 tailscale serve 設定對外埠（只收自己設的）（`v2/core/remote.js`）
-- **檔案**：`features/remote/server/remote.js`；`v2/core/remote.js`；`v2/web/js/ui/remote.js`；`v2/web/js/remotewizard.js`；`v2/web/js/ui/peers.js`；`v2/web/js/peerlist.js`；`features/remote/plugin.json`
+- **檔案**：`features/remote/server/remote.js`；`v2/core/remote.js`；`v2/web/js/ui/remote.js`；`v2/web/js/remotewizard.js`；`v2/web/js/ui/peers.js`；`v2/web/js/peerlist.js`；`features/remote/plugin.json`；`v2/web/css/remote.css`
 - **測試**：`v2/test/remote.test.js`；`v2/test/remote-wizard.test.js`
 - **文件**：`docs/AI/remote.md`
 - **不變量**：請求是不是遠端只看它從哪個 listener 進來；閘門在所有路由、靜態檔、token 注入之前，讀不到資料一律拒絕；tailscale serve 一律帶逾時並整組終止；啟動不等 tailscale（背景執行，v2/test/remote.test.js:1450）；遠端裝置打插件 API 一律 403
@@ -136,14 +136,14 @@
 
 - 宣告：`features/spec/module.json`
 - **目的**：需求規格：把原始需求自動跑完分類 → 詳細掃描 → 一次問完（追問到沒有問題）→ 草案與審查（企劃大綱）→ 寫出規格（細分 AC 與切片、自我審查最多 3 輪），在目標專案輸出 spec，並一鍵開新對話照 spec 開發
-- **入口**：`mountSpec`（`v2/server/index.js:419`）；頂列 spec-btn（`v2/web/index.html:21`）；Ctrl+K 指令 spec 與更多選單（`features/spec/plugin.json`）
+- **入口**：`mountSpec`（`v2/server/index.js:419`）；頂列 req-btn（「需求」選單：完整規格、規格＋全自動開發）（`v2/web/index.html:30`）；Ctrl+K 指令 spec 與更多選單（`features/spec/plugin.json`）
 - **資料**：目標專案的 docs/specs/<編號>_*.md 與 _evidence/；cc-client 的 spec 執行紀錄（v2/core/spec/store.js）；目標專案 ISSUES.md 的 ticket 行
 - **app 外讀寫**：〔寫〕在目標專案寫 docs/specs 與 ISSUES.md（使用者指定的工作目錄）（`v2/core/spec/flow/render.js`）；〔讀〕對目標專案跑 git log／git status（traceSource）（`v2/core/spec/git.js`）；〔寫〕在 ~/.claude/agents 裝全自動開發的切片子代理 cc-slice.md（只覆寫工作台裝的版本）（`v2/core/spec/toolchain/agent.js:24`）
-- **檔案**：`features/spec/server/spec.js`；`v2/core/spec/flow/pipeline.js`；`v2/core/spec/flow/claude.js`；`v2/core/spec/flow/render.js`；`v2/core/spec/store.js`；`v2/core/spec/devmark.js`；`v2/core/spec/recent.js`；`v2/core/spec/cost.js`；`v2/core/spec/git.js`；`v2/core/spec/flow/prompts.js`；`v2/core/spec/flow/schemas.js`；`v2/core/spec/flow/prefix.js`；`v2/core/spec/flow/gapsync.js`；`v2/core/spec/flow/recall.js`；`v2/core/spec/flow/cross.js`；`v2/core/spec/flow/patch.js`；`v2/web/js/ui/spec.js`；`v2/web/js/spec-metrics-map.js`；`v2/web/js/spec-cost-map.js`；`v2/core/spec/flow/rebase.js`；`v2/web/js/spec-rebase-map.js`；`v2/core/spec/report/usage.js`；`v2/core/spec/usage-cli.js`；`v2/core/spec/report/measure.js`；`v2/core/spec/metrics-cli.js`；`v2/core/spec/report/report.js`；`v2/core/spec/report-cli.js`；`v2/core/spec/report/report-theme.js`；`v2/core/spec/report-theme-cli.js`；`v2/core/spec/report/report-theme/theme.css`；`v2/core/spec/report/report-theme/theme.js`；`v2/core/spec/toolchain/card.js`；`v2/core/spec/card-cli.js`；`v2/core/spec/guards-cli.js`；`v2/core/spec/toolchain/scope.js`；`v2/core/spec/preflight-cli.js`；`v2/core/spec/evidence-cli.js`；`v2/core/spec/related-cli.js`；`v2/core/spec/ask-cli.js`；`v2/core/spec/commit-cli.js`；`v2/core/spec/finish-cli.js`；`v2/core/spec/pr-cli.js`；`v2/core/spec/verify-cli.js`；`v2/core/spec/baseline-cli.js`；`v2/core/spec/shot-unity-cli.js`；`v2/core/spec/toolchain/agent.js`；`v2/core/spec/cli-path.js`；`v2/core/spec/slice-guard.js`；`features/spec/plugin.json`
-- **測試**：`v2/test/spec-api.test.js`；`v2/test/spec-pipeline.test.js`；`v2/test/spec-pipeline-adjust.test.js`；`v2/test/spec-pipeline-adjust2.test.js`；`v2/test/spec-flow.test.js`；`v2/test/spec-render.test.js`；`v2/test/spec-brief.test.js`；`v2/test/spec-gapsync.test.js`；`v2/test/spec-recall.test.js`；`v2/test/spec-recommend.test.js`；`v2/test/spec-metrics.test.js`；`v2/test/spec-cross.test.js`；`v2/test/spec-review-tier.test.js`；`v2/test/spec-patch.test.js`；`v2/test/spec-calls.test.js`；`v2/test/spec-review-gate.test.js`；`v2/test/spec-rebase-base.test.js`；`v2/test/spec-rebase-detect.test.js`；`v2/test/spec-rebase-list.test.js`；`v2/test/spec-rebase-only.test.js`；`v2/test/spec-rebase-judge.test.js`；`v2/test/spec-rebase-revise.test.js`；`v2/test/spec-rebase-rerun.test.js`；`v2/test/spec-rebase-release.test.js`；`v2/test/spec-usage.test.js`；`v2/test/spec-measure.test.js`；`v2/test/spec-report.test.js`；`v2/test/spec-report-theme.test.js`；`v2/test/spec-card.test.js`；`v2/test/spec-scope.test.js`；`v2/test/spec-preflight.test.js`；`v2/test/spec-evidence.test.js`；`v2/test/spec-related.test.js`；`v2/test/spec-ask.test.js`；`v2/test/spec-commit.test.js`；`v2/test/spec-finish.test.js`；`v2/test/spec-verify.test.js`；`v2/test/spec-baseline.test.js`；`v2/test/spec-shot-unity.test.js`；`v2/test/spec-subsystem-boundary.test.js`；`v2/test/t039-docs-sync.test.js`；`v2/test/spec-devcost-routes.test.js`；`v2/test/spec-cost-map.test.js`；`v2/test/spec-cost-panel.test.js`；`v2/test/spec-pr.test.js`；`v2/test/spec-falsify.test.js`
+- **檔案**：`features/spec/server/spec.js`；`v2/core/spec/flow/pipeline.js`；`v2/core/spec/flow/claude.js`；`v2/core/spec/flow/render.js`；`v2/core/spec/store.js`；`v2/core/spec/devmark.js`；`v2/core/spec/recent.js`；`v2/core/spec/cost.js`；`v2/core/spec/git.js`；`v2/core/spec/flow/prompts.js`；`v2/core/spec/flow/schemas.js`；`v2/core/spec/flow/prefix.js`；`v2/core/spec/flow/gapsync.js`；`v2/core/spec/flow/recall.js`；`v2/core/spec/flow/cross.js`；`v2/core/spec/flow/patch.js`；`v2/web/js/ui/spec.js`；`v2/web/js/spec-metrics-map.js`；`v2/web/js/spec-cost-map.js`；`v2/core/spec/flow/rebase.js`；`v2/web/js/spec-rebase-map.js`；`v2/core/spec/report/usage.js`；`v2/core/spec/usage-cli.js`；`v2/core/spec/report/measure.js`；`v2/core/spec/metrics-cli.js`；`v2/core/spec/report/report.js`；`v2/core/spec/report-cli.js`；`v2/core/spec/report/report-theme.js`；`v2/core/spec/report-theme-cli.js`；`v2/core/spec/report/report-theme/theme.css`；`v2/core/spec/report/report-theme/theme.js`；`v2/core/spec/toolchain/card.js`；`v2/core/spec/card-cli.js`；`v2/core/spec/guards-cli.js`；`v2/core/spec/toolchain/scope.js`；`v2/core/spec/preflight-cli.js`；`v2/core/spec/evidence-cli.js`；`v2/core/spec/related-cli.js`；`v2/core/spec/ask-cli.js`；`v2/core/spec/commit-cli.js`；`v2/core/spec/finish-cli.js`；`v2/core/spec/pr-cli.js`；`v2/core/spec/verify-cli.js`；`v2/core/spec/baseline-cli.js`；`v2/core/spec/shot-unity-cli.js`；`v2/core/spec/toolchain/agent.js`；`v2/core/spec/cli-path.js`；`v2/core/spec/slice-guard.js`；`features/spec/plugin.json`；`v2/web/css/spec.css`；`v2/web/js/ui/spec/flow-format.js`；`v2/web/js/ui/spec/report-html.js`；`v2/web/js/ui/spec/toolchain-note.js`
+- **測試**：`v2/test/spec-api.test.js`；`v2/test/spec-pipeline.test.js`；`v2/test/spec-pipeline-adjust.test.js`；`v2/test/spec-pipeline-adjust2.test.js`；`v2/test/spec-flow.test.js`；`v2/test/spec-render.test.js`；`v2/test/spec-brief.test.js`；`v2/test/spec-gapsync.test.js`；`v2/test/spec-recall.test.js`；`v2/test/spec-recommend.test.js`；`v2/test/spec-metrics.test.js`；`v2/test/spec-cross.test.js`；`v2/test/spec-review-tier.test.js`；`v2/test/spec-patch.test.js`；`v2/test/spec-calls.test.js`；`v2/test/spec-review-gate.test.js`；`v2/test/spec-rebase-base.test.js`；`v2/test/spec-rebase-detect.test.js`；`v2/test/spec-rebase-list.test.js`；`v2/test/spec-rebase-only.test.js`；`v2/test/spec-rebase-judge.test.js`；`v2/test/spec-rebase-revise.test.js`；`v2/test/spec-rebase-rerun.test.js`；`v2/test/spec-rebase-release.test.js`；`v2/test/spec-usage.test.js`；`v2/test/spec-measure.test.js`；`v2/test/spec-report.test.js`；`v2/test/spec-report-theme.test.js`；`v2/test/spec-card.test.js`；`v2/test/spec-scope.test.js`；`v2/test/spec-preflight.test.js`；`v2/test/spec-evidence.test.js`；`v2/test/spec-related.test.js`；`v2/test/spec-ask.test.js`；`v2/test/spec-commit.test.js`；`v2/test/spec-finish.test.js`；`v2/test/spec-verify.test.js`；`v2/test/spec-baseline.test.js`；`v2/test/spec-shot-unity.test.js`；`v2/test/spec-subsystem-boundary.test.js`；`v2/test/t039-docs-sync.test.js`；`v2/test/spec-devcost-routes.test.js`；`v2/test/spec-cost-map.test.js`；`v2/test/spec-cost-panel.test.js`；`v2/test/spec-ui-split.test.js`；`v2/test/t042-spec-mode.test.js`；`v2/test/spec-pr.test.js`；`v2/test/spec-falsify.test.js`
 - **文件**：`docs/AI/plugins.md`；`docs/AI/brief.md`
 - **不變量**：第 4、5 步自己不出題：自我審查找到的漏問與 spec 裡信心「低」的假設一律退回第 3 步補問（必答，每筆紀錄最多 3 次，同一題不重問），答完接回原步驟照答案修訂；auto 模式或補問用完時才照建議寫進 spec 標低信心；漏問一律記成流程缺陷（escapes.jsonl），不能卡在「低信心假設擋定案」；第 3、4 步讀不到檔（tools:'none'），事實只來自第 2 步：缺的事實列 factGaps，退回第 2 步只補掃那幾題（「［步驟 2／補掃］」）、答案併回 scan.out 後接回原步驟；同一題不重掃、每筆紀錄最多 MAX_GAP_SCANS 次，用完改標「待查證」；第 2 步是整個 spec 的事實依據：否定的事實（沒有／沒被用到）要搜遍所有寫法與檔案類型，問人之前「［步驟 2／事實查核］」重新讀檔驗證並改寫 scan.out；第 5 步讀不到檔的推測標「待查證」（開工時查證），不標「低」、不觸發補問；spec 提示詞開頭的「［步驟 N／」是假 claude 辨識步驟用的，不可改格式（同一步有多支提示詞時，例如「［步驟 4／大綱］」「［步驟 5／細分］」「［步驟 5／自我審查］」，假 claude 用「步驟號／名稱」分）；背景呼叫一律經 core/bgjobs.js 的 runBackground；開發報告 <編號>_報告.html 只由 core/spec/report/report.js 從 <編號>_evidence/slices/*.json 組出，子代理不手寫 html；卡片保留 data-ac／data-verdict／data-q（handoff 插件 spec-report-guard.cjs 讀），重組時原樣保留 cc-usage 用量區塊；版面（樣式與互動 JS）只來自 core/spec/report/report-theme/ 的範本（從使用者定案的報告抽出），範本用到的 class 與 id 產生器輸出都要有（report-theme-cli.js --check 走樣檢查為空）；全自動開發的派工卡只由 core/spec/toolchain/card.js 從 spec md 切出（spec 是唯一來源，不另存一份規格）、寫在 repo 的 .git/cc-cards/（不進 docs/specs、不 commit，免得被 Stop hook 當成 spec 相關檔的未 commit 修改）；主對話只跑指令拿路徑、不讀卡；切片工具執行器只在 v2/core/spec，專案只放資料（不在專案裡放工具腳本）：preflight-cli 開工前檢查（在遠端預設分支上就切到 feat/<編號>、基準 commit 不在 HEAD 歷史上就換成分岔點，其餘只讀 git）、evidence-cli 紅／綠燈證據、related-cli 找相關守護測試、ask-cli 加待確認題與改票狀態、commit-cli 切片 commit（docs/specs 被 .gitignore 忽略時每片只有程式那一筆）、finish-cli 收尾機械檢查、pr-cli 收尾產 PR 標題與描述草稿 docs/specs/<編號>_PR.md（push 與開 PR 由人執行）、verify-cli 切收尾驗收卡（約束清單＋帶標記 commit 的 diff，給只寫 verify.json 的驗收子代理）、baseline-cli 開工前存完整測試基準線、收尾比對出新增失敗（有新增失敗時 finish-cli 不通過、結案守門擋下）、shot-unity-cli 依拍照清單一個指令拍完 Unity 截圖（拍照清單 JSON 與操作 UI 的 .cs 算資料）；路徑由派工卡帶入（/api/spec/meta 的 *Cli）；v2/core/spec 分三子系統（T-039）：flow/ 需求流程（pipeline、prompts、schemas、render、claude、rebase、recall、cross、patch、prefix、gapsync）、toolchain/ 開發工具鏈（card、scope、agent）、report/ 報告（report、report-theme 與其範本、usage、measure）；跨子資料夾只允許 toolchain 引 report，其餘不得互引；根目錄是共用層（devmark、store、recent、cost、git，core 與其他插件也引用，不得引用子資料夾）、基礎檔（cli-path、slice-guard）與全部 *-cli.js 入口（對外路徑固定 v2/core/spec/<n>-cli.js，不搬進子資料夾）；歸屬表與依賴規則由 v2/test/spec-subsystem-boundary.test.js 守；spec 開發分頁帶 CC_WB_SPEC_DEV，同專案同編號只能有一個活的開發分頁（v2/server/wshub.js 的 sameSpec）；第 4 步大綱與定稿 spec 開頭的「人讀重點」只由 render.js 的 digestLines 從既有欄位組出（不多一次 AI 呼叫）、只給人看：送審草稿不帶，第 4 步自我審查與調整出題送進 AI 前用 stripDigest 拿掉，段名不得和 card.js parseSpec 讀的段落重複、切片寫成子行不用「- **S1**」開頭；AC 的失敗情況（falsify）是必填欄位，lintSpec 只在 AC 有這個欄位時檢查（舊 spec 的 lint 輸出不變）
-- **合併候選**：`vibe`：同屬需求三段（簡報 → 問答 → 規格），入口可收成一顆「需求」按鈕；交給後續 R4 的 spec（D6），這次不動入口；`grill`：同屬需求三段，共用 brief；交給後續 R4 的 spec（D6）
+- **合併候選**：`vibe`：同屬需求三段（簡報 → 問答 → 規格）；已由 T-042 收成「需求」入口；`grill`：同屬需求三段，共用 brief；已由 T-042 收成「需求」入口
 
 ### tabcolor
 
@@ -175,14 +175,14 @@
 
 - 宣告：`features/vibe/module.json`
 - **目的**：需求簡報：用便宜快速的模型把白話需求整理成可以直接丟給 Claude 開工的簡報（目標、要做／不做、驗收條件、待確認）
-- **入口**：頂列 vibe-btn（`v2/web/index.html:19`）；POST /api/vibe（掛在 mountMisc 底下，由插件閘門 ^/api/vibe$ 管）（`v2/server/routes/misc.js:121`）
+- **入口**：頂列 req-btn（「需求」選單：快速簡報）（`v2/web/index.html:30`）；POST /api/vibe（掛在 mountMisc 底下，由插件閘門 ^/api/vibe$ 管）（`v2/server/routes/misc.js:121`）
 - **資料**：cc-client 的 brief 紀錄（v2/core/brief.js）
 - **app 外讀寫**：無
 - **檔案**：`v2/core/vibe.js`；`v2/core/brief.js`；`v2/web/js/ui/vibe.js`；`features/vibe/plugin.json`
-- **測試**：`v2/test/vibe-brief.test.js`；`v2/test/upgrade.test.js`；`v2/test/brief.test.js`
+- **測試**：`v2/test/vibe-brief.test.js`；`v2/test/upgrade.test.js`；`v2/test/brief.test.js`；`v2/test/req-map.test.js`；`v2/test/t042-topbar.test.js`；`v2/test/t042-menu-toast.test.js`；`v2/test/t042-docs-sync.test.js`
 - **文件**：`docs/AI/brief.md`；`docs/AI/agents-runner.md`
 - **不變量**：背景呼叫一律經 core/bgjobs.js 的 runBackground；空需求在呼叫 agent 前就擋下
-- **合併候選**：`grill`：同屬需求三段，入口可收成一顆「需求」按鈕；交給後續 R4 的 spec（D6）；`spec`：同屬需求三段，簡報可升級成 spec；交給後續 R4 的 spec（D6）
+- **合併候選**：`grill`：同屬需求三段；已由 T-042 收成「需求」入口；`spec`：同屬需求三段，簡報可升級成 spec；已由 T-042 收成「需求」入口
 
 ## 核心模組
 
@@ -242,7 +242,7 @@
 
 - 宣告：`v2/modules/conversations.module.json`
 - **目的**：對話清單與對話生命週期：掃描已啟用 agent 的存檔、快照索引、排序、接續、歸檔／還原、刪除進系統回收區、改名與 AI 命名
-- **入口**：`mountConversations`（`v2/server/index.js:408`）；側欄對話清單 #convlist（`v2/web/index.html:39`）
+- **入口**：`mountConversations`（`v2/server/index.js:408`）；側欄對話清單 #convlist（`v2/web/index.html:47`）
 - **資料**：各 agent 自己的對話存檔（claude 的 projects/*.jsonl 等，唯讀為主）；cc-client/archive/conversations/（歸檔）；cc-client/v2-state.json；~/.claude/cache/ 的清單索引（可再生）
 - **app 外讀寫**：〔讀寫〕讀 agent 的對話存檔；歸檔＝搬到 cc-client，刪除＝送進系統回收區（`v2/core/conversations.js:265`）
 - **檔案**：`v2/server/watchhub.js`；`v2/server/routes/conversations.js`；`v2/core/conversations.js`；`v2/core/convindex.js`；`v2/core/convmeta.js`；`v2/core/autotitle.js`；`v2/core/cleararchive.js`；`v2/core/paths.js`；`v2/web/js/ui/sidebar.js`
@@ -297,8 +297,8 @@
 - **入口**：`mountMisc`（`v2/server/index.js:410`）；GET／POST /api/settings（`v2/server/routes/misc.js:33`）
 - **資料**：cc-client/v2-settings.json；cc-client/v2-state.json；cc-client/paste-images/；cc-client/uploads/；cc-client/usage.json（使用計數：功能入口 id 的次數與最後使用日，只存本機、不外送）；基準量測結果（npm run bench 的 --out 指定的 JSON＋同名 .txt，放 docs/specs/<編號>_evidence/，只存本機、不外送）
 - **app 外讀寫**：〔開〕開外部終端或系統瀏覽器（/api/external、/api/donate/open）（`v2/server/routes/misc.js:154`）
-- **檔案**：`v2/server/routes/misc.js`；`v2/core/settings.js`；`v2/core/store.js`；`v2/core/actions.js`；`v2/core/app-actions.js`；`v2/core/upload.js`；`v2/core/usage.js`；`v2/web/js/track.js`；`v2/core/donate.js`；`tools/bench.mjs`；`tools/bench-lib.mjs`；`tools/bench-retro.mjs`；`tools/bench-probe.js`；`tools/usage-report.mjs`
-- **測試**：`v2/test/api.test.js`；`v2/test/upload.test.js`；`v2/test/donate.test.js`；`v2/test/agent-settings.test.js`；`v2/test/bench.test.js`；`v2/test/bench-before.test.js`；`v2/test/bench-final.test.js`；`v2/test/ptyhost-retro.test.js`；`v2/test/usage.test.js`；`v2/test/usage-api.test.js`；`v2/test/usage-track.test.js`；`v2/test/usage-report.test.js`；`v2/test/readme-plugins.test.js`
+- **檔案**：`v2/server/routes/misc.js`；`v2/core/settings.js`；`v2/core/store.js`；`v2/core/actions.js`；`v2/core/app-actions.js`；`v2/core/upload.js`；`v2/core/usage.js`；`v2/web/js/track.js`；`v2/core/donate.js`；`tools/bench.mjs`；`tools/bench-lib.mjs`；`tools/bench-retro.mjs`；`tools/bench-probe.js`；`tools/usage-report.mjs`；`v2/web/css/layers.css`；`v2/web/css/settings.css`
+- **測試**：`v2/test/api.test.js`；`v2/test/upload.test.js`；`v2/test/donate.test.js`；`v2/test/agent-settings.test.js`；`v2/test/bench.test.js`；`v2/test/bench-before.test.js`；`v2/test/bench-final.test.js`；`v2/test/bench-t042.test.js`；`v2/test/ptyhost-retro.test.js`；`v2/test/usage.test.js`；`v2/test/usage-api.test.js`；`v2/test/usage-track.test.js`；`v2/test/usage-report.test.js`；`v2/test/readme-plugins.test.js`
 - **文件**：`docs/AI/agents-enable.md`；`docs/AI/workflow.md`
 - **不變量**：設定與狀態都走 core/store.js 的原子寫入＋序列化＋.bak 退路；上傳上限 100MB 前後端各擋一次；POST /api/settings 守住最後一個 agent、預設與背景 agent 移轉的不變式；基準量測（tools/bench.mjs）只用拋棄式 CC_HOME 與獨立 user-data-dir、不改 electron/main.js；結果只存本機、不外送，輸出前遮蔽家目錄與電腦名稱；使用計數（/api/usage、core/usage.js）只記功能入口 id 與次數、最後使用日，只存本機、不外送；遠端裝置一律 403；結束前 flush 有 2 秒上限、失敗不擋 shutdown
 - **合併候選**：無
@@ -310,10 +310,10 @@
 - **入口**：MOBILE_MQ 與 wireMobile（`v2/web/js/mobile.js:10`）；手機特殊鍵列 wireSoftKeys（`v2/web/js/softkeys.js`）
 - **資料**：無
 - **app 外讀寫**：無
-- **檔案**：`v2/web/js/mobile.js`；`v2/web/js/softkeys.js`；`v2/web/js/softkeys-map.js`；`v2/web/js/longpress.js`；`v2/web/js/termtext.js`；`v2/web/style.css`；`v2/core/upload.js`
+- **檔案**：`v2/web/js/mobile.js`；`v2/web/js/softkeys.js`；`v2/web/js/softkeys-map.js`；`v2/web/js/longpress.js`；`v2/web/js/termtext.js`；`v2/web/css/mobile.css`；`v2/core/upload.js`
 - **測試**：`v2/test/mobile-layout.test.js`；`v2/test/softkeys.test.js`；`v2/test/longpress.test.js`；`v2/test/termtext.test.js`
 - **文件**：`docs/AI/mobile.md`
-- **不變量**：版面看寬度、觸控看指標，兩個條件不混用；MOBILE_MQ、style.css 尾端的 @media、.m-only 的反向規則三處一起改；手機規則只加在 style.css 尾端；特殊鍵列一律走 feed()，不帶剪貼簿旗標（escape 序列進了貼上去重會吃掉連按的第二下）；例外是貼上鍵走 pasteInto（#50）；非連發鍵放開才送；鍵列的上傳鍵開不設 accept 的多選檔案框：圖片走圖片管線，其他走 /api/upload-file（存 cc-client/uploads/、上限 100MB 前後端各擋一次），路徑以 bracketed paste 貼進去
+- **不變量**：版面看寬度、觸控看指標，兩個條件不混用；MOBILE_MQ、css/mobile.css（最後載入的樣式檔）的 @media、.m-only 的反向規則三處一起改；手機規則只加在 css/mobile.css；特殊鍵列一律走 feed()，不帶剪貼簿旗標（escape 序列進了貼上去重會吃掉連按的第二下）；例外是貼上鍵走 pasteInto（#50）；非連發鍵放開才送；鍵列的上傳鍵開不設 accept 的多選檔案框：圖片走圖片管線，其他走 /api/upload-file（存 cc-client/uploads/、上限 100MB 前後端各擋一次），路徑以 bracketed paste 貼進去
 - **合併候選**：無
 
 ### motion
@@ -385,11 +385,11 @@
 
 - 宣告：`v2/modules/sidebar.module.json`
 - **目的**：側欄與資訊欄：第二行狀態訊號（CC-92）、最愛與專案內釘選、專案排序、「有新回應」藍點、色條、claude 對話的快取過期倒數與「已壓縮」標示（T-025）、打開快取已過期又大的對話時建議先壓縮或開新對話的小卡（CC-72）、資訊欄的重抓時機、點專案路徑與分支的去向
-- **入口**：renderSidebar／wireSidebar（`v2/web/js/ui/sidebar.js`）；renderInspector／wireInspector（#inspector）（`v2/web/index.html:54`）
+- **入口**：renderSidebar／wireSidebar（`v2/web/js/ui/sidebar.js`）；renderInspector／wireInspector（#inspector）（`v2/web/index.html:62`）
 - **資料**：cc-client/v2-state.json 的 pinned 與 pinnedConvs
 - **app 外讀寫**：〔開〕/api/reveal-dir 在檔案總管開專案資料夾（只限本機）（`v2/core/reveal.js`）
-- **檔案**：`v2/web/js/ui/sidebar.js`；`v2/web/js/ui/inspector.js`；`v2/web/js/listfx-map.js`；`v2/web/js/recent-map.js`；`v2/web/js/cachettl-map.js`；`v2/web/js/cachehint-map.js`；`v2/web/js/sidebar-map.js`；`v2/web/js/ui/cachehint.js`；`v2/core/agents/claude/jsonl.js`
-- **測試**：`v2/test/listfx.test.js`；`v2/test/cachettl.test.js`；`v2/test/cachehint-map.test.js`；`v2/test/sidebar-map.test.js`
+- **檔案**：`v2/web/js/ui/sidebar.js`；`v2/web/js/ui/inspector.js`；`v2/web/js/listfx-map.js`；`v2/web/js/recent-map.js`；`v2/web/js/cachettl-map.js`；`v2/web/js/cachehint-map.js`；`v2/web/js/sidebar-map.js`；`v2/web/js/ui/cachehint.js`；`v2/web/js/home-map.js`；`v2/web/js/status-map.js`；`v2/web/js/ui/home.js`；`v2/web/js/ui/worktasks.js`；`v2/web/js/ui/tasktab.js`；`v2/web/js/ui/statuscard.js`；`v2/core/agents/claude/jsonl.js`；`v2/web/css/sidebar.css`；`v2/web/css/inspector.css`
+- **測試**：`v2/test/listfx.test.js`；`v2/test/cachettl.test.js`；`v2/test/cachehint-map.test.js`；`v2/test/sidebar-map.test.js`；`v2/test/home-map.test.js`；`v2/test/status-map.test.js`；`v2/test/t041-docs-sync.test.js`；`v2/test/worktasks.test.js`；`v2/test/task-entry.test.js`；`v2/test/home-ui.test.js`；`v2/test/task-view.test.js`；`v2/test/status-card.test.js`
 - **文件**：`docs/AI/sidebar.md`
 - **不變量**：遠端裝置不能叫主機開東西（local:false、403）；側欄第二行只放狀態訊號（時間、快取、狀態 chip：等 Claude／等外部／待回覆／可收尾、本輪未更新；不標「等你」；狀態 chip 只在這個對話動過的 issue 還有未結案時才出），不放下一步文字與最後一句話；空白頁「接著上次的進度」仍顯示下一步（CC-92）；前端只在內容變了才發 convs；快取標示是估計：只對 claude、起點是最後一筆有用量的 assistant（略過壓縮後零用量的重寫），存活 1 小時；滑過說明必須註明推估與「可能只剩 5 分鐘（推測）」；不為它整檔讀 jsonl（T-025）；快取過期小卡只在 claude、expired、上下文 ≥ 10 萬（未知或 pending 不算）時出現，同一對話一次執行只提示一次；/compact 只在分頁閒置（不在吐字）時送，不替使用者自動送（CC-72）
 - **合併候選**：無
@@ -398,10 +398,10 @@
 
 - 宣告：`v2/modules/terminal.module.json`
 - **目的**：乾淨的 Terminal 分頁（kind:'shell'）：不跑 agent 的 shell 分頁，入口在新對話框、專案右鍵與命令面板
-- **入口**：WS start { kind:'shell' }（`v2/server/wshub.js`）；TermManager.startShell（`v2/core/pty.js`）；前端 openTerminal／isShell（`v2/web/js/tabs.js:28`）
+- **入口**：WS start { kind:'shell' }（`v2/server/wshub.js`）；TermManager.startShell（`v2/core/pty.js`）；前端 openTerminal／isShell（`v2/web/js/tabs/state.js:7`）
 - **資料**：無
 - **app 外讀寫**：無
-- **檔案**：`v2/server/wshub.js`；`v2/core/shell.js`；`v2/core/pty.js`；`v2/web/js/tabs.js`
+- **檔案**：`v2/server/wshub.js`；`v2/core/shell.js`；`v2/core/pty.js`；`v2/web/js/tabs.js`；`v2/web/js/tabs/state.js`；`v2/web/js/tabs/feed.js`；`v2/web/js/tabs/cursor.js`；`v2/web/js/tabs/zoom.js`；`v2/web/js/tabs/title.js`；`v2/web/css/terminal.css`
 - **測試**：`v2/test/shell.test.js`
 - **文件**：`docs/AI/terminal.md`
 - **不變量**：前端一律用 tabs.js 的 isShell(t) 判斷（t.agent 為 null 在舊記錄是 LEGACY_AGENT）；Terminal 分頁只列 App 型動作，文字動作不可打進 shell；不恢復、不拖出
@@ -414,7 +414,7 @@
 - **入口**：WS hi／claim／size 與 tsize 推送（`v2/server/wshub.js`）
 - **資料**：無
 - **app 外讀寫**：無
-- **檔案**：`v2/server/wshub.js`；`v2/core/termshare.js`；`v2/core/termmirror.js`；`v2/web/js/termshare-map.js`；`v2/web/js/tabs.js`
+- **檔案**：`v2/server/wshub.js`；`v2/core/termshare.js`；`v2/core/termmirror.js`；`v2/web/js/termshare-map.js`；`v2/web/js/tabs.js`；`v2/web/js/tabs/share.js`
 - **測試**：`v2/test/termshare.test.js`；`v2/test/termmirror.test.js`
 - **文件**：`docs/AI/termshare.md`
 - **不變量**：只有一個前端時送出的 size 序列必須與沒有這套規則時相同；只有 owner 的版面決定 PTY 尺寸，其他前端送來的 size 丟掉

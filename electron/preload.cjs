@@ -68,7 +68,7 @@ contextBridge.exposeInMainWorld('ccWin', {
 
 // 系統標題列併進頂列 #top（main.js 的 titleBarStyle: 'hidden'）：只有 Electron 的 macOS／Windows 會掛 html.tb-inset，
 // 同一份頁面給 cc web、遠端手機用時沒有這段，版面不變。視窗鈕（macOS 紅綠燈在左、Windows 三顆鈕在右）是實體像素、
-// 不跟著頁面縮放，所以要留的寬度在這裡換成頁面 CSS px 寫進 --tb-l／--tb-r，style.css 再除以 --ui×--fs（#top 在兩層 zoom 裡）。
+// 不跟著頁面縮放，所以要留的寬度在這裡換成頁面 CSS px 寫進 --tb-l／--tb-r，style.css（門面，其餘樣式拆在 css/*.css）再除以 --ui×--fs（#top 在兩層 zoom 裡）。
 // 頂列高度與顏色回報給 main.js：紅綠燈垂直置中、Windows 視窗鈕的高度與配色跟著頂列。
 const plat = process.platform;
 if (plat === 'darwin' || plat === 'win32') {
@@ -98,7 +98,7 @@ if (plat === 'darwin' || plat === 'win32') {
   let queued = false;
   const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; sync(); }); } };
   ipcRenderer.on('cc:fullscreen', (_e, on) => { root().classList.toggle('tb-fs', !!on); later(); });
-  // 遠端畫面蓋在本機頁面上時（main.js 的 syncChrome），本機頂列不當拖曳區，見 style.css 的 html.peer-over
+  // 遠端畫面蓋在本機頁面上時（main.js 的 syncChrome），本機頂列不當拖曳區，見 style.css（門面，另有 css/*.css）的 html.peer-over
   if (!remoteView) ipcRenderer.on('cc:peer-over', (_e, on) => { root().classList.toggle('peer-over', !!on); });
   window.addEventListener('DOMContentLoaded', () => {
     root().classList.add('tb-inset', plat === 'darwin' ? 'tb-mac' : 'tb-win');

@@ -1,0 +1,175 @@
+/* ── 需求 → Spec（spec 插件；樣式都收在 .sp 底下） ── */
+/* 頂列「需求」下拉鈕（T-042）：圖示＋文字＋下拉箭頭，按下開四個深度的選單；任一深度進行中脈動、任一等你亮紅點（app.js 彙整三個面板的回報） */
+#req-btn { flex: 0 0 auto; padding: 4px 8px; position: relative; }
+#req-btn.working { animation: pulse 1.2s var(--motion-loop); /* motion-ok：持續型（脈動）只在進行中出現，週期不是一檔動態；減少動態時 --motion-loop＝0 停住 */ color: var(--accent); }
+#req-btn.ready::after { content: ''; position: absolute; top: 3px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
+#req-btn .il { display: flex; align-items: center; gap: 4px; }
+.req-caret { flex: 0 0 auto; opacity: .6; }
+.box.spec { width: min(1280px, 96vw); height: 90vh; }
+.sp { --tint-acc: color-mix(in srgb, var(--accent) 18%, transparent); --tint-ok: color-mix(in srgb, var(--ok) 18%, transparent); --tint-warn: color-mix(in srgb, var(--warn) 18%, transparent); --tint-err: color-mix(in srgb, var(--danger) 18%, transparent);
+  display: grid; grid-template-columns: 230px 1fr; height: 100%; min-height: 0; }
+.sp code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; }
+.sp pre { background: var(--bg2); padding: 10px; border-radius: 6px; overflow: auto; white-space: pre-wrap; }
+.sp pre code { background: none; padding: 0; }
+.sp textarea { width: 100%; resize: vertical; line-height: 1.6; min-height: 0; }
+.sp-runs { border-right: 1px solid var(--line); background: var(--bg2); padding: 10px; overflow: auto; }
+.sp-runs .sp-newbtn { width: 100%; margin-bottom: 8px; }
+.sp-runs .sp-head { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.sp-runs .sp-q { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+.sp-runs .sp-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.sp-runs .sp-chips .n { margin-left: 4px; opacity: .7; font-variant-numeric: tabular-nums; }
+.sp-runs .it { padding: 7px 8px; border-radius: 6px; cursor: pointer; margin-bottom: 2px; }
+.sp-runs .it:hover { background: var(--hover); }
+.sp-runs .it.cur { background: var(--tint-acc); }
+.sp-runs .sp-more { padding: 4px 8px 6px 24px; font-size: 12px; color: var(--dim); cursor: pointer; border-radius: 7px; user-select: none; }
+.sp-runs .sp-more:hover { background: var(--hover); color: var(--fg2); }
+.sp-runs .t { font-weight: 600; display: flex; gap: 6px; align-items: center; color: var(--fg2); }
+.sp-runs .s { color: var(--dim); font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-main { overflow: auto; padding: 16px 22px 60px; min-width: 0; }
+.sp .badge { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 10px; background: var(--panel2); color: var(--dim); white-space: nowrap; font-weight: 500; }
+.sp .badge.ok { background: var(--tint-ok); color: var(--ok); }
+.sp .badge.warn { background: var(--tint-warn); color: var(--warn); }
+.sp .badge.err { background: var(--tint-err); color: var(--danger); }
+.sp .badge.run { background: var(--tint-acc); color: var(--accent); }
+.sp .badge.drift { background: var(--tint-warn); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); padding: 0 6px; } /* T-027 R8：側欄「落後 N」 */
+.sp .stepper { display: flex; gap: 4px; margin: 0 0 16px; flex-wrap: wrap; }
+.sp .stepper .st { flex: 1; min-width: 100px; padding: 7px 9px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; color: var(--dim); }
+.sp .stepper .st b { display: block; color: var(--fg2); font-size: 12.5px; }
+.sp .stepper .st.done { border-color: var(--ok); }
+.sp .stepper .st.running { border-color: var(--accent); background: var(--tint-acc); }
+.sp .stepper .st.waiting { border-color: var(--warn); background: var(--tint-warn); }
+.sp .stepper .st.error, .sp .stepper .st.cancelled { border-color: var(--danger); }
+.sp .stepper .st.now { border-color: var(--accent); box-shadow: 0 0 0 2px var(--tint-acc); }
+.sp .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+.sp .card h2 { margin: 0 0 10px; font-size: 15px; color: var(--fg2); }
+.sp .card h3 { margin: 14px 0 6px; font-size: 13.5px; color: var(--fg2); }
+.sp .card.sp-cost { padding: 10px 14px; }
+.sp .card.sp-cost h2 { margin: 0 0 6px; font-size: 13.5px; }
+.sp .card.sp-cost .hint { margin: 2px 0; }
+.sp-cost-w { overflow-x: auto; max-width: 100%; margin-top: 6px; }
+.sp-cost-t { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; width: 100%; }
+.sp-cost-t th, .sp-cost-t td { padding: 3px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.sp-cost-t th:first-child, .sp-cost-t td.l { text-align: left; }
+.sp-cost-t tr.tot td { font-weight: 600; color: var(--fg2); }
+.sp-runs .it .s.sp-cost-s { font-size: 11.5px; color: var(--dim); white-space: normal; }
+.sp .card.result > h2 { display: flex; align-items: center; gap: 10px; }
+.sp .copy-md { font-size: 12px; padding: 2px 10px; }
+.sp .report-btn { font-size: 14px; font-weight: 600; padding: 5px 18px; color: var(--on-accent); border-color: var(--accent); background: var(--accent); }
+.sp .report-btn:disabled { color: var(--dim); border-color: var(--line); background: none; font-weight: normal; opacity: .5; cursor: not-allowed; }
+.sp .hint { color: var(--dim); font-size: 12px; margin: 4px 0 8px; line-height: 1.6; }
+.sp .field { margin-bottom: 16px; }
+.sp .field > label { display: block; font-weight: 600; margin-bottom: 6px; color: var(--fg2); }
+.sp .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sp .row > input.grow { flex: 1; min-width: 240px; }
+.sp .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.sp .chip { font-size: 12px; padding: 2px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp .chip:hover { border-color: var(--accent); }
+.sp .chip.pinned .ic { margin-right: 3px; } /* 釘選的最近專案（T-008）：名稱前的 pin 圖示，不改底色 */
+.sp .proj-info { font-size: 12px; margin-top: 6px; }
+.sp .proj-info.ok { color: var(--ok); }
+.sp .proj-info.err { color: var(--danger); }
+.sp .hint.err { color: var(--danger); } /* 前綴欄格式不合或寫入失敗（CC-49） */
+.sp .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sp .mode { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--bg); text-align: left; white-space: normal; }
+.sp .mode b { display: block; margin-bottom: 4px; color: var(--fg2); }
+.sp .mode span { color: var(--dim); font-size: 12px; line-height: 1.55; display: block; }
+.sp .mode.sel { border-color: var(--accent); background: var(--tint-acc); box-shadow: 0 0 0 1px var(--accent); }
+.sp .go { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
+.sp .go .primary { padding: 8px 18px; }
+.sp .run-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.sp .run-head h1 { font-size: 18px; margin: 0 0 4px; color: var(--fg2); }
+.sp .run-head .meta { color: var(--dim); font-size: 12px; word-break: break-all; }
+.sp .run-head .acts { margin-left: auto; display: flex; gap: 8px; }
+.sp .step { border-left: 3px solid var(--line); }
+.sp .step.done { border-left-color: var(--ok); }
+.sp .step.running { border-left-color: var(--accent); }
+.sp .step.waiting { border-left-color: var(--warn); }
+.sp .step.error, .sp .step.cancelled { border-left-color: var(--danger); }
+.sp .step > .sh { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.sp .step > .sh h2 { margin: 0; font-size: 14px; flex: 1; }
+.sp .step > .sh .d { color: var(--dim); font-size: 12px; }
+.sp .step .body { margin-top: 12px; }
+.sp .step.fold .body { display: none; }
+/* 完全由 AI 跑、不會問人的步驟：底色帶一點 accent，標題旁標「AI 自動」 */
+.sp .step.ai-only { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border-top: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-right: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.sp .step .ai-tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; vertical-align: 1px; color: var(--on-accent); background: var(--accent); }
+.sp .log { font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; color: var(--dim); background: var(--bg2); border-radius: 6px; padding: 8px 10px; max-height: 180px; overflow: auto; margin-top: 8px; }
+.sp .log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp .log .tool::before { content: "› "; color: var(--accent); }
+.sp .log .text { color: var(--fg); opacity: .8; }
+.sp .spin { display: inline-block; width: 11px; height: 11px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: sp-spin .8s linear var(--motion-loop); /* motion-ok：持續型（轉圈）只在進行中出現，一圈的週期不是一檔動態；減少動態時 --motion-loop＝0 停住 */ vertical-align: -1px; }
+@keyframes sp-spin { to { transform: rotate(360deg); } }
+.sp table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 12.5px; }
+.sp th, .sp td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+.sp th { background: var(--bg2); font-weight: 600; }
+.sp .tbl-scroll { overflow-x: auto; max-width: 100%; } /* T-007：why 表格窄寬時橫向捲動，不撐破卡片 */
+.sp .tbl-scroll table { min-width: 560px; }
+.sp td.ok { color: var(--ok); } .sp td.danger { color: var(--danger); } .sp td.dim { color: var(--dim); }
+.sp .howit { margin: 4px 0 8px; line-height: 1.7; white-space: pre-wrap; }
+.sp .goalbar { display: flex; align-items: center; gap: 12px; border-left: 3px solid var(--accent); } /* T-007：目標重述列 */
+.sp .goalbar .gt { flex: 1; min-width: 0; line-height: 1.6; }
+.sp .goalbar .gt b { margin-right: 8px; color: var(--fg2); }
+.sp dl.kv { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; margin: 0; }
+.sp dl.kv dt { color: var(--dim); }
+.sp dl.kv dd { margin: 0; }
+.sp ul.plain { margin: 4px 0; padding-left: 20px; line-height: 1.7; }
+.sp .wait { border: 2px solid var(--warn); }
+.sp .wait > h2 { color: var(--warn); }
+.sp .q { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 10px 0; background: var(--bg); }
+.sp .q.must { border-color: var(--warn); }
+.sp .q .qh { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+.sp .q .qt { font-weight: 600; margin: 4px 0 6px; line-height: 1.6; color: var(--fg2); }
+.sp .q .bg { color: var(--dim); font-size: 12px; line-height: 1.6; margin-bottom: 8px; }
+.q .qdiff { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.q .qdiff > div { border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: 6px; padding: 6px 10px; background: var(--panel2); }
+.q .qdiff > .new { border-left-color: var(--ok); }
+.q .qdiff .lbl { font-size: 12px; color: var(--dim); margin-bottom: 2px; }
+.q .qdiff .txt { line-height: 1.7; white-space: pre-wrap; color: var(--fg2); }
+.q .qdiff del { background: var(--tint-err); color: var(--danger); text-decoration: none; border-radius: 3px; }
+.q .qdiff ins { background: var(--tint-ok); color: var(--ok); text-decoration: none; border-radius: 3px; }
+.sp .opts { display: flex; flex-direction: column; gap: 6px; }
+.sp .opt { text-align: left; padding: 7px 10px; border-radius: 6px; display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; white-space: normal; border: 1px solid var(--line); background: var(--panel2); }
+.sp .opt .k { font-weight: 700; min-width: 18px; }
+.sp .opt.sel { border-color: var(--accent); background: var(--tint-acc); box-shadow: 0 0 0 1px var(--accent); }
+.sp .opt .rec { color: var(--ok); font-size: 12px; margin-left: 4px; white-space: nowrap; }
+.sp .opt.other { align-items: center; }
+.sp .opt.other input { flex: 1; }
+.sp .msgbox textarea { font-size: 12.5px; background: var(--bg2); }
+.sp .md { line-height: 1.7; }
+.sp .md h1 { font-size: 17px; border-bottom: 1px solid var(--line); padding-bottom: 6px; color: var(--fg2); }
+.sp .md h2 { font-size: 15px; margin-top: 20px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.sp .md blockquote { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--line); color: var(--dim); }
+.sp .md ul { padding-left: 22px; margin: 4px 0; }
+.sp .result { border: 2px solid var(--ok); }
+.sp .result h2 { color: var(--ok); }
+.sp .result code { word-break: break-all; }
+/* T-024：照樣寫檔、審查沒通過的結果卡改成警示樣式 */
+.sp .result.wait { border-color: var(--warn); }
+.sp .result.wait h2 { color: var(--warn); }
+.sp .acts-row { margin-top: 8px; }
+/* T-027 R9：結果面板「調整這份 spec」上方的重審落後列 */
+.sp .sp-drift { margin: 12px 0 10px; padding: 8px 10px; border-radius: 6px; background: var(--tint-warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); }
+.sp .sp-drift-text { color: var(--warn); font-weight: 600; }
+/* T-027 R13：判讀中、判讀報告（建議放最前面；逐條依需改／已被取代／不受影響分組） */
+.sp .sp-judging { gap: 8px; align-items: center; }
+.sp .sp-judge { margin: 12px 0 10px; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); }
+.sp .sp-judge h3 { margin: 0 0 8px; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.sp .sp-judge-since { color: var(--warn); }
+.sp .sp-judge-suggest { padding: 8px 10px; border-radius: 6px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 2px; }
+.sp .sp-judge-suggest.rerun { background: var(--tint-err); border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); }
+.sp .sp-judge-suggest.rerun b { color: var(--danger); }
+.sp .sp-judge-suggest.revise { background: var(--tint-warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); }
+.sp .sp-judge-suggest.revise b { color: var(--warn); }
+.sp .sp-judge-grp h4 { margin: 10px 0 4px; font-size: 13px; }
+.sp .sp-judge-grp ul { margin: 0; padding: 0; list-style: none; }
+.sp .sp-judge-it { padding: 4px 8px; margin: 2px 0; border-left: 3px solid var(--line); }
+.sp .sp-judge-it.warn { border-left-color: var(--warn); }
+.sp .sp-judge-it.err { border-left-color: var(--danger); }
+.sp .sp-judge-it.ok { border-left-color: var(--ok); }
+.sp .sp-judge-why { color: var(--dim); font-size: 12px; }
+.sp .sp-judge .go { margin-top: 10px; display: flex; gap: 8px; }
+.sp .err-box { background: var(--tint-err); color: var(--danger); padding: 10px 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
+.sp details.raw summary { cursor: pointer; color: var(--dim); font-size: 12px; margin-top: 10px; }
+.sp details.raw pre { max-height: 360px; font-size: 12px; }
+.sp .empty { color: var(--dim); padding: 8px; font-size: 12.5px; }
+

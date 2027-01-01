@@ -2,6 +2,9 @@
 
 ## App 端
 
+### 1.2.0 — 2026-12-31
+- 頂列的回報按鈕拿掉（T-040 S9）：回報入口改為設定 → 關於、Ctrl+K 指令與手機「更多」選單；manifest 的 `contributes.menu` 移除 `fb-btn`，整理完成的提示改指向設定 → 關於。
+
 ### 1.1.0 — 2026-12-29
 - 開關規則改用三級 tier：plugin.json 以 `tier: "recommended"`（建議級）取代 `explicit`／`defaultOn`；現有設定下的開關結果沒有變化。
 

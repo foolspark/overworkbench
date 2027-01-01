@@ -1,5 +1,6 @@
 // app.js — 啟動與接線
-import { emptyRecent } from './sidebar-map.js';
+import { renderHome } from './ui/home.js';
+import { setVisibleProbe, markConvsLoaded } from './ui/worktasks.js';
 import { $, h, toast, ago, icon, withIcon, keyHint, IS_MAC } from './util.js';
 import { api, bus, connect } from './api.js';
 import { S, FALLBACK_MODELS, loadConvs, loadSettings, loadActions, preloadActions, setTabAgent, featureOn, agentPrefs, tabTui, loadModels, loadAgentModels, loadIssues, loadRegistry, plug, layoutState, saveLayout, loadUpdate, setUpdate, updateNotify, updateUnseen, updateId, shouldToastUpdate, markUpdateToasted } from './store.js';
@@ -12,7 +13,7 @@ import { setPanel, panelShown } from './panelfx.js';
 import { wireScrollBottom } from './termscroll.js';
 import { wireIconAnim } from './icon-anim.js';
 import { renderSidebar, wireSidebar } from './ui/sidebar.js';
-import { renderInspector, wireInspector, currentConv } from './ui/inspector.js';
+import { renderInspector, wireInspector, currentConv, taskVisible, openTaskTab } from './ui/inspector.js';
 import { liveNameView } from './livename-map.js';
 import { wireQuota } from './ui/quota.js';
 import { renderActionbar, syncActionbarAgent } from './ui/actionbar.js';
@@ -23,7 +24,7 @@ import { runsToLoad } from './lazy-map.js';
 import { closeAllLayers, menu } from './ui/layer.js';
 import { track } from './track.js';
 import { PLUGIN_COMMANDS } from './action-registry-map.js';
-import { openIssues } from './ui/issues.js';
+import { reqItems, reqVisible, reqStatus } from './req-map.js';
 import { wireGrill } from './ui/grill.js';
 import { wirePeers, peerMoreItem } from './ui/peers.js';
 import { wireCacheHint } from './ui/cachehint.js';
@@ -149,12 +150,9 @@ bus.on('ws:job', ({ job }) => {
 function applyPlugins() {
   $('#issues-btn').classList.toggle('hide', !plug.on('handoff.issues-btn'));
   $('#kb-btn').classList.toggle('hide', !plug.on('knowledge.kb-btn'));
-  $('#vibe-btn').classList.toggle('hide', !plug.bg('vibe.vibe-btn'));
-  $('#spec-btn').classList.toggle('hide', !plug.bg('spec.spec-btn'));
-  $('#grill-btn').classList.toggle('hide', !plug.bg('grill.grill-btn'));
+  $('#req-btn').classList.toggle('hide', !reqVisible(plug.bg, 'top'));
   // 執行紀錄（頂列按鈕狀態、ws:spec／ws:grill-run）：boot 期間先不載，對話清單畫出後補一次（T-013 AC9.16）；之後的 settings／agent 事件照舊
   for (const k of runsToLoad({ booting, grill: plug.on('grill'), spec: plug.on('spec') })) (k === 'grill' ? loadGrillRuns : loadSpecRuns)();
-  $('#fb-btn').classList.toggle('hide', !plug.on('feedback.fb-btn'));
   renderEmpty();
 }
 async function reloadForPlugins() {
@@ -178,15 +176,13 @@ function syncNoAgent() {
 }
 function renderEmpty() {
   const box = $('#empty'); if (T.tabs.length) return;
-  const recent = emptyRecent(S.convs, ago);
   // 「恢復上次開著的」是主視窗的分頁（伺服器的 openTabs）；分頁拖出來的額外視窗不提供（#67）
   const reopen = WIN.extra ? [] : (S.app.openTabs || []).map((id) => S.byId.get(id)).filter((c) => c && c.state === 'recent');
   box.replaceChildren(...[
     h('h2', '今天要做什麼？'),
-    h('div.row', h('button.primary', { on: { click: () => { track('tab.new'); openNewConversation(); } } }, noAgent ? withIcon('settings', NO_AGENT_TEXT) : withIcon('plus', '新對話')), h('button', { on: { click: () => { track('palette.open'); openPalette(); } } }, withIcon('search', keyHint('搜尋（Ctrl+K）'))), plug.on('knowledge.empty-kb') && h('button', { on: { click: () => { track('kb.open'); openKnowledge(); } } }, withIcon('library', '知識庫')), plug.bg('vibe.empty-vibe') && h('button', { on: { click: () => { track('vibe.open'); openVibe(); } } }, withIcon('sparkles', '需求簡報')), plug.bg('spec.empty-spec') && h('button', { on: { click: () => { track('spec.open'); openSpec(); } } }, withIcon('compass', '需求規格'))),
+    h('div.row', h('button.primary', { on: { click: () => { track('tab.new'); openNewConversation(); } } }, noAgent ? withIcon('settings', NO_AGENT_TEXT) : withIcon('plus', '新對話')), h('button', { on: { click: () => { track('palette.open'); openPalette(); } } }, withIcon('search', keyHint('搜尋（Ctrl+K）'))), plug.on('knowledge.empty-kb') && h('button', { on: { click: () => { track('kb.open'); openKnowledge(); } } }, withIcon('library', '知識庫')), reqVisible(plug.bg, 'empty') && h('button', { on: { click: (e) => { const r = e.currentTarget.getBoundingClientRect(); reqMenu(r.left, r.bottom + 4, 'empty'); } } }, withIcon('sparkles', '需求'))),
     reopen.length ? h('div.row', h('button', { on: { click: async () => { track('conv.resume'); for (const c of reopen) await openConversation(c); } } }, withIcon('rotate-ccw', `恢復上次開著的 ${reopen.length} 個對話`))) : null,
-    recent.length ? h('div', { style: { textAlign: 'left', maxWidth: '640px', width: '100%' } }, h('div.dim', { style: { marginBottom: '6px' } }, withIcon('pin', '接著上次的進度')),
-      ...recent.map((r) => h('div.conv', { on: { click: () => { track('conv.resume'); openConversation(r.conv); } } }, h('div.t', r.title), h('div.m', `${r.project}・${r.time}・`, h('span.next', r.next))))) : null,
+    noAgent ? null : renderHome(), // 工作區首頁四區（T-041，ui/home.js）；一個 agent 都沒啟用時只留入口
   ].filter(Boolean));
 }
 
@@ -201,8 +197,7 @@ function moreMenu(btn) {
     { icon: 'plus', label: '新對話', fn: () => openNewConversation(), track: 'tab.new' },
     plug.on('knowledge.more-kb') && { icon: 'library', label: '知識庫', fn: () => openKnowledge(), track: 'kb.open' },
     plug.on('handoff.more-issues') && { icon: 'clipboard-list', label: '待辦', fn: () => run('issues') },
-    plug.bg('vibe.more-vibe') && { icon: 'sparkles', label: '需求簡報', fn: () => openVibe(), track: 'vibe.open' },
-    plug.bg('spec.more-spec') && { icon: 'compass', label: '需求規格', fn: () => openSpec(), track: 'spec.open' },
+    reqVisible(plug.bg, 'more') && { icon: 'sparkles', label: '需求', fn: () => reqMenu(r.right, r.bottom + 4, 'more') },
     plug.on('feedback.more-feedback') && { icon: 'bug', label: '回報問題／提供意見', fn: () => openFeedback(), track: 'feedback.open' },
     !ms.hidden && !ms.disabled && 'sep',
     // 模型選單在手機頂列放不下：改成第二層選單，選了之後交回原本的 <select>（送 /model 的邏輯只有一份）
@@ -210,6 +205,32 @@ function moreMenu(btn) {
     !ms.hidden && !ms.disabled && { icon: 'cpu', label: `模型：${!cur ? '' : cur.disabled ? `${cur.value}（不在清單）` : cur.textContent}`, fn: () => at([...ms.children].flatMap((el) => (el.tagName === 'OPTGROUP' ? ['sep', ...el.children] : [el])).map((o) => (o === 'sep' ? o : { icon: o.value === ms.value ? 'check' : '', label: o.textContent, disabled: o.disabled, fn: () => { if (o.disabled || o.value === ms.value) return; ms.value = o.value; ms.dispatchEvent(new Event('change')); } }))) },
   ]);
 }
+
+// 「需求」選單（T-042）：四個深度依 req-map.js 的 reqItems（各表面自己的閘控 key）產生；開選單本身不計數，
+// 選了某項才記那個深度既有的 id（vibe.open／grill.open／spec.open），再開面板（經 lazyCall 包裝，載不到只 toast、下次可重試）
+// 各項帶自己那一級的狀態點（D6：進行中 working、等你 ready），和需求鈕同一份彙整
+function reqMenu(x, y, surface) {
+  const open = { openVibe, openGrillRuns, openSpec };
+  const REQ_ICON = { vibe: 'sparkles', grill: 'circle-help', spec: 'compass', auto: 'zap' };
+  const { dots } = reqStatus(reqByKind, plug.bg, booting);
+  menu(x, y, reqItems(plug.bg, surface).map((it) => ({
+    icon: REQ_ICON[it.k], label: it.label, sub: it.sub, dot: dots[it.k],
+    fn: () => { track(it.track); return it.pre ? open[it.open](it.pre) : open[it.open](); },
+  })));
+}
+
+// 需求鈕的狀態（T-042 R6）：三個面板只經 bus 'req:status' 回報自己那一級 {kind, working, ready}，不碰需求鈕 DOM；
+// 這裡記住各 kind 最後一次回報（boot 期間也照記），交給 reqStatus 彙整（top 表面的 gate；booting 只影響畫面）。
+// 任一級進行中 → .working（脈動）、任一級等你 → .ready（紅點）；插件開關或 runner 變動（settings／agent）跟著重畫，boot 結束重畫一次
+const reqByKind = {};
+function applyReqStatus() {
+  const st = reqStatus(reqByKind, plug.bg, booting);
+  const b = $('#req-btn'); if (!b) return;
+  b.classList.toggle('working', st.working); b.classList.toggle('ready', st.ready);
+}
+bus.on('req:status', ({ kind, working, ready } = {}) => { if (!['vibe', 'grill', 'spec'].includes(kind)) return; reqByKind[kind] = { working: !!working, ready: !!ready }; applyReqStatus(); });
+bus.on('settings', () => applyReqStatus());
+bus.on('agent', () => applyReqStatus());
 
 // 使用計數（T-034 R8）：run() 是快捷鍵、命令面板、#issues-btn 這類入口的唯一記錄點，同一功能共用 id；走 run() 的入口不另外 track
 const CMD_USAGE = { palette: 'palette.open', new: 'tab.new', 'close-tab': 'tab.close', 'next-tab': 'tab.next', 'prev-tab': 'tab.prev', 'toggle-side': 'sidebar.toggle', 'toggle-insp': 'inspector.toggle', kb: 'kb.open', issues: 'handoff.open', settings: 'settings.open' };
@@ -223,7 +244,7 @@ const run = (cmd) => { track(CMD_USAGE[cmd]); return ({
   'toggle-side': () => (isMobile() ? toggleDrawer() : toggleLayout('side', 'no-side')),
   'toggle-insp': () => (isMobile() ? toggleMobileInspector() : toggleLayout('insp', 'no-insp')),
   kb: () => plug.on('knowledge.kb') && openKnowledge(),
-  issues: () => plug.on('handoff.issues') && openIssues(currentConv()?.projectCwd || activeTab()?.cwd),
+  issues: () => plug.on('handoff.issues') && openTaskTab(currentConv()?.projectCwd || activeTab()?.cwd),
   settings: () => openSettings(),
 })[cmd]?.();
 };
@@ -249,7 +270,7 @@ setCommands([
   { name: '設定：外觀與配色模板', run: () => { track('settings.open'); openSettings('外觀'); } },
   { name: '切換深色／淺色主題', run: () => import('./store.js').then((m) => m.saveSettings({ theme: S.settings.theme === 'dark' ? 'light' : 'dark' })) },
   { name: '顯示／隱藏側欄', keys: keyHint('Ctrl+Shift+B'), run: () => run('toggle-side') },
-  { name: '顯示／隱藏對話資訊', keys: keyHint('Ctrl+Shift+I'), run: () => run('toggle-insp') },
+  { name: '顯示／隱藏脈絡', keys: keyHint('Ctrl+Shift+I'), run: () => run('toggle-insp') },
   { name: '關閉目前分頁', keys: keyHint('Ctrl+Shift+W'), run: () => run('close-tab') },
   { name: '重新整理對話清單', run: () => loadConvs(true).then(() => toast('已重新整理')) },
   pc('knowledge.kb-reindex', () => api.post('/api/knowledge/reindex').then((r) => toast(r.ok ? `索引已更新（${r.count} 篇）` : r.error))),
@@ -279,6 +300,9 @@ async function boot() {
   bus.on('app', () => { renderSidebar(); renderEmpty(); });
   bus.on('convs', () => { renderSidebar(); renderTabs(); renderEmpty(); renderModelSel(); });
   bus.on('tabs', () => { renderTabs(); renderSidebar(); renderEmpty(); syncLiveUi(); });
+  // 工作區首頁（T-041）：worktasks 資料寫進快取後重畫首頁；可見判準＝沒有分頁（首頁看得到）或右欄任務頁看得到
+  bus.on('worktasks', renderEmpty);
+  setVisibleProbe(() => !T.tabs.length || taskVisible());
   // 作用中分頁的 agent → curAgent()；agent 真的變了才重抓那個 agent 的動作清單與釘選（#79）
   bus.on('active', () => { setTabAgent(activeTab()?.agent); renderSidebar(); renderModelSel(); renderInspector(); syncActionbarAgent(); });
   // 標成某些 agent 專屬的入口（#86）：頂列按鈕、待辦跟著換；資訊欄在 'active' 已重畫，用量額度卡自己聽（ui/quota.js）
@@ -305,16 +329,14 @@ async function boot() {
   $('#new-btn').onclick = () => { track('tab.new'); openNewConversation(); };
   $('#kb-btn').onclick = () => { track('kb.open'); openKnowledge(); };
   $('#issues-btn').onclick = () => run('issues');
-  $('#vibe-btn').onclick = () => { track('vibe.open'); openVibe(); };
-  $('#spec-btn').onclick = () => { track('spec.open'); openSpec(); };
-  $('#grill-btn').onclick = () => { track('grill.open'); openGrillRuns(); };
-  $('#fb-btn').onclick = () => { track('feedback.open'); openFeedback(); };
+  $('#req-btn').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); reqMenu(r.left, r.bottom + 4, 'top'); };
   $('#settings-btn').onclick = () => { track('settings.open'); openSettings(); };
   $('#side-toggle').onclick = () => run('toggle-side');
   $('#insp-toggle').onclick = () => run('toggle-insp');
   $('#more-btn').onclick = (e) => moreMenu(e.currentTarget);
   await Promise.all([loadConvs(), loadActions(), loadIssues()]);
-  booting = false; applyPlugins(); // 清單已畫出：背景載入需求面板的執行紀錄
+  markConvsLoaded(); // 對話清單第一次載完：首頁才畫接著上次／最近對話（之前一律當載入中，不閃空狀態）
+  booting = false; applyPlugins(); applyReqStatus(); // 清單已畫出：背景載入需求面板的執行紀錄；需求鈕照 boot 期間記下的面板狀態重畫
   preloadActions().catch(() => {}); // 其他已啟用 agent 的動作清單（#92）：趕在 loadModels 這類可能很久的請求之前送出
   loadUpdate().catch(() => {});
   loadModels(); renderTabs(); renderEmpty(); renderInspector(); renderActionbar(); renderModelSel();

@@ -41,9 +41,12 @@ test('沒有壓縮：行為不變', async () => {
   assert.deepEqual(await lastUsage(f), { tokens: 115, model: 'claude-opus-5-5' });
 });
 
-test('前端徽章：tokens 為 null 時顯示「已壓縮」、提示下一句更新，不算百分比', () => {
+// 依據 T-041（R7、AC7.1）：#usage 晶片的文字與 title 改由 status-map 的摘要產生，這裡改鎖摘要；斷言數量不減
+test('前端徽章：tokens 為 null 時顯示「已壓縮」、提示下一句更新，不算百分比', async () => {
   const src = fs.readFileSync(new URL('../web/js/ui/inspector.js', import.meta.url), 'utf8');
-  assert.match(src, /u\.tokens == null/);
+  const { statusSummary } = await import('../web/js/status-map.js');
+  const s = statusSummary({ agent: 'claude', usage: { ok: true, tokens: null, contextWindow: 200000, model: 'm', compacted: true }, cache: null, quota: null });
+  assert.ok(/function updateUsageChip\(u\) \{[\s\S]*?statusSummary\(\{[^}]*usage: u\b/.test(src) && s.chip === '已壓縮' && !s.rows.some((r) => r.key === 'ctx'), '晶片吃 status-map 摘要：tokens 為 null 時文字是「已壓縮」、不算百分比');
   assert.match(src, /已壓縮，下一句更新/);
 });
 

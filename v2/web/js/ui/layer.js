@@ -70,6 +70,7 @@ export const confirmBox = (message, opts = {}) => ask({ title: opts.title || '�
 // 右鍵選單：items = [{label, icon, fn, danger, disabled, hint, cur, note, track} | 'sep']；icon 為 SVG 圖示名稱
 // track（選用，T-034 R8）：點了這一項時記的使用計數 id；沒帶就不記
 // hint：靠右的淡色小字（例「離線」）；cur：目前選中的那一項；note：只是一句說明（配 disabled）
+// sub（選用，T-042）：label 之後的淡色副標；dot（選用）：'working'｜'ready' 在列尾畫狀態點（脈動／紅點），其他值不畫
 // side：{ icon, title, fn } 同一列尾端另一顆只有圖示的按鈕（例：切換電腦的「在新視窗開啟」），點它不觸發整列的 fn
 // anchor（選用）：打開選單的那顆按鈕。再點同一顆＝收起（toggleMenu），不會關掉又馬上重開
 let openMenu = null, openAnchor = null, closedOnAnchor = null;
@@ -92,7 +93,8 @@ export function menu(x, y, items, { anchor = null } = {}) {
     if (!it) continue;
     if (it === 'sep') { m.append(h('hr')); continue; }
     const b = h('button', { class: [it.danger && 'danger', it.cur && 'cur', it.note && 'note', it.hint && 'has-hint'].filter(Boolean).join(' '), disabled: !!it.disabled, on: { click: () => { closeMenu(); if (it.track) track(it.track); it.fn(); } } },
-      it.icon ? withIcon(it.icon, it.label) : it.label, it.hint && h('span.mhint', it.hint));
+      it.icon ? withIcon(it.icon, it.label) : it.label, it.sub && h('span.msub', it.sub), it.hint && h('span.mhint', it.hint),
+        (it.dot === 'working' || it.dot === 'ready') && h('span.mdot', { class: it.dot }));
     const sd = it.side;
     m.append(sd ? h('div.mrow', b, h('button.mside', { title: sd.title || '', 'aria-label': sd.title || '', disabled: !!it.disabled, on: { click: () => { closeMenu(); sd.fn(); } } }, icon(sd.icon))) : b);
   }

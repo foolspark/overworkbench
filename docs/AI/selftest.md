@@ -45,12 +45,13 @@
   "url": null,
   "shots": [
     { "name": "S4-ac9.3", "ac": "AC9.3", "clip": ".card.result", "quality": 80,
-      "steps": [ { "click": "#spec-btn", "waitFor": ".sp-list" }, { "click": "[data-id=\"{{a}}\"]", "wait": 800 } ],
+      "steps": [ { "click": "#req-btn" }, { "js": "(() => { const r = [...document.querySelectorAll('.menu button')].find((b) => { const c = b.cloneNode(true); c.querySelectorAll('.msub, .mdot').forEach((e) => e.remove()); return c.textContent.trim() === '完整規格'; }); if (!r) throw new Error('找不到完整規格項'); r.click(); })()" }, { "waitFor": ".sp-list" }, { "click": "[data-id=\"{{a}}\"]", "wait": 800 } ],
       "expect": [ { "sel": "#o-rebase", "text": "重審", "disabled": false, "visible": true }, { "sel": ".sp-drift button", "count": 2 }, { "js": "document.title", "includes": "工作台" } ] }
   ]
 }
 ```
 
+- 點深度項的選取規則（T-042）：頂列三顆需求鈕已收成一顆，一律先 `click` `#req-btn`，再用 `js` 步驟在 `.menu button` 內找「label 部分」等於指定 label 的列點下。label 部分＝扣掉 `.msub`、`.mdot` 子元素後的文字，`trim()` 後比對（不能用整列 `textContent`，列帶副標時會選不到）。上面範例選「完整規格」，找不到列就丟錯。
 - `data`：`fixtures`（預設 true）＝`v2/test/fixtures.js` 的示範資料，`codex` 多造 codex 存檔；`settings` 併進 `v2-settings.json`；`prep` 以 `node <prep> <repo> <暫存資料夾> <CC_HOME>` 執行（環境已帶 `CC_HOME`），最後一行印 JSON 的話，鍵值在清單裡用 `{{鍵}}` 引用（內建 `{{home}}`、`{{work}}`、`{{repo}}`；fixtures 的輸出鍵也可用）。`env` 不能改 `CC_HOME`、`CC_NO_FIRST_RUN`、`CC_NO_UPDATE_CHECK`。
 - `url`：改載別的頁面（例：報告 html 的路徑），沒設＝工作台首頁。
 - 每張：`keep: true` 不先關圖層；`shot: false` 只量不拍；`clip` 裁到選擇器對到的所有元素的聯集（外推 8px）；`ac` 只寫進報告。

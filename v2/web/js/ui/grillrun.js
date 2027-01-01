@@ -1,7 +1,7 @@
 // grillrun.js — 需求問答（grill 插件的面板版）：版面照「需求規格」：左邊紀錄、右邊主畫面。
 // 輸入主題 → 伺服器每輪跑 claude -p 出題 → 在這裡逐題作答 → 下一輪 → 有共識時看定案。
-// 關掉圖層只是收起：出題在伺服器繼續，出好題或有共識時會提示，再按頂列的問號接回來。紀錄可讀（Markdown）、可移除（搬進 trash）。
-import { $ as $1, h, toast, withIcon, icon } from '../util.js';
+// 關掉圖層只是收起：出題在伺服器繼續，出好題或有共識時會提示，再按頂列的「需求」接回來（通知也可以直接點開）。紀錄可讀（Markdown）、可移除（搬進 trash）。
+import { h, toast, withIcon, icon } from '../util.js';
 import { api, bus } from '../api.js';
 import { openLayer, ask, menu } from './layer.js';
 import { onContextMenu } from '../longpress.js';
@@ -14,6 +14,7 @@ import { grillCostText } from '../cost-view.js';
 import { plug } from '../store.js';
 import { openSpec } from './spec.js';
 import { grillDoneButtons, specPrefill, formAfterClose } from '../upgrade-map.js';
+import { lazyCall } from '../lazy.js';
 
 const RUN_ST = { running: ['run', '出題中'], waiting: ['warn', '等你作答'], done: ['ok', '有共識'], error: ['err', '出錯'], cancelled: ['err', '已停止'] };
 const MODELS = [['opus', 'Opus（問得最深）'], ['sonnet', 'Sonnet（比較快）'], ['haiku', 'Haiku（最快，適合試跑）'], ['default', 'claude 預設']];
@@ -34,15 +35,13 @@ const summaryOf = (r) => ({ id: r.id, createdAt: r.createdAt, status: r.status, 
 const upsert = (s) => { const i = S.runs.findIndex((x) => x.id === s.id); if (i >= 0) S.runs[i] = s; else S.runs.unshift(s); };
 const mdPath = (r) => `${S.dir}\\${r.id}\\record.md`.replace(/\//g, '\\');
 
-// 頂列問號：有等你作答的亮紅點、出題中閃爍
-function updateTopBtn() {
-  const b = $1('#grill-btn'); if (!b) return;
-  b.classList.toggle('working', S.runs.some((r) => r.status === 'running'));
-  b.classList.toggle('ready', S.runs.some((r) => r.status === 'waiting'));
+// 需求鈕（T-042 R6）：只經 bus 回報這一級的狀態（出題中＝working、有等你作答的＝ready），彙整與畫面在 app.js
+function reportReq() {
+  bus.emit('req:status', { kind: 'grill', working: S.runs.some((r) => r.status === 'running'), ready: S.runs.some((r) => r.status === 'waiting') });
 }
 
 function renderList() {
-  updateTopBtn();
+  reportReq();
   if (!side) return;
   side.replaceChildren(
     h('button.primary.sp-newbtn', { on: { click: () => { renderNew(); renderList(); } } }, withIcon('plus', '新主題')),
@@ -229,8 +228,9 @@ bus.on('ws:grill-run', ({ ev }) => {
     upsert(summaryOf(ev.run));
     if (prev && prev.status !== ev.run.status && !L) {
       const name = `需求問答「${ev.run.topic.split('\n')[0].slice(0, 20)}」`;
-      if (ev.run.status === 'waiting') toast(`${name} 第 ${ev.run.rounds.length} 輪題目出好了，按頂列的問號作答`, { ms: 8000 });
-      else if (ev.run.status === 'done') toast(`${name} 有共識了，按頂列的問號看定案`, { ms: 8000 });
+      const fn = () => lazyCall('grillrun', 'openGrillRuns'); // 點通知直接開（T-042 D16；不記使用計數）
+      if (ev.run.status === 'waiting') toast(`${name} 第 ${ev.run.rounds.length} 輪題目出好了，按頂列的「需求」作答`, { ms: 8000, fn });
+      else if (ev.run.status === 'done') toast(`${name} 有共識了，按頂列的「需求」看定案`, { ms: 8000, fn });
       else if (ev.run.status === 'error') toast(`${name} 出錯停下來了：${ev.run.error || ''}`, { err: true, ms: 8000 });
     }
     if (main && S.view === 'run' && S.cur?.id === ev.run.id) {
@@ -247,7 +247,7 @@ bus.on('ws:grill-run', ({ ev }) => {
 });
 
 export async function loadGrillRuns() {
-  try { const r = await call('GET', '/api/grill/runs'); Object.assign(S, { runs: r.runs, prefs: r.prefs || {}, dir: r.dir, loaded: true }); updateTopBtn(); } catch { /* 插件沒啟用 */ }
+  try { const r = await call('GET', '/api/grill/runs'); Object.assign(S, { runs: r.runs, prefs: r.prefs || {}, dir: r.dir, loaded: true }); reportReq(); } catch { /* 插件沒啟用 */ }
 }
 
 // pre：從需求簡報升級過來的預填 { topic, brief }（T-007 R8）；不帶＝和以前一樣

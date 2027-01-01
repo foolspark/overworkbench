@@ -50,7 +50,7 @@ function revisionText(rv) {
 
 // T-024 R6：照樣寫檔、審查沒通過的完成紀錄（passed 是 false；舊紀錄沒有 passed 不算）
 export const unpassed = (run) => run?.status === 'done' && run?.steps?.spec?.passed === false;
-export const doneToastText = (name, run) => (unpassed(run) ? `${name} 的 spec 寫出了，但審查沒通過` : `${name} 的 spec 產出了，按頂列的「需求規格」按鈕查看`);
+export const doneToastText = (name, run) => (unpassed(run) ? `${name} 的 spec 寫出了，但審查沒通過` : `${name} 的 spec 產出了，按頂列的「需求」查看`);
 
 /** 第 5 步到上限沒過停下時的等待卡（T-024 R5）：列最後一輪的 blocker 與沒過的程式檢查；esc 由呼叫端給 */
 export function reviewWaitHtml(r, esc) {

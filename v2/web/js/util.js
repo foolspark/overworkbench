@@ -30,8 +30,13 @@ export const keyHint = (s, mac = IS_MAC) => (mac ? String(s).replace(/Ctrl/g, 'C
 // 按了「確認／送出」那組鍵：Windows 是 Ctrl+Enter，macOS 習慣 Cmd+Enter（兩個都收，不管顯示哪個）
 export const isModEnter = (e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey);
 
-export function toast(msg, { err = false, ms = 2600 } = {}) {
+// fn（選用，T-042）：帶了這則可點（自己設 pointer-events:auto，#toasts 容器仍是 none），點一下呼叫 fn 一次並移除；沒帶照舊點不到
+export function toast(msg, { err = false, ms = 2600, fn = null } = {}) {
   const t = h('div.toast', { class: err ? 'err' : '' }, msg);
+  if (typeof fn === 'function') {
+    t.style.pointerEvents = 'auto'; t.style.cursor = 'pointer';
+    t.addEventListener('click', () => { if (t.dataset.clicked) return; t.dataset.clicked = '1'; t.remove(); fn(); });
+  }
   $('#toasts').append(t);
   setTimeout(() => leave(t, 'base'), ms);
 }

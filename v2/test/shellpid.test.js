@@ -1,5 +1,6 @@
 // 資訊欄的「PID」分類（Terminal 分頁）：選哪一段、何時顯示是純邏輯（web/js/shellpid-map.js），在這裡測；
 // termInfo 只有 shell 帶 pid 在 shell.test.js。實際畫面與點擊複製靠 Electron 自檢。
+import * as WS from './web-src.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -48,6 +49,6 @@ test('inspector 接線：PID 分類標題、點一下複製（先走 clipboard A
   assert.match(fn, /toast\(PID_COPIED\)/);
   assert.match(fn, /div\.kv\.sid\.link/);
   assert.doesNotMatch(src, /Terminal（不是 agent 對話/, 'Terminal 分頁不再顯示 SESSION 的那行說明');
-  const css = read('style.css');
+  const css = WS.css();
   assert.match(css.slice(css.lastIndexOf('@media')), /\.insp \.kv\.link \{ min-height: 44px; display: flex; align-items: center; \}/);
 });

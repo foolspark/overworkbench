@@ -1,7 +1,7 @@
-// inspector.js — 右側「對話資訊」：把對話、接續、相關知識、生命週期串在一起
+// inspector.js — 右側「脈絡」：把對話、接續、相關知識、生命週期串在一起
 import { $, h, toast, debounce, icon, withIcon, copyText, ago } from '../util.js';
 import { api, bus } from '../api.js';
-import { S, dirKey, plug, canLifecycle, CONV_COLORS, convColor, tabTui, agentCan, bgOk } from '../store.js';
+import { S, dirKey, plug, saveLayout, canLifecycle, CONV_COLORS, convColor, tabTui, agentCan, bgOk } from '../store.js';
 import { activeTab, inject, tabTitle, isShell, shellBadge } from '../tabs.js';
 import { lifecycle, renameConv, harvest, favConv, harvestTag } from './sidebar.js';
 import { openTranscript } from './transcript.js';
@@ -11,16 +11,36 @@ import { menu, confirmBox, ask } from './layer.js';
 import { closeMobileInspector, isMobile } from '../mobile.js';
 import { onContextMenu } from '../longpress.js';
 import { renderHandoff, renderDirIssues, issuesFor } from './issues.js';
-import { quotaCard } from './quota.js';
+import { quotaCard, lastQuota } from './quota.js';
+import { statusCard, syncTick } from './statuscard.js';
+import { statusSummary } from '../status-map.js';
+import { cacheState } from '../cachettl-map.js';
 import { tuiCommand } from '../tui-map.js';
 import { agentBadge } from '../agentbadge.js';
 import { liveNameView, LIVE_NAME_COPIED } from '../livename-map.js';
 import { idSectionOf, shellPidView, PID_COPIED } from '../shellpid-map.js';
+import { setPanel } from '../panelfx.js';
+import { setSelected, ensure } from './worktasks.js';
+import { triageBlock, specsBlock, taskActions, taskWorkspace } from './tasktab.js';
+import { TABS, DEFAULT_TAB, resolveTab, tabOfBlock, emptyText } from '../inspector-tabs-map.js';
 
 // 分頁沒有對話記錄：一般是還沒寫出存檔；存檔會被 agent 自己刪掉的（gemini 的空 session，caps.store.mayVanish）結束後就是被刪了（#87）
 const noRecordText = (t) => (!t.alive && t.sessionId && agentCan('store.mayVanish', t.agent) ? '（沒有對話內容：結束時已被 agent 自己刪除）' : '（新對話，尚未寫入）');
 
 let relatedFor = '', relatedItems = [], usage = null, usageFor = '', git = null, gitFor = '', branch = null, branchFor = '', notes = [], notesFor = '', notesViewer = false;
+// 最近一次抓用量失敗（伺服器回錯或逾時）：只給空狀態挑字用，不影響要不要抓（T-040 R4／R5）
+let apiError = false;
+
+// 脈絡三分頁（T-040 R3）：選中的頁籤與各頁捲動位置只存在記憶體（D14），重繪、換對話都保留，重開回預設頁
+let inspTab = DEFAULT_TAB;
+const inspScroll = { status: 0, task: 0, doc: 0 };
+// 右欄看得到而且停在任務頁（T-041）：唯讀，給 worktasks 的可見判準用；wireInspector 之前一律 false
+let inspShown = () => false;
+export const taskVisible = () => inspTab === 'task' && inspShown();
+// 作用中分頁的 agent（Terminal 分頁與沒有分頁回空字串）：合併卡、快取走秒、#usage 摘要共用
+const tabAgentOf = (t) => (t && !isShell(t) ? t.agent || currentConv()?.agent || 'claude' : '');
+// 合併卡的快取走秒（T-041 AC6.3）：只由 wireInspector 註冊的頁籤切換、右欄開合、visibilitychange、換分頁呼叫；renderInspector 不碰
+const tick = () => syncTick({ visible: inspShown(), tab: inspTab, agent: tabAgentOf(activeTab()) });
 
 export function currentConv() {
   const t = activeTab();
@@ -28,15 +48,75 @@ export function currentConv() {
 }
 
 // 手機版面資訊欄是全螢幕圖層：標題列＋關閉鈕（.m-only，桌面寬度不顯示）；每次重繪都要帶上
-const mobileHead = () => h('div.insp-head.m-only', h('div.bt', withIcon('info', '對話資訊')), h('button.icon', { title: '關閉', 'aria-label': '關閉', on: { click: closeMobileInspector } }, icon('x')));
+const mobileHead = () => h('div.insp-head.m-only', h('div.bt', withIcon('info', '脈絡')), h('button.icon', { title: '關閉', 'aria-label': '關閉', on: { click: closeMobileInspector } }, icon('x')));
+
+// 頁籤列（不標數量，D15）：切換只換顯示中的面板，不重繪、不重抓（R5）；左右方向鍵在頁籤間移動
+function tabBar(panels) {
+  const bar = h('div.insp-tabs', { role: 'tablist', 'aria-label': '脈絡', on: { keydown: (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const i = TABS.findIndex((x) => x.key === inspTab), n = TABS.length;
+    const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n].key;
+    selectTab(next, bar, panels); bar.querySelector(`[data-tab="${next}"]`)?.focus(); e.preventDefault();
+  } } });
+  for (const { key, label } of TABS) bar.append(h('button.insp-tab', { type: 'button', role: 'tab', id: `insp-tab-${key}`, 'aria-controls': `insp-panel-${key}`, 'aria-selected': String(key === inspTab), tabindex: key === inspTab ? '0' : '-1', dataset: { tab: key }, on: { click: () => selectTab(key, bar, panels) } }, label));
+  return bar;
+}
+function selectTab(key, bar, panels) {
+  key = resolveTab(key);
+  if (key === inspTab) return;
+  inspScroll[inspTab] = panels[inspTab].scrollTop;
+  inspTab = key;
+  for (const b of bar.children) { const on = b.dataset.tab === inspTab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
+  for (const [k, p] of Object.entries(panels)) p.hidden = k !== inspTab;
+  panels[inspTab].scrollTop = inspScroll[inspTab];
+  // 切到任務頁不重繪：只叫資料層補抓（冪等），資料到了由 wireInspector 的 worktasks 監聽重畫（T-041 GAP-7）
+  if (inspTab === 'task') ensure(taskDir());
+  bus.emit('insp-tab', inspTab); // 快取走秒跟著頁籤開關（wireInspector 監聽）
+}
+// 任務頁的工作區（R2 選法）：有分頁時以作用中對話的目錄當 activeCwd，沒有分頁時看選中目錄與最近對話
+const taskDir = () => { const t = activeTab(), c = currentConv(); return taskWorkspace(t ? (c && c.projectCwd) || t.cwd : ''); };
+
+// 任務頁入口（T-041 R5）：待辦與盤點的入口共用。有傳 dir 就存成選中目錄；桌面展開右欄（同 toggleLayout 的做法）、手機開 m-insp；最後切到任務頁並重畫
+export function openTaskTab(dir) {
+  if (dir) setSelected(dir);
+  if (isMobile()) { document.body.classList.remove('m-side'); document.body.classList.add('m-insp'); }
+  else {
+    saveLayout({ insp: true });
+    setPanel($('#inspector'), document.body, 'no-insp', true, { onLayout: () => requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))) });
+  }
+  inspTab = 'task';
+  renderInspector();
+}
 
 export function renderInspector() {
   const box = $('#inspector');
   const t = activeTab(), c = currentConv();
-  // 用量額度是帳號層級，沒開對話也顯示
-  if (!t) { box.replaceChildren(mobileHead(), h('div.insp', h('div.dim', '開啟一個對話後，這裡會顯示它的接續報告、相關知識與操作。'), quotaCard())); return; }
-  const parts = [];
-  parts.push(h('div', h('div.title', { title: '點一下重新命名', on: { click: () => c && renameConv(c) } }, isShell(t) ? shellBadge() : agentBadge(t.agent || c?.agent), tabTitle(t)), // 徽章：啟用兩個以上 agent，或這個分頁不是唯一啟用的 agent 才有（#82、#92）
+  const blocks = [], put = (name, node) => { if (node) blocks.push([name, node]); };
+  // 用量額度是帳號層級，沒開對話也顯示；額度卡是同一個節點，搬進狀態頁（D10）
+  const qc = quotaCard();
+  let hint = null;
+  const ws = taskDir();
+  if (!t) { hint = h('div.dim', '開啟一個對話後，這裡會顯示它的接續報告、相關知識與操作。'); put('quota', qc); noTabBlocks(ws, put); }
+  else inspBlocks(t, c, qc, put, ws);
+  // 三個面板依區塊歸屬（tabOfBlock）分好；沒有區塊的頁放空狀態（emptyText），不整頁空白（R4）
+  const ctx = { conv: !!t, kind: !t ? '' : isShell(t) ? 'terminal' : t.agent || c?.agent || 'claude', blocks: blocks.map(([name]) => name), apiError: !!t && apiError && usageFor === t.sessionId, workspace: ws || '' };
+  const panels = {};
+  for (const { key } of TABS) panels[key] = h('div.insp.insp-panel', { role: 'tabpanel', id: `insp-panel-${key}`, 'aria-labelledby': `insp-tab-${key}`, dataset: { tab: key }, hidden: key !== inspTab });
+  if (hint) panels[DEFAULT_TAB].appendChild(hint);
+  for (const [name, node] of blocks) panels[tabOfBlock(name)].appendChild(node);
+  for (const { key } of TABS) { const e = emptyText(key, ctx); if (e && !panels[key].childNodes.length) panels[key].appendChild(h('div.dim.insp-empty', e)); }
+  // 重繪前記下目前面板的捲動位置（右欄收起時量不到，不覆蓋）；重繪後寫回
+  const prev = box.querySelector('.insp-panel:not([hidden])');
+  if (prev && prev.clientHeight) inspScroll[inspTab] = prev.scrollTop;
+  box.replaceChildren(mobileHead(), tabBar(panels), ...TABS.map(({ key }) => panels[key]));
+  panels[inspTab].scrollTop = inspScroll[inspTab];
+}
+
+// 有分頁時的各區塊，依原本順序交給 put(區塊名, 節點)；各區塊的插件閘控照舊
+function inspBlocks(t, c, qc, put, ws) {
+  // 合併狀態卡排在狀態頁最上面（T-041 R6）：上下文、快取倒數（推估）、額度摘要；額度詳細仍是下面的 qc
+  if (!isShell(t)) put('statuscard', statusCard({ agent: tabAgentOf(t), usage: usageFor === t.sessionId ? usage : null, conv: c }));
+  put('identity', h('div', h('div.title', { title: '點一下重新命名', on: { click: () => c && renameConv(c) } }, isShell(t) ? shellBadge() : agentBadge(t.agent || c?.agent), tabTitle(t)), // 徽章：啟用兩個以上 agent，或這個分頁不是唯一啟用的 agent 才有（#82、#92）
     dirLine(c ? c.projectCwd || '' : t.cwd || ''),
     branchLine((c && c.projectCwd) || t.cwd),
     plug.on('tabcolor.color-swatches') && colorSwatches(t, c)));
@@ -45,32 +125,35 @@ export function renderInspector() {
   // Terminal 分頁＝PID（不受 sessionInfo 控制，沒在跑就不畫）
   const which = idSectionOf(t, S.settings);
   const sess = which === 'pid' ? pidSection(t) : which === 'session' ? sessionSection(t, c) : null;
-  if (sess) parts.push(sess);
+  if (sess) put(which, sess);
 
-  if (usage && usageFor === t.sessionId && usage.tokens == null) parts.push(h('div', h('h3', 'CONTEXT'), h('div.kv', '已壓縮，下一句更新')));
+  if (usage && usageFor === t.sessionId && usage.tokens == null) put('context', h('div', h('h3', 'CONTEXT'), h('div.kv', '已壓縮，下一句更新')));
   else if (usage && usageFor === t.sessionId) {
     const compactCmd = tuiCommand(tabTui(t), 'compact'); // 分頁 agent 沒有 compact（TuiProfile）就不給按鈕（T-002 AC3.3）
     const pct = Math.min(100, Math.round((usage.tokens / usage.contextWindow) * 100));
-    parts.push(h('div', h('h3', `CONTEXT ${pct}%`), h('div.kv', `${(usage.tokens / 1000).toFixed(1)}k / ${fmtWin(usage.contextWindow)} tokens`),
+    put('context', h('div', h('h3', `CONTEXT ${pct}%`), h('div.kv', `${(usage.tokens / 1000).toFixed(1)}k / ${fmtWin(usage.contextWindow)} tokens`),
       h('div.bar', { class: pct >= 85 ? 'bad' : pct >= 65 ? 'warn' : '' }, h('i', { style: { width: pct + '%' } })),
       pct >= 65 && t.alive && compactCmd && h('div.btns', { style: { marginTop: '6px' } }, h('button', { on: { click: () => inject(compactCmd) } }, withIcon('shrink', '壓縮對話')))));
   }
 
-  const qc = quotaCard();
-  if (qc) parts.push(qc);
+  put('quota', qc);
 
   // 接續與目錄待辦屬於「接續與待辦」插件（claude 專屬，#86）：原本看資料有沒有、不看插件開關，這裡只多看 agent（claude 分頁照舊）
   const hoOk = plug.fits('handoff.handoff-card');
   const ho = hoOk && c?.handoff;
-  if (ho && (ho.next || ho.todo || ho.done)) parts.push(renderHandoff(ho, c, S.actions.list.find((a) => a.id === 'b-resume-handoff')?.text));
+  const hasHo = ho && (ho.next || ho.todo || ho.done);
+  if (hasHo) put('handoff', renderHandoff(ho, c, S.actions.list.find((a) => a.id === 'b-resume-handoff')?.text));
 
-  // 新對話還沒寫入時用分頁的 cwd
-  const iss = hoOk && issuesFor((c && c.projectCwd) || t.cwd);
-  if (iss) parts.push(renderDirIssues(iss, c));
+  // 目錄待辦取任務頁的工作區（沒有選中目錄時＝作用中對話的目錄；新對話還沒寫入時用分頁的 cwd）；完整清單鈕統一放在 taskActions
+  const iss = hoOk && issuesFor(ws);
+  if (iss) put('dirIssues', renderDirIssues(iss, c, { more: false }));
+  // 插件開著只是還沒有資料：任務頁寫明「還沒有」，不落到「插件已關閉」那句（GAP，見 S7 decisions）
+  if (hoOk && !isShell(t) && !hasHo && !iss && !(apiError && usageFor === t.sessionId)) put('handoff', h('div.dim.insp-empty', '這個對話還沒有接續報告，這個目錄也沒有待辦'));
+  workBlocks(ws, put);
 
-  if (plug.on('notes.notes') && !isShell(t)) parts.push(renderNotes(t, c)); // Terminal 沒有對話記錄可比對
+  if (plug.on('notes.notes') && !isShell(t)) put('notes', renderNotes(t, c)); // Terminal 沒有對話記錄可比對
 
-  if (plug.on('knowledge.related') && !isShell(t)) parts.push(h('div', h('h3', withIcon('library', '相關知識')),
+  if (plug.on('knowledge.related') && !isShell(t)) put('related', h('div', h('h3', withIcon('library', '相關知識')),
     relatedItems.length ? relatedItems.map((it) => h('div.kbrow',
       h('span.kt', { title: it.summary || it.title, on: { click: () => openDoc(it) } }, it.title),
       t.alive && h('button', { title: '把這篇筆記的路徑送進對話，請 Claude 參考', on: { click: () => inject(`請參考這份筆記：${it.file}`, { submit: false }) } }, '引用')))
@@ -79,7 +162,7 @@ export function renderInspector() {
   const gb = plug.on('devflow.git-buttons') && bgOk('reorganize') ? gitButtons((c && c.projectCwd) || t.cwd) : [];
   const life = c && canLifecycle(c); // 存檔唯讀的 agent（codex）沒有歸檔／刪除（R10，#86）
   if (c || gb.length) {
-    parts.push(h('div', h('h3', '操作'), h('div.btns',
+    put('actions', h('div', h('h3', '操作'), h('div.btns',
       gb,
       c && plug.on('knowledge.harvest') && bgOk('harvest') && h('button', { title: c.harvested ? (c.harvested.fresh ? '萃取過，之後有新內容' : '萃取過，之後沒有新內容') : '', on: { click: () => harvest(c) } }, c.harvested ? [withIcon('library', '再萃取一次'), c.harvested.fresh && h('i.hvdot')] : withIcon('library', '萃取知識')),
       c && h('button', { on: { click: () => openTranscript(c) } }, withIcon('eye', '全文')),
@@ -87,8 +170,21 @@ export function renderInspector() {
       c?.state === 'recent' && life && h('button', { on: { click: () => lifecycle(c, 'archive') } }, withIcon('archive', '歸檔')),
       c && life && h('button.danger', { on: { click: () => lifecycle(c, 'delete') } }, withIcon('trash-2', '刪除')))));
   }
-  if (plug.on('devflow.reorg')) parts.push(reorgSummary((c && c.projectCwd) || t.cwd));
-  box.replaceChildren(mobileHead(), h('div.insp', parts));
+  if (plug.on('devflow.reorg')) put('reorg', reorgSummary((c && c.projectCwd) || t.cwd));
+}
+
+// 任務頁接在接續卡與目錄待辦後面的區塊（T-041 R3）：盤點建議、進行中 spec、三顆按鈕；資料只讀 worktasks 快取，閘控在 tasktab／worktasks
+function workBlocks(ws, put) {
+  put('triage', triageBlock(ws));
+  put('specs', specsBlock(ws));
+  put('taskActions', taskActions(ws));
+}
+
+// 沒有分頁（T-041 R4／D17）：任務頁照工作區選法畫精簡版；沒有作用中對話，所以沒有接續卡
+function noTabBlocks(ws, put) {
+  const iss = plug.fits('handoff.handoff-card') && issuesFor(ws);
+  if (iss) put('dirIssues', renderDirIssues(iss, null, { more: false }));
+  workBlocks(ws, put);
 }
 
 // 所在分支（跟 git 狀態同一套更新時機）；不是 git repo 就不顯示
@@ -315,7 +411,8 @@ const refreshSoon = debounce(async () => {
     if (forced || key !== fetchedKey) {
       fetchedKey = key;
       const u = await api.get(`/api/conversations/${t.sessionId}/usage`);
-      usage = u.ok ? u : null; usageFor = t.sessionId; updateUsageChip(u);
+      if (u.ok) { usage = u; apiError = false; } else { usage = null; apiError = true; }
+      usageFor = t.sessionId; updateUsageChip(u);
       if (plug.on('notes.notes')) await loadNotes(t.sessionId);
     }
     const text = [c.title, c.handoff?.next, c.handoff?.todo, c.handoff?.done].filter(Boolean).join(' ');
@@ -337,23 +434,26 @@ const refreshSoon = debounce(async () => {
 const fmtWin = (n) => (n >= 1000000 ? +(n / 1000000).toFixed(1) + 'M' : (n / 1000).toFixed(0) + 'k');
 
 function updateUsageChip(u) {
+  // T-041 R7：文字與 title 都由 status-map 摘要產生；文字（—／已壓縮／N%）和 b813bea 逐字相同（壓縮後沒有用量時不顯示舊值，CC-76），
+  // title 是合成摘要（上下文、claude 快取剩餘分鐘、和作用中分頁同 agent 的已載入額度最後一筆）；不發請求
   const el = $('#usage');
-  if (!u || !u.ok) { el.replaceChildren(withIcon('brain', '—')); el.className = 'chip'; return; }
-  // 壓縮後存檔沒記壓縮後用量（舊版 claude 的 compact_boundary 沒有 postTokens）：不顯示舊值（CC-76）
-  if (u.tokens == null) { el.replaceChildren(withIcon('brain', '已壓縮')); el.className = 'chip'; el.title = '已壓縮，下一句更新'; return; }
-  const pct = Math.round((u.tokens / u.contextWindow) * 100);
-  el.replaceChildren(withIcon('brain', `${pct}%`)); el.className = 'chip' + (pct >= 85 ? ' bad' : pct >= 65 ? ' warn' : '');
-  const src = { claude: 'claude 回報的上限', rollout: 'codex 存檔記錄的上限', guess: '用量已超過設定值，推測為 1M', setting: '設定值' }[u.windowSource] || '設定值';
-  el.title = `context ${(u.tokens / 1000).toFixed(1)}k / ${fmtWin(u.contextWindow)}（${u.model}・分母：${src}）` + (u.compacted ? '・已壓縮，下一句送出後更新為實際值' : '');
+  const t = activeTab(), c = currentConv(), agent = tabAgentOf(t);
+  const s = statusSummary({ agent, usage: u, cache: cacheState(c), quota: lastQuota(agent) });
+  const pct = u && u.ok && u.tokens != null ? Math.round((u.tokens / u.contextWindow) * 100) : null;
+  el.replaceChildren(withIcon('brain', s.chip)); el.className = 'chip' + (pct >= 85 ? ' bad' : pct >= 65 ? ' warn' : '');
+  el.title = s.title;
 }
 
 export function wireInspector() {
-  bus.on('active', () => refresh());
+  bus.on('active', () => { refresh(); tick(); });
+  bus.on('insp-tab', tick); // 切頁籤：快取走秒只在狀態頁跑（T-041 AC6.3）
   bus.on('convs', () => refresh(false));
+  bus.on('worktasks', () => renderInspector()); // 任務頁資料寫進快取後重畫一次（只註冊一次；這時已是 fresh，不再發 GET）
   // 定時重抓（外面改了 git 狀態、分支）只在資訊欄看得到時做；收起或視窗切走時不抓，重新看得到就補抓一次。context 用量徽章不受影響：對話一有新內容就經 convs 更新
   const inspVisible = () => document.visibilityState === 'visible' && (isMobile() ? document.body.classList.contains('m-insp') : !document.body.classList.contains('no-insp'));
+  inspShown = inspVisible; // taskVisible() 共用同一個可見判定（T-041）
   let shown = inspVisible();
-  const onShow = () => { const v = inspVisible(); if (v && !shown && activeTab()) refresh(); shown = v; };
+  const onShow = () => { const v = inspVisible(); if (v && !shown && activeTab()) refresh(); shown = v; tick(); }; // 右欄開合、前景／背景：快取走秒跟著開關
   document.addEventListener('visibilitychange', onShow);
   new MutationObserver(onShow).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   setInterval(() => { if (activeTab() && inspVisible()) refresh(); }, 15000);

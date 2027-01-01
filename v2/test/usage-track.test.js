@@ -186,7 +186,8 @@ test('AC8.1 前端功能入口一次使用只計一次（含延後面板不重�
   // 入口形狀：boot() 的 onclick、setCommands、renderEmpty 的按鈕、moreMenu 項目
   for (const f of ENTRY_FILES) assert.ok(fs.existsSync(path.join(WEB, f)), f);
   const clicks = boot.split('\n').filter((l) => /\.onclick = /.test(l));
-  assert.ok(clicks.length >= 10, 'boot() 的 onclick');
+  // 10 → 9：依據 T-042（S4），#vibe-btn／#spec-btn／#grill-btn 三個 onclick 收成一個 #req-btn（只開選單、不計數，選單項才 track）
+  assert.ok(clicks.length >= 9, 'boot() 的 onclick');
   for (const l of clicks) checkEntry(l, 'boot() onclick');
   const cmdsStart = app.indexOf('setCommands([');
   const cmds = app.slice(cmdsStart, matchClose(app, cmdsStart + 'setCommands('.length)).split('\n').filter((l) => /\{ name: |^\s*pc\('/.test(l));
@@ -198,8 +199,16 @@ test('AC8.1 前端功能入口一次使用只計一次（含延後面板不重�
   for (const c of reg.PLUGIN_COMMANDS) assert.ok(c.track === null || ALLOWED.has(c.track), `registry 的 ${c.track} 不在 USAGE_IDS`);
   const empty = fnBody(app, /^function renderEmpty\(\)/m);
   const emptyClicks = [...empty.matchAll(/click: /g)].map((m) => exprAt(empty, m.index + m[0].length));
+  // 5 → 4：依據 T-042（S5），tracked click 下限；需求入口（reqMenu(…,'empty')）只開選單、本身不 track，選單項才記 vibe.open／grill.open／spec.open
+  const reqClicks = emptyClicks.filter((c) => /\breqMenu\(/.test(c));
+  assert.equal(reqClicks.length, 1, 'renderEmpty 恰一個需求入口');
+  assert.ok(!/\btrack\b/.test(reqClicks[0]), '需求入口本身不 track（track 只在選單項記）');
+  assert.ok(emptyClicks.filter((c) => /\btrack\(/.test(c)).length >= 4, 'renderEmpty 的 tracked 按鈕');
   assert.ok(emptyClicks.length >= 5, 'renderEmpty 的按鈕');
   for (const c of emptyClicks) checkEntry(c, 'renderEmpty');
+  // 依據 T-042（S5）：更多選單的需求項同樣只開第二層、不 track
+  const moreReq = fnBody(app, /^function moreMenu\(/m).split('\n').find((l) => /\breqMenu\(/.test(l));
+  assert.ok(moreReq && !/\btrack\b/.test(moreReq), '更多選單的需求項本身不 track');
   const more = fnBody(app, /^function moreMenu\(/m);
   const moreItems = more.split('\n').filter((l) => /\bfn: /.test(l));
   assert.ok(moreItems.length >= 5, 'moreMenu 項目');

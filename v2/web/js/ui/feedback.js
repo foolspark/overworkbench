@@ -73,7 +73,7 @@ async function gen() {
     if (r.note) toast(r.note, { ms: 5000 }); // 背景工作的退路（#116）
     S.type.value = r.type; S.title.value = r.title; S.body.value = r.body;
     S.status.replaceChildren(withIcon('check', '整理好了，看一下「可以補充的資訊」，能補就補在上面再整理一次', 'ok'));
-    if (!L) toast('回報整理好了，按頂列的回報按鈕查看', { ms: 6000 });
+    if (!L) toast('回報整理好了，到設定 → 關於的「意見回報」查看', { ms: 6000 });
   } catch (e) {
     S.status.textContent = e.name === 'AbortError' ? '已取消' : '';
     if (e.name !== 'AbortError') toast('整理失敗：' + e.message + '（可以按「直接用原文」）', { err: true, ms: 6000 });

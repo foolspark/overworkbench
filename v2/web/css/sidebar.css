@@ -1,0 +1,93 @@
+#convlist { flex: 1; overflow-y: auto; padding: 0 4px 8px; }
+.side-foot { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+.side-foot button { flex: 1; }
+/* 一個 agent 都沒啟用（#112）：新對話按鈕換成較長的說明，自己佔一整列 */
+.side-foot:has(#new-btn.no-agent) { flex-wrap: wrap; }
+#new-btn.no-agent { flex-basis: 100%; }
+.grp { margin-top: 4px; }
+.grp + .grp { border-top: 1px solid var(--line); padding-top: 4px; }
+.grp-h { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--bg2); color: var(--fg2); font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; border-radius: 6px; }
+.grp-h:hover { background: var(--hover); }
+.grp-h .tw { width: 1em; color: var(--dim); transition: transform var(--motion-base) var(--motion-ease-out); display: inline-flex; }
+.grp.closed .grp-h .tw { transform: rotate(-90deg); }
+.grp.closed .grp-b { display: none; }
+.grp-h .gt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp-h .n { font-weight: 400; font-size: 12px; color: var(--dim); }
+.sub-h { display: flex; align-items: center; gap: 6px; margin-top: 2px; padding: 5px 8px 5px 20px; font-size: 12px; font-weight: 600; color: var(--fg2); cursor: pointer; user-select: none; border-radius: 6px; }
+.sub-h:hover { background: var(--hover); }
+.sub-h .tw { width: 1em; color: var(--dim); transition: transform var(--motion-base) var(--motion-ease-out); display: inline-flex; }
+.sub.closed .sub-h .tw { transform: rotate(-90deg); }
+.sub-h .gt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-h .n { font-weight: 400; color: var(--dim); }
+.sub-b .conv { padding-left: 40px; }
+.conv-more { padding: 4px 8px 6px 24px; font-size: 12px; color: var(--dim); cursor: pointer; border-radius: 7px; user-select: none; }
+.conv-more:hover { background: var(--hover); color: var(--fg2); }
+.sub-b .conv .dot { left: 26px; }
+.conv.holding {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 22%, transparent), color-mix(in srgb, currentColor 22%, transparent));
+  background-repeat: no-repeat; background-size: 0% 100%; animation: hold-fill var(--hold, .35s) linear forwards; /* motion-ok：長按蓄力的進度，時長＝dragsort.js 的 HOLD（經 --hold 傳進來），不是一檔動態 */
+}
+.conv.dragging { z-index: 3; background: var(--panel); box-shadow: 0 10px 26px rgba(0,0,0,.38), 0 2px 6px rgba(0,0,0,.22); }
+.grp-h .gacts { margin-left: auto; margin-block: -4px; display: flex; flex-shrink: 0; } /* 負邊距：按鈕出現時標題列高度不跳 */
+.grp-h .gact { display: none; padding: 0 6px; font-size: 13px; }
+.grp-h:hover .gact, .grp-h .gact.pinned { display: inline-flex; }
+.grp-h .gact.pinned { color: var(--accent); }
+.grp-h .gact.pinned .pin-off, .grp-h .gact.pinned:hover .pin-on { display: none; }
+.grp-h .gact.pinned:hover .pin-off { display: inline; }
+.grp.holding > .grp-h {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 22%, transparent), color-mix(in srgb, currentColor 22%, transparent));
+  background-repeat: no-repeat; background-size: 0% 100%; animation: hold-fill var(--hold, .35s) linear forwards; /* motion-ok：長按蓄力的進度，時長＝dragsort.js 的 HOLD（經 --hold 傳進來），不是一檔動態 */
+}
+.grp.dragging { position: relative; z-index: 3; background: var(--panel); border-radius: 8px; box-shadow: 0 10px 26px rgba(0,0,0,.38), 0 2px 6px rgba(0,0,0,.22); }
+.grp.dragging > .grp-h { background: var(--panel); }
+#convlist.sorting, #convlist.sorting .grp-h { cursor: grabbing; user-select: none; }
+.conv { position: relative; padding: 6px 8px 6px 24px; border-radius: 7px; cursor: pointer; }
+.conv:hover { background: var(--hover); }
+.conv.active { background: var(--panel2); }
+.conv.active .t { font-weight: 600; } /* 選中＝底色＋粗體；左側直條留給 /color 標示，兩者不混淆（強調色常跟標示色撞色） */
+.conv.colored { box-shadow: inset 3px 0 0 var(--conv-color); }
+.conv .t { color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 26px; }
+.conv .hv { position: absolute; right: 30px; top: 6px; font-size: 11px; opacity: .75; }
+.conv .hv.fresh::after, .hvdot { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); }
+.conv .hv.fresh::after { position: absolute; top: -1px; right: -3px; }
+.hvdot { margin-left: 4px; vertical-align: middle; }
+.conv .m { display: flex; align-items: center; min-width: 0; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 第二行：側欄只放狀態訊號 [專案・]時間・誰在等・本輪未更新・快取，窄時只截快取（CC-92）；空白頁是 專案・時間・下一步，只有下一步被截（T-028 R11） */
+.conv .m .lead { flex: none; white-space: pre; }
+.conv .m .next { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.conv .m .cache { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 6px; font-size: 11px; color: var(--fg); } /* 快取估計（T-025）：live 一般字色、expired 淡色、compacted 強調色 */
+.conv .m .cache.expired { color: var(--dim); opacity: .7; }
+.conv .m .cache.compacted { color: var(--accent); }
+.conv .m .wait { margin-left: 6px; font-size: 10px; line-height: 14px; padding: 0 5px; } /* 狀態小膠囊（waitChip）：等 Claude／等外部用負責人色（.o-*） */
+.conv .m .wait.ask { color: var(--c-me); } /* 待回覆：要你回答或實測（「我」的負責人色，和等 Claude 區分） */
+.conv .m .wait.wrap { color: var(--dim); opacity: .8; } /* 可收尾：下一步是開新對話處理別件事 */
+.conv .m .missed { flex: none; margin-left: 6px; font-size: 11px; color: var(--warn); } /* 本輪未更新：接續沒跟上 */
+.conv .dot { position: absolute; left: 10px; top: 12px; width: 6px; height: 6px; border-radius: 50%; }
+.conv .dot.live { background: var(--ok); }
+.conv .dot.busy { box-sizing: border-box; width: 8px; height: 8px; left: 9px; top: 11px; background: none; border: 1.5px solid var(--warn); border-top-color: transparent; animation: spin .8s linear var(--motion-loop); /* motion-ok：持續型（轉圈）只在進行中出現，一圈的週期不是一檔動態；減少動態時 --motion-loop＝0 停住 */ }
+.newr { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: middle; flex: 0 0 auto; } /* Claude 有新回應、還沒看 */
+.sub-b .conv .dot.busy { left: 25px; }
+.conv .dot.waiting { display: flex; width: 10px; height: 10px; left: 8px; top: 10px; border-radius: 0; background: none; } /* 等你授權（#146）：pause 圖示，中心與圓點、轉圈對齊；不動畫（不是進行中） */
+.conv .dot.waiting .ic { width: 10px; height: 10px; }
+.sub-b .conv .dot.waiting { left: 24px; }
+.conv .cacts { position: absolute; right: 4px; top: 4px; display: flex; }
+.conv .more { visibility: hidden; }
+.conv:hover .more { visibility: visible; }
+.conv .cpin { display: none; }
+.conv:hover .cpin, .conv .cpin.pinned { display: inline-flex; }
+.conv .cpin.pinned { color: var(--accent); }
+.conv .cpin.pinned .pin-off, .conv .cpin.pinned:hover .pin-on { display: none; }
+.conv .cpin.pinned:hover .pin-off { display: inline; }
+.conv.pinnable .t { padding-right: 52px; } /* 預留釘選鈕＋更多的寬度 */
+/* 自動詳細接續的開關（T-026，handoff 插件）：滑過才出現，啟用中常駐淡色 */
+.conv.pinnable .hv { right: 56px; }
+.conv.dim .t { color: var(--dim); }
+.conv.noresume { cursor: not-allowed; } /* 不能接續的對話（gemini 的空 session，#87）：點了只說明原因 */
+/* 清單項目的進出場（#106）：只有資料真的新增／移除的那幾列（判定在 listfx-map.js）；往左（側欄所在邊）輕微滑入／滑出 */
+.conv.entering { animation: row-in var(--motion-base) var(--motion-ease-out) backwards; }
+.conv.leaving { pointer-events: none; animation: row-out var(--motion-base-out) var(--motion-ease-in) forwards; }
+@keyframes row-in { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes row-out { to { opacity: 0; transform: translateX(-8px); } }
+.hit { color: var(--accent); }
+@keyframes pulse { 50% { opacity: .3; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+

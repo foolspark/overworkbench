@@ -1,14 +1,14 @@
 // quota.js — 資訊欄的「用量額度」卡片（插件 quota，#57）。資料只有伺服器解析後的百分比與時間，沒有 token。
-// 只在卡片看得到時查（資訊欄開著、頁面在前景）；伺服器有快取（成功 60 秒），讀憑證失敗後只有按重新整理才再讀。
+// 資訊欄開著時查（右欄開著、頁面在前景；切換脈絡頁籤不影響查詢時機，D10）；伺服器有快取（成功 60 秒），讀憑證失敗後只有按重新整理才再讀。
 // 卡片是同一個 DOM 節點：資訊欄重畫時整塊搬過去，資料回來時只換卡片內容，不必整欄重畫。
 import { h, icon, withIcon } from '../util.js';
 import { api, bus } from '../api.js';
-import { plug } from '../store.js';
+import { plug, curAgent } from '../store.js';
 import { isMobile } from '../mobile.js';
 import { resetText, agoText, etaText, moneyText, barClass, planLabel } from '../quota-view.js';
 
 const box = h('div.quota');
-let res = null, busy = false, seq = 0, timer = null;
+let res = null, busy = false, seq = 0, timer = null, last = null; // last：lastQuota() 讀的最後一筆摘要
 
 const visible = () => document.visibilityState === 'visible' && (isMobile() ? document.body.classList.contains('m-insp') : !document.body.classList.contains('no-insp'));
 
@@ -16,10 +16,18 @@ export async function loadQuota({ force = false } = {}) {
   if (!plug.on('quota.quota')) { res = null; seq++; draw(); return; }
   if (!force && !visible()) return;
   const my = ++seq; busy = true; draw();
+  const agent = curAgent();
   let r = null;
   try { r = await (force ? api.post('/api/quota/refresh') : api.get('/api/quota')); } catch { /* 連不到伺服器（手機遠端斷線）：當作沒有資料 */ }
   if (my !== seq) return;
   busy = false; res = r && r.ok ? r : null; draw();
+  const pcts = (res?.data?.rows || []).map((x) => x.percent).filter(Number.isFinite);
+  if (pcts.length) last = { agent, pct: Math.round(Math.max(...pcts)), at: res.fetchedAt ?? Date.now() };
+}
+
+// 最後一筆已載入的額度摘要（T-041 R7）：只讀模組內存的值、不發請求；agent 不同回 null。pct＝各列裡最高的百分比
+export function lastQuota(agent) {
+  return last && agent && last.agent === agent ? { ...last } : null;
 }
 
 const pctText = (p) => `${Math.round(p)}%`;
@@ -56,7 +64,7 @@ function draw() {
   }
   // 狀態列：成功時寫「更新於」；其他狀態（空狀態、過期、逾時）寫原因，保留上次的數字時加「N 分鐘前」
   const now = Date.now();
-  if (!res) body.push(h('div.kv', busy ? '讀取中…' : '開啟資訊欄時會查詢額度'));
+  if (!res) body.push(h('div.kv', busy ? '讀取中…' : '開啟脈絡時會查詢額度'));
   else if (res.state === 'ok') body.push(h('div.kv.qstat', `更新於 ${agoText(res.fetchedAt, now)}`));
   else body.push(h('div.kv.qstat', [res.message, d && res.fetchedAt && `（顯示的是 ${agoText(res.fetchedAt, now)}的數字）`].filter(Boolean).join('')));
   box.replaceChildren(head, ...body);

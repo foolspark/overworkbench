@@ -1,0 +1,14 @@
+{
+  "commit": "b813bea",
+  "note": "chip 是 b813bea 的 updateUsageChip 對該輸入寫進 #usage 的 textContent（v2/web/js/ui/inspector.js）；ctx 欄 pct 為 Math.round(tokens/contextWindow*100)",
+  "cases": [
+    { "name": "一般 40%", "usage": { "ok": true, "tokens": 40000, "contextWindow": 100000, "model": "m", "windowSource": "claude" }, "chip": "40%", "ctx": 40 },
+    { "name": "警示 70%", "usage": { "ok": true, "tokens": 700000, "contextWindow": 1000000, "model": "m", "windowSource": "setting" }, "chip": "70%", "ctx": 70 },
+    { "name": "危險 90% 進位", "usage": { "ok": true, "tokens": 89600, "contextWindow": 100000, "model": "m", "windowSource": "rollout" }, "chip": "90%", "ctx": 90 },
+    { "name": "超過 100%", "usage": { "ok": true, "tokens": 1200000, "contextWindow": 1000000, "model": "m", "windowSource": "guess" }, "chip": "120%", "ctx": 120 },
+    { "name": "缺 ctx（tokens 為 null，已壓縮）", "usage": { "ok": true, "tokens": null, "contextWindow": 200000, "model": "m", "compacted": true }, "chip": "已壓縮", "ctx": null },
+    { "name": "缺 ctx（沒有 tokens 欄）", "usage": { "ok": true, "contextWindow": 200000, "model": "m" }, "chip": "已壓縮", "ctx": null },
+    { "name": "ok 為 false", "usage": { "ok": false }, "chip": "—", "ctx": null },
+    { "name": "usage 為 null", "usage": null, "chip": "—", "ctx": null }
+  ]
+}

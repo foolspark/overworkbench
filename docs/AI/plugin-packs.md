@@ -28,7 +28,7 @@ manifest（頂層或 `contributes` 底下）帶了下列任何一個，或包根
 
 - `api`：API 路由
 - `routes`：路由
-- `inspector`：資訊欄自訂畫面
+- `inspector`：脈絡自訂畫面
 - `menu`：頂列按鈕與選單（要有 App 端程式才畫得出來）
 - `command`：命令面板指令
 - `settings`：設定頁區塊

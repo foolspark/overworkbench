@@ -1,6 +1,7 @@
 // 動態規範（#96／#101）的靜態守門：motion tokens 只定義在 :root 一處、全域 reduced-motion 規則會把它們歸零、
 // transition／animation 不寫死時長（例外要在同一則宣告上加註解「motion-ok：原因」）、不動畫版面屬性。
 // 規範本身見 docs/AI/motion.md；這裡只驗外部看得到的契約，不驗哪個元件用了哪一檔。
+import * as WS from './web-src.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CSS = fs.readFileSync(path.join(ROOT, 'web', 'style.css'), 'utf8');
+const CSS = WS.css();
 
 // 註解換成等長空白（保留換行與位置），宣告的行號才對得回原文、讀得到 motion-ok 註記
 const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
@@ -220,7 +221,7 @@ test('分頁、側欄項目、選單項目的 hover／選取有過渡（引用 t
 });
 
 test('圖層／選單／toast 有進場與 .leaving 退場（退場用 -out 檔、pointer-events:none、只動 transform／opacity）[#104]', () => {
-  const css = fs.readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
+  const css = WS.css();
   for (const sel of ['.layer.leaving', '.layer.sheet.leaving .box', '.menu.leaving', '.toast.leaving']) {
     const m = css.match(new RegExp(sel.replace(/[.]/g, '\\.') + ' \\{([^}]*)\\}'));
     assert.ok(m, sel + ' 缺');
@@ -237,7 +238,7 @@ test('圖層／選單／toast 有進場與 .leaving 退場（退場用 -out 檔�
 });
 
 test('分頁與清單項目有 .entering 進場與 .leaving 退場（base／base-out、pointer-events:none、只動 transform／opacity）[#106]', () => {
-  const css = fs.readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
+  const css = WS.css();
   for (const [sel, name] of [['.tab.entering', 'tab-in'], ['.conv.entering', 'row-in']]) {
     const m = css.match(new RegExp(sel.replace(/[.]/g, '\\.') + ' \\{([^}]*)\\}'));
     assert.ok(m, sel + ' 缺');

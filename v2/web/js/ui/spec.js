@@ -1,7 +1,7 @@
 // spec.js — 需求規格（spec 插件）：輸入原始需求 → 看 AI 自動跑五步 → 一次問完 → 看企劃大綱 → 寫出規格 → 開新對話照 spec 開發。
-// 關掉圖層只是收起：流程在伺服器繼續跑，停下來等你或完成時會提示，再按頂列的 Spec 按鈕接回來。
+// 關掉圖層只是收起：流程在伺服器繼續跑，停下來等你或完成時會提示，再按頂列的「需求」接回來（通知也可以直接點開）。
 // 畫面用字串模板（所有外部文字都經 esc() 跳脫；spec 預覽經 spec-md.js，也是先整段跳脫）。
-import { $ as $1, toast, copyText, icon, iconHtml, withIconHtml } from '../util.js';
+import { toast, copyText, icon, iconHtml, withIconHtml } from '../util.js';
 import { api, bus } from '../api.js';
 import { openLayer, confirmBox, ask, menu } from './layer.js';
 import { onContextMenu } from '../longpress.js';
@@ -15,15 +15,18 @@ import { howWhyHtml } from '../spec-howwhy.js';
 import { goalBarHtml, goalAskOpts, goalFieldHtml, answerBody, GOAL_TOAST } from '../spec-goal.js';
 import { qCard, bindQCards, mustAnswer } from './qcard.js';
 import { formAfterClose } from '../upgrade-map.js';
+import { lazyCall } from '../lazy.js';
 import { chipOrder, defaultProject, recentMenu } from '../recent-map.js';
 import { sampleId, tagText, prefixError } from '../spec-prefix-map.js';
 import { runMetrics, metricsText, summarizeMetrics, summaryText, roundText, unpassed, doneToastText, reviewWaitHtml, reviewDepthOptions, depthDesc } from '../spec-metrics-map.js';
 import { S as G, bgPick } from '../store.js';
 import { crossCandidates, defaultCrossAgent, agentLabel } from '../agents-map.js';
+// T-040 R9：依三子系統拆出的純渲染輔助（子檔只由本檔引用，不進首屏靜態相依圖）
+import { today, quadrant, dur } from './spec/flow-format.js';
+import { logLine, kv, ul, table, mark, lintList } from './spec/report-html.js';
+import { issueNote } from './spec/toolchain-note.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pad = (n) => String(n).padStart(2, '0');
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const base = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || p;
 const list = (a) => (Array.isArray(a) ? a : []);
 
@@ -56,11 +59,6 @@ const MODE_DESC = {
   step: ['每步確認', '每一步做完都停下來，讓你看過、補充或重做；每一輪問題都會停下來問你，能回頭的題先幫你選好建議答案。比較花時間，適合重要的需求。'],
 };
 const MODELS = [['opus', 'Opus（品質最好、最貴）'], ['sonnet', 'Sonnet（較快、較便宜）'], ['haiku', 'Haiku（最快最便宜，適合試跑）'], ['default', 'claude 預設']];
-const quadrant = (s) => {
-  if (!s) return '';
-  const how = { '清楚/便宜': '直接改', '模糊/便宜': '原型先行', '清楚/貴': '先錄基準線、寫驗收測試再改', '模糊/貴': '切小段、每段都能回頭' }[`${s.clarity}/${s.costOfError}`];
-  return `${s.clarity}、改錯${s.costOfError}${how ? ` → ${how}` : ''}`;
-};
 
 // v2 的 API 一律回 { ok, ... }；失敗丟錯讓呼叫端 toast（撞號的 409 另帶 next＝下一個可用編號，掛在 Error 上）
 async function call(method, path, body) {
@@ -72,12 +70,10 @@ async function call(method, path, body) {
   }
   return r;
 }
-// base：重跑、修訂前累加的毫秒數（steps[x].spentMs），計時接著累加不歸零
-const dur = (a, b, base = 0) => { if (!a) return ''; const s = Math.max(0, Math.round(((b ? new Date(b) : new Date()) - new Date(a) + (Number(base) || 0)) / 1000)); return s >= 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s} 秒`; };
 const copy = (text, what = '已複製') => toast(copyText(text) ? what : '複製失敗，請手動選取');
 
 // ── 側欄紀錄 ─────────────────────────────────────────
-// T-039 D11：本檔只做檔內分區、不拆檔，依三子系統：需求流程（flow）、工具鏈（toolchain）、報告（report）
+// T-040 R9：依三子系統分區：需求流程（flow）、工具鏈（toolchain）、報告（report）；沒被原文斷言的純渲染輔助搬到 ui/spec/ 子檔
 // ── 子系統：需求流程（flow）：側欄紀錄、起始畫面、執行畫面、等你回覆 ──
 const summaryOf = (r) => ({ id: r.id, createdAt: r.createdAt, status: r.status, waiting: r.waiting, ticketId: r.input.ticketId, title: r.steps.classify?.out?.title || r.input.raw.slice(0, 30), project: r.input.project, mode: r.input.mode, file: r.result?.file || null, dev: r.dev?.at || null, metrics: runMetrics(r) });
 // ws 事件不含 ISSUES 狀態：沿用上一次 GET /api/spec/runs 拿到的 issueStatus；落後欄位 drift 照 mergeSummary 的規則（T-027 R7）
@@ -140,7 +136,7 @@ function renderList() {
     el.onclick = () => toggleMore(el.dataset.more);
     el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMore(el.dataset.more, true); } };
   });
-  updateTopBtn();
+  reportReq();
 }
 // 篩選中不折「更多」：篩出來的都列出
 function groupBody(g, item, filtering = false) {
@@ -149,11 +145,9 @@ function groupBody(g, item, filtering = false) {
   return shown.map(item).join('') + (toggle == null ? ''
     : `<div class="sp-more" role="button" tabindex="0" data-more="${esc(g.key)}">${withIconHtml(open ? 'chevron-up' : 'chevron-down', toggle)}</div>`);
 }
-// 頂列 Spec 按鈕：有在等你的紀錄時亮起
-function updateTopBtn() {
-  const btn = $1('#spec-btn'); if (!btn) return;
-  btn.classList.toggle('working', S.runs.some((r) => r.status === 'running'));
-  btn.classList.toggle('ready', S.runs.some((r) => r.status === 'waiting'));
+// 需求鈕（T-042 R6）：只經 bus 回報這一級的狀態（執行中＝working、有在等你的＝ready），彙整與畫面在 app.js
+function reportReq() {
+  bus.emit('req:status', { kind: 'spec', working: S.runs.some((r) => r.status === 'running'), ready: S.runs.some((r) => r.status === 'waiting') });
 }
 
 // ── 步驟列 ─────────────────────────────────────────
@@ -397,13 +391,6 @@ function stepCard(r, s, i) {
     <div class="sh"><span class="badge ${c}">${st.status === 'running' ? '<span class="spin"></span> ' : ''}${esc(t)}</span><h2>${i + 1}. ${esc(s.label)} ${ai}<small class="hint">原版第 ${esc(s.stage)}</small></h2>${COPY_MD[s.id] && st.markdown ? copyMdBtn(s.id) : ''}<span class="d">${time}</span></div>
     <div class="body">${body}</div></div>`;
 }
-const logLine = (l) => `<div class="${esc(l.kind)}" title="${esc(l.text)}">${esc(l.text)}</div>`;
-
-const kv = (rows) => `<dl class="kv">${rows.filter((x) => x[1] !== undefined && x[1] !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
-const ul = (items) => (items.length ? `<ul class="plain">${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '<div class="empty">（無）</div>');
-const table = (head, rows) => (rows.length ? `<table><thead><tr>${head.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<div class="empty">（無）</div>');
-const mark = (ok, warn = false) => (ok ? (warn ? iconHtml('triangle-alert', 'warn') : iconHtml('circle-check', 'ok')) : iconHtml('circle-x', 'danger'));
-const lintList = (lint) => ul(list(lint).map((x) => `${mark(x.ok, x.warn)} ${esc(x.item)}${x.note ? `：${esc(x.note)}` : ''}`));
 
 const OUT = {
   classify: (r, { out: o }) => `${kv([['一句話重述', o.restate], ['類型', o.type], ['初判規模', o.sizeGuess], ['標題', o.title]])}
@@ -714,14 +701,6 @@ function autoDevPrompt(r, meta) {
   const guardRule = '切片規劃：同一行為的測試、守護型測試和它守的實作放在同一片，不拆到不同切片；守護型測試（本來就會過、用來鎖住不能破的行為）不必先紅，證據改用 evidence-cli 的 --guard <理由> 存。';
   return `請照 ${rel(r)} 全自動開發 ${id}：不要停下等我，一次做到底；一次做一個切片，從 S1 開始，照「擋住關係」的順序。${sub}${naming}${guardRule}${pfTool}${pf}${overlap}每筆 commit 標題寫「<類型>(<範圍>): [S<n>] 短說明」（30 字內），「為什麼」寫在內文、內文結尾帶 [${id} AC…]；commit 以切片為單位、每個切片兩筆：先一筆程式＋測試（feat／fix／test），再一筆該切片的證據、切片 JSON 和報告更新（docs，標題寫「[S<n>] 證據與報告 [${id} AC…]」，AC 標記接在標題尾端）；只有文件的切片一筆就好；切片太大要拆時照「同一個動作」拆（同一種改法改了多個檔是一筆），不照檔案拆；報告和證據的補修不單獨 commit，併進它所屬的那一筆；回顧文件和最終報告是收尾的一筆；驗收後同一輪回饋的修正併成一筆。${flow}每條 AC 都要有對應的測試或驗證證據。${tdd}${tools}${ev}${self}${retro}${close}遇到 spec 沒寫的事不要自己補，照 spec 裡「規格缺口回報」的格式回報${gap}，先做不受影響的切片；${autoGap}就算是為了守住基準線、或看起來很小的順手修正，只要 spec 沒寫就不准自己補。舊行為基準線列的行為必須維持不變。回報進度時，每個 AC 編號都要附一句它在驗什麼，不能只列編號；要人實測的 AC 不停，寫進最終報告${verify}。${report}${json}${usage}${stop}`;
 }
-// 產出後伺服器會在目標專案 ISSUES.md 記一行 ticket（「接續與待辦」插件開著才會）
-function issueNote(r) {
-  const i = r.result?.issue;
-  if (!i) return '<p class="hint">待辦：還沒寫進 ISSUES.md（「接續與待辦」插件關著時不寫）。</p>';
-  if (i.skipped) return `<p class="hint">待辦：${esc(i.skipped)}</p>`;
-  if (i.error) return `<p class="hint">待辦：寫 ISSUES.md 失敗：${esc(i.error)}</p>`;
-  return `<p class="hint">待辦：${i.created ? '已在' : '已更新'}專案的 <code>ISSUES.md</code>（${esc(i.id)}）。開發時 commit 帶 <code>[${esc(i.id)} AC…]</code>，待辦區就會顯示 AC 進度；撞到規格缺口會寫成那一行的待確認。</p>`;
-}
 // 待辦裡已回覆、還沒寫回 spec 的缺口（T-018 R3）：數量由 GET /api/spec/runs/:id 的 gaps 給
 const gapNote = (n, locked = false) => (n ? `<div class="row gap-note"><span class="hint">待辦裡有 ${n} 題規格缺口的回覆還沒寫回 spec</span><button id="o-writeback"${locked ? ' disabled' : ''}>把待辦回覆寫回 spec</button></div>` : '');
 function resultPanel(r) {
@@ -750,8 +729,9 @@ bus.on('ws:spec', ({ ev }) => {
     upsert(ev.drift ? { ...summaryOf(ev.run), drift: ev.drift } : summaryOf(ev.run));
     if (prev && prev.status !== ev.run.status && !L) {
       const name = `需求規格 ${ev.run.input.ticketId}`;
-      if (ev.run.status === 'waiting') toast(`${name} 停下來等你回覆，按頂列的「需求規格」按鈕查看`, { ms: 8000 });
-      else if (ev.run.status === 'done') toast(doneToastText(name, ev.run), { ms: 8000, err: unpassed(ev.run) });
+      const fn = () => lazyCall('spec', 'openSpec'); // 點通知直接開（T-042 D16；不記使用計數）
+      if (ev.run.status === 'waiting') toast(`${name} 停下來等你回覆，按頂列的「需求」查看`, { ms: 8000, fn });
+      else if (ev.run.status === 'done') toast(doneToastText(name, ev.run), { ms: 8000, err: unpassed(ev.run), fn });
       else if (ev.run.status === 'error') toast(`${name} 出錯停下來了：${ev.run.error || ''}`, { err: true, ms: 8000 });
     }
     if (root && S.view === 'run' && S.cur?.id === ev.run.id) {
@@ -760,7 +740,7 @@ bus.on('ws:spec', ({ ev }) => {
       S.cur = ev.run; renderRun();
       main.scrollTop = before !== ev.run.status && ev.run.status !== 'running' ? 0 : keep; // 停下來（等你／完成／出錯）時，面板在最上面
     }
-    renderList(); updateTopBtn();
+    renderList(); reportReq();
   } else if (ev.type === 'log' && root && S.view === 'run' && S.cur?.id === ev.runId) {
     S.cur.steps[ev.step].log.push(ev.line);
     const el = $(`#log-${ev.step}`);
@@ -773,15 +753,30 @@ bus.on('ws:spec', ({ ev }) => {
 export async function loadSpecRuns() {
   try {
     const [m, x] = await Promise.all([S.meta || call('GET', '/api/spec/meta'), call('GET', '/api/spec/runs?drift=0')]);
-    S.meta = m; if (!S.loaded) S.runs = x.runs; S.loaded = true; updateTopBtn();
+    S.meta = m; if (!S.loaded) S.runs = x.runs; S.loaded = true; reportReq();
   } catch { return; /* 插件沒啟用 */ }
-  call('GET', '/api/spec/runs').then((x) => { S.runs = x.runs; updateTopBtn(); if (root) renderList(); }).catch(() => {});
+  call('GET', '/api/spec/runs').then((x) => { S.runs = x.runs; reportReq(); if (root) renderList(); }).catch(() => {});
 }
 
 // pre：從需求簡報／需求問答升級過來的預填 { raw, brief, project }（T-007 R8）；不帶＝和以前一樣
+// T-042 R3：pre 只帶 mode（沒有 raw／brief／project）＝「深度選單選了全自動」這類只想預選模式的入口：
+// 不走 prefill、保留表單草稿；mode 不合法就當沒帶 pre（接回上次紀錄，mode 不變）
+const SPEC_MODES = Object.keys(MODE_DESC);
 export async function openSpec(pre = null) {
+  const modeOnly = !!pre && 'mode' in pre && !('raw' in pre || 'brief' in pre || 'project' in pre);
+  const wantMode = modeOnly && SPEC_MODES.includes(pre.mode) ? pre.mode : null;
+  if (modeOnly) pre = null;
   const prefill = () => { S.form = { ...newForm(), raw: pre.raw || '', brief: pre.brief || null, ...(pre.project ? { project: pre.project } : {}), prefill: true }; S.view = 'new'; };
-  if (L) { if (pre) { prefill(); renderNew(); renderList(); } return; }
+  const setMode = () => { S.form ||= newForm(); S.form.mode = wantMode; };
+  if (L) {
+    if (pre) { prefill(); renderNew(); renderList(); }
+    else if (wantMode && S.meta) {
+      setMode();
+      // 進行中的畫面不切走（不清 raw），只記 mode；下次回到起始表單時生效
+      if (!(S.view === 'run' && S.cur?.status === 'running')) { renderNew(); renderList(); }
+    }
+    return;
+  }
   root = document.createElement('div'); root.className = 'sp';
   root.innerHTML = `<aside class="sp-runs"><div class="sp-head"><button class="primary sp-newbtn">${withIconHtml('plus', '新需求')}</button>
     <input class="sp-q" type="search" placeholder="搜尋編號、標題、專案" aria-label="搜尋需求規格紀錄" value="${esc(listFilter.q)}">
@@ -801,10 +796,11 @@ export async function openSpec(pre = null) {
     if (!root) return; // 載入中就被關掉
   }
   if (pre) prefill();
+  else if (wantMode) { setMode(); S.view = 'new'; }
   if (S.meta.mock) L.setTitle('需求規格（假 claude 測試模式）');
   tick = setInterval(() => $$('.elapsed[data-start]').forEach((el) => { el.textContent = dur(el.dataset.start, null, el.dataset.base); }), 1000);
   // 上次看的那筆還在就接回去；沒有就停在新需求
-  const cur = !pre && S.view === 'run' && S.cur && S.runs.find((x) => x.id === S.cur.id);
+  const cur = !pre && !wantMode && S.view === 'run' && S.cur && S.runs.find((x) => x.id === S.cur.id);
   if (cur) await openRun(cur.id); else renderNew();
   renderList();
   call('GET', '/api/spec/runs').then((x) => {

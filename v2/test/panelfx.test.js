@@ -1,5 +1,6 @@
 // panelfx.js（#105，spec #99）：桌面側欄／資訊欄開關的進出場時序。用假元素驗證
 // 「開＝立刻切版面再進場、關＝退場播完才加 class」、連按不卡在中間狀態、減少動態直接切換。
+import * as WS from './web-src.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -141,7 +142,7 @@ test('守門：app.js 的 toggleLayout 走 panelfx（方向看 panelShown），s
   assert.match(fn, /panelShown\(/);
   assert.match(fn, /setPanel\(/);
   assert.ok(!/classList\.toggle\(cls/.test(fn), 'toggleLayout 不直接切 class');
-  const css = fs.readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
+  const css = WS.css();
   assert.match(css, /#sidebar\.entering, #inspector\.entering \{ animation: panel-in var\(--motion-slow\) var\(--motion-ease-out\); \}/);
   assert.match(css, /#sidebar\.leaving, #inspector\.leaving \{ pointer-events: none; animation: panel-out var\(--motion-slow-out\) var\(--motion-ease-in\) forwards; \}/);
   for (const k of [PANEL_ANIM.in, PANEL_ANIM.out]) {

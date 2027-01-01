@@ -1,5 +1,6 @@
 // T-002 S17（#120，spec R15、R16、D26、D28、附錄 C）：設定 → Agent 頁的純邏輯（web/js/agentpage-map.js）＋頁面結構的靜態守門。
 // 畫面本身靠 Electron 自檢截圖（見 docs/AI/agents-page.md）；這裡逐格驗列的狀態、展開規則、指令與版本、背景工作段、ⓘ 的開合。
+import * as WS from './web-src.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -271,7 +272,7 @@ test('AC11.5：Agent 頁每一列的請求以那一列的 agent 為準（帳號�
 });
 
 test('AC11.7：手機版面規則只在尾端區塊——列全寬、開關與 ⓘ 的可點範圍 ≥ 44px', () => {
-  const css = read('style.css');
+  const css = WS.css().replace(/\r\n/g, '\n');
   const BREAK = '(max-width: 768px), (pointer: coarse) and (max-height: 500px)';
   const at = css.indexOf(`@media ${BREAK} {`);
   const block = css.slice(at), desk = css.slice(0, at);

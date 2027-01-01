@@ -594,6 +594,6 @@ async function about(b) {
       if (!r.ok) return toast(r.error, { err: true });
       if (!r.opened) { copyText(r.url); toast('開不了瀏覽器，網址已複製'); }
     } } }, d.label)), '完全自願，不影響任何功能；款項由各平台處理，App 不經手。' + (a.donate.length > 1 ? '台灣的 PayPal 帳戶之間不能互相付款，在台灣請用第一顆。' : ''))] : []), // brand-ok(PayPal)：贊助說明引用
-    row('快捷鍵', h('div.dim', { style: { lineHeight: '1.9' } }, keyHint('Ctrl+K 萬用面板　Ctrl+Shift+N 新對話　Ctrl+Shift+W 關分頁　Ctrl+Tab 切分頁　Ctrl+Shift+B 側欄　Ctrl+Shift+I 資訊欄　Ctrl+Shift+L 知識庫'))),
+    row('快捷鍵', h('div.dim', { style: { lineHeight: '1.9' } }, keyHint('Ctrl+K 萬用面板　Ctrl+Shift+N 新對話　Ctrl+Shift+W 關分頁　Ctrl+Tab 切分頁　Ctrl+Shift+B 側欄　Ctrl+Shift+I 脈絡　Ctrl+Shift+L 知識庫'))),
   );
 }

@@ -1,5 +1,6 @@
 // 資訊欄的 session 名稱（#147）：何時顯示、顯示什麼、自動命名附註是純邏輯（web/js/livename-map.js），在這裡測。
 // 接上分頁的 live（#146）後的實際畫面與點擊複製靠 Electron 自檢／真機。
+import * as WS from './web-src.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -54,7 +55,7 @@ test('inspector 接線：SESSION 分類依序 模型→名稱→ID、無複製�
   assert.doesNotMatch(line('liveNameLine') + line('sessionLine'), /icon\('copy'\)|自動命名/);
   assert.match(src, /function liveNameLine\(t\)[\s\S]*liveNameView\(t\)[\s\S]*div\.kv\.sid\.link/);
   assert.match(src, /navigator\.clipboard\.writeText\(name\)/);
-  const css = read('style.css');
+  const css = WS.css();
   assert.match(css.slice(css.lastIndexOf('@media')), /\.insp \.kv\.link \{ min-height: 44px; display: flex; align-items: center; \}/);
 });
 

@@ -726,5 +726,5 @@ test('AC14.2 第 8 條 invariant 列入拍照執行器、版號不變', () => {
   const decls = loadDecls();
   assert.equal(syncError(decls, rd(FEATURES_MD)), null, 'features.md 已重產');
   assert.ok(rd(FEATURES_MD).includes('拍照清單 JSON 與操作 UI 的 .cs 算資料'));
-  assert.equal(JSON.parse(rd('features/spec/plugin.json')).version, '1.9.0'); // T-039 S5 升 1.9.0
+  assert.ok(['1.9.0', '1.10.0'].includes(JSON.parse(rd('features/spec/plugin.json')).version)); // T-039 S5 升 1.9.0；依據 T-042 AC9.2 放寬為 1.9.0 或 1.10.0
 });

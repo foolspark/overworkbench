@@ -48,7 +48,7 @@
 - `resolveAction(action, tui)` → `{ key }`｜`{ text, submit }`｜`null`；優先序 `key`（查 `tui.keys`）→ `cmd`（查 `tui.commands`）→ `text`。`runAction` 換成 `{ ...a, ...r }` 再走 `feed`（按鍵型，不經 `inject`、不送暫存鍵、不補 Enter）或 `inject`（文字）。
 - `actionsFor(list, tui)`：看得到的動作（順序不變；`cmd` 動作補上 `text` 給提示與搜尋）。動作列、命令面板、「更多」都經 `palette.js` 的 `visibleActions()`，**`actionsReady()` 為假時回 `[]`**（不列上一個 agent 的釘選與 Skills）。
 - `injectPlan(text, tui, { submit, draft })` → `[{ d, wait }]`：暫存鍵（`submit && draft !== false && keys.stash`）→ 本文（多行或 `wrapInject` 才包 `\x1b[200~…\x1b[201~`）→ `\r`。`inject()` 經 `runPlan` 直接 `wsSend`（**不經 `feed`**：不進貼上去重、不進 `trackDraft`），送完 `tab.draft = true`。
-- `sendNowPlan`（Ctrl+Enter，經 `feed`）、`newlineKey`（Shift+Enter）、`imagePasteOk`、`tuiCommand(tui, name)`（資訊欄的壓縮、`#usage` 選單、模型選單、色塊的 `color`）、`nextDraft`（`trackDraft` 的判斷；`feed()` 仍是唯一咽喉）、`softKeySeq(id, { appCursor, tui })`（`tui` 不是 `undefined` 時「換行」查 `keys.newline`）。
+- `sendNowPlan`（Ctrl+Enter，經 `feed`）、`newlineKey`（Shift+Enter）、`imagePasteOk`、`tuiCommand(tui, name)`（脈絡的壓縮、`#usage` 選單、模型選單、色塊的 `color`）、`nextDraft`（`trackDraft` 的判斷；`feed()` 仍是唯一咽喉）、`softKeySeq(id, { appCursor, tui })`（`tui` 不是 `undefined` 時「換行」查 `keys.newline`）。
 
 ## 桌面輸入框快速移動游標（#140）
 

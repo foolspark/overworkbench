@@ -1,7 +1,7 @@
 # 即時狀態（live）— AI Context
 
 > 讀者：AI agent。目的：不重讀原始碼即可安全修改「agent 分頁的即時狀態」從來源到 WS 的這一段（claude：狀態檔；codex：app-server daemon，見「codex」）。
-> 讀檔與解析（`claude/live.js`，#143）的細節在 [agents.md](agents.md)「live」；這裡是 server 接線與 WS 事件（#145）。前端顯示：分頁與側欄的狀態點見下方「前端」（#146），資訊欄的 session 名稱（#147，`livename-map.js`、`livename.test.js`、設定 `sessionInfo`）見 [sidebar.md](sidebar.md)。
+> 讀檔與解析（`claude/live.js`，#143）的細節在 [agents.md](agents.md)「live」；這裡是 server 接線與 WS 事件（#145）。前端顯示：分頁與側欄的狀態點見下方「前端」（#146），脈絡的 session 名稱（#147，`livename-map.js`、`livename.test.js`、設定 `sessionInfo`）見 [sidebar.md](sidebar.md)。
 
 ## 範圍
 
@@ -21,7 +21,7 @@ watch.onChange(key, v|null) ─▶ lives.get(agent).keys: key → 終端 id ─�
 ```
 
 - `lives`：每個有 `adapter.live` 的 agent 一份 `{ by, watch, keys }`；`by`＝終端上拿哪一欄當 key（claude 沒寫＝`'pid'`，codex＝`'sessionId'`）。下面幾條講的是 claude（pid）；codex 見「codex」。
-- **claude 用 PTY pid 對應，不用 sessionId**：`/clear`、continued-in 換 session 時 pid 不變，狀態照常更新；也不必等 jsonl 綁定。`TermManager.start` 與 `startShell` 經 `_takePid` 記 `t.pid`（`_unavailable` 不記）；PTY 在主機行程時 `t.pid` 來自主機代理物件的 `pid`（事件順序同樣是 pid、out、out；領養回來的 meta 目前只有 id，見 `ISSUES.md`）；**Windows 的 node-pty 在 `spawn()` 剛回傳時 `pid` 是 0**，改在第一次輸出補記並發內部事件 `pid`（server 這時才 `liveTrack`，不轉給前端；測試 `pty-latepid.test.js`）；**agent 終端的 `pid` 不進 `pub()`**，只有 Terminal（`kind:'shell'`）的 termInfo 帶 `pid`（資訊欄的 PID 分類，terminal.md）。Terminal 有 pid 也不追蹤（`liveTrack` 擋 `kind:'shell'`）。
+- **claude 用 PTY pid 對應，不用 sessionId**：`/clear`、continued-in 換 session 時 pid 不變，狀態照常更新；也不必等 jsonl 綁定。`TermManager.start` 與 `startShell` 經 `_takePid` 記 `t.pid`（`_unavailable` 不記）；PTY 在主機行程時 `t.pid` 來自主機代理物件的 `pid`（事件順序同樣是 pid、out、out；領養回來的 meta 目前只有 id，見 `ISSUES.md`）；**Windows 的 node-pty 在 `spawn()` 剛回傳時 `pid` 是 0**，改在第一次輸出補記並發內部事件 `pid`（server 這時才 `liveTrack`，不轉給前端；測試 `pty-latepid.test.js`）；**agent 終端的 `pid` 不進 `pub()`**，只有 Terminal（`kind:'shell'`）的 termInfo 帶 `pid`（脈絡的 PID 分類，terminal.md）。Terminal 有 pid 也不追蹤（`liveTrack` 擋 `kind:'shell'`）。
 - **只追蹤有 `adapter.live` 的 agent、非 `kind:'shell'`、活著、有 key（`t[by]`）的終端**：`liveTrack(t)` 在 WS `start` 開新終端後呼叫（`by:'sessionId'` 的另在 `rebind` 時重新追蹤）；接回既有終端（`start` 遇到同 sessionId、`attach`）不重新 track（重新 track 同 pid 會先發一次 null）。
 - **`live` 只有四欄** `{ status, raw, name, nameSource }`（`setLive` 投影並凍結）：`status` 是 `idle`／`busy`／`waiting` 或 `null`（白名單外，例：`shell`），`raw` 是原字串；`name`＝claude 的 session 名稱，`nameSource` `derived`／`user`／`null`。**不帶 `messagingSocketPath`、`cwd`、`sessionId`、`pid`**——遠端前端也會收到 termInfo。
 - **值沒變不推**：`createLiveWatch` 比的是整份解析結果（含 sessionId、cwd、startedAt），所以 `/clear` 後即使四欄相同也會呼叫 onChange；去重在 `setLive`（四欄逐一比），只有它回 true 才推。

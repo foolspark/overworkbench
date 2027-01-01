@@ -1,6 +1,7 @@
 // node --test v2/test/upgrade.test.js — T-007 S8：三段逐段升級（需求簡報 → 需求問答 → 需求規格）。
 // 前端純邏輯（upgrade-map.js）＋前端原始碼的接線字串＋真的 server（假 agent runner 計數，不 spawn）＋引擎串接。
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
+import * as WS from './web-src.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -62,7 +63,7 @@ test('AC8.1 vibe 升級按鈕順序', () => {
   const v = src('js/ui/vibe.js');
   assert.match(v, /L\.setFoot\(S\.clearBtn, copyBtn, toGrillBtn, toSpecBtn, fillBtn, newBtn\)|setFoot\(\.\.\.footBtns\(\)\)/);
   for (const s of ["'送去需求問答'", "'轉成需求規格'", "'填入目前對話'", "h('button.primary'"]) assert.ok(v.includes(s), s);
-  assert.match(src('style.css'), /\.box\.vibe \.box-f\s*\{[^}]*flex-wrap:\s*wrap/, '窄寬時換行');
+  assert.match(WS.css().replace(/\r\n/g, '\n'), /\.box\.vibe \.box-f\s*\{[^}]*flex-wrap:\s*wrap/, '窄寬時換行');
 });
 
 test('AC8.2 目標插件關閉時不顯示升級按鈕', () => {
@@ -119,7 +120,7 @@ test('AC8.5 問答定案轉成需求規格', () => {
   const g = src('js/ui/grillrun.js');
   assert.match(g, /openSpec\(specPrefill\(r\)\)/);
   assert.ok(g.includes("'轉成需求規格'"));
-  const s = src('js/ui/spec.js');
+  const s = WS.js('js/ui/spec.js').replace(/\r\n/g, '\n');
   assert.match(s, /export async function openSpec\(pre/);
   assert.match(s, /\.\.\.\(f\.brief \? \{ brief: f\.brief \} : \{\}\)/, '送出時一起帶上 brief');
 });
@@ -129,7 +130,7 @@ test('AC8.6 預填不殘留到下一次', () => {
   assert.equal(U.formAfterClose(pre), null, '預填的表單關掉就清掉');
   const normal = { raw: '自己打到一半', prefill: false };
   assert.equal(U.formAfterClose(normal), normal, 'B21：一般開的表單照舊保留草稿');
-  const s = src('js/ui/spec.js');
+  const s = WS.js('js/ui/spec.js').replace(/\r\n/g, '\n');
   assert.match(s, /onClose: \(\) => \{[^}]*S\.form = formAfterClose\(S\.form\)/);
   assert.match(s, /id="f-unprefill"/, '預填時有「取消」');
 });
@@ -207,7 +208,25 @@ test('AC11.4 只開 spec 或 grill 時行為不變', async () => {
   assert.equal(calls.length, 1); assert.equal(run.input.brief, null);
   // 頂列入口與 Ctrl+K 照舊要 runner 做得到（T-011：bgPlugOn 改成經 registry 的 plug.bg）
   const a = src('js/app.js');
-  for (const s of ["$('#spec-btn').classList.toggle('hide', !plug.bg('spec.spec-btn'));", "$('#grill-btn').classList.toggle('hide', !plug.bg('grill.grill-btn'));", "$('#grill-btn').onclick = () => { track('grill.open'); openGrillRuns(); };", "$('#spec-btn').onclick = () => { track('spec.open'); openSpec(); };"]) assert.ok(a.includes(s), s);
+  // 依據 T-042（S4）：頂列三顆收成 #req-btn「需求」選單；原本 4 行逐字比對改成跑 reqMenu：閘控照 reqVisible／reqItems（仍是 plug.bg），
+  // 每項先 track 一次再開對應面板（openVibe()、openGrillRuns()、openSpec()、openSpec({mode:'auto'})）
+  assert.ok(a.includes("$('#req-btn').classList.toggle('hide', !reqVisible(plug.bg, 'top'));"), '頂列需求鈕仍依 plug.bg 閘控');
+  {
+    const rs = a.indexOf('function reqMenu(');
+    assert.ok(rs >= 0, 'app.js 有 reqMenu');
+    const rmSrc = a.slice(rs, a.indexOf('\n}', rs) + 2);
+    const { reqItems, reqStatus } = await import('../web/js/req-map.js');
+    const log = []; let items = null;
+    // 依據 T-042（S6）：reqMenu 多讀 reqStatus／reqByKind／booting 畫各項狀態點（不影響 track 與開面板）
+    // eslint-disable-next-line no-new-func
+    const reqMenu = new Function('menu', 'track', 'openVibe', 'openGrillRuns', 'openSpec', 'plug', 'reqItems', 'reqStatus', 'reqByKind', 'booting', `${rmSrc}\nreturn reqMenu;`)(
+      (_x, _y, it) => { items = it; }, (id) => log.push(['track', id]), (...x) => log.push(['openVibe', x]), (...x) => log.push(['openGrillRuns', x]), (...x) => log.push(['openSpec', x]), { bg: () => true }, reqItems, reqStatus, {}, false);
+    reqMenu(0, 0, 'top');
+    assert.deepEqual(log, [], '開選單不計數');
+    const want = [['vibe.open', 'openVibe', []], ['grill.open', 'openGrillRuns', []], ['spec.open', 'openSpec', []], ['spec.open', 'openSpec', [{ mode: 'auto' }]]];
+    assert.equal(items.length, 4);
+    items.forEach((it, i) => { log.length = 0; it.fn(); assert.deepEqual(log, [['track', want[i][0]], [want[i][1], want[i][2]]], it.label); });
+  }
   // T-034 R8：直接開面板的入口先記使用計數（track）再開，開的仍是同一個面板
   // T-038 S15：Ctrl+K 指令改由 pc() 依 action-registry-map 的 PLUGIN_COMMANDS 產生；閘控仍是 plug.bg、track 仍先記再開同一個面板
   assert.match(a, /const PLUG_BG = new Set\(\[[^\]]*'spec\.spec'[^\]]*'grill\.grill'[^\]]*\]\);/);

@@ -1,0 +1,227 @@
+/* 只在手機版面出現的元素（頂列「更多」、抽屜遮罩、抽屜裡的切換電腦、資訊欄與命令面板的關閉鈕）：不是手機版面就不顯示。
+   手機版面的條件是「A 或 B」兩段；它的反面是「A 不成立而且 B 也不成立」，用兩層 @media 表達（寫成逗號分隔的兩個 not 會變成「或」）。 */
+@media not all and (max-width: 768px) { @media not all and (pointer: coarse) and (max-height: 500px) { .m-only { display: none !important; } } }
+
+/* ── 手機版面（T-001 R10）：視窗寬 ≤ 768px，或觸控裝置且視窗高 ≤ 500px（手機橫向，#47；平板與桌面的矮視窗不算）。全部手機樣式都收在這一塊，上面的桌面規則不動；
+   JS 要判斷時用同一個斷點（js/mobile.js 的 MOBILE_MQ）。開合狀態：body.m-side＝側欄抽屜、body.m-insp＝資訊欄圖層。
+   面板各自有 zoom（--ui／--fs），要撐滿版面的尺寸交給 flex 與 inset，不在有 zoom 的元素上寫 100vw／100vh（html 沒有 zoom，可以）。
+   桌面拖拉記住的寬高（:root 上的 --side-w／--insp-w／--tabs-h／--tab-w）在這裡都不引用。 ── */
+@media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+  html { height: 100vh; height: 100dvh; }
+  body { display: flex; flex-direction: column; }
+  /* 可點目標至少 44px；輸入框字級 16px 以上，iOS 聚焦時才不會自動放大（含 xterm 的隱藏輸入框） */
+  button, select { min-height: 44px; }
+  button.icon, button.chip, .palette .it .pt, .nc-it .star { min-width: 44px; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), select, textarea { font-size: 16px !important; min-height: 44px; }
+  .xterm .xterm-helper-textarea { min-height: 0; }
+  input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; }
+
+  /* 頂列：側欄鈕｜搜尋（放不下時縮到只剩圖示）｜用量、資訊欄、設定、更多。需求、模型收進「更多」 */
+  #top { display: flex; flex: 0 0 auto; height: auto; min-height: calc(48px + env(safe-area-inset-top)); gap: 2px; padding: env(safe-area-inset-top) max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left)); }
+  .top-left { display: contents; }
+  html.tb-mac:not(.tb-fs) #top { padding-left: calc(var(--tb-l, 82px) / (var(--ui) * var(--fs))); }
+  html.tb-win:not(.tb-fs) #top { padding-right: calc(var(--tb-r, 140px) / (var(--ui) * var(--fs))); }
+  #req-btn, #model-sel { display: none; }
+  #palette-btn { flex: 1 1 44px; min-width: 44px; }
+  #palette-btn .pb-text { min-width: 0; }
+  #palette-btn kbd { display: none; }
+  /* 搜尋框與用量鈕高 30px（#65，原本吃通則的 44px；寬仍 ≥ 44px）。其他圖示鈕仍 44px，頂列總高不變，這兩顆在列裡垂直置中 */
+  #palette-btn, #usage { min-height: 30px; height: 30px; padding-top: 0; padding-bottom: 0; align-self: center; }
+  #palette-btn { padding-left: 10px; padding-right: 10px; }
+  .top-right { margin-left: 2px; gap: 2px; min-width: 0; flex: 0 1 auto; }
+  #jobs { min-width: 0; flex: 0 1 auto; overflow: hidden; }
+  .jobchip { max-width: 148px; flex: 0 1 auto; min-width: 0; } /* 放不下時縮標題，取消鈕不可被裁掉 */
+  .jobchip .il { min-width: 0; }
+  .jobchip button { min-width: 44px; flex: 0 0 auto; }
+
+  /* 切換電腦：頂列放不下，入口改在側欄抽屜最上方那一列（「更多」選單也有一項） */
+  #pc-btn { display: none; }
+  #pc-row { display: block; flex: 0 0 auto; margin: 8px 8px 4px; padding: 4px 10px; text-align: left; background: var(--bg); }
+  #pc-row .pc-name { flex: 1 1 auto; font-weight: 600; }
+  #pc-row .pc-do { flex: 0 0 auto; color: var(--dim); font-size: 12px; }
+  .menu button.note { max-width: none; }
+  .peer { min-height: 44px; }
+
+  /* 主區：單欄，終端佔滿；拖拉把手不顯示 */
+  #main { flex: 1 1 0; height: auto; min-height: 0; position: relative; background: var(--bg2); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  /* 螢幕鍵盤開著時 Home indicator 被鍵盤蓋住，不留底部安全區（#73） */
+  html.kb-open #main { padding-bottom: 0; }
+  .gutter { display: none; }
+  .pane { inset: calc(4px * var(--ui)) calc(2px * var(--ui)) calc(2px * var(--ui)) calc(6px * var(--ui)); }
+  /* 共用終端的提示條（#49）：兩行字＋一顆 44px 的按鈕 */
+  #terms { --share-h: 56px; }
+  #sharebar { padding: 0 6px 0 10px; font-size: 12px; }
+  #sharebar .msg { flex: 1 1 0; white-space: normal; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #sharebar button { font-size: 13px; padding: 0 10px; }
+  #terms.sharing .pane.follow { top: calc((4px + var(--share-h) * var(--fs)) * var(--ui)); }
+
+  /* 側欄＝從左滑出的抽屜，蓋在內容上；頂列的側欄鈕開關，點遮罩或選了對話就收起 */
+  #sidebar, body.no-side #sidebar { display: flex; position: absolute; top: 0; bottom: 0; left: 0; z-index: 30; width: min(calc(86% / var(--fs)), 340px); box-shadow: var(--shadow);
+    transform: translateX(-104%); visibility: hidden; transition: transform var(--motion-slow-out) var(--motion-ease-in), visibility 0s var(--motion-slow-out); }
+  body.m-side #sidebar { transform: none; visibility: visible; transition: transform var(--motion-slow) var(--motion-ease-out); }
+  #m-scrim { position: absolute; inset: 0; z-index: 29; background: rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity var(--motion-slow-out) var(--motion-ease-in); }
+  body.m-side #m-scrim { opacity: 1; pointer-events: auto; transition: opacity var(--motion-slow) var(--motion-ease-out); }
+  .side-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .grp-h, .sub-h, .conv-more, .sp-runs .sp-more { min-height: 44px; }
+  .conv-more, .sp-runs .sp-more { display: flex; align-items: center; }
+  .conv { min-height: 48px; padding-top: 8px; padding-bottom: 8px; }
+  .conv .t { padding-right: 44px; }
+  .conv .hv { right: 48px; top: 10px; }
+  /* 滑過才出現的操作在觸控上點不到：一律常駐 */
+  .conv .more { visibility: visible; top: 2px; right: 0; }
+  .grp-h .gacts { margin-block: 0; }
+  .grp-h .gact { display: inline-flex; align-items: center; justify-content: center; }
+  .ihand { visibility: visible; margin-left: auto; }
+  .ist, .ihand { min-width: 44px; }
+  .issue:not(.compact) .irow { flex-wrap: wrap; }
+  .issue:not(.compact) .ititle { flex-basis: 50%; }
+
+  /* 分頁列：單列橫向捲動；目前分頁由 mobile.js 捲進可見範圍。分頁與裡面的按鈕高 30px（#53：刻意低於上面的 44px，終端多留幾行；寬度照舊） */
+  #tabs { height: auto; min-height: 35px; padding: 4px 4px 0; flex: 0 0 auto; scrollbar-width: none; }
+  #tabs::-webkit-scrollbar { display: none; }
+  .tab, body.tab-auto .tab { flex: 0 0 auto; width: auto; min-width: 104px; max-width: 220px; min-height: 30px; padding-top: 0; padding-bottom: 0; padding-right: 0; container-type: normal; }
+  .tab.colored, .tab.colored.active { padding-top: 0; }
+  .tab .rz { display: none; }
+  .tab .x { min-width: 44px; min-height: 30px; }
+  #tabs .newtab { min-width: 44px; min-height: 30px; }
+  #empty { justify-content: flex-start; overflow-y: auto; padding: 16px; }
+  #empty .conv .t { padding-right: 0; }
+  /* 動作列：單列橫向捲動。終端與動作列之間留給特殊鍵列（T-001 S9）。按鈕高 30px（#53，同分頁列） */
+  #actionbar { flex: 0 0 auto; scrollbar-width: none; }
+  #actionbar::-webkit-scrollbar { display: none; }
+  #actionbar button { flex: 0 0 auto; font-size: 13px; min-height: 30px; padding-top: 2px; padding-bottom: 2px; } /* 帶圖示的按鈕內容約 22px，上下 4px 的 padding 會撐到 32px */
+
+  /* 資訊欄＝全螢幕圖層（頂列的資訊鈕開關；標題列有關閉鈕）。z-index 低於 #layers，從這裡開的對話框會蓋在上面 */
+  #inspector { display: none; }
+  /* 桌面的進出場（#105）不帶進手機：抽屜與全螢幕資訊欄有自己的過渡；切到手機版面時還在跑的那一次由 panelfx 的逾時保險收尾 */
+  #sidebar.entering, #sidebar.leaving, #inspector.entering, #inspector.leaving { animation: none; }
+  body.m-insp #inspector { display: block; position: fixed; inset: 0; z-index: 45; width: auto; border: none; padding-bottom: env(safe-area-inset-bottom); }
+  .insp-head { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 2; min-height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0 16px; background: var(--bg2); border-bottom: 1px solid var(--line); }
+  .insp-head .bt { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: var(--fg2); }
+  /* 脈絡頁籤（T-040 R3）：圖層照桌面改直欄，頁籤列固定在標題列下、各頁自己捲動；頁籤按鈕點擊目標 ≥ 44px */
+  body.m-insp #inspector { display: flex; }
+  .insp-tabs { padding: 0 8px; }
+  .insp-tab { min-height: 44px; min-width: 44px; font-size: 14px; }
+  .insp { padding: 14px 16px; }
+  .insp .swatches { gap: 0; }
+  .insp .sw { width: 44px; height: 44px; border: 9px solid var(--bg2); }
+  .insp .sw.on { box-shadow: inset 0 0 0 3px var(--fg2); }
+  .insp .sw.none { border: 9px solid var(--bg2); outline: 1px dashed var(--dim); outline-offset: -10px; }
+  .insp .sw.none.on { box-shadow: none; outline: 2px solid var(--fg2); }
+  .kbrow, .issue .irow { min-height: 44px; }
+  .quota .qhead button.icon { padding: 0; } /* 手機：上面的通則已給 44×44 */
+
+  /* openLayer 的圖層一律全螢幕：標題列（關閉鈕）固定在上、內容捲動、按鈕列固定在下 */
+  .layer { padding: 0; align-items: stretch; background: var(--bg); }
+  .layer .box { flex: 1 1 auto; width: auto; min-width: 0; height: auto; max-height: none; border: none; border-radius: 0; box-shadow: none; }
+  .box-h { flex: 0 0 auto; min-height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0 16px; }
+  .box-b { padding: 14px 16px; overscroll-behavior: contain; }
+  .box-f { flex: 0 0 auto; flex-wrap: wrap; border-radius: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .box-f > button { flex: 1 1 auto; }
+  /* 底部面板（openLayer({ sheet: true })，#58；「更多」、#55 的鍵列順序清單）：貼底、高度依內容，最高到圖層的 88%——上方的 ::before 佔 12%，一定露出背景（點背景關閉）；
+     內容超過就由 .box-b（palette 是 .res）內部捲動。上限用 flex 而不是 max-height／vh：.box 有 zoom。標題列與按鈕列不留頂端安全區，底部安全區由 .box 統一留 */
+  .layer.sheet { flex-direction: column; justify-content: flex-end; align-items: stretch; background: rgba(0,0,0,.45); }
+  .layer.sheet::before { content: ''; flex: 0 0 12%; }
+  .layer.sheet .box { flex: 0 1 auto; min-height: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: var(--shadow); padding-bottom: env(safe-area-inset-bottom); animation: sheet-in var(--motion-slow) var(--motion-ease-out); }
+  .layer.sheet .box-h { min-height: 52px; padding-top: 0; }
+  .layer.sheet .box-f, .layer.sheet .palette .res { padding-bottom: 10px; }
+  .layer.sheet .box-f { border-radius: 0; }
+  @keyframes sheet-in { from { transform: translateY(24px); opacity: .6; } }
+  .layer.sheet.leaving .box { animation: sheet-out var(--motion-slow-out) var(--motion-ease-in) forwards; }
+  @keyframes sheet-out { to { transform: translateY(24px); opacity: .6; } }
+  /* 螢幕鍵盤開著（html.kb-open，softkeys.js）時貼在可視範圍底部，不被鍵盤蓋住：#layers 是 fixed、不跟著 body 縮，sheet 自己改 fixed 對齊 --vvtop／--vvh（body 有 zoom，除回 --ui） */
+  html.kb-open .layer.sheet { position: fixed; left: 0; right: 0; bottom: auto; top: calc(var(--vvtop, 0px) / var(--ui)); height: calc(var(--vvh) / var(--ui)); }
+  html.kb-open .layer.sheet .box { padding-bottom: 0; }
+  .menu { max-width: calc(100% - 12px); max-height: 80%; overflow-y: auto; }
+  .menu button { padding: 6px 14px; }
+  #toasts { bottom: calc(64px + env(safe-area-inset-bottom)); width: 92%; }
+  .toast { max-width: 100%; }
+
+  /* 命令面板：沒有標題列，關閉鈕放在輸入列；類別改到第二列橫向捲動；鍵盤提示不顯示 */
+  .palette > div:not(.box-h) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } /* 底部面板的「更多」保留標題列（#58），它照一般 .box-h 排 */
+  .palette .pin { flex: 0 0 auto; flex-wrap: wrap; padding: calc(4px + env(safe-area-inset-top)) 4px 8px 14px; gap: 10px 8px; }
+  .palette .pin input { min-width: 0; }
+  .palette .scopes { order: 3; flex: 1 0 100%; overflow-x: auto; gap: 6px; scrollbar-width: none; }
+  .palette .scopes::-webkit-scrollbar { display: none; }
+  .palette .scopes button { flex: 0 0 auto; min-height: 22px; padding-top: 0; padding-bottom: 0; font-size: 12px; } /* 分類列外框高度減半（原 44px 觸控下限；列整排可橫滑、點擊目標寬仍 ≥ 44px） */
+  .palette .res { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
+  .palette .it { min-height: 44px; align-items: center; }
+  .palette .it.two { padding-top: 8px; padding-bottom: 8px; }
+  /* 「動作列」區段的拖曳把手（#58）：整列高、寬 44px 的熱區；touch-action: none——瀏覽器不接手捲動，按在把手上立即拿起。負邊距對齊 .palette .it 的 padding（6px 10px；可拖的列不會是 .two）。
+     只在手機版面：平板等寬的觸控裝置走桌面版面，「更多」照舊（長按整列拖曳靠 dragsort.js 擋 touchmove，那裡也能用） */
+  .palette .it .grip { touch-action: none; align-self: stretch; display: flex; align-items: center; justify-content: center; min-width: 44px; margin: -6px 0 -6px -10px; padding: 0; }
+  .palette .foot { display: none; }
+
+  /* 左右兩欄的圖層改成上下：左側分類變成上方橫向捲動的分頁 */
+  .set, .iss, .kb { flex-direction: column; }
+  .set-nav, .iss-nav { width: auto; flex: 0 0 auto; flex-direction: row; gap: 4px; padding: 4px 8px; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .set-nav::-webkit-scrollbar, .iss-nav::-webkit-scrollbar { display: none; }
+  .set-nav button, .iss-nav button { flex: 0 0 auto; padding: 4px 12px; }
+  .set-nav button.on, .iss-nav button.on { box-shadow: inset 0 -2px 0 var(--accent); }
+  .iss-nav button .nm { flex: 0 1 auto; max-width: 200px; }
+  .set-body { min-height: 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .set-row { flex-wrap: wrap; gap: 6px 12px; padding: 12px 0; }
+  .set-row .k { width: 100%; font-weight: 600; }
+  .set-row .v { min-width: 0; }
+  .act-row { min-height: 48px; flex-wrap: wrap; }
+  .th-row { grid-template-columns: 44px 1fr 1fr; }
+  .th-row input[type=color] { width: 44px; height: 44px; }
+  .plug .ph { flex-wrap: wrap; }
+  .plug-claude button { margin-top: 4px; margin-bottom: 4px; }
+  .set-body > div[style*="display: flex"] { flex-wrap: wrap; } /* 設定頁裡 inline 排成一列的按鈕＋說明 */
+  .pair-info { min-width: 0; flex-basis: 100%; }
+  .pair-qr { max-width: 100%; height: auto; } /* 再窄也不超出畫面 */
+  .rw-switch { min-height: 44px; }
+  .rw-link.btn { min-height: 44px; padding: 4px 14px; }
+  .rw-notes summary { min-height: 44px; }
+  .rw-step { padding-left: 0; padding-right: 0; }
+  .rw-step.now { padding: 10px; }
+  .dev { flex-wrap: wrap; }
+  .iss-body { min-height: 0; }
+  .iss-h, .iss-f { padding-left: 12px; padding-right: 12px; flex-wrap: wrap; }
+  .isub { margin-left: 8px; }
+  .kb-list { width: auto; flex: 0 0 auto; max-height: 46%; border-right: none; border-bottom: 1px solid var(--line); }
+  .kb-it { min-height: 44px; }
+  .kb-doc { min-height: 0; }
+  .kb-doc .db { padding: 12px 16px; }
+  .md pre, .md table { max-width: 100%; }
+  .md table { display: block; overflow-x: auto; }
+  .nc-list { max-height: 34vh; }
+  .nc-it { min-height: 44px; }
+  .nc-row { flex-wrap: wrap; }
+  .nc-opts, .nc-opts.has-agent { grid-template-columns: 1fr; }
+  .vibe .vb-row, .feedback .fb-row { flex-wrap: wrap; }
+  .sp { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .sp-runs { border-right: none; border-bottom: 1px solid var(--line); max-height: 28vh; }
+  .sp-runs .it { min-height: 44px; }
+  .sp-main { padding: 12px 14px 40px; }
+  .sp .stepper .st { min-width: 30%; }
+  .sp .modes { grid-template-columns: 1fr; }
+  .sp .row > input.grow { min-width: 0; }
+  .sp .run-head { flex-wrap: wrap; }
+  .sp .run-head .acts { margin-left: 0; flex-wrap: wrap; }
+  .sp dl.kv { grid-template-columns: 1fr; }
+  .sp table { display: block; overflow-x: auto; }
+  .tt-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+  .tt-reload > span { display: none; } /* 標題列擠：重新整理只留圖示（aria-label 照常） */
+  /* 「選取文字」檢視的標題列放在底部（#64）：拇指搆得到。頂端安全區改由內容區撐，底部列避開 Home 指示條，且不貼最底邊（Safari 網址列在下方時點底邊會叫出它） */
+  .box.termtext .box-h { order: 2; min-height: 52px; padding: 4px 4px calc(6px + env(safe-area-inset-bottom)) 16px; border-bottom: none; border-top: 1px solid var(--line); }
+  .box.termtext .box-b { order: 1; flex: 1 1 auto; padding-top: calc(10px + env(safe-area-inset-top)); }
+  .tt-text { font-size: 12px; }
+  /* 設定 → Agent（#120）：列全寬；開關、info 提示 的可點範圍向外補到 44px（全站 button 44px 的規則會把 info 提示 撐高，改用 ::before 補範圍）；
+     全站 checkbox 24px 的規則不能壓扁開關 */
+  .ag-head { min-height: 44px; padding: 8px 12px; gap: 10px; }
+  input.ag-sw[type="checkbox"] { width: 40px; height: 22px; }
+  .ag-sw::before { content: ""; position: absolute; inset: -11px -4px; }
+  .info { min-height: 22px; }
+  .info::before { content: ""; position: absolute; inset: -11px; }
+  .ag-detail { margin: 0 12px; }
+  .ag-detail .set-row .k { width: 100%; }
+  .ag-adv-b { padding-left: 10px; }
+  .ag-ms { min-height: 44px; }
+  .ag-adv > summary { min-height: 44px; display: flex; align-items: center; }
+  .ag-cmd code { flex: 1; }
+  .ag-seg button { min-height: 44px; }
+  /* 資訊欄可點的行（路徑、session ID、session 名稱，#147）：點擊目標 ≥ 44px */
+  .insp .kv.link { min-height: 44px; display: flex; align-items: center; }
+}

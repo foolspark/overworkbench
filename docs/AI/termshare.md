@@ -4,7 +4,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/core/termshare.js`（owner 判定，純邏輯）、`v2/server/wshub.js` 的共用終端段落（`shares`／`attachTerm`／`detachTerm`／`takeOver`／`pushSize`）、`v2/core/pty.js` 的 `t.cols`／`t.rows`／`t.screen`、`v2/core/termmirror.js`（重播用的終端鏡像）、`v2/web/js/termshare-map.js`（前端該用哪個欄列數，純邏輯）、`v2/web/js/tabs.js` 的共用終端段落（`setShare`／`followTab`／`fitTab` 的分支／提示條）、`v2/web/js/api.js` 的 `VIEW`、`v2/web/style.css` 的 `.pane.follow`／`#sharebar`、`v2/test/termshare.test.js`
+- 涵蓋：`v2/core/termshare.js`（owner 判定，純邏輯）、`v2/server/wshub.js` 的共用終端段落（`shares`／`attachTerm`／`detachTerm`／`takeOver`／`pushSize`）、`v2/core/pty.js` 的 `t.cols`／`t.rows`／`t.screen`、`v2/core/termmirror.js`（重播用的終端鏡像）、`v2/web/js/termshare-map.js`（前端該用哪個欄列數，純邏輯）、`v2/web/js/tabs/share.js`（共用終端段落：`setShare`／`followTab`／`fitTab` 的分支／提示條；T-040 從 `tabs.js` 拆出）、`v2/web/js/api.js` 的 `VIEW`、`v2/web/style.css` 的 `.pane.follow`／`#sharebar`、`v2/test/termshare.test.js`
 - 相關 issue：#49；spec `docs/specs/T-001_遠端存取插件.md` 變更紀錄的 v1.5（補記）
 - 相關人類文件：無
 
@@ -59,7 +59,7 @@ size：mayResize()（是 owner）才 terms.resize()；尺寸真的變了才推 t
 - `node --test v2/test/termshare.test.js`：純邏輯＋兩個 WS client 接同一個終端（假 PTY）。
 - `node --test v2/test/termmirror.test.js`：重播內容寫進新的 headless 終端後，最早的行、alternate screen、滑鼠模式、改尺寸後的折行都要對。
 - 雙前端實測：Electron 自檢視窗當一個前端，`CC_BOOT_SHOT_SCRIPT` 的 `js` 步驟在頁面內再開一條 `new WebSocket`（token 在 `meta[name="cc-token"]`）扮演另一個尺寸的前端；假 claude（`CC_CLAUDE_BIN`）要會在 resize 時照新欄數重畫，否則看不出折行對不對。
-- 單一前端的 `size` 序列：`js` 步驟包住 `WebSocket.prototype.send` 記下 `start`／`size`，跑同一段操作（開對話、開關資訊欄與側欄），改動前後比對。
+- 單一前端的 `size` 序列：`js` 步驟包住 `WebSocket.prototype.send` 記下 `start`／`size`，跑同一段操作（開對話、開關脈絡與側欄），改動前後比對。
 
 ## 已知的坑 / 限制
 

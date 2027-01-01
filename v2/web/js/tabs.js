@@ -4,35 +4,34 @@ import { Terminal } from '/vendor/xterm/lib/xterm.mjs';
 import { FitAddon } from '/vendor/addon-fit/lib/addon-fit.mjs';
 import { $, h, toast, copyText, debounce, icon, keyHint, IS_MAC } from './util.js';
 import { api, bus, wsSend, uploadImage, uploadFile } from './api.js';
-import { S, loadConvs, saveAppState, saveSettings, convColor, tabTui } from './store.js';
+import { S, loadConvs, saveAppState, convColor, tabTui } from './store.js';
 import { menu } from './ui/layer.js';
 import { onContextMenu } from './longpress.js';
 import { isAppShortcut } from './keys.js';
-import { termPlan, keepRowVisible } from './termshare-map.js';
 import { createDropGuard } from './textinput-map.js';
 import { logTermInput } from './inputlog.js';
-import { readClipboard, readPasteData, pasteErrorText, pasteBody, stripBracket, needsConvert, fitSize, emptyPasteText, uploadFailText, isImageFile, uploadTooBig, fileUploadFailText } from './paste-map.js';
+import { readClipboard, readPasteData, pasteErrorText, pasteBody, needsConvert, fitSize, emptyPasteText, uploadFailText, isImageFile, uploadTooBig, fileUploadFailText } from './paste-map.js';
 import { showTerm, tabDropOut, insertSlot } from './winmode-map.js';
-import { injectPlan, sendNowPlan, newlineKey, nextDraft, runPlan, imagePasteOk } from './tui-map.js';
+import { injectPlan, sendNowPlan, newlineKey, runPlan, imagePasteOk } from './tui-map.js';
 import { agentBadge } from './agentbadge.js';
-import { softKeySeq } from './softkeys-map.js';
-import { cursorKeyFor, inputBox, rowStep, colSteps, edgeTarget } from './cursorjump-map.js';
+import { cursorKeyFor } from './cursorjump-map.js';
 import { createListFx } from './listfx.js';
 import { tabState, waitingTitle } from './livestate-map.js';
 import { resumeBlocked, resumeBlockedText, agentLabel, exitNotice, LEGACY_AGENT } from './agents-map.js';
 import { WIN, takeTerm, loadWinTabs, saveWinTabs, loadMainIds, saveMainIds, hiddenIds, setHidden, canTabOut, requestTabOut, reportTerms, foreignNow, refreshForeign,
   announceTabDrag, announceTabDragEnd, requestTabIn, tabInDone, winEmpty, onForeignTabDrag, onTabMoved } from './winmode.js';
 
-export const T = { tabs: [], active: null };
-const pending = new Map(); // start 的 ref → resolve
-let refSeq = 0;
+// 拆檔（T-040 R8）：共用狀態在 tabs/state.js（只有一份），功能子檔在 tabs/；這裡是門面，舊匯出照原名 re-export。
+// 子檔只往下依賴（state ← 功能檔 ← 這個門面），不 import 這個檔。ws 事件、頂層 document 監聽與被測試鎖住的相鄰程式留在這裡
+import { T, pending, activeTab, isShell, tabOf } from './tabs/state.js';
+import { feed } from './tabs/feed.js';
+import { wireShare, setShare, wireShareBar, REDRAW_MS, fitTab } from './tabs/share.js';
+import { cursorKey, wireClickMove, keepCompositionInView } from './tabs/cursor.js';
+import { termTheme, applyTermSettings, wireTermZoom, wireTabsWheel } from './tabs/zoom.js';
+import { tabTitle, shellBadge } from './tabs/title.js';
+export { T, activeTab, isShell, tabOf, feed, applyTermSettings, tabTitle, shellBadge };
 
-export const activeTab = () => T.tabs.find((t) => t.id === T.active) || null;
-// 乾淨的 Terminal 分頁（docs/AI/terminal.md）：使用者的 shell，沒有 agent（agent／tui 為 null）、沒有對話存檔（sessionId 永遠 null）
-export const isShell = (t) => !!t && t.kind === 'shell';
-// sessionId 可以是 null（還沒綁定的 codex 新對話，#81）：null 不是 key，不配對任何分頁
-export const tabOf = (sessionId) => (sessionId ? T.tabs.find((t) => t.sessionId === sessionId) || null : null);
-const termTheme = () => ({ background: getComputedStyle(document.body).getPropertyValue('--term-bg').trim() || '#12131a', foreground: getComputedStyle(document.body).getPropertyValue('--fg').trim() });
+let refSeq = 0;
 
 // OSC 8 超連結（claude 輸出的網址）：xterm 預設先 confirm 再 window.open() 開空白頁才填網址，
 // Electron 的 setWindowOpenHandler 只看到 about:blank 而擋掉，連結就開不起來。改成帶網址直接開：
@@ -66,214 +65,6 @@ function createTab(info) {
       h('button.primary', { on: { click: (e) => { e.stopPropagation(); import('./ui/settings.js').then((m) => m.openSettings('Agent', { agent: ag, focus: 'account' })); } } }, '到「設定 → Agent」')));
   }
   return tab;
-}
-
-// ── 桌面輸入框快速移動游標（#140）──
-// 換算在 cursorjump-map.js（依據與 claude 按鍵處理的出處寫在那裡）。只對有 TuiProfile 的 agent 分頁；點擊定位與跳頭尾還要 tui.input.box（claude）。
-// 前提：xterm 的游標停在 agent 輸入框的插入點（claude 為了 IME 會把真實游標擺在那裡）。找不到框就不動作。
-
-// 可見畫面的列模型：row(y) 的 y 跟 buffer.cursorY 同一套（從 baseY 起算，與捲動位置無關）
-function viewOf(term) {
-  const b = term.buffer.active, cache = new Map();
-  const row = (y) => {
-    if (y < 0 || y >= term.rows) return null;
-    if (!cache.has(y)) {
-      const line = b.getLine(b.baseY + y), cells = [];
-      for (let x = 0; x < term.cols; x++) { const c = line?.getCell(x); cells.push(c ? { ch: c.getChars(), w: c.getWidth() } : { ch: ' ', w: 1 }); }
-      cache.set(y, cells);
-    }
-    return cache.get(y);
-  };
-  return { row, rows: term.rows, cx: b.cursorX, cy: b.cursorY };
-}
-const arrows = (tab, id, n) => softKeySeq(id, { appCursor: tab.term.modes.applicationCursorKeysMode }).repeat(n);
-const hasBox = (tab) => !isShell(tab) && tabTui(tab)?.input?.box === 'rules';
-
-// 回 true＝攔下了（不交給 xterm）
-function cursorKey(tab, what) {
-  const tui = tabTui(tab);
-  if (!tui || isShell(tab) || !tab.alive) return false;
-  if (what === 'lineStart' || what === 'lineEnd') { feed(tab, arrows(tab, what === 'lineStart' ? 'home' : 'end', 1)); return true; }
-  if (what === 'killLineStart') { const k = tui.keys?.killLineStart; if (!k) return false; feed(tab, k); return true; }
-  // 跳整段開頭／結尾：一步一步上下走到框的第一／最後一列再 Home／End。找不到框（權限詢問、選單…）不攔：送 Home／End 可能動到選單的選項
-  if (!hasBox(tab) || tab.moving) return false;
-  const v = viewOf(tab.term), box = inputBox(v.row, v.rows, v.cy);
-  const tg = edgeTarget(box, what === 'inputStart' ? 'start' : 'end');
-  if (!tg) return false;
-  moving(tab, async () => { if (await stepRows(tab, box, tg.y)) feed(tab, arrows(tab, tg.then, 1)); });
-  return true;
-}
-
-// 同一個分頁一次只跑一個移動（等重畫期間不接受新的點擊／跳頭尾）
-async function moving(tab, fn) {
-  tab.moving = true;
-  try { await fn(); } finally { tab.moving = false; }
-}
-
-// 送出後等游標離開 from 這一格、而且 agent 重畫完（最後一批輸出之後安靜 QUIET_MS）；逾時游標都沒動回 false。
-// 看 onWriteParsed（一批輸出解析完）不看 onCursorMove（重畫中途會經過別的列）；重畫可能分好幾批，所以要等安靜
-const QUIET_MS = 40;
-function waitMoved(term, from, ms = 500) {
-  return new Promise((resolve) => {
-    const b = () => term.buffer.active;
-    const moved = () => b().cursorX !== from.x || b().cursorY !== from.y;
-    let quiet = 0;
-    const done = (ok) => { sub.dispose(); clearTimeout(quiet); clearTimeout(limit); resolve(ok); };
-    const sub = term.onWriteParsed(() => { clearTimeout(quiet); quiet = setTimeout(() => { if (moved()) done(true); }, QUIET_MS); });
-    const limit = setTimeout(() => done(moved()), ms);
-  });
-}
-
-// 一步一步上下走到第 ty 列：每送一下 ↑↓ 就等重畫、看實際落點再決定下一步（rowStep：到了或再走會出框就停）。回 true＝停在 ty
-async function stepRows(tab, box, ty) {
-  const b = () => tab.term.buffer.active;
-  for (let i = 0; i <= box.bottom - box.top + 2; i++) {
-    const from = { x: b().cursorX, y: b().cursorY };
-    const dir = rowStep(box, from.y, ty);
-    if (!dir) return from.y === ty;
-    feed(tab, arrows(tab, dir, 1));
-    if (!(await waitMoved(tab.term, from))) return false; // 游標沒動（agent 沒照預期移）：不再送
-  }
-  return false;
-}
-
-// 單擊輸入框把游標移過去：先一步一步 ↑↓ 到那一列，再在同一列按字元數送 ←→（claude 上下移動有目標欄記憶，落點要看重畫後的游標）。
-// 只認滑鼠（觸控是捲動與長按選單）、同一點按下放開、沒產生選取。等過雙擊間隔才動，期間再按下就取消（雙擊選字照舊、不先移游標）。
-// xterm 內建的 Alt+點擊按格數算（全形字算兩下），有框的分頁關掉改走這裡。
-const DBLCLICK_MS = 250;
-function wireClickMove(tab) {
-  const { term, pane } = tab;
-  if (hasBox(tab)) term.options.altClickMovesCursor = false;
-  let down = null, pending = 0;
-  pane.addEventListener('pointerdown', (e) => {
-    clearTimeout(pending); pending = 0;
-    down = e.pointerType === 'mouse' && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
-  }, true);
-  pane.addEventListener('click', (e) => {
-    const d = down; down = null;
-    if (!d || e.detail !== 1 || Math.abs(e.clientX - d.x) > 3 || Math.abs(e.clientY - d.y) > 3 || e.timeStamp - d.t > 500) return;
-    if (!hasBox(tab)) return;
-    const scr = term.element?.querySelector('.xterm-screen'); if (!scr || scr.classList.contains('xterm-cursor-pointer')) return;
-    const r = scr.getBoundingClientRect();
-    const col = Math.floor((e.clientX - r.left) / (r.width / term.cols)), srow = Math.floor((e.clientY - r.top) / (r.height / term.rows));
-    if (col < 0 || col >= term.cols || srow < 0 || srow >= term.rows) return;
-    const vp = term.buffer.active.viewportY;
-    pending = setTimeout(() => {
-      pending = 0;
-      if (term.hasSelection() || tab.moving || !tab.alive || following(tab) || term.modes.mouseTrackingMode !== 'none') return;
-      const b = term.buffer.active;
-      if (b.viewportY !== vp) return; // 等的期間畫面捲動了：點的那格已經不是原本的字
-      clickMove(tab, col, vp + srow - b.baseY);
-    }, DBLCLICK_MS);
-  });
-}
-
-function clickMove(tab, tx, ty) {
-  const v = viewOf(tab.term), box = inputBox(v.row, v.rows, v.cy);
-  if (!box || ty < box.top || ty > box.bottom) return; // 點在框外
-  moving(tab, async () => {
-    if (!(await stepRows(tab, box, ty))) return; // 沒走到那一列：不再送左右
-    const w = viewOf(tab.term);
-    const n = colSteps(w.row(ty), w.cx, tx, box);
-    if (n) feed(tab, arrows(tab, n < 0 ? 'left' : 'right', Math.abs(n)));
-  });
-}
-
-// xterm 把 IME 組字框放在游標處、只往右長；游標靠近右緣時長字串會超出終端（根元素 overflow:clip 會把它裁掉）。
-// 超出時把組字框往左挪到貼齊終端右緣；比整個終端還寬就從最左邊開始換行。textarea 跟著搬，IME 候選窗才會貼著組字處。
-// xterm 在 compositionupdate、其後的 setTimeout(0)、每次 render 都會重設位置，所以這裡排在它們之後再修。
-function keepCompositionInView(term) {
-  const ta = term.textarea;
-  const view = term.element?.querySelector('.composition-view');
-  const screen = term.element?.querySelector('.xterm-screen');
-  if (!ta || !view || !screen) return;
-  const clamp = () => {
-    if (!view.classList.contains('active')) return;
-    const max = screen.clientWidth;
-    // 組字框所在的 .xterm-helpers 寬度是 0，max-width 撐不開，換行要直接給 width
-    view.style.whiteSpace = ''; view.style.width = ''; view.style.height = view.style.lineHeight;
-    const left = parseFloat(view.style.left) || 0;
-    const w = view.offsetWidth;
-    if (w > max) { view.style.left = '0px'; view.style.width = max + 'px'; view.style.whiteSpace = 'normal'; view.style.height = 'auto'; }
-    else if (left + w > max) view.style.left = (max - w) + 'px';
-    else return;
-    ta.style.left = view.style.left; ta.style.width = view.offsetWidth + 'px'; ta.style.height = view.offsetHeight + 'px';
-  };
-  ta.addEventListener('compositionupdate', () => setTimeout(clamp, 0));
-  term.onRender(clamp);
-}
-
-// ── 多個前端共用一個終端（#49）──
-// PTY 只有一個尺寸，以最近操作的前端（owner）為準；誰是 owner 由伺服器決定（core/termshare.js），這裡只照伺服器推來的 tab.share 做：
-// owner（或還不知道）→ 照自己的版面 fit 並送 size，跟只有一個前端時完全一樣；不是 owner → 欄列數設成 PTY 的實際尺寸，不 fit、不送 size，
-// 放不下就捲動（.pane.follow），並顯示提示條。接手＝在這裡輸入（伺服器收到輸入時判定，feed／inject 不必知道）、點終端、按提示條的按鈕（送 claim）。
-const following = (t) => termPlan(t.share).mode === 'follow';
-function wireShare(tab) {
-  tab.pane.addEventListener('click', () => { if (following(tab)) wsSend({ t: 'claim', id: tab.id }); });
-  // 跟著別人的尺寸、自己放不下全部的列時，游標那一列留在看得到的地方
-  tab.term.onWriteParsed(() => { if (!tab.cursorRaf && tab.pane.classList.contains('follow')) tab.cursorRaf = requestAnimationFrame(() => { tab.cursorRaf = 0; keepCursor(tab); }); });
-}
-function keepCursor(t) {
-  const scr = t.pane.querySelector('.xterm-screen'); if (!scr || !t.pane.classList.contains('follow')) return;
-  const cellH = scr.offsetHeight / t.term.rows;
-  t.pane.scrollTop = keepRowVisible({ cursorTop: t.term.buffer.active.cursorY * cellH, cellH, viewH: t.pane.clientHeight, scrollTop: t.pane.scrollTop });
-}
-function followTab(t, plan) {
-  t.pane.classList.add('follow');
-  if (t.term.cols !== plan.cols || t.term.rows !== plan.rows) { try { t.term.resize(plan.cols, plan.rows); } catch { /* */ } }
-  t.sentCols = t.sentRows = null; // 變回 owner 時一定要把自己的尺寸送出去
-  requestAnimationFrame(() => keepCursor(t));
-}
-// 伺服器給的狀態（started／replay 的 size、tsize）。不在前景的分頁也要馬上套欄列數：之後的輸出要照 PTY 的欄數排。
-function setShare(t, size) {
-  const was = following(t);
-  t.share = size || null;
-  const plan = termPlan(t.share);
-  if (t.id === T.active) syncShareBar(); // 先收／放提示條，下面的 fit 才量得到對的高度
-  if (plan.mode === 'follow') followTab(t, plan);
-  else if (was) {
-    t.pane.classList.remove('follow'); t.pane.scrollTop = 0; t.pane.scrollLeft = 0;
-    if (t.id === T.active) fitTab(t); // 不在前景的等切過來再 fit（activate）
-  }
-}
-// 提示條只有一條，跟著目前分頁；它佔的高度由 CSS 固定（#terms.sharing .pane.follow 的 top），不必量
-let shareBar = null;
-function syncShareBar() {
-  if (!shareBar) return;
-  const t = activeTab(); const plan = termPlan(t && t.share);
-  const on = plan.mode === 'follow' && plan.banner;
-  shareBar.hidden = !on; $('#terms').classList.toggle('sharing', on);
-}
-function wireShareBar() {
-  shareBar = h('div#sharebar', { hidden: true, role: 'status' },
-    icon('monitor'), h('span.msg', '這個對話同時開在另一個裝置上，目前照它的畫面寬度顯示'),
-    h('button', { type: 'button', on: { click: () => { const t = activeTab(); if (!t) return; wsSend({ t: 'claim', id: t.id }); if (!document.body.classList.contains('touch')) t.term.focus(); } } }, '改用這個裝置的寬度')); // 觸控裝置不主動聚焦：會叫出螢幕鍵盤、馬上又改一次尺寸
-  $('#terms').append(shareBar);
-  bus.on('active', syncShareBar);
-}
-
-// 所有進 PTY 的輸入都經過 feed。claude TUI 開 bracketed-paste：xterm 原生貼上帶 ESC[200~…ESC[201~，pasteInto 送原始字串，內容同位元組不同。
-// 只對「來自剪貼簿」或「帶 bracketed 標記」的輸入做 800ms 去重。不可把一般多字元 onData 當貼上：
-// 方向鍵是 escape 序列、IME 組字也是多字元，誤擋會吃掉連按方向鍵／連續組字的第二下。
-export function feed(tab, d, fromPaste = false) {
-  if (!tab || !tab.alive) return;
-  const norm = stripBracket(d);
-  if (norm && (fromPaste || d !== norm)) {
-    const now = performance.now();
-    if (norm === tab.lastPaste.key && now - tab.lastPaste.at < 800) { tab.lastPaste.at = now; return; }
-    tab.lastPaste = { key: norm, at: now };
-  }
-  trackDraft(tab, d);
-  wsSend({ t: 'in', id: tab.id, d });
-}
-
-// 粗估輸入框裡有沒有還沒送出的草稿，給 inject 決定要不要先送暫存鍵（claude 的 Ctrl+S）。寧可估「有」：
-// 漏判＝草稿又黏著指令送出；誤判只多送一個 \x13，輸入框空且沒有暫存時 claude 不做事（實測）。
-// 所以 Enter 不清旗標：選單用 Enter 確認、或送出時，claude 都可能把先前暫存的草稿放回輸入框。
-// 判斷在 tui-map.js 的 nextDraft（查分頁 agent 的 tui.keys.stash／sendNow）
-function trackDraft(tab, d) {
-  const prev = tab.lastIn; tab.lastIn = d;
-  tab.draft = nextDraft(tab.draft, prev, d, tabTui(tab));
 }
 
 function wireInput(tab) {
@@ -606,58 +397,6 @@ export function inject(text, { submit = true, tab = activeTab() } = {}) {
   return true;
 }
 
-// 切分頁／改尺寸／取得焦點會讓 claude 重畫畫面，這段輸出不算「執行中」
-const REDRAW_MS = 700;
-function fitTab(t) {
-  const plan = termPlan(t.share);
-  if (plan.mode === 'follow') return followTab(t, plan); // 不是 owner：照 PTY 的尺寸，不 fit、不送 size（#49）
-  try { t.fit.fit(); } catch { return; }
-  const { cols, rows } = t.term;
-  if (t.sentCols === cols && t.sentRows === rows) return;
-  t.sentCols = cols; t.sentRows = rows;
-  t.quietUntil = Date.now() + REDRAW_MS;
-  wsSend({ t: 'size', id: t.id, cols, rows });
-}
-export function applyTermSettings() {
-  const se = S.settings;
-  for (const t of T.tabs) {
-    Object.assign(t.term.options, { fontFamily: se.termFont, fontSize: se.termFontSize, cursorBlink: se.termCursorBlink, scrollback: se.termScrollback, theme: termTheme() });
-    fitTab(t);
-  }
-}
-
-// Ctrl（Windows）／Cmd（macOS）＋滾輪縮放終端字級：立即套用到所有分頁，停 600ms 才存設定（範圍同設定頁 8–28）。
-// capture＋preventDefault：不讓 xterm 捲動、也不讓 Electron／瀏覽器縮放整頁。觸控板的 delta 很碎，累積到一格才換一級。
-const FS_MIN = 8, FS_MAX = 28, FS_STEP_PX = 50;
-const saveTermFontSize = debounce((v) => saveSettings({ termFontSize: v }), 600);
-let zoomAcc = 0;
-function wireTermZoom() {
-  $('#terms').addEventListener('wheel', (e) => {
-    if (!(e.ctrlKey || e.metaKey)) return;
-    e.preventDefault(); e.stopPropagation();
-    zoomAcc += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
-    if (Math.abs(zoomAcc) < FS_STEP_PX) return;
-    const dir = zoomAcc < 0 ? 1 : -1; zoomAcc = 0; // 往上滾＝放大
-    const cur = S.settings.termFontSize || 13;
-    const next = Math.min(FS_MAX, Math.max(FS_MIN, cur + dir));
-    if (next === cur) return;
-    S.settings = { ...S.settings, termFontSize: next };
-    applyTermSettings();
-    saveTermFontSize(next);
-  }, { capture: true, passive: false });
-}
-
-// 分頁列只能橫向捲：滑鼠滾輪的上下換成左右（觸控板本來就有 deltaX，橫向為主的照原生處理）
-function wireTabsWheel() {
-  const bar = $('#tabs');
-  bar.addEventListener('wheel', (e) => {
-    if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-    if (bar.scrollWidth <= bar.clientWidth) return;
-    e.preventDefault();
-    bar.scrollLeft += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * bar.clientWidth : e.deltaY;
-  }, { passive: false });
-}
-
 // 主視窗：開著的分頁存伺服器（openTabs，重開 App 時可恢復）。分頁拖出來的額外視窗（#67）：只存在這個視窗（sessionStorage），
 // 並告訴主行程這個視窗開著哪些終端（主視窗 Ctrl+R 時不接走）；不寫回伺服器
 const saveOpenTabs = debounce(() => saveAppState({ openTabs: T.tabs.map((t) => t.sessionId).filter(Boolean) }), 800);
@@ -896,12 +635,6 @@ function wireTabDrag(el, t) {
   });
 }
 
-const baseName = (p) => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p || '';
-export function tabTitle(t) {
-  if (isShell(t)) return `Terminal · ${baseName(t.cwd) || '~'}`;
-  const c = t.sessionId && S.byId.get(t.sessionId);
-  return (c && c.title) || t.title || '新對話';
-}
 function closeTabs(ids) { for (const id of ids) closeTab(id); }
 function tabMenu(t, x, y) {
   const i = T.tabs.findIndex((x2) => x2.id === t.id);
@@ -915,12 +648,6 @@ function tabMenu(t, x, y) {
     'sep',
     { label: '關閉全部', danger: true, fn: () => closeTabs(ids(T.tabs)) },
   ]);
-}
-// Terminal 分頁的徽章：一律顯示（跟 agent 徽章同一個樣式，顏色用次要字色）
-export function shellBadge() {
-  const el = h('span.abadge', { title: 'Terminal', role: 'img', 'aria-label': 'Terminal' }, icon('terminal'));
-  el.style.setProperty('--agent-color', 'var(--dim)');
-  return el;
 }
 // 分頁開關的進出場（#106，listfx.js）：只動 opacity／transform，分頁列寬度與 #terms 不動
 const tabFx = createListFx({ level: 'base', enterName: 'tab-in', leaveName: 'tab-out' });

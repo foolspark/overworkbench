@@ -1,5 +1,6 @@
 // 點擊圖示動態（#107，spec #95）：對應表的純邏輯、對應表與素材（icons.svg／style.css／授權檔）不脫節、接線守門、
 // 以及用假 DOM 驗 playIcon 的外部行為（掛 class、結束移除、連點重播、disabled／減少動態／轉圈不播）。
+import * as WS from './web-src.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -32,7 +33,7 @@ test('第一批（#108）：每個新增圖示都有對應、各自不同的動�
 });
 
 test('結束時畫面要回到靜態：每個 keyframes 不可停在非原樣（沒有 forwards、沒有 100%／to 的位移）', () => {
-  const css = read('style.css');
+  const css = WS.css();
   for (const anim of Object.values(ICON_ANIMS)) {
     const rule = new RegExp(`\\.${anim}\\s*\\{([^}]*)\\}`).exec(css)[1];
     assert.ok(!/forwards|both|infinite/.test(rule), `${anim} 不可 forwards／infinite`);
@@ -56,7 +57,7 @@ test('iconNameFromHref', () => {
 });
 
 test('對應表與素材一致：圖示在 icons.svg、動畫有 @keyframes 與 class、授權檔存在', () => {
-  const svg = read('icons.svg'), css = read('style.css');
+  const svg = read('icons.svg'), css = WS.css();
   for (const [name, anim] of Object.entries(ICON_ANIMS)) {
     assert.ok(svg.includes(`<symbol id="i-${name}"`), `icons.svg 沒有 ${name}`);
     assert.ok(new RegExp(`@keyframes\\s+${anim}\\b`).test(css), `style.css 沒有 @keyframes ${anim}`);
@@ -72,7 +73,7 @@ test('對應表與素材一致：圖示在 icons.svg、動畫有 @keyframes 與 
 });
 
 test('動畫只動 transform、時長走 token（不寫死毫秒）', () => {
-  const css = read('style.css');
+  const css = WS.css();
   for (const anim of Object.values(ICON_ANIMS)) {
     const kf = new RegExp(`@keyframes\\s+${anim}\\s*\\{([\\s\\S]*?\\}\\s*)\\}`).exec(css)[1];
     assert.ok(!/(width|height|margin|padding|top|left|inset)\s*:/.test(kf));

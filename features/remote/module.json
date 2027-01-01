@@ -4,13 +4,13 @@
   "entry": [
     { "mount": "mountRemote", "at": "v2/server/index.js:421" },
     { "what": "遠端入口 listener 與閘門（remoteHandler）", "at": "v2/server/index.js" },
-    { "what": "設定 → 遠端存取、頂列 pc-btn（切換電腦）", "at": "v2/web/index.html:18" }
+    { "what": "設定 → 遠端存取、頂列 pc-btn（切換電腦）", "at": "v2/web/index.html:29" }
   ],
   "data": ["cc-client 的 devices.json（配對過的裝置）"],
   "external": [
     { "rw": "寫", "what": "執行 tailscale serve 設定對外埠（只收自己設的）", "at": "v2/core/remote.js" }
   ],
-  "files": ["features/remote/server/remote.js", "v2/core/remote.js", "v2/web/js/ui/remote.js", "v2/web/js/remotewizard.js", "v2/web/js/ui/peers.js", "v2/web/js/peerlist.js", "features/remote/plugin.json"],
+  "files": ["features/remote/server/remote.js", "v2/core/remote.js", "v2/web/js/ui/remote.js", "v2/web/js/remotewizard.js", "v2/web/js/ui/peers.js", "v2/web/js/peerlist.js", "features/remote/plugin.json", "v2/web/css/remote.css"],
   "tests": ["v2/test/remote.test.js", "v2/test/remote-wizard.test.js"],
   "docs": ["docs/AI/remote.md"],
   "invariants": ["請求是不是遠端只看它從哪個 listener 進來", "閘門在所有路由、靜態檔、token 注入之前，讀不到資料一律拒絕", "tailscale serve 一律帶逾時並整組終止", "啟動不等 tailscale（背景執行，v2/test/remote.test.js:1450）", "遠端裝置打插件 API 一律 403"],

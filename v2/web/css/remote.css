@@ -1,0 +1,74 @@
+/* 遠端存取：tailscale 回的原始訊息 */
+.remote-msg { word-break: break-word; white-space: pre-wrap; }
+/* 遠端存取：配對新裝置 */
+.pair { margin-top: 8px; }
+.pair .pair-out { margin-top: 8px; }
+.pair-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+.pair-qr { background: #fff; border-radius: 6px; flex: none; image-rendering: pixelated; }
+.pair-info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 6px; line-height: 1.6; }
+.pair-short code { font-size: 22px; letter-spacing: 3px; font-weight: 600; user-select: all; }
+.pair-info .rw-hint { margin: 0; }
+.dev-rows { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.dev { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+.dev-info { min-width: 0; line-height: 1.6; }
+.dev-live { margin-left: 10px; font-size: 12px; }
+
+/* 遠端存取的設定精靈（設定 → 遠端存取）：標題＋開關、步驟清單（只展開第一個沒過的）、配對、裝置、其他電腦、注意事項 */
+.rw { max-width: 720px; line-height: 1.7; }
+.rw-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rw-title { font-size: 16px; font-weight: 600; color: var(--fg2); }
+.rw-switch { margin-left: auto; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; }
+.rw-switch input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 40px; height: 22px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; margin: 0; flex: none; transition: background var(--motion-base) var(--motion-ease-out); }
+.rw-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--fg2); transition: transform var(--motion-base) var(--motion-ease-in-out); }
+.rw-switch input:checked { background: var(--accent); }
+.rw-switch input:checked::after { transform: translateX(18px); background: var(--on-accent); }
+.rw-switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rw-lead { color: var(--fg2); margin: 4px 0 12px; }
+.rw h3 { margin: 0 0 4px; font-size: 13.5px; color: var(--fg2); }
+.rw ul { margin: 4px 0 8px; padding-left: 20px; }
+.rw-sect { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.rw-steps { display: flex; flex-direction: column; gap: 2px; }
+.rw-step { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border-radius: 6px; }
+.rw-step > .ic { flex: none; margin-top: 4px; }
+.rw-step.now { background: var(--panel2); padding: 10px; margin: 4px 0; }
+.rw-step.todo .rw-step-t, .rw-step.unknown .rw-step-t { color: var(--dim); }
+.rw-step.now .rw-step-t, .rw-now-t { font-weight: 600; color: var(--fg2); }
+.rw-step-main { flex: 1; min-width: 0; }
+.rw-now { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.rw-now-t { color: var(--warn); }
+.rw-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.rw-link { color: var(--accent); cursor: pointer; }
+.rw-link.btn { display: inline-flex; align-items: center; text-decoration: none; background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); border-radius: 7px; padding: 4px 10px; font-weight: 600; white-space: nowrap; }
+.rw-url { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.rw code { word-break: break-all; user-select: all; }
+.rw-hint { margin: 6px 0; }
+.rw-hint .il { align-items: flex-start; white-space: normal; }
+.rw-hint .ic { flex: none; margin-top: 5px; }
+.rw-notes { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rw-notes summary { cursor: pointer; color: var(--fg2); list-style: none; display: flex; align-items: center; gap: 6px; }
+.rw-notes summary::-webkit-details-marker { display: none; }
+.rw-notes[open] .rw-caret { transform: rotate(90deg); }
+.rw-notes li { margin: 4px 0; }
+
+/* 切換電腦（T-001 R12）：頂列的「目前是哪台電腦」、選單裡靠右的小字、設定頁的「其他電腦」 */
+#pc-btn { flex: 0 1 auto; min-width: 0; max-width: 220px; padding: 4px 8px; }
+#pc-btn .il, #pc-row .il { display: flex; min-width: 0; max-width: 100%; }
+.pc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-caret { flex: 0 0 auto; opacity: .6; }
+.menu button.has-hint { display: flex; align-items: center; gap: 18px; }
+.menu button.has-hint .il { flex: 1 1 auto; min-width: 0; }
+.menu .mhint { flex: 0 0 auto; margin-left: auto; color: var(--dim); font-size: 12px; }
+.menu button.cur { font-weight: 600; }
+.menu .msub { display: block; color: var(--dim); font-size: 12px; font-weight: normal; }
+.menu .mdot { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; vertical-align: middle; }
+.menu .mdot.working { background: var(--accent); animation: pulse 1.2s var(--motion-loop); /* motion-ok：持續型（脈動）只在進行中出現；減少動態時 --motion-loop＝0 停住 */ }
+.menu .mdot.ready { background: var(--danger); }
+.menu button.note { white-space: normal; max-width: 280px; }
+.menu .mrow { display: flex; align-items: stretch; gap: 2px; }
+.menu .mrow > button:first-child { flex: 1 1 auto; min-width: 0; }
+.menu button.mside { flex: 0 0 auto; width: auto; display: flex; align-items: center; justify-content: center; padding: 6px 8px; color: var(--dim); }
+.menu button.mside:hover { color: var(--accent); }
+.peer { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+.peer.off .peer-info > div:first-child { color: var(--dim); }
+.peer-state { flex: 0 0 auto; font-size: 12px; }
+

@@ -3,7 +3,7 @@
   "purpose": "意見回報：用白話寫，AI 整理成固定格式並附上遮掉使用者名稱的環境資訊，開好預填內容的 GitHub Issue 頁，由使用者自己按送出",
   "entry": [
     { "mount": "mountFeedback", "at": "v2/server/index.js:418" },
-    { "what": "頂列 fb-btn", "at": "v2/web/index.html:30" }
+    { "what": "設定 → 關於的意見回報列（about-feedback）", "at": "v2/web/js/ui/settings.js:591" }
   ],
   "data": ["cc-client 的回報副本", "cc-client/logs/app.log（CC-65 日誌檔，輪替 3 份）"],
   "external": [

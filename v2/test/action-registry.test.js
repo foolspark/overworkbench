@@ -24,9 +24,11 @@ function sourceTopbar() {
 }
 const uniq = (a) => a.filter((x, i) => a.indexOf(x) === i);
 // 空白頁：renderEmpty 裡出現的 track id（沒有 DOM id）
-const sourceEmpty = () => uniq([...body('renderEmpty').matchAll(/track\('([^']+)'\)/g)].map((m) => m[1]));
+// 依據 T-042（S5）：reqMenu(…, 'empty') 呼叫在該位置記成 'req.menu'（需求入口本身不 track，是選單入口標記），其他位置照抽 track id
+const sourceEmpty = () => uniq([...body('renderEmpty').matchAll(/track\('([^']+)'\)|(reqMenu\([^)]*'empty'\))/g)].map((m) => (m[2] ? 'req.menu' : m[1])));
 // 更多選單：moreMenu 項目的 track 欄位或 run(cmd)
-const sourceMore = () => [...body('moreMenu').matchAll(/track: '([^']+)'|run\('([^']+)'\)/g)].map((m) => m[1] || m[2]);
+// 依據 T-042（S5）：reqMenu(…, 'more') 呼叫在該位置記成 'req.menu'，其他照舊
+const sourceMore = () => [...body('moreMenu').matchAll(/track: '([^']+)'|run\('([^']+)'\)|(reqMenu\([^)]*'more'\))/g)].map((m) => (m[3] ? 'req.menu' : m[1] || m[2]));
 
 test('AC11.1 純邏輯動作 registry map 與現有指令表、入口順序逐項相同', () => {
   const src = fs.readFileSync(path.join(here, '..', 'web', 'js', 'action-registry-map.js'), 'utf8');
@@ -130,10 +132,15 @@ test('AC11.2 鍵列與 Ctrl+K 改讀 registry map，SOFT_KEYS、track 與閘控�
   assert.match(app, /const CMD_USAGE = \{ palette: 'palette\.open'/, 'CMD_USAGE 不動');
   assert.match(app, /^const run = \(cmd\) => \{ track\(CMD_USAGE\[cmd\]\);/m, 'run() 仍是唯一記錄點');
 
-  // 不准動的三個函式與 keys.js MAP、index.html
-  const hash = { applyPlugins: '4686d972b3dee318', renderEmpty: '6a9f0f62082fc29e', moreMenu: '8046fa8c5f6984d1' };
+  // 不准動的三個函式與 keys.js MAP、index.html（applyPlugins 4686d972b3dee318 → 0647d5491c06a370：依據 T-040 S9（D3），頂列移除 #fb-btn）
+  // renderEmpty 6a9f0f62082fc29e → 2b30cb9bc8e7906b：依據 T-041（D3 解凍），「接著上次的進度」清單搬到 ui/home.js、改 append renderHome()
+  // applyPlugins 0647d5491c06a370 → f4d11050d9ffd2df：依據 T-042（S4），三行舊需求鈕 toggle 換成一行 #req-btn 依 reqVisible(plug.bg, 'top')
+  // renderEmpty 2b30cb9bc8e7906b → a3869ea436a833e3、moreMenu 8046fa8c5f6984d1 → e9b58d105755a6eb：依據 T-042（S5），空白頁兩顆與更多的 more-vibe／more-spec 收成一個需求入口（reqMenu(…,'empty'|'more')）
+  const hash = { applyPlugins: 'f4d11050d9ffd2df', renderEmpty: 'a3869ea436a833e3', moreMenu: 'e9b58d105755a6eb' };
   for (const [n, h] of Object.entries(hash)) assert.equal(sha(body(n)), h, `${n} 沒被改動`);
   const keys = read('keys.js');
   assert.equal(/const MAP = \[\n([\s\S]*?)\n\];/.exec(keys)[1].split('\n').filter((l) => /^\s*\{ k: '/.test(l)).length, 8, 'keys.js MAP 8 筆字面量');
-  assert.equal(fs.readFileSync(path.join(here, '..', 'web', 'index.html'), 'utf8').split('\n').length - 1, 62, 'index.html 行數不變');
+  // index.html 行數 62 → 72：依據 T-040 S2（D4），樣式拆檔多 10 個 <link>；72 → 71：依據 T-040 S9（D4），頂列移除 #fb-btn
+  // 71 → 69：依據 T-042（S4），頂列三顆需求鈕（#vibe-btn／#grill-btn／#spec-btn）收成一顆 #req-btn
+  assert.equal(fs.readFileSync(path.join(here, '..', 'web', 'index.html'), 'utf8').split('\n').length - 1, 69,'index.html 行數不變');
 });

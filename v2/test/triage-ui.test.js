@@ -1,4 +1,5 @@
 // T-031 S9：盤點面板 UI 與兩處入口（原始碼斷言；畫面本身由 docs/specs/T-031_evidence/S9-shots.json 的截圖驗）
+import * as WS from './web-src.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,9 +18,10 @@ test('AC1.1 盤點兩處入口宣告在 handoff manifest 並以 plug.on 判斷�
   assert.match(draw, /plug\.on\('handoff\.triage-btn', 'claude'\) && h\('button'/);
   assert.match(draw, /lazyCall\('triage', 'openTriage'/);
   const sb = read('../web/js/ui/sidebar.js');
-  assert.match(sb, /plug\.on\('handoff\.triage-menu', 'claude'\) && cwd && \{[^}]*lazyCall\('triage', 'openTriage', cwd\)/);
+  // T-041 D10：盤點入口改導向右欄任務頁（openTaskTab），盤點圖層仍由任務頁的按鈕開啟
+  assert.match(sb, /plug\.on\('handoff\.triage-menu', 'claude'\) && cwd && \{[^}]*openTaskTab\(cwd\)/);
   // CC-113：專案標題列的常駐圖示（滑過才出現，與「＋」同一排），跟待辦標題列共用 triage-btn 開關
-  assert.match(sb, /plug\.on\('handoff\.triage-btn', 'claude'\) && h\('button\.icon\.gact'[^\n]*e\.stopPropagation\(\); lazyCall\('triage', 'openTriage', cwd\)[^\n]*icon\('scan-search'\)/);
+  assert.match(sb, /plug\.on\('handoff\.triage-btn', 'claude'\) && h\('button\.icon\.gact'[^\n]*e\.stopPropagation\(\); openTaskTab\(cwd\)[^\n]*icon\('scan-search'\)/);
   assert.match(sb, /label: '在這裡開 Terminal'/);
   assert.match(sb, /'取消釘選專案' : '釘選專案（排到最上面）'/);
   assert.match(sb, /label: `全部歸檔（/);
@@ -44,7 +46,7 @@ test('AC14.2 原型：兩處入口開同一面板、五區版面、AI 等待自�
   assert.match(src, /compare && /); // compare 為 null 不顯示
   assert.doesNotMatch(src, EMOJI);
   for (const m of src.matchAll(/(?:icon|withIcon)\('([a-z0-9-]+)'/g)) assert.ok(NAMES.includes(m[1]), `圖示 ${m[1]} 在 NAMES`);
-  const css = read('../web/style.css');
+  const css = WS.css();
   assert.match(css, /\.tri-head \{/);
 });
 
@@ -145,7 +147,7 @@ test('驗收路線併進建議順序：每列驗收子列、交給 Claude 按鈕
   assert.match(fn, /'交給 Claude'/);
   assert.match(fn, /if \(!acc\) return \[main\]/); // 舊結果沒有驗收方案就不出子列
   assert.equal(src.split('ask(').length - 1, 1, '全檔 ask( 仍只有一個');
-  const css = read('../web/style.css');
+  const css = WS.css();
   assert.ok(css.includes('.tri-convs, .tri-order, .tri-mis, .tri-cmp {'));
   assert.ok(css.includes('.tri-tbl tr.tri-acc td {'));
 });

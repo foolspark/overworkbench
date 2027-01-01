@@ -35,13 +35,15 @@ test('AC1.5 module.json 不變量與 files 改成三子系統結構', () => {
 
 test('AC1.6 spec 插件升 1.9.0 並重產鎖檔', () => {
   const ms = readManifests();
-  assert.equal(ms.spec.version, '1.9.0');
+  // 依據 T-042（S7）：spec 文案改需求入口升 1.10.0；1.9.0 的段落仍要在 CHANGELOG，現行版號放寬成 1.9.0 或 1.10.0，鎖檔與現行版號一致
+  assert.ok(['1.9.0', '1.10.0'].includes(ms.spec.version), `spec 版號 ${ms.spec.version}`);
   const md = read('features/spec/CHANGELOG.md');
-  const top = md.split(/^## /m).find((s) => s.startsWith('App 端')).match(/^### (\d+\.\d+\.\d+)([\s\S]*?)(?=^### |$(?![\s\S]))/m);
-  assert.equal(top[1], '1.9.0');
-  assert.ok(top[2].includes('三子系統') && top[2].includes('成本面板'), '1.9.0 寫了三子系統與成本面板');
+  const app = md.split(/^## /m).find((s) => s.startsWith('App 端'));
+  const top = app.match(/^### 1\.9\.0([\s\S]*?)(?=^### |$(?![\s\S]))/m);
+  assert.ok(top, 'CHANGELOG 有 1.9.0 段');
+  assert.ok(top[1].includes('三子系統') && top[1].includes('成本面板'), '1.9.0 寫了三子系統與成本面板');
   const lock = JSON.parse(fs.readFileSync(LOCK_FILE, 'utf8'));
-  assert.equal(lock.spec.version, '1.9.0');
+  assert.equal(lock.spec.version, ms.spec.version);
   assert.deepEqual(lockErrors(ms, lock), []);
   assert.equal(JSON.parse(read('package.json')).version, '0.19.3');
   assert.equal(JSON.parse(read('v2/plugins/handoff/claude/.claude-plugin/plugin.json')).version, '1.0.18');
@@ -74,12 +76,21 @@ const section = (md, title) => { const m = md.match(new RegExp('^## ' + title + 
 const NOT_DO = ['#10', '#11', '#12', 'O-01～O-05', 'O-07', 'O-09', 'O-16', 'T-040～T-042', 'O-23～O-26'];
 
 test('AC8.1 ISSUES.md、回顧與不做段列出待確認與後續歸屬', (t) => {
-  // ISSUES.md 只在本機（已 gitignore），公開 clone／CI 缺檔改成 skip；檔案存在時斷言強度不變（同 T-041 AC10.1 的做法）
-  if (!exists('ISSUES.md')) return t.skip('ISSUES.md 只在本機（已 gitignore）：略過');
+  // T-041 AC10.1：ISSUES.md 只在本機（已 gitignore），公開 clone／CI 缺檔改成 skip；檔案存在時斷言強度不變
+  if (!exists('ISSUES.md')) return t.skip('ISSUES.md 只在本機（已 gitignore）：略過（依據 T-041 AC10.1）');
   // ISSUES.md（只放本期待確認；缺關鍵項就紅）
-  const issues = read('ISSUES.md');
-  const rows = issues.split('\n').filter((l) => /^- \[.\] /.test(l));
-  assert.ok(rows.length > 0 && rows.every((l) => l.includes('T-039')), 'ISSUES.md 只放本期（T-039）條目');
+  const all = read('ISSUES.md');
+  const rows = all.split('\n').filter((l) => /^- \[.\] /.test(l));
+  // T-040 D9／D20：放寬成「T-039 條目仍在、而且都要含關鍵項」，T-040 條目可並存；其他條目仍不准（強度不降）
+  assert.ok(rows.some((l) => l.includes('T-039')), 'ISSUES.md 的 T-039 條目仍在');
+  // T-041 D6／AC10.1：再放寬成 T-039、T-040、T-041 三者之一（T-039 關鍵項檢查照舊，只在 T-039 條目內驗證）
+  // T-042 S9／AC12.1：再放寬成也接受 T-042（依據 T-042；其他斷言不變）
+  assert.ok(rows.every((l) => l.includes('T-039') || l.includes('T-040') || l.includes('T-041') || l.includes('T-042')), 'ISSUES.md 只放 T-039、T-040、T-041 與 T-042 條目');
+  // 關鍵項只在 T-039 條目內驗證（T-040 條目也提到 D21 等編號，不能替 T-039 湊數）
+  const s39 = all.search(/^- \[.\] T-039 /m);
+  assert.ok(s39 >= 0, 'T-039 條目的起始列存在');
+  const rest39 = all.slice(s39), e39 = rest39.slice(1).search(/\n- \[.\] /);
+  const issues = e39 < 0 ? rest39 : rest39.slice(0, e39 + 1);
   const asks = issues.split('\n').filter((l) => /^ {4}\d+\. /.test(l));
   assert.ok(asks.length >= 5, `待確認至少五筆（目前 ${asks.length}）`);
   assert.deepEqual(missingKeys(issues), [], 'ISSUES.md 含 D21、D18、devCost 查證、口徑、AC4.6');
