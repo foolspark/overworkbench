@@ -155,3 +155,16 @@ test('關閉分頁：TermManager.kill 對主機送 remove（PTY 已自行結束�
   assert.equal(client.proxies.has(a.id), false); assert.equal(client.proxies.has(b.id), false);
   assert.equal(P.canSend('remove', { role: 'server', compatible: true }), true);
 });
+
+test('關閉分頁：移除代理前先結束待回覆的快照請求，移除後的快照請求立即回快取', async () => {
+  const ch = fakeChannel();
+  const client = createHostClient({ channel: ch, idGen: () => 'h1' });
+  const p = client.spawnFn('sh', [], {});
+  ch.feed({ t: 'snapshot', id: 'h1', text: 'old', seq: 3 });
+  let pending = p.snapshotSeq(); // 主機還沒回
+  p.remove();
+  assert.deepEqual(await pending, { text: 'old', seq: 3 }, '待回覆的請求以最近快取結束');
+  const before = ch.sent.filter((m) => m.t === 'snapshot').length;
+  assert.deepEqual(await p.snapshotSeq(), { text: 'old', seq: 3 });
+  assert.equal(ch.sent.filter((m) => m.t === 'snapshot').length, before, '移除後不再向主機要快照');
+});

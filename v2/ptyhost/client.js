@@ -161,10 +161,15 @@ export function createHostClient({ channel, idGen = () => crypto.randomUUID(), n
       meta: (patch) => { if (p.alive && patch && typeof patch === 'object') send({ t: 'meta-update', id, patch }); }, // pid／rebind 後更新主機保存的 meta（GAP-1）
       kill: (signal) => { if (p.alive) send(signal ? { t: 'kill', id, signal } : { t: 'kill', id }); },
       // 關閉分頁：主機收掉 PTY（還活著的話）並刪紀錄、釋放鏡像，之後不再被領養；PTY 已自行結束也要送
-      remove: () => { proxies.delete(id); if (!lost) send({ t: 'remove', id }); },
+      // 待回覆的快照先以快取結束：移除後主機的回覆找不到代理，通道關閉時也不會再清到它（replayTo 的 done 才會跑）
+      remove: () => {
+        p.removed = true;
+        for (const w of p._snapWaiters.splice(0)) w({ text: p._snap, seq: p.seq });
+        proxies.delete(id); if (!lost) send({ t: 'remove', id });
+      },
       // 向主機要目前的鏡像快照（含 seq）；通道斷了就回最近快取。主機模式的 t.screen 代理用它（R6）
       snapshotSeq: () => new Promise((resolve) => {
-        if (lost) return resolve({ text: p._snap, seq: p.seq });
+        if (lost || p.removed) return resolve({ text: p._snap, seq: p.seq });
         p._snapWaiters.push(resolve); send({ t: 'snapshot', id });
       }),
     };
