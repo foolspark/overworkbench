@@ -51,6 +51,7 @@ const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((
 const firstPrompt = (recs) => textOf(recs.find((r) => r.type === 'user' && !r.isSidechain && r.message)?.message?.content);
 const lastTs = (f) => readRecs(f).reduce((m, r) => { const t = ts(r); return Number.isNaN(t) ? m : Math.max(m, t); }, -Infinity);
 const dirsIn = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return []; } };
+const jsonlsIn = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.jsonl')).map((e) => e.name); } catch { return []; } };
 
 // 解開 symlink 再比（macOS 的 /var → /private/var：git 與 process.cwd() 回真實路徑，對話 cwd 不一定）；路徑不存在就解開最近的上層
 function real(p) {
@@ -64,7 +65,7 @@ function real(p) {
 }
 const norm = (p) => { const r = real(path.resolve(p)); return process.platform === 'win32' ? r.toLowerCase() : r; };
 // 報告所在 git 專案的主工作目錄（報告在 worktree 裡時，對話 cwd 是主專案）；不是 git 專案回 null
-function mainRootOf(file) {
+export function mainRootOf(file) {
   let d = path.dirname(path.resolve(file));
   while (!fs.existsSync(d) && path.dirname(d) !== d) d = path.dirname(d);
   const r = spawnSync('git', ['-C', d, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', windowsHide: true });
@@ -97,18 +98,19 @@ export function findRun(id, { projectsDir, archiveDir, report }) {
 // findRun／collectRun 不動，報告口徑維持最後一輪。
 export function findRuns(project, id, { projectsDir, archiveDir } = {}) {
   const want = norm(project);
+  // 候選從主對話 jsonl 枚舉（不要求子代理資料夾存在：舊輪子代理資料缺了仍要算主對話，由 buildDevCost 標不完整）
   const cands = [];
   for (const p of dirsIn(projectsDir)) {
     const pdir = path.join(projectsDir, p);
-    for (const s of dirsIn(pdir)) cands.push({ sessionId: s, mainFile: path.join(pdir, s + '.jsonl'), subagentDir: path.join(pdir, s, 'subagents') });
+    for (const f of jsonlsIn(pdir)) { const s = f.slice(0, -'.jsonl'.length); cands.push({ sessionId: s, mainFile: path.join(pdir, f), subagentDir: path.join(pdir, s, 'subagents') }); }
   }
-  for (const n of dirsIn(archiveDir)) if (n.endsWith('.files')) {
-    const s = n.slice(0, -'.files'.length);
-    cands.push({ sessionId: s, mainFile: path.join(archiveDir, s + '.jsonl'), subagentDir: path.join(archiveDir, n, 'subagents') });
+  for (const f of jsonlsIn(archiveDir)) {
+    const s = f.slice(0, -'.jsonl'.length);
+    cands.push({ sessionId: s, mainFile: path.join(archiveDir, f), subagentDir: path.join(archiveDir, `${s}.files`, 'subagents') });
   }
   const seen = new Set(), out = [];
   for (const c of cands) { // 主檔區在前：同 sessionId 先到先得
-    if (seen.has(c.sessionId) || !fs.existsSync(c.subagentDir) || !fs.existsSync(c.mainFile)) continue;
+    if (seen.has(c.sessionId)) continue;
     const recs = headRecs(c.mainFile);
     const open = recs.find((r) => r.type === 'user' && !r.isSidechain && r.message);
     const m = parse(textOf(open?.message?.content));
@@ -180,7 +182,7 @@ export function groupBySlice(items) {
 }
 
 // 多輪彙總成 run.devCost（T-039 AC3.4）。rounds 是 findRuns 的回傳；純函式，只讀檔不寫檔。
-// 缺子代理 jsonl、meta 讀不懂、沒有 subagents 資料夾 → complete=false，其餘照算；jsonl 最後一行寫到一半由 parseLines 略過。
+// 缺子代理 jsonl、jsonl 讀不了、meta 讀不懂、沒有 subagents 資料夾 → complete=false，其餘照算；jsonl 最後一行寫到一半由 parseLines 略過。
 export function buildDevCost(rounds, now) {
   const items = [];
   let complete = true;
@@ -189,13 +191,20 @@ export function buildDevCost(rounds, now) {
     let names;
     try { names = fs.readdirSync(r.subagentDir); } catch { complete = false; continue; }
     const metas = names.filter((n) => n.endsWith('.meta.json'));
-    for (const n of names.filter((x) => x.endsWith('.jsonl'))) if (!metas.includes(n.replace(/\.jsonl$/, '.meta.json'))) { complete = false; items.push({ name: '', ...measure(readRecs(path.join(r.subagentDir, n))) }); }
+    // 子代理 jsonl 逐檔讀：讀不了（權限、被鎖…）就標不完整、略過該檔，其他照算
+    const recsOf = (f) => { try { return readRecs(path.join(r.subagentDir, f)); } catch { complete = false; return null; } };
+    for (const n of names.filter((x) => x.endsWith('.jsonl'))) if (!metas.includes(n.replace(/\.jsonl$/, '.meta.json'))) {
+      complete = false;
+      const recs = recsOf(n);
+      if (recs) items.push({ name: '', ...measure(recs) });
+    }
     for (const f of metas) {
       let meta;
       try { meta = JSON.parse(fs.readFileSync(path.join(r.subagentDir, f), 'utf8')); } catch { complete = false; continue; }
-      const jf = path.join(r.subagentDir, f.replace(/\.meta\.json$/, '.jsonl'));
-      if (!fs.existsSync(jf)) { complete = false; continue; }
-      items.push({ name: meta?.description, ...measure(readRecs(jf)) });
+      const jn = f.replace(/\.meta\.json$/, '.jsonl');
+      if (!fs.existsSync(path.join(r.subagentDir, jn))) { complete = false; continue; }
+      const recs = recsOf(jn);
+      if (recs) items.push({ name: meta?.description, ...measure(recs) });
     }
   }
   const g = groupBySlice(items);

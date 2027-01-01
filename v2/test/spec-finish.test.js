@@ -120,7 +120,7 @@ test('CC-120 finish 完整測試比對有新增失敗時不通過，沒有比對
 
 // S15：守護型測試（evidence-cli --guard）豁免紅燈，綠燈照舊
 test('AC6.2 finish-cli 對通過的守護型測試豁免紅燈檢查', () => {
-  const guardMeta = (r, rel, over = {}) => r.put(`${EV}/${rel}.meta.json`, JSON.stringify({ phase: 'guard', kind: 'guard', reason: '守的是既有排序', time: '2026-01-01T00:00:00.000Z', exitCode: 0, tests: 2, pass: 2, fail: 0, ...over }));
+  const guardMeta = (r, rel, over = {}) => r.put(`${EV}/${rel}.meta.json`, JSON.stringify({ phase: 'guard', kind: 'guard', reason: '守的是既有排序', time: '2026-01-01T00:00:00.000Z', exitCode: 0, tests: 2, pass: 2, fail: 0, ok: true, ...over }));
   const build = (name, acs, setup) => {
     const r = mk(name, 'src/');
     r.put(`${EV}/S1_red.txt`, 'red'); r.put(`${EV}/S1_green.txt`, 'green'); r.put(`${EV}/S1_guard.txt`, 'guard');
@@ -143,7 +143,15 @@ test('AC6.2 finish-cli 對通過的守護型測試豁免紅燈檢查', () => {
   res = r.run();
   assert.equal(res.status, 1); assert.ok(r.lines(res.stdout).includes('AC1.1：缺紅燈'), res.stdout);
   // guard 記成未通過：列入 bad
-  r = build('r623', [{ id: 'AC1.1', verdict: 'pass', mode: 'auto', guard: 'S1_guard.txt', green: 'S1_green.txt' }], (x) => guardMeta(x, 'S1_guard.txt', { exitCode: 1, pass: 1, fail: 1 }));
+  r = build('r623', [{ id: 'AC1.1', verdict: 'pass', mode: 'auto', guard: 'S1_guard.txt', green: 'S1_green.txt' }], (x) => guardMeta(x, 'S1_guard.txt', { exitCode: 1, pass: 1, fail: 1, ok: false }));
+  res = r.run();
+  assert.equal(res.status, 1); assert.ok(r.lines(res.stdout).some((l) => l.startsWith('AC1.1：') && l.includes('守護型')), res.stdout);
+  // 結束碼 0、失敗數 0，但 evidence-cli 最終判定不通過（例如測試數 0、uloop 認不得）：列入 bad
+  r = build('r626', [{ id: 'AC1.1', verdict: 'pass', mode: 'auto', guard: 'S1_guard.txt', green: 'S1_green.txt' }], (x) => guardMeta(x, 'S1_guard.txt', { tests: 0, pass: 0, ok: false }));
+  res = r.run();
+  assert.equal(res.status, 1); assert.ok(r.lines(res.stdout).some((l) => l.startsWith('AC1.1：') && l.includes('守護型')), res.stdout);
+  // 舊旁檔沒有 ok 欄位（沒有最終判定）：不豁免
+  r = build('r627', [{ id: 'AC1.1', verdict: 'pass', mode: 'auto', guard: 'S1_guard.txt', green: 'S1_green.txt' }], (x) => guardMeta(x, 'S1_guard.txt', { ok: undefined, tests: null, pass: null, fail: null }));
   res = r.run();
   assert.equal(res.status, 1); assert.ok(r.lines(res.stdout).some((l) => l.startsWith('AC1.1：') && l.includes('守護型')), res.stdout);
   // 有通過的 guard 但沒有綠燈：列入 bad

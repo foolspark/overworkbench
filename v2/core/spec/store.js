@@ -40,16 +40,32 @@ export function createStore(dataDir) {
     Object.assign(run, { waiting: null, status: 'error', error: UPGRADED });
     return run;
   };
-  const readRun = (id) => upgrade(readJson(runFile(id), null));
+  // usage-cli 擁有的欄位（devCost、outcome）另存 runs/<id>/devcost.json：CLI 只寫這個檔、引擎只寫 run.json，
+  // 兩個行程各自整檔原子寫入自己的檔，不會互相蓋掉對方的讀改寫；讀 run 時疊上去（run.json 裡可能留著的舊副本以它為準）
+  const costFile = (id) => path.join(runsDir, id, 'devcost.json');
+  const CLI_KEYS = ['devCost', 'outcome'];
+  const readCost = (id) => { const c = /^[\w-]+$/.test(String(id)) ? readJson(costFile(id), null) : null; return c && typeof c === 'object' ? c : null; };
+  const overlay = (run, id) => { const c = run && readCost(id); if (c) for (const k of CLI_KEYS) if (c[k] !== undefined) run[k] = c[k]; return run; };
+  const readRun = (id) => overlay(upgrade(readJson(runFile(id), null)), id);
 
   return {
     dataDir,
     newId: () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12) + '-' + randomUUID().slice(0, 6),
-    // 整份存檔前保留磁碟上的 devCost（T-039 AC3.6）：磁碟有就設到 run.devCost、回傳同一個 run；沒有或讀不到就原樣回傳；不寫檔
+    // 整份存檔前保留磁碟上的 devCost（T-039 AC3.6）：有 devcost.json 就把 CLI 的欄位（devCost、outcome）設到 run；
+    // 沒有就退回舊做法（run.json 裡的 devCost，舊版 usage-cli 寫在那）；回傳同一個 run；讀不到原樣回傳；不寫檔
     mergeDevCost(run) {
+      if (readCost(run?.id)) return overlay(run, run.id);
       const disk = /^[\w-]+$/.test(String(run?.id)) ? readJson(runFile(run.id), null) : null;
       if (disk && disk.devCost !== undefined) run.devCost = disk.devCost;
       return run;
+    },
+    // usage-cli 的回填出口：只寫 devcost.json（devCost、outcome），不碰 run.json；回傳寫入的內容
+    saveDevCost(id, { devCost, outcome } = {}) {
+      if (!/^[\w-]+$/.test(String(id))) throw new Error(`run id 不合法：${id}`);
+      const v = { ...(readCost(id) || {}), ...(devCost !== undefined ? { devCost } : {}), ...(outcome !== undefined ? { outcome } : {}) };
+      fs.mkdirSync(path.dirname(costFile(id)), { recursive: true });
+      writeJson(costFile(id), v);
+      return v;
     },
     saveRun(run) {
       fs.mkdirSync(path.dirname(runFile(run.id)), { recursive: true });
@@ -98,7 +114,9 @@ export function createStore(dataDir) {
       const f = path.join(dataDir, 'dev-escapes.jsonl');
       const key = (e) => JSON.stringify([e?.run, e?.clause, e?.file, e?.line, e?.what]);
       const seen = new Set();
-      try { for (const l of fs.readFileSync(f, 'utf8').split(/\r?\n/)) { if (!l.trim()) continue; try { seen.add(key(JSON.parse(l))); } catch { /* 壞行略過 */ } } } catch { /* 沒檔 */ }
+      let text = '';
+      try { text = fs.readFileSync(f, 'utf8'); } catch { /* 沒檔 */ }
+      for (const l of text.split(/\r?\n/)) { if (!l.trim()) continue; try { seen.add(key(JSON.parse(l))); } catch { /* 壞行略過 */ } }
       const at = new Date().toISOString();
       const lines = [];
       for (const r of Array.isArray(rows) ? rows : []) {
@@ -108,7 +126,9 @@ export function createStore(dataDir) {
         seen.add(k);
         lines.push(JSON.stringify({ ...r, at }));
       }
-      if (lines.length) { fs.mkdirSync(dataDir, { recursive: true }); fs.appendFileSync(f, lines.join('\n') + '\n'); }
+      // 上次寫到一半留下沒換行的尾行：先補換行，新紀錄才不會接在壞行後面一起變成讀不了
+      const lead = text && !text.endsWith('\n') ? '\n' : '';
+      if (lines.length) { fs.mkdirSync(dataDir, { recursive: true }); fs.appendFileSync(f, lead + lines.join('\n') + '\n'); }
       return lines.length;
     },
     // 同專案最新的 n 件漏問（T-019 R3，新的在前）；專案路徑比對不分大小寫、不管斜線方向

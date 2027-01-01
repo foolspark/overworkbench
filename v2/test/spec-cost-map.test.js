@@ -1,7 +1,8 @@
 // node --test v2/test/spec-cost-map.test.js — T-039 S12：spec 成本顯示純函式（清單文字、切片成本表列、狀態文字）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { costListText, costRows, costStatus, fmtLocalTime } from '../web/js/spec-cost-map.js';
+import { costListText, costRows, costStatus, fmtLocalTime, flowCost, costSummary } from '../web/js/spec-cost-map.js';
+import { mergeSummary } from '../web/js/spec-list-map.js';
 import { fmtTokens, specCostText, grillCostText } from '../web/js/cost-view.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -82,4 +83,37 @@ test('AC4.4 specCostText、grillCostText 輸出與基準相同', () => {
   assert.equal(specCostText({ tokens: { in: 1200000, out: 45700 } }), '｜token 輸入 1.2M／輸出 45.7K');
   assert.equal(specCostText({ tokensUnknown: true }), '｜token —');
   assert.equal(grillCostText({ tokens: { in: 1200000, out: 45700 } }), 'token 輸入 1.2M／輸出 45.7K');
+});
+
+test('flowCost：只有 tokens 總數的呼叫（codex）用輸入＋輸出當合計，分項未知；沒回報用量的呼叫讓合計未知', () => {
+  // 全部有分項：照舊相加
+  assert.deepEqual(flowCost({ calls: [call(1, 2, 3, 4)] }), { calls: 1, input: 1, cacheWrite: 2, cacheRead: 3, output: 4, total: 10 });
+  // codex：只有 tokensIn／output → 合計 1100，分項 null
+  const codex = { input: null, cacheWrite: null, cacheRead: null, output: 100, tokensIn: 1000 };
+  assert.deepEqual(flowCost({ calls: [codex] }), { calls: 1, input: null, cacheWrite: null, cacheRead: null, output: 100, total: 1100 });
+  // 混合：分項有一筆未知就是 null，合計仍可加
+  assert.deepEqual(flowCost({ calls: [call(1, 2, 3, 4), codex] }), { calls: 2, input: null, cacheWrite: null, cacheRead: null, output: 104, total: 1110 });
+  // 完全沒用量的失敗呼叫：合計與輸出未知，不當 0
+  const failed = { input: null, cacheWrite: null, cacheRead: null, output: null };
+  assert.deepEqual(flowCost({ calls: [call(1, 2, 3, 4), failed] }), { calls: 2, input: null, cacheWrite: null, cacheRead: null, output: null, total: null });
+  // 只有輸出、沒有輸入總數的舊紀錄：合計未知
+  assert.equal(flowCost({ calls: [{ output: 100 }] }).total, null);
+  // tokensUnknown／沒有 calls
+  assert.deepEqual(flowCost({ calls: [call(1, 2, 3, 4)], tokensUnknown: true }), { calls: 1, input: null, cacheWrite: null, cacheRead: null, output: null, total: null });
+  assert.equal(flowCost({}), null);
+  // 詳情表：未知分項顯示 —，已知合計照顯示
+  assert.deepEqual(costRows({ calls: [call(1, 2, 3, 4), codex] })[0].cells, ['2', '—', '—', '—', fmtTokens(104), fmtTokens(1110)]);
+  assert.deepEqual(costRows({ calls: [failed] })[0].cells, ['1', '—', '—', '—', '—', '—']);
+});
+
+test('costSummary：清單成本摘要由 run 算出（伺服器 GET 與 ws 事件共用），新 run 的 calls 變多合計跟著變', () => {
+  const old = costSummary({ calls: [call(1, 2, 3, 4)] });
+  assert.deepEqual(old, { flowTotal: 10, flowOutput: 4, devTotal: null, devOutput: null, rounds: null, at: null });
+  const now = costSummary({ calls: [call(1, 2, 3, 4), call(10, 20, 30, 40)], devCost: dev() });
+  assert.equal(now.flowTotal, 110);
+  assert.equal(now.devTotal, 111110);
+  assert.equal(now.rounds, 1);
+  assert.equal(costSummary({ calls: [call(1, 2, 3, 4)], devCost: dev({ agent: 'codex' }) }).devTotal, null);
+  // ws 合併：新摘要帶 cost 就用新的
+  assert.equal(mergeSummary({ id: 'a', cost: old }, { id: 'a', cost: now }).cost.flowTotal, 110);
 });

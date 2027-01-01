@@ -10,7 +10,7 @@ import { mdToHtml } from '../spec-md.js';
 import { groupRuns, devStatus, limitRuns, RUN_FILTERS, filterRuns, countRuns, mergeSummary, driftBadge } from '../spec-list-map.js';
 import { rebaseClick, rebaseSectionHtml, panelLocks } from '../spec-rebase-map.js';
 import { specCostText } from '../cost-view.js';
-import { costListText, costRows, costStatus } from '../spec-cost-map.js'; // T-039 R4：清單合計、切片成本表（純函式）
+import { costListText, costRows, costStatus, costSummary } from '../spec-cost-map.js'; // T-039 R4：清單合計、切片成本表（純函式）
 import { howWhyHtml } from '../spec-howwhy.js';
 import { goalBarHtml, goalAskOpts, goalFieldHtml, answerBody, GOAL_TOAST } from '../spec-goal.js';
 import { qCard, bindQCards, mustAnswer } from './qcard.js';
@@ -79,7 +79,7 @@ const copy = (text, what = '已複製') => toast(copyText(text) ? what : '複製
 // ── 側欄紀錄 ─────────────────────────────────────────
 // T-039 D11：本檔只做檔內分區、不拆檔，依三子系統：需求流程（flow）、工具鏈（toolchain）、報告（report）
 // ── 子系統：需求流程（flow）：側欄紀錄、起始畫面、執行畫面、等你回覆 ──
-const summaryOf = (r) => ({ id: r.id, createdAt: r.createdAt, status: r.status, waiting: r.waiting, ticketId: r.input.ticketId, title: r.steps.classify?.out?.title || r.input.raw.slice(0, 30), project: r.input.project, mode: r.input.mode, file: r.result?.file || null, dev: r.dev?.at || null, metrics: runMetrics(r) });
+const summaryOf = (r) => ({ id: r.id, createdAt: r.createdAt, status: r.status, waiting: r.waiting, ticketId: r.input.ticketId, title: r.steps.classify?.out?.title || r.input.raw.slice(0, 30), project: r.input.project, mode: r.input.mode, file: r.result?.file || null, dev: r.dev?.at || null, metrics: runMetrics(r), cost: costSummary(r) }); // cost：ws 事件也帶最新成本（和 GET 清單同一份算法）
 // ws 事件不含 ISSUES 狀態：沿用上一次 GET /api/spec/runs 拿到的 issueStatus；落後欄位 drift 照 mergeSummary 的規則（T-027 R7）
 function upsert(sum) { const i = S.runs.findIndex((x) => x.id === sum.id); if (i >= 0) S.runs[i] = mergeSummary(S.runs[i], sum); else S.runs.unshift(sum); }
 function runBadge(r) {

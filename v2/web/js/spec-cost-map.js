@@ -25,17 +25,44 @@ const rawOf = (x) => (x && typeof x === 'object' ? [x.calls, x.input, x.cacheWri
 const cellsOf = (raw) => raw.map((n, i) => (n === null ? DASH : i === 0 ? String(n) : fmtTokens(n)));
 const sNum = (id) => { const m = /^S(\d+)/.exec(String(id)); return m ? Number(m[1]) : Infinity; };
 
+// 需求流程用量（run.calls 彙總；伺服器清單摘要與詳情表共用）：沒有 calls 回 null，其餘回
+// { calls, input, cacheWrite, cacheRead, output, total }，任一筆缺值的欄位整欄是 null（不把已知部分當總量）。
+// 每筆合計：四個分項都有就相加；否則用 tokensIn（runner 回的輸入總數，已含快取）＋output；都沒有＝未知
+const callTotal = (c) => ([c?.input, c?.cacheWrite, c?.cacheRead, c?.output].every(isNum) ? c.input + c.cacheWrite + c.cacheRead + c.output
+  : isNum(c?.tokensIn) && isNum(c?.output) ? c.tokensIn + c.output : null);
+export function flowCost(run) {
+  const calls = Array.isArray(run?.calls) ? run.calls : null;
+  if (!calls) return null;
+  const out = { calls: calls.length, input: null, cacheWrite: null, cacheRead: null, output: null, total: null };
+  if (run.tokensUnknown) return out;
+  const sum = (f) => calls.reduce((a, c) => (a === null ? null : isNum(f(c)) ? a + f(c) : null), 0);
+  for (const k of ['input', 'cacheWrite', 'cacheRead', 'output']) out[k] = sum((c) => c?.[k]);
+  out.total = sum(callTotal);
+  return out;
+}
+
+// 清單成本摘要（T-039 AC4.1；伺服器 GET /api/spec/runs 與前端 ws run 事件共用）：
+// 流程＝flowCost；開發段＝devCost 各切片＋主對話＋收尾＋未歸屬（只統計 claude）；值只有整數、字串、null
+export function costSummary(r) {
+  const dc = r?.devCost && typeof r.devCost === 'object' ? r.devCost : null;
+  const flow = flowCost(r);
+  const num = (n) => (isNum(n) ? n : 0);
+  const dev = dc && dc.agent === 'claude' ? [...(Array.isArray(dc.slices) ? dc.slices : []), dc.main, dc.finish, dc.unassigned].filter(Boolean) : null;
+  return {
+    flowTotal: flow ? flow.total : null,
+    flowOutput: flow ? flow.output : null,
+    devTotal: dev ? dev.reduce((s, b) => s + num(b.total), 0) : null,
+    devOutput: dev ? dev.reduce((s, b) => s + num(b.output), 0) : null,
+    rounds: Number.isInteger(dc?.rounds) ? dc.rounds : null,
+    at: typeof dc?.at === 'string' ? dc.at : null,
+  };
+}
+
 // 切片成本表：[{ label, cells[6] }]，cells 依序 calls、輸入、快取寫入、快取讀取、輸出、合計
 export function costRows(run) {
   const rows = [];
-  const calls = Array.isArray(run?.calls) ? run.calls : null;
-  if (!calls) rows.push({ label: '需求流程', cells: dashes() });
-  else if (run.tokensUnknown) rows.push({ label: '需求流程', cells: [String(calls.length), ...Array(5).fill(DASH)] });
-  else {
-    const s = (k) => calls.reduce((a, c) => a + (isNum(c?.[k]) ? c[k] : 0), 0);
-    const flow = { calls: calls.length, input: s('input'), cacheWrite: s('cacheWrite'), cacheRead: s('cacheRead'), output: s('output') };
-    rows.push({ label: '需求流程', cells: cellsOf(rawOf(flow)) });
-  }
+  const flow = flowCost(run);
+  rows.push({ label: '需求流程', cells: flow ? cellsOf(rawOf(flow)) : dashes() });
   const dc = run?.devCost;
   if (!dc) {
     for (const label of ['主對話', '收尾與驗收', '未歸屬', '開發段合計']) rows.push({ label, cells: dashes() });

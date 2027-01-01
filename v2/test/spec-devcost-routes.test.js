@@ -21,7 +21,18 @@ let onRun = () => {}; // 每次 WS 推來 run 事件時呼叫
 
 const runJson = (id) => path.join(RUNS, id, 'run.json');
 const onDisk = (id) => JSON.parse(fs.readFileSync(runJson(id), 'utf8'));
-const putDev = (id) => { const r = onDisk(id); r.devCost = DEV; fs.writeFileSync(runJson(id), JSON.stringify(r, null, 1)); };
+// usage-cli 的寫法：只寫 runs/<id>/devcost.json（不碰 run.json）
+const putDev = (id) => fs.writeFileSync(path.join(RUNS, id, 'devcost.json'), JSON.stringify({ devCost: DEV }, null, 1));
+// ticket 寫入替身：等測試把成本落盤（release）後才丟錯，錯誤分支一定在成本寫入之後才存檔
+const routesMod = () => import('../../features/spec/server/spec.js');
+async function failingTicket(kind) {
+  const { specTicketIO } = await routesMod();
+  const orig = specTicketIO[kind];
+  let release, called = false;
+  const gate = new Promise((r) => { release = r; });
+  specTicketIO[kind] = async () => { called = true; await gate; throw new Error('假的 ISSUES.md 寫入失敗'); };
+  return { release, called: () => called, restore: () => { specTicketIO[kind] = orig; } };
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const newProj = (name, issues) => {
   const dir = path.join(HOME, 'work', name);
@@ -90,15 +101,18 @@ test('AC3.7 logTicket（await upsertSpecTicket 期間磁碟寫入 devCost）：�
 
 test('AC3.7 logTicket：upsertSpecTicket 丟錯的 catch 存檔後 devCost 仍在', async () => {
   const proj = newProj('lt-err', undefined);
-  fs.mkdirSync(path.join(proj, 'ISSUES.md')); // ISSUES.md 是資料夾：讀寫都會丟錯
-  let injected = false;
-  onRun = (r) => { if (!injected && r.status === 'done' && !r.result?.issue) { injected = true; putDev(r.id); } };
-  const id = await startRun(proj);
-  await settle(id);
-  const r = await until(() => { const x = onDisk(id); return x.result?.issue?.error && x; });
-  onRun = () => {};
-  assert.ok(r, '走到 catch，result.issue.error 有寫入');
-  assert.deepStrictEqual(r.devCost, DEV);
+  const stub = await failingTicket('upsert');
+  try {
+    const id = await startRun(proj);
+    await settle(id);
+    assert.ok(await until(() => stub.called()), 'logTicket 呼叫了 ticket 寫入');
+    putDev(id); // 成本落盤（logTicket 正卡在 ticket 寫入）
+    stub.release(); // 之後才丟錯
+    const r = await until(() => { const x = onDisk(id); return x.result?.issue?.error && x; });
+    assert.ok(r, '走到 catch，result.issue.error 有寫入');
+    assert.match(r.result.issue.error, /假的 ISSUES\.md 寫入失敗/);
+    assert.deepStrictEqual(r.devCost, DEV);
+  } finally { stub.restore(); }
 });
 
 // 調整到 v1.1：回傳 run id；done 的推送（引擎最後一次存檔之後）到時呼叫 inject
@@ -129,16 +143,32 @@ test('AC3.7 syncTicket（await syncSpecTicket 期間磁碟寫入 devCost）：�
 
 test('AC3.7 syncTicket：syncSpecTicket 丟錯的 catch 存檔後 devCost 仍在', async () => {
   const proj = newProj('st-err', BIG);
-  const { id, injected } = await adjustedRun(proj, (rid) => {
-    putDev(rid);
-    fs.rmSync(path.join(proj, 'ISSUES.md'), { force: true });
-    fs.mkdirSync(path.join(proj, 'ISSUES.md')); // 同步時讀寫 ISSUES.md 會丟錯
-  });
-  const r = await until(() => { const x = onDisk(id); return x.result?.issue?.error && x; });
-  onRun = () => {};
-  assert.ok(injected());
-  assert.ok(r, '走到 catch，result.issue.error 有寫入');
-  assert.deepStrictEqual(r.devCost, DEV);
+  // 替身在調整前就換上：syncTicket 進來後卡在替身，等 v1.1 done 推播時測試先把成本落盤、再放行丟錯
+  const stub = await failingTicket('sync');
+  try {
+    const { id, injected } = await adjustedRun(proj, (rid) => { assert.ok(stub.called(), 'syncTicket 已在等替身'); putDev(rid); stub.release(); });
+    const r = await until(() => { const x = onDisk(id); return x.result?.issue?.error && x; });
+    onRun = () => {};
+    assert.ok(injected());
+    assert.ok(r, '走到 catch，result.issue.error 有寫入');
+    assert.match(r.result.issue.error, /假的 ISSUES\.md 寫入失敗/);
+    assert.deepStrictEqual(r.devCost, DEV);
+  } finally { onRun = () => {}; stub.restore(); }
+});
+
+test('T-039 usage-cli 在工作台之外回填成本（devcost.json）：伺服器推送更新後的 run 給開著的面板', async () => {
+  const proj = newProj('cost-watch', undefined);
+  const id = await startRun(proj);
+  await settle(id);
+  await until(() => onDisk(id).result?.issue);
+  let got = null;
+  onRun = (r) => { if (r.id === id && r.devCost) got = r; };
+  try {
+    putDev(id);
+    const r = await until(() => got);
+    assert.ok(r, '收到帶 devCost 的 run 推送');
+    assert.deepStrictEqual(r.devCost, DEV);
+  } finally { onRun = () => {}; }
 });
 
 test('AC3.7 dev 動作：整份存檔後 devCost 仍在；沒有 devCost 的 run 不多出 devCost 鍵', async () => {

@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as S from './schemas.js';
 import * as P from './prompts.js';
-import { lintSpec, lintOutline, renderSpec, renderOutline, confirmMessage, changelogLines, stripDigest } from './render.js';
+import { lintSpec, baseFiles, lintOutline, renderSpec, renderOutline, confirmMessage, changelogLines, stripDigest } from './render.js';
 import { mustAnswer, normalizeQuestions, decide, renumber, orderDecisions, goalDecision } from '../../brief.js';
 import { gitInfo, recentLog, traceSource, versionTable, pathHistory, resolveCommit, shortHash } from '../git.js';
 import { resolveBase, rewriteBase, judgeOutcome, judgeSummary } from './rebase.js';
@@ -318,6 +318,7 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
       at: new Date(t0).toISOString(), ms: Date.now() - t0, step: stepId, kind, ...(agent ? { agent } : {}), tools,
       model: r?.model || asked || 'default', effort: effort || 'default', promptChars: String(prompt).length,
       input: r?.usage?.input ?? null, cacheRead: r?.usage?.cacheRead ?? null, cacheWrite: r?.usage?.cacheWrite ?? null, output: r?.usage?.output ?? r?.tokens?.out ?? null,
+      tokensIn: r?.tokens?.in ?? null, // 輸入總數（含快取）：沒有 usage 分項的 runner（codex）靠它算合計（spec-cost-map flowCost）
       turns: r?.turns ?? null, toolCalls: r?.toolCalls ?? null, cost: r?.cost ?? null, attempt: run.retries?.[stepId] || 0, ...(run.adjusting ? { adj: curAdj(run) } : {}),
       ...(err ? { error: err.code === 'ABORTED' ? 'aborted' : stripAnsi(err.message || err).slice(0, 200) } : {}),
     });
@@ -762,7 +763,9 @@ export function createEngine({ store, runClaude, emit = () => {} }) {
       const g = await baseFor(run, run.input.project);
       const versions = g.full ? await versionTable(run.input.project, g.full) : [];
       const heads = { scan: run.git?.head, write: g.head };
-      const lintOf = (sp) => lintSpec(sp, { size: sizeOf(run), decisions: run.decisions, scan: run.steps.scan.out, versions, heads, ...(g.full ? { base: g.full, cwd: run.input.project } : {}) });
+      // T-039 R5：基準檔案清單先非同步取一次（取不到＝null，略過查證），lint 不在事件迴圈上逐條 AC 同步開 git
+      const known = g.full ? await baseFiles(run.input.project, g.full) : null;
+      const lintOf = (sp) => lintSpec(sp, { size: sizeOf(run), decisions: run.decisions, scan: run.steps.scan.out, versions, heads, ...(known ? { baseFiles: known } : {}) });
       const vt = { versions, head: g.head };
       // 交叉審查暫停後接回（T-014 R8）：從存下的那一輪（spec、前面各輪、主 AI 的審查、提示詞）接著做
       const saved = st.cross; delete st.cross;

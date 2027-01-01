@@ -176,7 +176,7 @@ test('CLI（CC-99）：同時把規格缺口數（ISSUES.md 的 GAP- 待確認�
   const r = cli(['--id', 'T-9', '--report', f, '--regressions', '2']);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /已回填 spec 紀錄 r-t9：規格缺口 1、回歸 2/);
-  const o = JSON.parse(fs.readFileSync(path.join(runDir, 'run.json'), 'utf8')).outcome;
+  const o = JSON.parse(fs.readFileSync(path.join(runDir, 'devcost.json'), 'utf8')).outcome; // CLI 只寫 devcost.json
   assert.deepEqual([o.gaps, o.regressions, o.dev.calls], [1, 2, 5]);
   assert.equal(cli(['--id', 'T-9', '--report', f, '--regressions', 'x']).status, 1, '回歸數要是整數');
   const m = spawnSync(process.execPath, [path.join(path.dirname(CLI), 'metrics-cli.js'), '--project', project], { encoding: 'utf8', env: { ...process.env, CC_HOME: home } });
@@ -355,6 +355,33 @@ test('AC3.4 失敗：子代理 jsonl 缺檔、meta 讀不懂、某輪沒有 suba
   assert.deepEqual(c.slices, []);
 });
 
+test('AC3.4 失敗：舊輪連 session 子目錄都沒有仍列入彙總，主對話照算、complete=false', () => {
+  const d = path.join(projects, 'C--proj');
+  makeRun(d, 'sess-T-46-a', 'T-46', { mainStart: 0 });
+  makeRun(d, 'sess-T-46-b', 'T-46', { mainStart: 300 });
+  fs.rmSync(path.join(d, 'sess-T-46-a'), { recursive: true, force: true }); // 舊輪的 session 子目錄整個沒了
+  const rounds = runsOf('T-46');
+  assert.deepEqual(rounds.map((r) => r.sessionId), ['sess-T-46-a', 'sess-T-46-b']);
+  const c = buildDevCost(rounds, NOW);
+  assert.equal(c.rounds, 2);
+  assert.equal(c.complete, false);
+  assert.equal(c.main.calls, 4, '兩輪主對話都算');
+});
+
+test('AC3.4 失敗：子代理 jsonl 讀不了（有 meta、沒有 meta 兩條路）→ complete=false，其餘照算、不丟例外', () => {
+  const d = path.join(projects, 'C--proj');
+  makeRun(d, 'sess-T-47', 'T-47');
+  const sub = path.join(d, 'sess-T-47', 'subagents');
+  fs.rmSync(path.join(sub, 'agent-a2.jsonl'));
+  fs.mkdirSync(path.join(sub, 'agent-a2.jsonl')); // 有 meta，但 jsonl 讀檔失敗（EISDIR）
+  fs.mkdirSync(path.join(sub, 'agent-x9.jsonl')); // 沒有 meta，jsonl 也讀檔失敗
+  let c;
+  assert.doesNotThrow(() => { c = buildDevCost(runsOf('T-47'), NOW); });
+  assert.equal(c.complete, false);
+  assert.equal(c.slices[0].total, 7372, '其餘照算');
+  assert.equal(c.main.calls, 2);
+});
+
 test('AC3.4 邊界：收尾子代理 jsonl 只寫到一半 → 已落地的照算進 finish，complete 不變 false', () => {
   const d = path.join(projects, 'C--proj');
   makeRun(d, 'sess-half', 'T-45');
@@ -363,6 +390,34 @@ test('AC3.4 邊界：收尾子代理 jsonl 只寫到一半 → 已落地的照�
   assert.equal(c.complete, true);
   assert.equal(c.finish.calls, 1);
   assert.equal(c.finish.total, 5551);
+});
+
+test('AC3.5 引擎與 usage-cli 各寫各的檔：交錯的整份存檔不會蓋掉對方的欄位', async () => {
+  const { createStore } = await import('../core/spec/store.js');
+  const st = createStore(path.join(tmp, 'store-race'));
+  st.saveRun({ id: 'race-1', status: 'running', steps: {}, input: { ticketId: 'T-1', project } });
+  // 引擎先讀進記憶體（沒有 devCost）→ CLI 回填 → 引擎用舊物件整份存檔
+  const engineCopy = st.loadRun('race-1');
+  st.saveDevCost('race-1', { devCost: { rounds: 1, agent: 'claude' }, outcome: { gaps: 2 } });
+  engineCopy.status = 'done';
+  st.saveRun(engineCopy);
+  let r = st.loadRun('race-1');
+  assert.equal(r.status, 'done');
+  assert.deepEqual(r.devCost, { rounds: 1, agent: 'claude' }, '引擎的舊副本沒蓋掉 CLI 的成本');
+  assert.deepEqual(r.outcome, { gaps: 2 });
+  // 反向：CLI 讀完後引擎更新 run，CLI 再回填 → 引擎的更新還在
+  const cliCopy = st.loadRun('race-1');
+  const eng = st.loadRun('race-1'); eng.status = 'error'; st.saveRun(eng);
+  st.saveDevCost(cliCopy.id, { devCost: { rounds: 2, agent: 'claude' } });
+  r = st.loadRun('race-1');
+  assert.equal(r.status, 'error', 'CLI 回填沒蓋掉引擎的更新');
+  assert.equal(r.devCost.rounds, 2);
+  assert.deepEqual(r.outcome, { gaps: 2 }, '只給 devCost 時 outcome 保留');
+  // mergeDevCost：有 devcost.json 就用它（也帶 outcome）
+  const mem = { id: 'race-1', steps: {} };
+  assert.equal(st.mergeDevCost(mem).devCost.rounds, 2);
+  assert.deepEqual(mem.outcome, { gaps: 2 });
+  assert.throws(() => st.saveDevCost('../x', { devCost: {} }));
 });
 
 test('AC3.5 usage-cli 回填 run.devCost 可重跑且不動其他鍵', () => {
@@ -378,11 +433,15 @@ test('AC3.5 usage-cli 回填 run.devCost 可重跑且不動其他鍵', () => {
   fs.writeFileSync(rf, JSON.stringify({ id: 'r-t50', createdAt: '2026-12-01', status: 'done', input: { ticketId: 'T-50', project }, steps: {}, outcome, foo: { keep: [1, 2] } }));
   const rep = path.join(project, 'docs', 'specs', 'T-50_報告.html');
   fs.writeFileSync(rep, `<html><body>${MARK_START}${MARK_END}</body></html>`);
-  const read = () => JSON.parse(fs.readFileSync(rf, 'utf8'));
+  // usage-cli 只寫 devcost.json（不整份改寫 run.json，免得蓋掉引擎同時的更新）；讀的時候兩份疊起來（同 store.loadRun）
+  const rawRun = fs.readFileSync(rf, 'utf8');
+  const cf = path.join(runDir, 'devcost.json');
+  const read = () => ({ ...JSON.parse(fs.readFileSync(rf, 'utf8')), ...JSON.parse(fs.readFileSync(cf, 'utf8')) });
   const noAt = (c) => { const { at: _a, ...rest } = c; return rest; };
 
   const r1 = cli(['--id', 'T-50', '--report', rep, '--regressions', '1']);
   assert.equal(r1.status, 0, r1.stderr);
+  assert.equal(fs.readFileSync(rf, 'utf8'), rawRun, 'run.json 不被 CLI 改寫');
   const a = read();
   assert.ok(a.devCost, '寫入 run.devCost');
   assert.deepEqual(a.devCost.slices.map((s) => s.id), ['S1', 'S2']);
@@ -439,6 +498,7 @@ test('AC3.5 檢查點：找不到對話 → 結束碼 1、不寫 devCost；找�
   assert.match(r2.stdout, /沒有找到 T-51 的需求規格執行紀錄/);
   assert.deepEqual(fs.readdirSync(path.join(home, 'cc-client', 'spec', 'runs')).sort(), before);
   assert.equal(fs.readFileSync(rf, 'utf8'), body, '找不到 spec run：別的 run 不動、沒有 devCost');
+  assert.ok(!fs.existsSync(path.join(runDir, 'devcost.json')), '也沒有寫 devcost.json');
 });
 
 test('AC3.4 usage-cli 檔頭註解記下收尾用量口徑', () => {
@@ -493,6 +553,34 @@ test('AC7.1 檢查點：找不到對話 → 結束碼 1，dev-escapes 照寫；�
   assert.equal(rows[0].id, 'T-71X');
 });
 
+test('AC7.1 報告在 worktree、spec run 屬於主專案：違反項記到主專案的 run', () => {
+  const main = path.join(tmp, 'wtmain');
+  fs.mkdirSync(main, { recursive: true });
+  const git = (cwd, ...a) => spawnSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' });
+  git(main, 'init', '-q');
+  fs.writeFileSync(path.join(main, 'a.txt'), 'a\n');
+  git(main, 'add', '.'); git(main, 'commit', '-qm', 'init');
+  const wt = path.join(tmp, 'wtmain-wt');
+  assert.equal(git(main, 'worktree', 'add', '-q', wt).status, 0);
+  const mainReal = fs.realpathSync(main);
+  makeRun(path.join(projects, 'C--wtmain'), 'sess-T-74', 'T-74', { cwd: mainReal });
+  const runDir = path.join(home, 'cc-client', 'spec', 'runs', 'r-t74');
+  fs.mkdirSync(runDir, { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'run.json'), JSON.stringify({ id: 'r-t74', createdAt: '2026-12-01', status: 'done', input: { ticketId: 'T-74', project: mainReal }, steps: {} }));
+  const specs = path.join(wt, 'docs', 'specs');
+  fs.mkdirSync(path.join(specs, 'T-74_evidence', 'slices'), { recursive: true });
+  fs.writeFileSync(path.join(specs, 'T-74_evidence', 'slices', 'verify.json'), JSON.stringify({ violations: [vio(1)] }));
+  const rep = path.join(specs, 'T-74_報告.html');
+  fs.writeFileSync(rep, `<html><body>${MARK_START}${MARK_END}</body></html>`);
+  const before = readRows().length;
+  const r = cli(['--id', 'T-74', '--report', rep]);
+  assert.equal(r.status, 0, r.stderr);
+  const rows = readRows().slice(before);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].run, 'r-t74', '找到主專案的 spec run');
+  assert.equal(rows[0].project, mainReal);
+});
+
 test('AC7.1 檢查點：沒有 verify.json 或 violations 是空的 → 不寫、不報錯', () => {
   makeRun(path.join(projects, 'C--proj'), 'sess-T-72', 'T-72');
   const rep = mkRep('T-72');
@@ -528,4 +616,17 @@ test('AC7.2 dev-escapes 重跑不重複寫入', async () => {
   assert.ok(!Number.isNaN(Date.parse(readRows().at(-1).at)));
   // recentEscapes 不讀 dev-escapes
   assert.deepEqual(st.recentEscapes('P'), []);
+});
+
+test('AC7.2 dev-escapes 檔尾是沒換行的壞行（上次寫到一半）：新紀錄另起一行、仍可解析', async () => {
+  const { createStore } = await import('../core/spec/store.js');
+  const dir = path.join(tmp, 'store-broken-tail');
+  const st = createStore(dir);
+  const f = path.join(dir, 'dev-escapes.jsonl');
+  fs.writeFileSync(f, '{broken');
+  assert.equal(st.appendDevEscapes([{ run: 'R', project: 'P', id: 'T-1', ...vio(1) }]), 1);
+  const good = fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  assert.equal(good.length, 1, '新紀錄沒有接在壞行後面');
+  assert.equal(st.appendDevEscapes([{ run: 'R', project: 'P', id: 'T-1', ...vio(2) }]), 1);
+  assert.equal(fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).length, 3, '正常檔尾不多補空行');
 });

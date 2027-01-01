@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ARCHIVE_CONV_DIR, DATA_DIR } from '../paths.js';
 import * as agents from '../agents/index.js';
-import { findRun, findRuns, buildDevCost, collectRun, usageSection, writeUsage, cwdOf } from './report/usage.js';
+import { findRun, findRuns, buildDevCost, collectRun, usageSection, writeUsage, cwdOf, mainRootOf } from './report/usage.js';
 import { createStore } from './store.js';
 import { findSpecRun, gapCount, applyOutcome } from './report/measure.js';
 
@@ -29,7 +29,10 @@ try {
   const vf = path.join(path.dirname(report), `${id}_evidence`, 'slices', 'verify.json');
   const vio = fs.existsSync(vf) ? JSON.parse(fs.readFileSync(vf, 'utf8')).violations : null;
   if (Array.isArray(vio) && vio.length) {
-    const sr0 = findSpecRun(store.listRuns(), id, projectDir);
+    // 先照報告所在目錄精確比對；查不到（報告在 worktree、run 屬於主專案）再用 git 主專案目錄找；都沒有就照舊用報告目錄當備援識別
+    const runs = store.listRuns();
+    let sr0 = findSpecRun(runs, id, projectDir);
+    if (!sr0) { const main = mainRootOf(report); if (main) sr0 = findSpecRun(runs, id, main); }
     const runId = sr0?.id || `${projectDir}:${id}`;
     const n = store.appendDevEscapes(vio.filter((v) => v && typeof v === 'object').map((v) => ({ run: runId, project: sr0?.input?.project || projectDir, id, at: '', clause: v.clause, file: v.file, line: v.line, what: v.what, why: v.why, confidence: v.confidence })));
     console.log(`已寫入 dev-escapes.jsonl：${n} 筆新違反項`);
@@ -50,6 +53,7 @@ else {
   const o = applyOutcome(sr, { gaps: gapsArg ?? gapCount(project, id) ?? undefined, regressions, dev: { calls, cacheWrite, cacheRead, output, total, activeMs, wallMs } });
   // T-039 AC3.5：run.devCost 每次由所有輪重算、整個覆寫（可重跑不翻倍）；這裡是 devCost 的寫入者，不呼叫 store 的保留函式
   sr.devCost = buildDevCost(findRuns(project, id, { projectsDir: agents.get('claude').home.projects, archiveDir: ARCHIVE_CONV_DIR }), new Date().toISOString());
-  store.saveRun(sr);
+  // 只寫 CLI 擁有的欄位（devcost.json），不整份改寫 run.json：引擎可能同時在存同一筆 run；工作台監看這個檔推送更新給開著的面板
+  store.saveDevCost(sr.id, { devCost: sr.devCost, outcome: o });
   console.log(`已回填 spec 紀錄 ${sr.id}：規格缺口 ${o.gaps ?? '—'}、回歸 ${o.regressions ?? '—'}`);
 }

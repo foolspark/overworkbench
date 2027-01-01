@@ -1,5 +1,5 @@
 // v2/core/spec/flow/render.js — 純函式：spec 檢查（lint）、Markdown 輸出、確認訊息。不碰檔案、不呼叫 AI。
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { CHECKLIST, AC_LIMIT, SLICE_AC_MAX } from './prompts.js';
 import { mustAnswer } from '../../brief.js';
 
@@ -45,7 +45,7 @@ export function quadrant(scan) {
 export { mustAnswer };
 
 // ── 檢查：程式判定得了的結構問題（AI 審查之外的第二道）────────────────
-export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, heads, base, cwd } = {}) {
+export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, heads, base, cwd, baseFiles: knownFiles } = {}) {
   const out = [];
   const add = (ok, item, note = '', warn = false) => out.push({ ok, warn, item, note });
   const R = list(spec.requirements), AC = list(spec.acceptance), B = list(spec.baseline), S = list(spec.slices);
@@ -140,27 +140,46 @@ export function lintSpec(spec, { size = 'M', decisions = [], scan, versions, hea
   const addWarn = (item) => out.push({ ok: true, warn: true, level: 'warn', item, note: '' });
   const acTexts = (a) => [a.given, a.when, a.then, a.falsify, ...list(a.checks).map((c) => c && c.text)].map((t) => String(t ?? ''));
   for (const a of AC) if (acTexts(a).some((t) => AC_LINE_RE.test(t))) addWarn(`AC 寫死行號：${a.id}`);
-  if (base && cwd) {
-    const newPaths = list(spec.impactMap).map((m) => String(m?.where ?? ''));
-    const inBase = (p) => {
-      try { execFileSync('git', ['-C', cwd, 'cat-file', '-e', `${base}:${p}`], { stdio: 'ignore' }); return true; } catch { return false; }
-    };
-    let isRepo = true;
-    try { execFileSync('git', ['-C', cwd, 'rev-parse', '--git-dir'], { stdio: 'ignore' }); } catch { isRepo = false; }
-    if (isRepo) {
-      for (const a of AC) {
-        const files = [...new Set(acTexts(a).flatMap((t) => t.match(AC_FILE_RE) || []))];
-        for (const f of files) {
-          if (newPaths.some((w) => w.includes(`${f}（新）`))) continue;
-          if (!inBase(f)) addWarn(`AC 引用的檔案不在基準 commit：${a.id} ${f}`);
-        }
+  // 基準檔案清單：呼叫端先用 baseFiles() 非同步取得最好（伺服器流程）；只給 base＋cwd 時退回一次同步 ls-tree；取不到就略過
+  const have = knownFiles instanceof Set ? knownFiles : base && cwd ? baseFilesSync(cwd, base) : null;
+  if (have) {
+    // 影響地圖標「（新）」的完整路徑（分隔符號統一成 /）；比對完整路徑，不比子字串
+    const newSet = new Set(list(spec.impactMap).flatMap((m) => [...String(m?.where ?? '').matchAll(NEW_FILE_RE)].map((x) => normSep(x[1]))));
+    for (const a of AC) {
+      const files = [...new Set(acTexts(a).flatMap((t) => t.match(AC_FILE_RE) || []).map(normSep))];
+      for (const f of files) {
+        // 中文敘述緊貼檔名（「修改a.js」）時，第一段前面的非 ASCII 字可能是敘述：完整路徑或去掉它的版本有一個對得上就算
+        const alt = f.replace(/^[^\x00-\x7f]+/, '');
+        const cands = alt && alt !== f ? [f, alt] : [f];
+        if (cands.some((p) => newSet.has(p) || have.has(p))) continue;
+        addWarn(`AC 引用的檔案不在基準 commit：${a.id} ${f}`);
       }
     }
   }
   return out;
 }
+// 基準 commit 的檔案清單（一次 git ls-tree，非同步、有逾時）：給 lintSpec 的 baseFiles，伺服器流程不用逐條 AC 同步開 git；
+// cwd 不是 git repo、基準不存在或逾時回 null（略過查證）
+export function baseFiles(cwd, base, { timeoutMs = 10000 } = {}) {
+  return new Promise((resolve) => {
+    if (!cwd || !base) return resolve(null);
+    execFile('git', ['-C', cwd, '-c', 'core.quotePath=false', 'ls-tree', '-r', '-z', '--name-only', base], { encoding: 'utf8', timeout: timeoutMs, maxBuffer: 256 * 1024 * 1024, windowsHide: true }, (err, out) => {
+      resolve(err ? null : new Set(String(out).split('\0').filter(Boolean)));
+    });
+  });
+}
+const baseFilesSync = (cwd, base) => {
+  try {
+    return new Set(execFileSync('git', ['-C', cwd, '-c', 'core.quotePath=false', 'ls-tree', '-r', '-z', '--name-only', base], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000, maxBuffer: 256 * 1024 * 1024, windowsHide: true }).split('\0').filter(Boolean));
+  } catch { return null; }
+};
 const AC_LINE_RE = /[\w./-]+\.\w+:\d+/;
-const AC_FILE_RE = /(?:[\w.-]+\/)*[\w.-]+\.(?:js|mjs|cjs|json|md|css|html)\b/g;
+// 路徑一段：Unicode 字母數字、底線、點、連字號（中文目錄不截短）；分隔符號接受 / 與 \（查證前統一成 /）
+const SEG = String.raw`[\p{L}\p{N}_.-]+`;
+const FILE_SRC = String.raw`(?:${SEG}[\\/])*${SEG}\.(?:js|mjs|cjs|json|md|css|html)(?![\p{L}\p{N}_])`;
+const AC_FILE_RE = new RegExp(FILE_SRC, 'gu');
+const NEW_FILE_RE = new RegExp(String.raw`(${FILE_SRC})\s*[（(]新[）)]`, 'gu');
+const normSep = (p) => p.replace(/\\/g, '/').replace(/^\.\//, '');
 
 // ── 大綱檢查（T-016 R1）：規則沿用 lintSpec，但不要求 AC 與切片細節 ─────────
 export function lintOutline(o, { size = 'M', decisions = [], scan, versions } = {}) {

@@ -50,12 +50,13 @@ export function finish(top, specAbs) {
   const metaTime = (rel) => {
     try { const t = Date.parse(JSON.parse(fs.readFileSync(path.join(top, `${rel}.meta.json`), 'utf8')).time); return Number.isFinite(t) ? t : null; } catch { return null; }
   };
-  // guard 證據旁檔：不是 kind:'guard' 回 null（不豁免）；通過＝結束碼 0 且沒有失敗數（和 --green 同一套欄位）
+  // guard 證據旁檔：不是 kind:'guard' 回 null（不豁免）；通過＝evidence-cli 寫的最終判定 ok:true
+  // （子指令結束碼不等於判定：測試數 0、uloop 認不得都可能結束碼 0；沒有 ok 欄位的舊旁檔一律不通過）
   const guardState = (rel) => {
     try {
       const m = JSON.parse(fs.readFileSync(path.join(top, `${rel}.meta.json`), 'utf8'));
       if (m?.kind !== 'guard') return null;
-      return { ok: m.exitCode === 0 && !(Number(m.fail) > 0) };
+      return { ok: m.ok === true };
     } catch { return null; }
   };
   const gitTime = (rel) => {

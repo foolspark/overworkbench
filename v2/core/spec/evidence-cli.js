@@ -175,39 +175,41 @@ async function main() {
   const uloop = isUloopRunTests(a.cmd);
   const ua = uloop ? uloopAnalyze(raw) : null;
   const counts = parseCounts(raw, a.cmd);
+  // 先判定再寫旁檔：旁檔記 ok（最終判定），finish-cli 的守護型豁免只認它，不靠子指令結束碼
+  const why = judge(a.phase, { uloop, ua, counts, code: done.code });
 
   fs.mkdirSync(dir, { recursive: true });
   const other = ext === '.txt' ? '.json' : '.txt';
   for (const p of [base(a.phase, other), `${base(a.phase, other)}.meta.json`]) { try { fs.rmSync(p, { force: true }); } catch { /* 沒有 */ } }
   const file = base(a.phase, ext);
   fs.writeFileSync(file, text);
-  const meta = { phase: a.phase, time: new Date().toISOString(), exitCode: done.code, tests: counts ? counts.tests : null, pass: counts ? counts.pass : null, fail: counts ? counts.fail : null };
-  if (a.phase === 'guard') { meta.kind = 'guard'; meta.reason = a.reason; } // 守護型：不論成敗都留證據，finish-cli 只認 kind:'guard'
+  const meta = { phase: a.phase, time: new Date().toISOString(), exitCode: done.code, tests: counts ? counts.tests : null, pass: counts ? counts.pass : null, fail: counts ? counts.fail : null, ok: !why };
+  if (a.phase === 'guard') { meta.kind = 'guard'; meta.reason = a.reason; } // 守護型：不論成敗都留證據，finish-cli 只認 kind:'guard' 且 ok:true
   fs.writeFileSync(`${file}.meta.json`, `${JSON.stringify(meta, null, 2)}\n`);
 
   const rel = path.relative(top, file).replace(/\\/g, '/');
   console.log(`${rel} 通過 ${counts ? counts.pass : '?'}／失敗 ${counts ? counts.fail : '?'}`);
   console.log(`JSON 填：${path.basename(file)}`);
+  if (why) fail(why);
+}
 
-  let ok; let why = '';
+// 這一階段的最終判定：通過回 ''，不通過回原因
+function judge(phase, { uloop, ua, counts, code }) {
   if (uloop) {
     // 紅綠只照欄位判，不靠結束碼（T-029 R12）
-    if (!ua) { fail('uloop run-tests 的輸出認不得（沒有 TestCount／FailedCount／HasFailures／Success／NoTestsFound 任何欄位，可能是編譯失敗），不退回只看結束碼'); }
-    if (ua.noTests === true || ua.tests === 0) fail('uloop 沒有執行任何測試（NoTestsFound 或 TestCount 是 0）');
+    if (!ua) return 'uloop run-tests 的輸出認不得（沒有 TestCount／FailedCount／HasFailures／Success／NoTestsFound 任何欄位，可能是編譯失敗），不退回只看結束碼';
+    if (ua.noTests === true || ua.tests === 0) return 'uloop 沒有執行任何測試（NoTestsFound 或 TestCount 是 0）';
     const failing = ua.hasFailures === true || (ua.fail !== null && ua.fail > 0) || ua.success === false;
-    if (a.phase === 'red') { if (!(ua.tests !== null && ua.tests > 0 && ua.fail !== null && ua.fail > 0)) fail('紅燈階段 uloop 要 TestCount 大於 0 且 FailedCount 大於 0'); }
-    else if (failing) fail(a.phase === 'guard' ? '守護型測試沒有通過（uloop 有失敗）' : '綠燈階段 uloop 有失敗（HasFailures／FailedCount／Success）');
-    return;
+    if (phase === 'red') return ua.tests !== null && ua.tests > 0 && ua.fail !== null && ua.fail > 0 ? '' : '紅燈階段 uloop 要 TestCount 大於 0 且 FailedCount 大於 0';
+    return failing ? (phase === 'guard' ? '守護型測試沒有通過（uloop 有失敗）' : '綠燈階段 uloop 有失敗（HasFailures／FailedCount／Success）') : '';
   }
-  if (counts && counts.tests === 0) { ok = false; why = '測試數是 0'; }
-  else if (counts) {
-    ok = a.phase === 'red' ? counts.fail > 0 : (counts.fail === 0 && counts.pass === counts.tests && done.code === 0);
-    if (!ok) why = a.phase === 'red' ? '紅燈階段測試沒有失敗' : a.phase === 'guard' ? '守護型測試沒有通過' : '綠燈階段測試沒有全過';
-  } else {
-    ok = a.phase === 'red' ? done.code !== 0 : done.code === 0;
-    if (!ok) why = a.phase === 'red' ? '紅燈階段被包指令結束碼是 0（認不得計數，只看結束碼）' : a.phase === 'guard' ? '守護型測試沒有通過（被包指令結束碼不是 0）' : '綠燈階段被包指令結束碼不是 0（認不得計數，只看結束碼）';
+  if (counts && counts.tests === 0) return '測試數是 0';
+  if (counts) {
+    const ok = phase === 'red' ? counts.fail > 0 : (counts.fail === 0 && counts.pass === counts.tests && code === 0);
+    return ok ? '' : phase === 'red' ? '紅燈階段測試沒有失敗' : phase === 'guard' ? '守護型測試沒有通過' : '綠燈階段測試沒有全過';
   }
-  if (!ok) fail(why);
+  const ok = phase === 'red' ? code !== 0 : code === 0;
+  return ok ? '' : phase === 'red' ? '紅燈階段被包指令結束碼是 0（認不得計數，只看結束碼）' : phase === 'guard' ? '守護型測試沒有通過（被包指令結束碼不是 0）' : '綠燈階段被包指令結束碼不是 0（認不得計數，只看結束碼）';
 }
 
 import { fileURLToPath } from 'node:url';

@@ -16,6 +16,7 @@ import { MODE_LABEL, askedLabel } from '../../../v2/core/spec/flow/render.js';
 import { upsertSpecTicket, syncSpecTicket, setStatus as setIssueStatus, readDir as readIssues } from '../../../v2/core/issues.js';
 import { gapReplies, allAnswered } from '../../../v2/core/spec/flow/gapsync.js';
 import { runMetrics } from '../../../v2/web/js/spec-metrics-map.js'; // 純函式，前端也用同一份（T-019）
+import { costSummary } from '../../../v2/web/js/spec-cost-map.js'; // 清單成本摘要，前端 ws 事件用同一份（T-039）
 import { settings } from '../../../v2/core/settings.js';
 import { registry } from '../../../v2/core/plugins.js';
 import * as recent from '../../../v2/core/spec/recent.js';
@@ -84,6 +85,8 @@ async function driftOf(r, issueStatus, heads) {
 export const specLogging = new Set();
 // 目前掛上的引擎（測試看 engine.active 用，T-027 AC22.1）
 export const specEngineRef = { engine: null };
+// logTicket／syncTicket 寫 ISSUES.md 的函式；放模組層讓測試換成可控制的替身（決定何時丟錯，T-039 AC3.7）
+export const specTicketIO = { upsert: upsertSpecTicket, sync: syncSpecTicket };
 // 會叫 AI 的動作：沒有能跑 spec 的 bg runner 時回 unsupported（重審的 judge／revise／rerun，T-027 R18）
 const BG_ACTIONS = ['answer', 'continue', 'rerun', 'goal', 'cross', 'review', 'rebase-judge', 'rebase-revise', 'rebase-rerun'];
 
@@ -104,6 +107,30 @@ export default function mount(app, { broadcast }) {
   const engine = createEngine({ store, runClaude, emit: (ev) => { if (ev.type === 'run') { pushRun(ev.run); if (!ev.noSync) logTicket(ev.run); } else broadcast({ t: 'spec', ev }); } });
   specEngineRef.engine = engine;
   engine.recover();
+  watchCostFiles();
+
+  // usage-cli 在工作台之外回填成本（只寫 runs/<id>/devcost.json）：監看這個檔，變了就把磁碟上最新的 run 推給開著的面板。
+  // 引擎正在跑的 run 不推（磁碟版可能落後記憶體），它下一次存檔會經 mergeDevCost 帶上新成本。
+  // 用輪詢 mtime（unref、每 1.5 秒）而不是 fs.watch：Windows 的遞迴監看即使 persistent:false 也會讓行程結束不了
+  function watchCostFiles() {
+    const runsDir = path.join(SPEC_DIR, 'runs');
+    const seen = new Map(); // id → mtimeMs
+    const scan = (push) => {
+      let names = [];
+      try { names = fs.readdirSync(runsDir); } catch { return; }
+      for (const id of names) {
+        if (!/^[\w-]+$/.test(id)) continue;
+        let m;
+        try { m = fs.statSync(path.join(runsDir, id, 'devcost.json')).mtimeMs; } catch { continue; }
+        if (seen.get(id) === m) continue;
+        seen.set(id, m);
+        if (!push || engine.active.has(id)) continue;
+        try { const run = engine.loadRun(id); if (run) pushRun(run); } catch { /* 讀不到就等下一次 */ }
+      }
+    };
+    scan(false); // 啟動時既有的檔只記下 mtime，不推
+    setInterval(() => scan(true), 1500).unref?.();
+  }
 
   // spec 寫出後，在目標專案的 ISSUES.md 記一行 ticket（「接續與待辦」插件關著就不寫）。
   // 這時引擎已經做完最後一次存檔，這裡補上 result.issue 再存一次。
@@ -116,7 +143,7 @@ export default function mount(app, { broadcast }) {
       if (!registry.switch(await settings.get(), 'handoff')) return; // 只看開關（B9）：與舊的 isOn 相同
       const spec = run.steps.spec.out || {};
       const asks = list(run.decisions).filter((d) => d.assumed).map(askLine(run));
-      const r = await upsertSpecTicket(run.input.project, {
+      const r = await specTicketIO.upsert(run.input.project, {
         id: run.input.ticketId, title: spec.title || run.steps.classify?.out?.title, spec: path.relative(run.input.project, run.result.file),
         acCount: list(spec.acceptance).length, asks, unpassed: run.steps.spec.passed === false,
       });
@@ -141,7 +168,7 @@ export default function mount(app, { broadcast }) {
         const last = list(run.adjustments).at(-1);
         const ids = new Set(list(last?.decisions));
         const asks = list(run.decisions).filter((d) => d.assumed && ids.has(d.id)).map(askLine(run));
-        r = await syncSpecTicket(run.input.project, { id: run.input.ticketId, version: v, asks });
+        r = await specTicketIO.sync(run.input.project, { id: run.input.ticketId, version: v, asks });
       }
       const { skipped, ...keep } = iss;
       run.result.issue = { ...keep, version: v, ...(r.skipped ? { skipped: r.skipped } : {}) };
@@ -192,21 +219,7 @@ export default function mount(app, { broadcast }) {
   }
 
   // issueStatus：目標專案 ISSUES.md 同編號那一行的狀態（todo／doing／wait／done／cancel；沒有那一行是 null）
-  // T-039 AC4.1：清單成本（流程＝run.calls 加總；開發段＝devCost 各切片＋主對話＋收尾＋未歸屬；值只有整數、字串、null）
-  const num = (n) => (Number.isFinite(n) ? n : 0);
-  const costSummary = (r) => {
-    const calls = Array.isArray(r.calls) ? r.calls : null, dc = r.devCost && typeof r.devCost === 'object' ? r.devCost : null;
-    const flow = calls && !r.tokensUnknown;
-    const dev = dc && dc.agent === 'claude' ? [...list(dc.slices), dc.main, dc.finish, dc.unassigned].filter(Boolean) : null;
-    return {
-      flowTotal: flow ? calls.reduce((s, c) => s + num(c?.input) + num(c?.cacheWrite) + num(c?.cacheRead) + num(c?.output), 0) : null,
-      flowOutput: flow ? calls.reduce((s, c) => s + num(c?.output), 0) : null,
-      devTotal: dev ? dev.reduce((s, b) => s + num(b.total), 0) : null,
-      devOutput: dev ? dev.reduce((s, b) => s + num(b.output), 0) : null,
-      rounds: Number.isInteger(dc?.rounds) ? dc.rounds : null,
-      at: typeof dc?.at === 'string' ? dc.at : null,
-    };
-  };
+  // T-039 AC4.1：清單成本 costSummary 在 spec-cost-map.js（前端 ws 事件也用同一份算）
   const summary = (r, issueStatus = null, drift = null) => ({
     id: r.id, createdAt: r.createdAt, updatedAt: r.updatedAt, status: r.status, waiting: r.waiting,
     ticketId: r.input.ticketId, title: r.steps.classify?.out?.title || r.input.raw.slice(0, 30), project: r.input.project, mode: r.input.mode,

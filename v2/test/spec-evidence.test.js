@@ -264,6 +264,14 @@ test('AC6.1 evidence-cli --guard 不論成敗都記錄守護型證據與理由',
   m = readMeta(path.join(ev(repo), 'S4_guard.txt'));
   assert.equal(m.kind, 'guard'); assert.equal(m.reason, '守的是既有排序');
   assert.deepEqual([m.exitCode, m.pass, m.fail], [1, 1, 1]);
+  assert.equal(m.ok, false, '旁檔要記最終判定');
+  assert.equal(readMeta(f).ok, true, '通過的那次記 ok:true');
+  // 子指令結束碼 0 但測試數 0：evidence-cli 判不通過，旁檔也要記 ok:false（finish-cli 只看 ok）
+  fakeJs(repo, 'zero.js', spec(0, 0, 0));
+  r = run(repo, ['T-9', 'S7', '--guard', '守的是既有排序', '--', 'node', 'zero.js']);
+  assert.notEqual(r.code, 0);
+  m = readMeta(path.join(ev(repo), 'S7_guard.txt'));
+  assert.equal(m.exitCode, 0); assert.equal(m.ok, false);
   // 沒給理由或只有空白：非 0、印用法、不寫證據
   for (const reason of [null, '   ']) {
     const args = reason === null ? ['T-9', 'S5', '--guard', '--', 'node', 'ok.js'] : ['T-9', 'S5', '--guard', reason, '--', 'node', 'ok.js'];
