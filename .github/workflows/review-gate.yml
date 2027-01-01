@@ -14,11 +14,15 @@ name: Review Gate
 # fork PR 的 pull_request／pull_request_review 只拿得到唯讀 token，
 # 經 workflow_run 在 base repo 以寫入權重跑；只採用 GitHub 給的 head_sha，判定全部重查 API。
 # 接力跑的是 PR 裡的 review-event.yml，PR 能改掉它讓要求修改傳不到這裡，所以改到它的 PR 一律 failure、要 admin bypass。
+# 有合併衝突的 PR 不會觸發 pull_request（連 closed 也不會），它關掉後共用同一 commit 的 PR 可能留著舊判定：
+# 排程的 sweep 每小時把 review-gate 不是 success 的開放 PR 各 dispatch 一次重新判定。
 on:
   workflow_run:
     workflows: [Review Event]
     types: [completed]
   status:
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       pr:
@@ -39,9 +43,33 @@ env:
   TRUSTED: OWNER,COLLABORATOR
 
 jobs:
+  sweep:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+      statuses: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # 同一個 commit 只 dispatch 一個 PR（gate 會把以它為 head 的開放 PR 一起判定）
+          # GITHUB_TOKEN 發的 workflow_dispatch 照樣會起 workflow（GitHub 的例外）
+          gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[] | "\(.head.sha) \(.number)"' \
+            | sort -u -k1,1 | while read -r sha pr; do
+              state=$(gh api "repos/$REPO/commits/$sha/status?per_page=100" --jq '[.statuses[] | select(.context == "review-gate")][0].state // ""')
+              if [ "$state" = success ]; then continue; fi
+              echo "#$pr $sha：review-gate=${state:-無}，重新判定"
+              gh workflow run review-gate.yml --repo "$REPO" -f pr="$pr" < /dev/null
+            done
+
   gate:
-    # 自己寫的 review-gate 狀態也會觸發 status 事件（GITHUB_TOKEN 觸發的不會再起 workflow，這裡再保險一次）
-    if: github.event_name != 'status' || github.event.context != 'review-gate'
+    # 自己寫的 review-gate 狀態也會觸發 status 事件（GITHUB_TOKEN 觸發的不會再起 workflow，這裡再保險一次）；排程只跑 sweep
+    if: github.event_name != 'schedule' && (github.event_name != 'status' || github.event.context != 'review-gate')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

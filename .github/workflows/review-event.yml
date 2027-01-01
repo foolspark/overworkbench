@@ -5,7 +5,7 @@ name: Review Event
 # workflow_run 在 base repo 執行、有寫入權，而且只採用 GitHub 給的 head_sha，不信任這裡的任何輸出。
 on:
   pull_request:
-    # closed：共用同一個 commit 的 PR 關掉後，剩下的 PR 要重新判定
+    # closed：共用同一個 commit 的 PR 關掉後，剩下的 PR 要重新判定（有合併衝突的 PR 關掉不會觸發，由 review-gate 的排程 sweep 補）
     types: [opened, synchronize, reopened, closed]
   pull_request_review:
     types: [submitted, dismissed]
