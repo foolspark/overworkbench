@@ -20,7 +20,7 @@ import { openPalette, setCommands } from './ui/palette.js';
 import { openNewConversation } from './ui/newconv.js';
 import { panels, lazyCall } from './lazy.js';
 import { runsToLoad } from './lazy-map.js';
-import { closeAllLayers, menu } from './ui/layer.js';
+import { closeAllLayers, menu, ask } from './ui/layer.js';
 import { openIssues } from './ui/issues.js';
 import { wireGrill } from './ui/grill.js';
 import { wirePeers, peerMoreItem } from './ui/peers.js';
@@ -222,6 +222,24 @@ const run = (cmd) => ({
   issues: () => plug.on('handoff.issues') && openIssues(currentConv()?.projectCwd || activeTab()?.cwd),
   settings: () => openSettings(),
 })[cmd]?.();
+// 修正清單（CC-149 先行版）：目前對話／分頁的專案；都沒有就請使用者從側欄專案右鍵開
+const openCodeqlHere = () => { const dir = currentConv()?.projectCwd || activeTab()?.cwd; return dir ? lazyCall('codeql', 'openCodeql', dir) : toast('先開一個那個專案的分頁，或在側欄專案上按右鍵「修正清單」', { err: true }); };
+// CodeRabbit User API key：只進系統憑證庫，值不回前端；輸入框用 password 不顯示原文。
+// 留空按確定＝不變（Enter 不會誤刪）；刪除要另外勾「刪除已存的 key」
+async function codeqlKey() {
+  try {
+    const { saved } = await api.get('/api/codeql/key');
+    const field = h('input.full', { type: 'password', placeholder: saved ? '已存一把；輸入新的＝換掉，留空＝不變' : 'cr- 開頭的 User API key', autocomplete: 'off' });
+    const del = saved ? h('input', { type: 'checkbox' }) : null;
+    const extra = h('div', field, del && h('label.dim', { style: { display: 'block', marginTop: '8px' } }, del, ' 刪除已存的 key'));
+    const asked = ask({ title: 'CodeRabbit API key', message: '給「修正清單」抓 Deep Scan 發現、關閉誤報用（要 User key、需 Security 讀寫權限）。只存在系統憑證庫。', extra });
+    setTimeout(() => field.focus(), 0); // ask 預設把焦點放在確定鈕；排在它之後改到輸入框
+    if ((await asked) !== true) return;
+    const v = field.value.trim();
+    const r = v ? await api.post('/api/codeql/key', { value: v }) : del?.checked ? await api.post('/api/codeql/key/remove') : null;
+    if (r) toast(r.ok ? (v ? '已存進系統憑證庫' : '已刪除 CodeRabbit API key') : r.error, r.ok ? {} : { err: true });
+  } catch (e) { toast(e.message, { err: true }); }
+}
 setCommands([
   { name: '新對話', keys: keyHint('Ctrl+Shift+N'), run: () => run('new') },
   { name: '知識庫', keys: keyHint('Ctrl+Shift+L'), when: () => plug.on('knowledge.kb'), run: () => run('kb') },
@@ -231,6 +249,9 @@ setCommands([
   { name: '需求規格（原始需求自動跑成規格）', when: () => plug.bg('spec.spec'), run: () => openSpec() },
   { name: '需求問答（輸入主題，逐輪出題、在面板逐題作答）', when: () => plug.bg('grill.grill'), run: () => openGrillRuns() },
   { name: '回報問題／提供意見', when: () => plug.on('feedback.feedback'), run: () => openFeedback() },
+  // CC-149 先行版：CodeQL／CodeRabbit 審查與 Deep Scan 的待修清單，勾選或自動挑後依目標分支各開一個修正對話
+  { name: '修正清單（CodeQL 告警、CodeRabbit 審查、Deep Scan）', run: () => openCodeqlHere() },
+  { name: '設定 CodeRabbit API key（Deep Scan 用）', run: () => codeqlKey() },
   { name: '設定', run: () => run('settings') },
   { name: '設定：動作管理', run: () => openSettings('動作') },
   { name: '設定：Claude 帳號與長效 token', when: () => featureOn('account', 'claude'), run: () => openSettings('Agent', { agent: 'claude', focus: 'account' }) }, // claude 專屬（#86）；在 Agent 頁的 Claude 列（#120），claude 啟用就列、不看目前分頁

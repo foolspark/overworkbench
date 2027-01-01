@@ -24,7 +24,8 @@
     { "domain": "git-scm.com", "purpose": "安裝檔引導下載 Git" },
     { "domain": "portaly.cc", "purpose": "贊助頁（D5 保留）" },
     { "domain": "ko-fi.com", "purpose": "海外贊助頁（README、donate.js、FUNDING.yml）" },
-    { "domain": "apollo.io", "purpose": "插件清單樣本資料（v2/test/fixtures/plugins-available.sample.json）裡第三方插件描述提到的產品網域" }
+    { "domain": "apollo.io", "purpose": "插件清單樣本資料（v2/test/fixtures/plugins-available.sample.json）裡第三方插件描述提到的產品網域" },
+    { "domain": "api.coderabbit.ai", "purpose": "CodeQL 自動修正（CC-149）讀取與以誤報關閉 CodeRabbit Deep Scan 發現" }
   ],
   "brands": [
     { "name": "Claude", "purpose": "整合對象（CLI、~/.claude 路徑）" },

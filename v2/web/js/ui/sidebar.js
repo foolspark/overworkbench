@@ -138,6 +138,7 @@ function group(key, title, convs, { act, cwd, defaultClosed = false, showProject
     menu(x, y, [
       cwd && { icon: 'terminal', label: '在這裡開 Terminal', fn: () => openTerminal(cwd) }, // 乾淨的 shell（docs/AI/terminal.md）
       plug.on('handoff.triage-menu', 'claude') && cwd && { icon: 'scan-search', label: '盤點', fn: () => lazyCall('triage', 'openTriage', cwd) }, // T-031：對話／待辦／git 一鍵盤點
+      cwd && { icon: 'wrench', label: '修正清單（CodeQL／CodeRabbit）', fn: () => lazyCall('codeql', 'openCodeql', cwd) }, // CC-149
       { icon: ppin ? 'pin-off' : 'pin', label: ppin ? '取消釘選專案' : '釘選專案（排到最上面）', fn: () => pinProject(pkey) },
       ...(convs.some(canLifecycle) ? ['sep', { icon: 'archive', label: `全部歸檔（${convs.filter(canLifecycle).length}）…`, fn: () => archiveAll(convs[0].project, convs) }] : []), // 存檔唯讀的 agent 不算（#86）
     ]);

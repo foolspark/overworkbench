@@ -10,6 +10,7 @@ export const LAZY_PANELS = Object.freeze({
   feedback: './ui/feedback.js',
   knowledge: './ui/knowledge.js',
   triage: './ui/triage.js', // T-031 盤點面板（待辦標題列、側欄專案右鍵）
+  codeql: './ui/codeql.js', // CC-149 修正清單（Ctrl+K、側欄專案右鍵）
 });
 
 /** loader 只在需要時呼叫一次：同時的 load() 共用同一個 promise；失敗不記住（下次 load 重試）；peek() 同步回已載入的模組或 undefined */

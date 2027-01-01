@@ -50,6 +50,7 @@ import { openBrowser } from '../core/browser.js';
 import mountUpdate from './routes/update.js';
 import { createUpdater, createUpdateSchedule } from '../core/update.js';
 import mountQuota from './routes/quota.js';
+import mountCodeql from './routes/codeql.js';
 import { createQuota } from '../core/quota.js';
 import mountAgents from './routes/agents.js';
 import mountAccount from './routes/account.js';
@@ -467,6 +468,7 @@ export async function start({ port = Number(process.env.PORT) || 4848, open = fa
   mountRemote(app, ctx);
   mountUpdate(app, ctx);
   mountQuota(app, ctx);
+  mountCodeql(app, ctx); // 修正清單（CC-149 先行版）：清單、開始修正（拆 worktree）、背景抓取、CodeRabbit API key
   mountAgents(app, { firstRun: firstRunInfo });
   viewApp.use('/view', viewHandler(ctx));
   viewApp.use((req, res) => res.status(404).end());

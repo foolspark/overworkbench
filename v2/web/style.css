@@ -1130,6 +1130,23 @@ input.ag-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
 .tri-acc ol { margin: 2px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
 .tri-pass { color: var(--ok); }
 .tri-hand { white-space: nowrap; }
+/* 修正清單面板（CC-149）：版面沿用盤點的表格 */
+.cq-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.cq-head button { margin-left: auto; }
+.cq-box .tri-note { white-space: pre-wrap; margin-bottom: 6px; }
+.cq-runs, .cq-grp { margin-bottom: 12px; }
+.cq-grp h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13px; }
+.cq-lv { white-space: nowrap; font-weight: 600; }
+.cq-lv[data-lv="high"] { color: var(--err, var(--warn)); } .cq-lv[data-lv="mid"] { color: var(--warn); } .cq-lv[data-lv="low"] { color: var(--dim); }
+.cq-src { white-space: nowrap; }
+.cq-dup { margin-left: 4px; color: var(--dim); font-size: 11px; cursor: help; }
+.cq-t { cursor: pointer; }
+.cq-st { white-space: nowrap; }
+.cq-st[data-st="fixing"], .cq-st[data-st="open"] { color: var(--accent); } .cq-st[data-st="done"], .cq-st[data-st="inpr"] { color: var(--ok); } .cq-st[data-st="abandoned"] { color: var(--dim); }
+.cq-act { text-align: right; }
+.tri-tbl tr.cq-msg td { border-top: 0; }
+.cq-msg pre { margin: 0; max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: 11px; color: var(--dim); }
+.cq-n { width: 56px; }
 
 /* 只在手機版面出現的元素（頂列「更多」、抽屜遮罩、抽屜裡的切換電腦、資訊欄與命令面板的關閉鈕）：不是手機版面就不顯示。
    手機版面的條件是「A 或 B」兩段；它的反面是「A 不成立而且 B 也不成立」，用兩層 @media 表達（寫成逗號分隔的兩個 not 會變成「或」）。 */
