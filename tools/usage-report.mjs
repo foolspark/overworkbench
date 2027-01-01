@@ -4,7 +4,8 @@
 //   node tools/usage-report.mjs --clear    把檔案寫成空表 {v:1, counts:{}}（不刪檔；App 開著時下次 flush 是重讀合併，舊計數不會寫回）
 import path from 'node:path';
 import { DATA_DIR } from '../v2/core/paths.js';
-import { readJson, writeJsonAtomic } from '../v2/core/store.js';
+import { readJson } from '../v2/core/store.js';
+import { clearUsageFile } from '../v2/core/usage.js';
 
 const FILE = path.join(DATA_DIR, 'usage.json');
 const USAGE = 'usage: node tools/usage-report.mjs [--json | --clear]';
@@ -28,7 +29,7 @@ if (args.length > 1 || (args.length === 1 && args[0] !== '--json' && args[0] !==
 }
 
 if (args[0] === '--clear') {
-  await writeJsonAtomic(FILE, { v: 1, counts: {} });
+  await clearUsageFile(FILE); // 和 App 的 flush 共用同一把跨行程鎖，清除不會落在 App 讀檔與寫回之間
   console.log('usage.json 已清空');
 } else {
   let table;

@@ -132,3 +132,82 @@ test('AC6.2 flush 重讀合併不蓋掉其他行程或清除後的檔案，壞�
     } finally { delete process.env.CC_BOOT_TEST; }
   }
 });
+
+// CodeRabbit PR #19：寫入期間的新計數、快照與 flush 重疊、清除失敗、跨行程清除介於讀寫之間
+const gate = () => { let open; const p = new Promise((r) => { open = r; }); return { p, open }; };
+const tick = () => new Promise((r) => setTimeout(r, 10));
+
+test('flush 寫入期間新增的計數不會被這次成功清理刪掉', async () => {
+  const dir = fresh();
+  const { writeJsonAtomic, readJson } = await import('../core/store.js');
+  const g = gate(); let calls = 0; let entered = null; const inWrite = new Promise((r) => { entered = r; });
+  const u = createUsage({ dataDir: dir, now: at(2026, 12, 25), readJson, writeJsonAtomic: async (f, v) => { if (calls++ === 0) { entered(); await g.p; } return writeJsonAtomic(f, v); } });
+  try {
+    u.add(['spec.open']);
+    const f = u.flush();
+    await inWrite;
+    u.add(['spec.open', 'kb.open']);
+    g.open(); await f;
+    const s = await u.snapshot();
+    assert.equal(s.counts['spec.open'].count, 2);
+    assert.equal(s.counts['kb.open']?.count, 1);
+    await u.flush();
+    assert.equal(readFile(dir).counts['spec.open'].count, 2);
+    assert.equal(readFile(dir).counts['kb.open'].count, 1);
+  } finally { u.stop(); }
+});
+
+test('snapshot 讀檔期間完成的 flush 不會讓快照少算', async () => {
+  const dir = fresh();
+  const { writeJsonAtomic, readJson } = await import('../core/store.js');
+  const g = gate(); let calls = 0;
+  const u = createUsage({ dataDir: dir, now: at(2026, 12, 25), writeJsonAtomic, readJson: async (f) => { const v = await readJson(f); if (calls++ === 0) await g.p; return v; } });
+  try {
+    u.add(['spec.open']);
+    const s = u.snapshot();
+    await tick();
+    const f = u.flush();
+    await tick();
+    g.open();
+    const got = await s; await f;
+    assert.equal(got.counts['spec.open']?.count, 1);
+    assert.equal((await u.snapshot()).counts['spec.open'].count, 1);
+  } finally { u.stop(); }
+});
+
+test('clear 寫入失敗時向上回報並保留待寫計數', async () => {
+  const dir = fresh();
+  const { writeJsonAtomic, readJson } = await import('../core/store.js');
+  let fail = true;
+  const u = createUsage({ dataDir: dir, now: at(2026, 12, 25), readJson, writeJsonAtomic: async (f, v) => { if (fail) throw new Error('boom'); return writeJsonAtomic(f, v); } });
+  try {
+    u.add(['kb.open']);
+    await assert.rejects(u.clear(), /boom/);
+    assert.equal((await u.snapshot()).counts['kb.open']?.count, 1, '清除失敗不丟待寫計數');
+    fail = false;
+    await u.flush();
+    assert.equal(readFile(dir).counts['kb.open'].count, 1);
+  } finally { u.stop(); }
+});
+
+test('CLI 清除落在 App 讀檔與寫回之間時，舊計數不會復活', async () => {
+  const { clearUsageFile } = await import('../core/usage.js');
+  assert.equal(typeof clearUsageFile, 'function', 'App 與 CLI 共用的清除入口');
+  const dir = fresh();
+  fs.writeFileSync(fileOf(dir), JSON.stringify({ v: 1, counts: { 'spec.open': { count: 5, last: '2026-12-20' } } }));
+  const { writeJsonAtomic, readJson } = await import('../core/store.js');
+  const g = gate(); let entered = null; const inWrite = new Promise((r) => { entered = r; }); let calls = 0;
+  const u = createUsage({ dataDir: dir, now: at(2026, 12, 25), readJson, writeJsonAtomic: async (f, v) => { if (calls++ === 0) { entered(); await g.p; } return writeJsonAtomic(f, v); } });
+  try {
+    u.add(['spec.open']);
+    const f = u.flush();
+    await inWrite; // App 已讀完舊的 5、還沒寫回
+    const c = clearUsageFile(fileOf(dir));
+    await tick();
+    g.open();
+    await f; await c;
+    const after = readFile(dir).counts['spec.open'];
+    assert.ok(!after || after.count < 5, `已清除的舊計數復活：${JSON.stringify(after)}`);
+    assert.ok(!fs.existsSync(fileOf(dir) + '.lock'), '鎖檔要收掉');
+  } finally { u.stop(); }
+});

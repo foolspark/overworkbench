@@ -244,7 +244,7 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, ptyIn
   });
   app.delete('/api/usage', async (req, res) => {
     if (noRemote(req, res)) return;
-    await usage.clear();
+    try { await usage.clear(); } catch { return res.status(500).json({ error: '清除使用計數失敗' }); }
     res.status(204).end();
   });
   app.post('/api/shutdown', async (req, res) => { res.json({ ok: true }); await flushWithTimeout(usage, 2000); setTimeout(() => process.exit(0), 200); });
