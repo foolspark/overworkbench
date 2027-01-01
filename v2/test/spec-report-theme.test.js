@@ -30,6 +30,21 @@ test('報告頁 JS：網址 hash、搜尋字、切片名組進 innerHTML 前先�
   assert.ok(js.includes(`esc(F.q)`) && js.includes(`esc(sl+' '+sname[sl])`));
 });
 
+test('報告頁 JS：apply() 把切片名寫進麵包屑前先跳脫（含 HTML 字元的切片名不會變成標記）', () => {
+  const evil = `<img src=x onerror="a(1)">`;
+  const el = () => ({ classList: { toggle() {} }, style: {}, dataset: {}, innerHTML: '', textContent: '' });
+  const els = { '#crumb': el(), '#none': el(), '#cnt-acs': el(), '.all': el(), '.sg[data-slice="S1"] .sl': { ...el(), title: evil } };
+  const document = { documentElement: { dataset: {}, style: { setProperty() {} } }, querySelector: (q) => els[q] || null, querySelectorAll: () => [], getElementById: () => null };
+  const page = new Function('document', 'localStorage', 'matchMedia', 'addEventListener', 'history', 'location',
+    `${readTheme().js}
+;return { F, apply };`)(document, undefined, () => ({ matches: false }), () => {}, { replaceState() {} }, { hash: '', pathname: '/' });
+  page.F.slice = 'S1';
+  page.apply();
+  const crumb = els['#crumb'].innerHTML;
+  assert.ok(!crumb.includes('<img'), `麵包屑有未跳脫的標記：${crumb}`);
+  assert.ok(crumb.includes('&lt;img src=x onerror=&quot;a(1)&quot;&gt;'), crumb);
+});
+
 test('產生的報告嵌著範本，抽回來和範本檔一樣', () => {
   const html = sampleReport(), t = readTheme(), got = extractTheme(html);
   assert.equal(got.css.replace(/^\r?\n/, ''), t.css);
