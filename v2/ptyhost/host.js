@@ -91,6 +91,7 @@ export async function startHost({
     const id = String(m.id);
     const old = terms.get(id);
     if (old && old.alive) return;
+    if (info.exiting) return emit({ t: 'exit', id, exitCode: -1, error: 'host-exiting' }); // 收尾已擷取 live 清單：之後建的 PTY 不會被收掉
     const cols = m.cols || 80, rows = m.rows || 24;
     if (!m.cwd || !fs.existsSync(m.cwd)) { log.write('WARN', 'spawn cwd-missing', id, m.cwd); return emit({ t: 'exit', id, exitCode: -1, error: 'cwd-missing' }); }
     for (const [k, v] of Object.entries(m.env || {})) if (!PLAIN_ENV.test(k)) log.addSecret(v);

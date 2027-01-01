@@ -233,3 +233,33 @@ test('remove 後還沒退出的 PTY 仍受收尾管理：kill-all-and-wait 再�
     await host.close();
   }
 });
+
+test('收尾開始後既有連線送來的 spawn 被拒：不建 PTY、回 exit host-exiting', async () => {
+  const dir = tmp();
+  const ptys = [];
+  const spawn = () => { // 只有 SIGKILL 才結束：收尾會停在等 onExit 的階段
+    let exitCb = () => {};
+    const p = { pid: 3000 + ptys.length, onData() {}, onExit: (f) => { exitCb = f; }, write() {}, resize() {},
+      kill: (sig) => { if (sig === 'SIGKILL') exitCb({ exitCode: null, signal: 9 }); } };
+    ptys.push(p); return p;
+  };
+  const host = await startHost({ hostId: 'f9b2c3d4e5f6', ptySpawn: spawn, dir, logDir: path.join(dir, 'log') });
+  let c;
+  try {
+    c = dial(host.pipe); await c.connected;
+    c.send(hs(fs.readFileSync(host.secretFile, 'utf8')));
+    assert.equal((await c.next((m) => m.t === 'handshake-reply')).ok, true);
+    c.send({ t: 'spawn', id: 't1', bin: 'node', args: [], cwd: dir, env: {}, cols: 80, rows: 24, meta: {} });
+    await c.next((m) => m.t === 'pid' && m.id === 't1');
+    c.send({ t: 'kill-all-and-wait' });
+    for (let i = 0; i < 100 && !host.info.exiting; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(host.info.exiting, true);
+    c.send({ t: 'spawn', id: 't2', bin: 'node', args: [], cwd: dir, env: {}, cols: 80, rows: 24, meta: {} });
+    const ex = await c.next((m) => m.t === 'exit' && m.id === 't2');
+    assert.equal(ex.exitCode, -1); assert.equal(ex.error, 'host-exiting');
+    assert.equal(ptys.length, 1, '收尾期間不再建 PTY');
+  } finally {
+    if (c) c.sock.destroy();
+    await host.close();
+  }
+});
