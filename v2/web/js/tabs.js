@@ -1,5 +1,5 @@
 // tabs.js — 分頁＝伺服器上 PTY 託管的 claude；PTY 不隨頁面重載而死，重連後 attach 並重播輸出
-import { terminalLinks } from './chat-links.js';
+import { terminalLinks, trackHoveredLink } from './chat-links.js';
 import { Terminal } from '/vendor/xterm/lib/xterm.mjs';
 import { FitAddon } from '/vendor/addon-fit/lib/addon-fit.mjs';
 import { $, h, toast, copyText, debounce, icon, keyHint, IS_MAC } from './util.js';
@@ -34,32 +34,25 @@ export const isShell = (t) => !!t && t.kind === 'shell';
 export const tabOf = (sessionId) => (sessionId ? T.tabs.find((t) => t.sessionId === sessionId) || null : null);
 const termTheme = () => ({ background: getComputedStyle(document.body).getPropertyValue('--term-bg').trim() || '#12131a', foreground: getComputedStyle(document.body).getPropertyValue('--fg').trim() });
 
-// OSC 8 超連結（claude 輸出的網址）：xterm 預設先 confirm 再 window.open() 開空白頁才填網址，
-// Electron 的 setWindowOpenHandler 只看到 about:blank 而擋掉，連結就開不起來。改成帶網址直接開：
-// App 內交給主行程轉系統瀏覽器，cc web／遠端裝置開新分頁。只放行 http(s)。
-const OSC_LINKS = {
-  activate: (_e, uri) => {
-    let ok = false;
-    try { ok = ['http:', 'https:'].includes(new URL(uri).protocol); } catch { /* 不是網址 */ }
-    if (ok) window.open(uri, '_blank', 'noopener');
-  },
-};
+export function openWebLink(uri) {
+  if (URL.canParse(uri) && ['http:', 'https:'].includes(new URL(uri).protocol)) window.open(uri, '_blank', 'noopener');
+}
 
 function createTab(info) {
   const se = S.settings;
   const pane = h('div.pane'); $('#terms').append(pane);
-  const term = new Terminal({ fontFamily: se.termFont, fontSize: se.termFontSize, cursorBlink: se.termCursorBlink, scrollback: se.termScrollback, theme: termTheme(), allowProposedApi: true, linkHandler: OSC_LINKS });
+  const hoveredLink = trackHoveredLink();
+  const term = new Terminal({ fontFamily: se.termFont, fontSize: se.termFontSize, cursorBlink: se.termCursorBlink, scrollback: se.termScrollback, theme: termTheme(), allowProposedApi: true, linkHandler: { activate: (_event, uri) => openWebLink(uri), hover: hoveredLink.hover, leave: hoveredLink.leave } });
   term.registerLinkProvider(terminalLinks(term, (event, url) => {
-    if (event.button === 0 && !term.hasSelection()) OSC_LINKS.activate(event, url);
-  }));
+    if (event.button === 0 && !term.hasSelection()) openWebLink(url);
+  }, hoveredLink));
   const fit = new FitAddon(); term.loadAddon(fit); term.open(pane);
-  const tab = { ...info, pane, term, fit, busy: false, unread: false, lastPaste: { key: '', at: 0 } };
+  const tab = { ...info, pane, term, fit, hoveredLink, busy: false, unread: false, lastPaste: { key: '', at: 0 } };
   T.tabs.push(tab);
   wireInput(tab);
   wireShare(tab);
   keepCompositionInView(term);
-  bus.emit('tab-created', tab); // termscroll.js 掛「捲到最下面」按鈕要的捲動／輸出通知
-  // 選定的登入方式未就緒、沒開起來的分頁（T-002 R17、AC13.4）：原因在終端裡，這裡多一顆「到設定 → Agent」
+  bus.emit('tab-created', tab);
   if (info.authBlocked) {
     const ag = info.agent || LEGACY_AGENT;
     pane.append(h('div.auth-blocked', h('span', `${agentLabel(S.agents, ag)} 的登入方式還沒設好，這個分頁沒有啟動。`),

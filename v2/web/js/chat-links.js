@@ -26,11 +26,10 @@ export function linkedText(text, anchor) {
   return parts;
 }
 
-export function terminalLinks(term, activate) {
+export function terminalLinks(term, activate, { hover, leave } = {}) {
   return {
     provideLinks(row, done) {
       const buffer = term.buffer.active;
-      // xterm 行列從 1 起算，buffer 從 0 起算。只合併自動折行，限制超長輸出的掃描量。
       let first = row - 1;
       const limit = Math.ceil(8192 / term.cols);
       while (first > 0 && row - first <= limit && buffer.getLine(first)?.isWrapped) first--;
@@ -43,7 +42,6 @@ export function terminalLinks(term, activate) {
           const cell = line.getCell(x);
           if (!cell.getWidth()) continue;
           const chars = cell.getChars() || ' ';
-          // 正規表示式用 UTF-16 索引，中文寬字和組合字不能直接用字串長度算欄位。
           for (let i = 0; i < chars.length; i++) positions.push({ x: x + 1, y: y + 1, width: cell.getWidth() });
           text += chars;
         }
@@ -52,11 +50,23 @@ export function terminalLinks(term, activate) {
       for (const { url, start, end } of chatLinks(text)) {
         const a = positions[start], b = positions[end - 1];
         if (a.y > row || b.y < row) continue;
-        links.push({ text: url, activate, range: {
+        links.push({ text: url, activate, hover, leave, range: {
           start: { x: a.x, y: a.y }, end: { x: b.x + b.width - 1, y: b.y },
         } });
       }
       done(links);
     },
   };
+}
+
+export function trackHoveredLink() {
+  let url = null;
+  return { hover: (_event, text) => { url = text; }, leave: () => { url = null; }, current: () => url };
+}
+
+export function linkAtPoint({ pane, hoveredLink }, clientX, clientY) {
+  const screen = pane.querySelector('.xterm-screen');
+  if (!screen || !screen.contains(document.elementFromPoint(clientX, clientY))) return null;
+  screen.dispatchEvent(new MouseEvent('mousemove', { clientX, clientY, bubbles: false }));
+  return hoveredLink.current();
 }

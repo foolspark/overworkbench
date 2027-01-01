@@ -32,6 +32,7 @@
           → #terms 變矮 → tabs.js 既有的 ResizeObserver 重新 fit → WS size（60ms 防抖、尺寸沒變不送）
           （同一個終端還開在別的裝置、而且這個裝置不是 owner 時不 fit、不送 size，見 termshare.md）
 觸控捲動：touchmove（單指、上下為主、超過門檻）→ panLines() → term.scrollLines
+點連結：touchend（單指、沒滑動、500ms 內）→ linkAtPoint() → 有網址就 preventDefault()＋openWebLink()；沒有就照常聚焦終端
 捲到最下面（#54）：各分頁 term 的 onScroll／onWriteParsed／onResize／buffer.onBufferChange（tabs.js 建分頁時 bus 'tab-created'）＋ bus 'active'
           → 只在是目前分頁時 rAF 一次 → showScrollBottom(buffer.active) → #scroll-bottom.hidden；按下 → term.scrollToBottom()
 長按選單：元素 pointerdown（touch）→ createLongPress 計時 500ms；之後的 move／up／cancel／dragstart／scroll／touchend／click 掛 window capture
@@ -56,6 +57,8 @@
 - 鍵列的非連發鍵是「放開才送」：鍵列可以橫向滑動，按下就送會在滑動時誤送 Esc／Enter。
 - 程式開了 application cursor keys（DECCKM）時方向鍵與 Home／End 送 `ESC O x`，否則 `ESC [ x`（Home＝`H`、End＝`F`），與實體鍵盤經 xterm 6 送出的一致。claude 的輸入框沒開 DECCKM，`ESC[H`／`ESC[F` 在多行草稿裡跳到「目前這一行」的行首／行尾（#52 實測）。
 - **「捲到最下面」按鈕（#54）不送任何東西進 PTY**：不經 `feed()`、不呼叫 `focus()`；`pointerdown`／`mousedown` 擋預設行為，終端有焦點時不失焦、沒焦點時不被叫出鍵盤（`termscroll.test.js` 讀原始碼守）。只有一顆、掛在 `#terms` 底下而不是 `.pane` 裡：`.pane.follow` 是 `overflow: auto` 會把它捲走，pane 上的 click 會送 claim（#49）、還有 mouseup 複製與右鍵選單。鍵列在 `#terms` 外面，按鈕蓋不到；觸控裝置上 44×44（`body.touch`），桌面 34×34。
+- **Shift＋左方向鍵（`id: 'shift-left'`）**：codex 回答問題、編輯排隊訊息用的 `⇧←`。固定送 `\x1b[1;2D`，不隨 application cursor keys 改變（同 xterm 6）；不連發。存過順序的裝置上，它接在最後、Enter 之前。
+- **觸控點連結（`chat-links.js` 的 `linkAtPoint`）**：對 `.xterm-screen` 派發不冒泡的 `mousemove`，讓 xterm 自己找連結，再讀 `tab.hoveredLink`（一般網址與 OSC 8 共用）。不可改成冒泡，否則開了滑鼠回報的 TUI 會收到座標；不可補發 `mouseleave`，xterm 記著上一格，同一格再點會找不到。`window.open` 要留在 `touchend` 裡同步執行，iOS 才不當成彈出視窗。只開 http(s)，檔案路徑不是連結。桌面與觸控都走 `tabs.js` 的 `openWebLink`，帶著網址開：xterm 預設先開 `about:blank` 再填網址，會被 Electron 的 `setWindowOpenHandler` 擋掉。
 - **「選取文字」檢視（#59，`termtext.js`）**：xterm 的文字在觸控上圈選不了（沒有選取手勢、單指滑動是捲動、終端不可加長按），鍵列的「選取」鍵把目前分頁的緩衝區攤成原生可選取的 `<pre>`（`user-select: text`），交給 iOS／Android 的長按選取與系統「拷貝」；標題列有「重新整理」（重取快照，留在使用者在檢視裡讀到的位置；原本在最底就跟到新的最底）與「複製全部」（先在手勢內走 `navigator.clipboard.writeText`，失敗才退回 `copyText`——iOS 上 `copyText` 的 readonly textarea＋`select()` 可能選不到東西）。圖層用一般的 `openLayer`（手機版面全螢幕，**標題列與按鈕在底部**——#64，拇指搆得到；`style.css` 手機區塊的 `.box.termtext` 用 `order` 對調，頂端安全區改由內容區撐、底部列留 Home 指示條；平板與桌面是寬對話框，標題列照舊在上），不送任何東西進 PTY（自檢量過 `in` 0 筆）。**開啟時讓終端失焦、pointerup 也不補焦點**：螢幕鍵盤留著的話，打的字會穿過唯讀檢視送進底下的 claude（code review 抓到）。只取開啟當下的快照，開啟時捲到終端目前 viewport 頂端那一行（沒往上捲過就到最底）。文字整理在 `termtext-map.js` 的 `bufferText`：續列（`isWrapped`）接回同一行、每行去尾端空白、去尾端空白行；**全形字在列尾放不下會留一個空格子**，`translateToString(false)` 畫成空白，要看最後一格 `getChars() === ''` **而且下一列第一格是寬字元**（`getWidth() === 2`）才去掉（自檢實測過，不處理的話每個換列處多一個空白；擦掉的格子 `getChars()` 也是 `''`，只看第一個條件會把真的間隔吃掉）。跟齒輪鈕一樣在 **`click`** 才開（`clicked` 記下 `fire()` 看到的完整點按）。
 - **「上傳」鍵（`id: 'upload'`）**：開系統的檔案選擇器——`tabs.js` 的 `openUploadPicker(tab)`，一個常駐隱藏的 `<input type="file" multiple>`，**不設 `accept`**（iOS 才會給「照片圖庫／拍照或錄影／選擇檔案」三個選項）。跟齒輪鈕、「選取」鍵一樣在 **`click`** 才開（`fire()` 只記 `clicked`；選擇器只肯在使用者手勢裡開）。選好後逐一上傳：圖片（`image/*`）走貼上的圖片管線（`toClaudeImage` 轉 JPEG＋`/api/paste-image`），其他走 `POST /api/upload-file`（原始位元組、檔名放 `x-cc-name`；`core/upload.js` 的 `saveUpload` 串流寫到 `cc-client/uploads/<時間>-<亂數>/<清理過的原檔名>`，`uploadName` 去路徑、空白與 shell 字元換底線）。上限 100MB，前端（`paste-map.js` 的 `UPLOAD_MAX_BYTES`）先擋、伺服器再擋（content-length 與實際位元組數，超過回 413、斷線並刪掉寫了一半的檔；0 位元組照存）。兩個 listener 的 `requestTimeout` 拉到 30 分鐘（Node 預設 300 秒，手機慢速傳 100MB 會被切斷；tailscale serve 那段有沒有自己的時限沒驗過）。上傳中再按「上傳」只提示、不開選擇器。路徑以 bracketed paste（`pastePaths`，與貼圖、拖入共用）一次貼進**選取時的那個分頁**；不 focus（觸控上非手勢的 focus 叫不出鍵盤）。claude 對影片只拿得到路徑。上傳的檔案目前不自動清（`paste-images` 也一樣）。自檢量過：點鍵開一次選擇器、兩個檔案的路徑一起進 PTY；系統選擇器本身真機沒驗過。
 - **鍵列的順序與顯示（#55 定案，取代先前「長按 kbd 進鍵列上的排序模式」）**：鍵列上左右拖曳排序會跟左右滑動捲動打架，所以鍵列只有點按、連發、滑動；排序與顯示在齒輪鈕（`id: 'settings'`，`SOFT_KEYS` 的 `keep: true`）開的直式清單裡做。
@@ -116,6 +119,7 @@
 
 ## 已知的坑 / 限制
 
+- 接上既有終端時的重播（`termmirror.js` 的 serialize 外掛）會丟掉 OSC 8：只顯示文字的連結要等 TUI 重畫才點得開，直接寫出來的網址不受影響。TUI 自己斷行（不是終端自動折行）的長網址也只認得到斷行處，OSC 8 除外。點連結還沒在 iOS／Android 真機驗過。
 - 真機沒驗過的：底部面板（「更多」）的觸控拖曳（長按整列與把手）、點背景關閉時補發的 click、鍵盤開著時面板的位置；鍵列設定清單（把手與長按整列的拖曳、眼睛切換會不會誤觸拖曳、開清單時螢幕鍵盤狀態）、iOS／Android 的螢幕鍵盤避讓、IME 組字中點鍵列（Enter／Esc 可能比還沒確認的字先送進去）、安全區（`env(safe-area-inset-*)`）、長按選單在 iOS／Android 上會不會同時跳出系統的文字選取、連結預覽或原生拖曳。
 - 手機版面的「更多」底部面板沒有搜尋列，鍵盤操作（↑↓、Enter、Ctrl+Enter 釘選）掛在搜尋框上，所以接實體鍵盤時不能用鍵盤選項目（Ctrl+K 指令面板照常可以）。
 - 手機上終端的右鍵選單（複製、貼上、全選、清除畫面捲動）沒有入口（貼上改由鍵列的貼上鍵或系統的「貼上」（#62），複製改由「選取」鍵的檢視，#59）；iPhone 實際交出的剪貼簿格式（HEIC 或 PNG、有沒有附空文字）真機沒驗過；「選取文字」檢視的原生選取把手與系統「拷貝」真機沒驗過；動作列按鈕的「編輯」要到設定頁。

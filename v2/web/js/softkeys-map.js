@@ -23,6 +23,7 @@ export const SOFT_KEYS = [
   { id: 'down', icon: 'arrow-down', aria: '下', repeat: true },
   { id: 'left', icon: 'arrow-left', aria: '左', repeat: true },
   { id: 'right', icon: 'arrow-right', aria: '右', repeat: true },
+  { id: 'shift-left', label: 'Shift', icon: 'arrow-left', aria: 'Shift＋左方向鍵（codex 回答問題、編輯排隊訊息）' },
   { id: 'home', label: 'Home', aria: 'Home（到行首）' },
   { id: 'end', label: 'End', aria: 'End（到行尾）' },
   { id: 'newline', label: '換行', aria: '換行（不送出）' },
@@ -31,7 +32,7 @@ export const SOFT_KEYS = [
 ];
 
 // newline＝桌面 Shift+Enter 送的 ESC+CR（tabs.js），claude 當成換行不送出；手機螢幕鍵盤的 Enter 一律是 \r，沒有別的換行方法
-const SEQ = { esc: '\x1b', tab: '\t', newline: '\x1b\r', enter: '\r' };
+const SEQ = { esc: '\x1b', tab: '\t', newline: '\x1b\r', enter: '\r', 'shift-left': '\x1b[1;2D' };
 const CURSOR = { up: 'A', down: 'B', right: 'C', left: 'D', home: 'H', end: 'F' };
 // 鍵 → 送進 PTY 的序列，與實體鍵盤經 xterm 送出的相同。appCursor＝終端裡的程式開了 application cursor keys（DECCKM）：
 // 實體方向鍵與 Home／End 這時送 ESC O x 而不是 ESC [ x（xterm 6 同一套規則），鍵列跟著走（claude 的信任提示畫面沒開，實測）。不認得的鍵回空字串。
