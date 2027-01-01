@@ -172,6 +172,19 @@ test('watch：track 當下就讀一次；get 回目前的值；只在真的變�
   lw.stop();
 });
 
+test('refresh：不等 watch 事件／輪詢，當場重讀並回傳最新值（relay 寫入前用）；沒追蹤或沒 start 回 null', async () => {
+  const { f, lw } = setup({ [`${PID}.json`]: fx('busy') });
+  assert.equal(await lw.refresh(PID), null, '沒 start 不讀');
+  lw.start();
+  assert.equal(await lw.refresh(PID), null, '沒追蹤不讀');
+  lw.track(PID, TRACK);
+  await until(() => lw.get(PID)?.status === 'busy', 'busy');
+  f.put(`${PID}.json`, fx('waiting')); // 沒有 watch 事件、也沒輪詢
+  assert.equal((await lw.refresh(PID)).status, 'waiting');
+  assert.equal(lw.get(PID).status, 'waiting');
+  lw.stop();
+});
+
 test('watch：沒追蹤的 pid 回 null；untrack 後 get 回 null、不再讀', async () => {
   const { f, w, lw } = setup({ [`${PID}.json`]: fx('idle'), '777.json': fx('idle') });
   lw.start();

@@ -2,7 +2,7 @@
   "id": "account",
   "purpose": "Claude 帳號區：/api/account 存 token 或 API key、測試連線、登出，登入方式 authMethod",
   "entry": [
-    { "mount": "mountAccount", "at": "v2/server/index.js:456" }
+    { "mount": "mountAccount", "at": "v2/server/index.js:467" }
   ],
   "data": ["系統憑證庫（金鑰）", "cc-client/v2-settings.json 的 agents.claude.creds（只存末 4 碼＋日期）"],
   "external": [

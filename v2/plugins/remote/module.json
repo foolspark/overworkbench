@@ -2,7 +2,7 @@
   "id": "remote",
   "purpose": "遠端存取：經 Tailscale 讓配對過的手機或另一台電腦用瀏覽器操作這台電腦上的工作台；兩個 listener、閘門、配對、裝置管理、自動管理 tailscale serve、切換電腦",
   "entry": [
-    { "mount": "mountRemote", "at": "v2/server/index.js:467" },
+    { "mount": "mountRemote", "at": "v2/server/index.js:478" },
     { "what": "遠端入口 listener 與閘門（remoteHandler）", "at": "v2/server/index.js" },
     { "what": "設定 → 遠端存取、頂列 pc-btn（切換電腦）", "at": "v2/web/index.html:18" }
   ],

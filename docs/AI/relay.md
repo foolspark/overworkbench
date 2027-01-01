@@ -26,6 +26,13 @@ codex 的即時狀態要打開 `codexLive` 才有，gemini 沒有 `adapter.live`
 
 `{ t:'relay', ref, id, d }` → `{ t:'relayed', ref, id, refused }`，`refused` 是 `null`、`'waiting'` 或 `'gone'`。不要求先 attach，也不改變終端尺寸的 owner。前端每一步（暫存鍵、本文、Enter）都等到回覆才送下一步，被拒絕就停。
 
+伺服器處理每一步之前先當場重讀目標的即時狀態（`freshLive` → live 監看的 `refresh`，最多等 1 秒），不只信 watch／輪詢的快取，再交給 `TermManager.relay` 判斷。剩下的競態窗口（長度沒有量測）：
+
+- CLI 已經出現授權提示、但還沒把 `waiting` 寫進狀態檔的那段時間（live.js 註明轉換延遲 < 1 秒）。
+- 重讀時檔案寫到一半或讀檔失敗（Windows 的 EBUSY／EPERM），沿用上一次的值。
+- 重讀之後到 PTY 收到這一步之間。
+- codex 沒有 `refresh`，照用 daemon 推播更新的快取。
+
 ## 實測依據（2026-12-30，claude 2.1.358、codex 0.180.0、gemini 0.74.1）
 
 | 情境 | claude | codex | gemini |
