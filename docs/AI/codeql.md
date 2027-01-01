@@ -24,7 +24,7 @@
 
 - 排序：審核中的 PR（編號小的先）＞ 累積；同層照 rank 高到低，再照 `firstSeen` 早到晚。
 - rank：CodeQL 依 security severity（critical／high／medium／low），Deep Scan 依 severity，CodeRabbit 依留言開頭的等級列（舊版 `_⚠️ Potential issue_ | _🟠 Major_`、新版 `Minor · 類別 · …`；Critical 4、Major／Potential issue 3、Minor 2、Trivial／Nitpick 1，rank＝等級×10＋1）。面板分級：≥30 嚴重、≥20 中、其餘建議。
-- 自動挑選：照排序取前 N 筆可修的，跳過帶備註（之前判「未修正」）的。
+- 自動挑選（兩段式，`autoPick`）：第一段每張審核中的 PR 照排序各取前 5 筆（`PICK_PER_PR`），第二段剩下的名額照排序補；每組＝每個修正對話最多 10 筆（`PICK_PER_RUN`），總數不超過 N（面板預設 15）。跳過帶備註（之前判「未修正」）的。手動勾選不受每組上限限制。
 
 ## 避免重複修正
 

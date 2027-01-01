@@ -24,8 +24,23 @@ export function groupView(items) {
 }
 /** 可以勾的：待修、不是重複項 */
 export const pickable = (it) => it.status === 'todo' && !it.dupOf;
-/** 自動挑選：照優先級取前 n 筆可勾的；之前修過沒修好的（note）不自動挑，留給人決定 */
-export const autoPick = (items, n) => sortItems(items.filter((it) => pickable(it) && !it.note)).slice(0, Math.max(0, n)).map((it) => it.key);
+export const PICK_PER_PR = 5; // 第一段：每張審核中的 PR 先各取幾筆（清單長的 PR 不會吃光名額）
+export const PICK_PER_RUN = 10; // 每組（＝一個修正對話）最多幾筆，超過的留到下一輪
+const groupOf = (it) => (it.target?.kind === 'pr' ? `pr:${it.target.pr}` : 'main');
+/** 自動挑選（兩段式）：先每張 PR 各取最嚴重的 perPr 筆，剩下的名額再照優先級補；每組不超過 perRun、總數不超過 n。
+ *  之前修過沒修好的（note）不自動挑，留給人決定 */
+export function autoPick(items, n, { perPr = PICK_PER_PR, perRun = PICK_PER_RUN } = {}) {
+  const sorted = sortItems(items.filter((it) => pickable(it) && !it.note));
+  const max = Math.max(0, n), picked = new Set(), count = new Map();
+  const take = (it, cap) => {
+    const g = groupOf(it), c = count.get(g) || 0;
+    if (picked.size >= max || picked.has(it) || c >= cap) return;
+    picked.add(it); count.set(g, c + 1);
+  };
+  for (const it of sorted) if (it.target?.kind === 'pr') take(it, Math.min(perPr, perRun));
+  for (const it of sorted) take(it, perRun);
+  return sorted.filter((it) => picked.has(it)).map((it) => it.key);
+}
 
 /** 一次修正（run）的對話開場指示；cwd 已是那次的拋棄式 worktree */
 export function codeqlPrompt(cli, run) {

@@ -34,6 +34,18 @@ test('優先級：審核中的 PR ＞ 累積；同層嚴重 ＞ 中 ＞ 建議�
   ];
   assert.deepEqual(sortItems(items).map((x) => x.key).slice(0, 5), ['cr:9', '3', '2', '4', '5']);
   assert.deepEqual(autoPick(items, 3), ['cr:9', '3', '2']);
+  // 兩段式：PR 18 有 16 筆也只先拿 5 筆，PR 19、22 各拿到；剩下名額照優先級補，每組不超過 10
+  const many = [
+    ...Array.from({ length: 16 }, (_, i) => item(`a${i}`, 'js/x', { rank: 40 - i, target: { kind: 'pr', pr: 18 }, status: 'todo' })),
+    ...Array.from({ length: 3 }, (_, i) => item(`b${i}`, 'js/x', { rank: 20, target: { kind: 'pr', pr: 19 }, status: 'todo' })),
+    item('c0', 'js/x', { rank: 11, target: { kind: 'pr', pr: 22 }, status: 'todo' }),
+    ...Array.from({ length: 20 }, (_, i) => item(`m${i}`, 'js/x', { rank: 33, status: 'todo' })),
+  ];
+  const per = (keys) => ['a', 'b', 'c', 'm'].map((p) => keys.filter((k) => k[0] === p).length);
+  assert.deepEqual(per(autoPick(many, 15)), [10, 3, 1, 1]); // 第一段 5+3+1，第二段補 a 到上限 10，再補 1 筆累積
+  assert.deepEqual(per(autoPick(many, 7)), [5, 2, 0, 0]); // 名額不夠時第一段照 PR 順序拿
+  assert.deepEqual(per(autoPick(many, 50)), [10, 3, 1, 10]);
+  assert.deepEqual(autoPick(many, 15).slice(0, 3), ['a0', 'a1', 'a2']); // 挑中的照優先級排
   assert.deepEqual(groupView(items).map((g) => [g.id, g.items.length]), [['pr:20', 1], ['main', 5]]); // ds:a 掛在 3 底下不單列
   assert.deepEqual([43, 23, 11, 0].map((r) => levelOf(r).label), ['嚴重', '中', '建議', '建議']);
 });

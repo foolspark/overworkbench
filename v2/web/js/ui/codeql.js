@@ -116,7 +116,7 @@ export function openCodeql(dir) {
     renderFoot();
     L.setFoot(
       h('span.dim', '自動挑前'), foot.n, h('span.dim', '筆'),
-      h('button', { disabled: !!st.busy || !d, title: '照優先級勾選：審核中的 PR ＞ 累積；嚴重 ＞ 中 ＞ 建議；之前沒修好的不自動挑', on: { click: () => { st.checked = new Set(autoPick(d.items, st.n)); render(); } } }, withIcon('wand-sparkles', '自動挑選')),
+      h('button', { disabled: !!st.busy || !d, title: '兩段式：每張審核中的 PR 先各取最嚴重的 5 筆，剩下名額照優先級補（PR ＞ 累積、嚴重 ＞ 建議）；每個對話最多 10 筆；之前沒修好的不自動挑', on: { click: () => { st.checked = new Set(autoPick(d.items, st.n)); render(); } } }, withIcon('wand-sparkles', '自動挑選')),
       h('button', { disabled: !!st.busy || !st.checked.size, on: { click: () => { st.checked.clear(); render(); } } }, '清除勾選'),
       foot.start);
   }
