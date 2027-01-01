@@ -9,6 +9,8 @@ const VL={pass:'符合',manual:'待實測',na:'不適用',todo:'開發中',fail:
 const vOf=c=>(c.className.match(/\bv-(pass|manual|na|todo|fail)\b/)||[])[1]||'';
 const val=(c,f)=>f==='verdict'?vOf(c):c.dataset[f];
 const norm=t=>t.replace(/\s/g,'').toLowerCase();
+// 網址 hash、搜尋字、卡片文字都可能帶 HTML 字元，組進 innerHTML 前一律跳脫
+const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 function match(c,ex){const q=norm(F.q);
   if(ex!=='slice'&&F.slice&&c.dataset.slice!==F.slice)return false;
   for(const f of ['verdict','kind','type'])if(ex!==f&&F[f]!=='all'&&val(c,f)!==F[f])return false;
@@ -27,11 +29,11 @@ function apply(){
   $$('.sl').forEach(a=>a.classList.toggle('sel',!F.ac&&a.closest('.sg').dataset.slice===F.slice));
   $('.all').classList.toggle('sel',!F.ac&&!F.slice);
   const parts=[];
-  if(F.ac){const c=document.getElementById(F.ac);parts.push('單看 <b>'+F.ac+'</b>（'+c.dataset.slice+'）');}
-  else{if(F.slice)parts.push('切片 <b>'+F.slice+'</b> '+($('.sg[data-slice="'+F.slice+'"] .sl').title||''));
-    if(F.verdict!=='all')parts.push('判定：'+VL[F.verdict]);
-    if(F.kind!=='all')parts.push('方式：'+$('[data-f=kind][data-v="'+F.kind+'"]').dataset.l);
-    if(F.type!=='all')parts.push('類型：'+F.type);if(F.q.trim())parts.push('搜尋「'+F.q+'」');}
+  if(F.ac){const c=document.getElementById(F.ac);parts.push('單看 <b>'+esc(F.ac)+'</b>（'+esc(c.dataset.slice)+'）');}
+  else{if(F.slice)parts.push('切片 <b>'+esc(F.slice)+'</b> '+esc($('.sg[data-slice="'+F.slice+'"] .sl').title||''));
+    if(F.verdict!=='all')parts.push('判定：'+esc(VL[F.verdict]));
+    if(F.kind!=='all')parts.push('方式：'+esc($('[data-f=kind][data-v="'+F.kind+'"]').dataset.l));
+    if(F.type!=='all')parts.push('類型：'+esc(F.type));if(F.q.trim())parts.push('搜尋「'+esc(F.q)+'」');}
   const clr='<button class="btn" onclick="clearAll()">清除篩選</button>';
   $('#crumb').innerHTML='目前顯示 '+n+' 條'+(parts.length?'｜'+parts.join('｜')+clr:'｜全部驗收條件');
   $('#none').innerHTML='沒有符合條件的驗收條件（多個篩選是同時套用的）'+clr;$('#none').style.display=n?'none':'block';
@@ -73,7 +75,7 @@ function syncStatus(){
   const sname={};$$('h3.sh').forEach(h=>{const t=h.querySelector('a').textContent.split('　');sname[h.dataset.slice]=t[1]||''});
   $$('.card.ac .tag').forEach(t=>{if(/^S\d+$/.test(t.textContent)){t.title='切片 '+t.textContent;t.textContent+=' '+sname[t.textContent]}});
   $$('table.qt tr[data-ac]').forEach(r=>{const c=card(r.dataset.ac);if(!c)return;const v=vOf(c),sl=c.dataset.slice;
-    r.querySelector('.qsl').innerHTML='<a href="#slice='+sl+'">'+sl+' '+sname[sl]+'</a>';
+    r.querySelector('.qsl').innerHTML='<a href="#slice='+esc(encodeURIComponent(sl))+'">'+esc(sl+' '+sname[sl])+'</a>';
     r.querySelector('.qst').innerHTML='<span class="dst '+v+'">'+VL[v]+'</span>';r.classList.toggle('open',v==='manual'||v==='fail');
     r.onclick=e=>{if(e.target.tagName!=='A'){setHash('ac='+r.dataset.ac);openAc(r.dataset.ac)}}});
   $$('[data-qf]').forEach(b=>b.onclick=()=>{$$('[data-qf]').forEach(x=>x.classList.toggle('on',x===b));

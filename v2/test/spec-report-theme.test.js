@@ -20,6 +20,16 @@ test('走樣檢查：範本用到的 class 與 id，示範報告都有', () => {
   assert.deepEqual(d, { css: [], jsIds: [], jsClasses: [] });
 });
 
+test('報告頁 JS：網址 hash、搜尋字、切片名組進 innerHTML 前先跳脫（CodeQL xss-through-dom）', () => {
+  const js = readTheme().js;
+  const line = js.split(/\r?\n/).find((l) => l.startsWith('const esc='));
+  assert.ok(line, '範本有 esc');
+  const esc = new Function(`${line};return esc`)();
+  assert.equal(esc(`<img src=x onerror="a('1')">&`), '&lt;img src=x onerror=&quot;a(&#39;1&#39;)&quot;&gt;&amp;');
+  for (const raw of [`'+F.q+'`, `'+F.ac+'`, `'+F.slice+'</b>`, `'+F.type)`, `'+sname[sl]+'`, `'+c.dataset.slice+'）`]) assert.ok(!js.includes(raw), `沒跳脫：${raw}`);
+  assert.ok(js.includes(`esc(F.q)`) && js.includes(`esc(sl+' '+sname[sl])`));
+});
+
 test('產生的報告嵌著範本，抽回來和範本檔一樣', () => {
   const html = sampleReport(), t = readTheme(), got = extractTheme(html);
   assert.equal(got.css.replace(/^\r?\n/, ''), t.css);
