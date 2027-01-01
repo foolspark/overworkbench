@@ -100,6 +100,13 @@ test('checkTriage／expandTriage：重複項可省略（跟主項），其他缺
   assert.deepEqual(checkTriage(batch, ok), []);
   const ex = expandTriage(batch, ok).items.find((t) => t.key === 'ds:z');
   assert.deepEqual([ex.verdict, ex.reason], ['fp', '同 1：x']);
+  // 併進 CodeQL 主項的 CodeRabbit 意見（或反過來）：位置相近不代表同一個問題，一定要單獨判定
+  const mixed = { items: [item(1, 'r'), item('cr:6', 'coderabbit/review', { src: 'coderabbit', dupOf: '1' }), item('cr:7', 'coderabbit/review', { src: 'coderabbit' }), item(2, 'r', { dupOf: 'cr:7' })] };
+  const base = [{ key: '1', verdict: 'fp', reason: 'x' }, { key: 'cr:7', verdict: 'real', reason: 'y', fixed: true, fix: 'z' }];
+  assert.deepEqual(checkTriage(mixed, { items: base }).map((e) => e.split('（')[0]), ['cr:6', '2']);
+  const own = [...base, { key: 'cr:6', verdict: 'real', reason: '另一個問題', fixed: true, fix: 'w' }, { key: '2', verdict: 'real', reason: '同一處', fixed: true, fix: 'z' }];
+  assert.deepEqual(checkTriage(mixed, { items: own }), []);
+  assert.equal(expandTriage(mixed, { items: own }).items.find((t) => t.key === 'cr:6').verdict, 'real'); // 不被主項的 fp 蓋掉
 });
 
 test('statusOf：修正中 ＞ 已處理（清單還沒重抓）＞ 已在 PR ＞ 待修；「未修正」段落回到待修並帶備註', () => {

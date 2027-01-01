@@ -143,11 +143,18 @@ export function expandTriage(batch, triage) {
 }
 /** 檢查 AI 寫的 triage 是否涵蓋整批（重複項可省略，跟主項）且欄位齊全。回錯誤字串陣列 */
 export function checkTriage(batch, triage) {
-  const errs = [], byKey = new Map();
+  const errs = [], byKey = new Map(), items = list(batch?.items);
   for (const t of list(triage?.items)) byKey.set(keyOf(t), t);
-  for (const it of list(batch?.items)) {
+  // 重複項可以省略（跟主項同判定），但主項或重複項有一邊是 CodeRabbit 時不行：併在一起只因位置相近，
+  // 講的可能是不同問題，而 CodeRabbit 會收到以它的判定寫的回覆
+  const crPair = (it) => it.src === 'coderabbit' || items.find((x) => x.key === it.dupOf)?.src === 'coderabbit';
+  for (const it of items) {
     const t = byKey.get(it.key);
-    if (!t) { if (!it.dupOf) errs.push(`${it.key}（${it.rule}）沒有判定`); continue; }
+    if (!t) {
+      if (!it.dupOf) errs.push(`${it.key}（${it.rule}）沒有判定`);
+      else if (crPair(it)) errs.push(`${it.key}（${it.rule}，${it.dupOf} 的重複項）和 CodeRabbit 併在一起，要單獨寫判定`);
+      continue;
+    }
     if (!['fp', 'real', 'unsure'].includes(t.verdict)) errs.push(`${it.key} 的 verdict 要是 fp／real／unsure`);
     if (!str(t.reason).trim()) errs.push(`${it.key} 沒寫理由（reason）`);
     if (t.verdict !== 'fp' && t.fixed && !str(t.fix).trim()) errs.push(`${it.key} 標了 fixed 卻沒寫修法（fix）`);
