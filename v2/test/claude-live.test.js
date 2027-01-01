@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { parseLive, createLiveWatch } from '../core/agents/claude/live.js';
 
 const FIX = fileURLToPath(new URL('./fixtures/live/', import.meta.url));
@@ -183,6 +184,35 @@ test('refresh：不等 watch 事件／輪詢，當場重讀並回傳最新值（
   assert.equal((await lw.refresh(PID)).status, 'waiting');
   assert.equal(lw.get(PID).status, 'waiting');
   lw.stop();
+});
+
+// 較舊的讀檔 A 還沒回、refresh 開的讀檔 B 先回：不能一直 await 已完成的 B（微任務空轉，計時器與 I/O 全卡死）。
+// 卡死時連本行程的計時器都跑不了，所以放子行程跑、靠 spawnSync 的逾時判定
+test('refresh：較舊的讀檔還在途、最新一次先讀完時照樣返回，事件迴圈不被卡住', () => {
+  const src = `
+    import { createLiveWatch } from ${JSON.stringify(new URL('../core/agents/claude/live.js', import.meta.url).href)};
+    const text = ${JSON.stringify(fx('waiting'))};
+    let n = 0;
+    const lw = createLiveWatch({
+      dir: ${JSON.stringify(DIR)},
+      read: async () => text,
+      stat: async () => { if (n++ === 0) await new Promise((r) => setTimeout(r, 30)); return { mtimeMs: 1, size: text.length }; },
+      watch: () => ({ close() {}, on() {} }),
+      timers: { setInterval: () => null, clearInterval() {} },
+    });
+    lw.start();
+    lw.track(${PID}, { startedAt: ${STARTED - 500} }); // 讀檔 A：延後 30ms
+    let ticked = false;
+    setTimeout(() => { ticked = true; }, 5);
+    const v = await lw.refresh(${PID}); // 讀檔 B：立即
+    await new Promise((r) => setTimeout(r, 50));
+    process.stdout.write(JSON.stringify({ status: v?.status, ticked }));
+    lw.stop();
+  `;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8', timeout: 3000 });
+  assert.equal(r.error?.code, undefined, 'refresh 卡住（子行程逾時）');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), { status: 'waiting', ticked: true });
 });
 
 test('watch：沒追蹤的 pid 回 null；untrack 後 get 回 null、不再讀', async () => {

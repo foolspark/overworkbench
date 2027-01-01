@@ -138,10 +138,12 @@ export function createLiveWatch({
     /** 不發 onChange：呼叫端自己決定不看了。 */
     untrack(pid) { tracked.delete(pid); },
     get(pid) { return tracked.get(pid)?.value ?? null; },
-    // 讀的期間 watch 事件又開了一次讀檔（序號遞增、這次作廢）：等到最後那次讀完才回，不回舊值
+    // 讀的期間 watch 事件又開了一次讀檔（序號遞增、這次作廢）：等到最後那次讀完才回，不回舊值。
+    // 只追最新一次（t.last）有沒有被取代，不看 inflight：較舊的讀檔還在途時它大於零，拿它當條件會一直 await 已完成的 t.last 空轉卡死事件迴圈；
+    // 較舊的讀檔回來時序號已過期、結果會丟掉，不必等
     async refresh(pid) {
       await refresh(pid);
-      for (let t = tracked.get(pid); t && t.inflight > 0; t = tracked.get(pid)) await t.last;
+      for (let done, t = tracked.get(pid); t && t.last !== done; t = tracked.get(pid)) { done = t.last; await done; }
       return tracked.get(pid)?.value ?? null;
     },
     start() {
