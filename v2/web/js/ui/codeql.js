@@ -106,11 +106,12 @@ export function openCodeql(dir) {
       h('span.dim', st.keySaved ? 'Deep Scan：已設定 key' : 'Deep Scan：沒設 key（Ctrl+K「設定 CodeRabbit API key」）'),
       h('button', { disabled: !!st.busy, on: { click: refresh } }, withIcon('refresh-cw', '重新整理')));
     const notes = (d?.notes || []).filter((n) => !/略過 Deep Scan/.test(n) || st.keySaved);
-    L.body.replaceChildren(head,
+    // replaceChildren 會把 null 變成「null」文字，空的一律濾掉
+    L.body.replaceChildren(...[head,
       st.loading ? h('div.dim', '讀取中…') : st.error ? h('div.tri-note', st.error) : null,
       notes.length ? h('div.tri-note', notes.join('\n')) : null,
       d && runsView(d.runs || []),
-      d && h('div.cq-list', listView(d.items || [])));
+      d && h('div.cq-list', listView(d.items || []))].filter(Boolean));
     foot.n = h('input.cq-n', { type: 'number', min: 1, max: 50, value: st.n, on: { change: (e) => { st.n = Math.max(1, Math.min(50, Number(e.target.value) || 15)); } } });
     foot.start = h('button.primary', { disabled: !!st.busy, on: { click: startFix } });
     renderFoot();

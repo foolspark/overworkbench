@@ -21,7 +21,8 @@ export const CR_ACCOUNT = 'coderabbit:key'; // 系統憑證庫裡的 CodeRabbit 
 export const WT_DIR = path.join(DATA_DIR, 'codeql-wt'); // 拋棄式 worktree 放這裡（工作台資料根，不散到 repo 旁邊）
 const CR_URL = 'https://api.coderabbit.ai';
 const COMMENT_MAX = 280; // GitHub 的 dismissed_comment 上限
-const PR_MAX = 20; // 一次最多看幾張開著的 PR
+const PR_MAX = 20; // 一次最多看幾張開著的 PR（已合併的也是）
+const MERGED_DAYS = 14; // 已合併 PR 上沒解決的 CodeRabbit 意見，只收最近幾天合併的
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 const list = (x) => (Array.isArray(x) ? x : []);
@@ -173,7 +174,7 @@ export function prBody(batch, triage) {
     L.push('| 項目 | 規則 | 位置 | 判定 | 修法 |', '| --- | --- | --- | --- | --- |');
     for (const r of fixed) L.push(`| ${ref(r)} | ${cell(r.rule)} | ${loc(r)} | ${r.t.verdict === 'unsure' ? '不確定，保守修正' : '真問題'} | ${cell(r.t.fix)} |`);
   } else L.push('無');
-  L.push('', FP_HEAD, '', '合併這個 PR＝同意下表的告警在 GitHub／CodeRabbit 上以「誤報」關閉（下次執行工具時關閉；CodeRabbit 審查串已直接回覆並解決）；不同意哪一筆，合併前把那一列刪掉。', '');
+  L.push('', FP_HEAD, '', '合併這個 PR＝同意下表的告警在 GitHub／CodeRabbit 上以「誤報」關閉（下次執行工具時關閉；CodeRabbit 審查串：審核中 PR 上的已直接回覆並解決，已合併 PR 上的在這個 PR 合併後解決）；不同意哪一筆，合併前把那一列刪掉。', '');
   if (fp.length) {
     L.push('| 項目 | 規則 | 位置 | 理由 |', '| --- | --- | --- | --- |');
     for (const r of fp) L.push(`| ${ref(r)} | ${cell(r.rule)} | ${loc(r)} | ${cell(r.t.reason)} |`);
@@ -318,11 +319,17 @@ function cleanCheck(top) {
   return dirty ? `工作目錄有未 commit 的修改，先 commit 或收起來再跑：\n${dirty}` : '';
 }
 
-/** 已合併、帶工具區塊的 PR：關掉「判為誤報」表格裡還 open 的 CodeQL 告警與 Deep Scan 發現 */
-async function dismissMerged(top, st, openNs, cr, openDs, lines) {
+/** 已合併、帶工具區塊的 PR：關掉「判為誤報」表格裡還 open 的 CodeQL 告警與 Deep Scan 發現；
+ *  表格（已修正或誤報）列到的已合併 PR 上的 CodeRabbit 意見，在這時解決審查串 */
+async function dismissMerged(top, st, openNs, cr, openDs, crMerged, lines) {
   for (const pr of toolPrs(top, 'merged')) {
     if (st.handledPrs.includes(pr.number)) continue;
     let ok = true;
+    for (const f of [...tableAlerts(pr.body, FIXED_HEAD), ...tableAlerts(pr.body, FP_HEAD)].filter((x) => crMerged.has(x.key))) {
+      const it = crMerged.get(f.key);
+      try { resolveThread(top, it.threadId); crMerged.delete(f.key); lines.push(`已解決 PR ${it.fromPr} 的 CodeRabbit 意見 ${f.key}（修正 PR ${pr.number} 已合併）`); }
+      catch (e) { ok = false; lines.push(`解決 ${f.key} 失敗：${e.message}`); }
+    }
     for (const f of tableAlerts(pr.body, FP_HEAD)) {
       try {
         if (/^\d+$/.test(f.key) && openNs.has(f.key)) { dismiss(top, f.key, dismissComment(pr.url || `#${pr.number}`, f.reason)); openNs.delete(f.key); lines.push(`已關閉誤報 ${f.key}（PR ${pr.number}）`); }
@@ -333,6 +340,21 @@ async function dismissMerged(top, st, openNs, cr, openDs, lines) {
       } catch (e) { ok = false; lines.push(`關閉誤報 ${f.key} 失敗：${e.message}`); }
     }
     if (ok) st.handledPrs.push(pr.number);
+  }
+}
+
+/** 做完的修正，等它真的進了預設分支才自動清掉 worktree：累積組看開出的 PR、PR 組看那張 PR，都要已合併而且 base 是預設分支
+ *  （還沒合進去的留著，中途 PR 被關或分支出事時 worktree 裡還有修正；放棄的不自動清，由人決定）。清不掉（有未 commit 的修改、對話還開著佔住資料夾）就下次再試 */
+function autoClean(top, sd, base, lines) {
+  for (const r of readRuns(sd).filter((x) => x.status === 'done' && !x.cleaned)) {
+    const n = r.mode === 'pr' ? r.pr : Number(/(\d+)\/?$/.exec(str(r.prUrl))?.[1]); // 網址最後的數字＝PR 編號
+    if (!n) continue;
+    try {
+      const p = JSON.parse(gh(top, ['pr', 'view', String(n), '--json', 'state,baseRefName']));
+      if (p.state !== 'MERGED' || p.baseRefName !== base) continue;
+      const c = clean(top, r.id);
+      lines.push(c.code ? `PR ${n} 已合併，但清不掉修正 ${r.id} 的工作目錄（下次再試）：${c.lines.join(' ')}` : `PR ${n} 已合併進 ${base}，已清理修正 ${r.id} 的工作目錄`);
+    } catch (e) { lines.push(`清理修正 ${r.id} 失敗（下次再試）：${e.message.split('\n')[0]}`); }
   }
 }
 
@@ -350,9 +372,20 @@ export async function collect(cwd, { ks = keystore, now = new Date() } = {}) {
   let findings = [];
   if (cr.key) { try { findings = await deepScanFindings(cr.key, repo); } catch (e) { lines.push(`${e.message}，略過 Deep Scan`); } }
   const openDs = new Set(findings.map((f) => `ds:${f.id}`));
-  await dismissMerged(top, st, openNs, cr, openDs, lines);
+  // 最近合併的 PR 上還沒解決的 CodeRabbit 意見：PR 已經不在，轉進累積組（修在新的 fix 分支）
+  const crMerged = new Map();
+  const since = now.getTime() - MERGED_DAYS * 864e5;
+  for (const p of prList(top, 'merged', 'number,headRefName,isCrossRepository,url,body,mergedAt').filter((x) => !x.isCrossRepository && !isToolPr(x) && Date.parse(x.mergedAt) >= since).slice(0, PR_MAX)) {
+    try {
+      for (const t of reviewThreads(top, repo, p.number).filter((x) => !x.isResolved && !x.isOutdated && isCodeRabbit(x))) {
+        const it = fromReviewThread(t, { kind: 'main' });
+        crMerged.set(it.key, { ...it, title: `CodeRabbit 審查意見（PR ${p.number} 已合併）`, fromPr: p.number, fromPrUrl: str(p.url) });
+      }
+    } catch (e) { lines.push(`已合併的 PR ${p.number}：${e.message}`); }
+  }
+  await dismissMerged(top, st, openNs, cr, openDs, crMerged, lines);
   writeJson(path.join(sd, 'state.json'), st);
-  const items = [...mainAlerts.filter((a) => openNs.has(String(a.number))).map((a) => fromCodeql(a)), ...findings.filter((f) => openDs.has(`ds:${f.id}`)).map(fromDeepScan)];
+  const items = [...mainAlerts.filter((a) => openNs.has(String(a.number))).map((a) => fromCodeql(a)), ...findings.filter((f) => openDs.has(`ds:${f.id}`)).map(fromDeepScan), ...crMerged.values()];
   const open = prList(top, 'open', 'number,headRefName,isCrossRepository,url,title,body');
   for (const p of open.filter((x) => !x.isCrossRepository && x.headRefName !== base).slice(0, PR_MAX)) {
     const target = { kind: 'pr', pr: p.number, head: p.headRefName, url: str(p.url), title: str(p.title) };
@@ -368,6 +401,7 @@ export async function collect(cwd, { ks = keystore, now = new Date() } = {}) {
   const at = now.toISOString();
   for (const it of uniq) it.firstSeen = firstSeen.get(it.key) || at;
   dedupe(uniq);
+  autoClean(top, sd, base, lines);
   const inbox = { fetchedAt: at, repo, base, items: uniq, claims: claimsOf(open.filter(isToolPr)), notes: lines };
   writeJson(path.join(sd, 'inbox.json'), inbox);
   lines.push(`清單 ${uniq.length} 筆（main ${uniq.filter((x) => x.target.kind === 'main').length}、PR ${uniq.filter((x) => x.target.kind === 'pr').length}）`);
@@ -484,6 +518,12 @@ export async function openPr(cwd, id) {
     git(wt, ['push', 'origin', `HEAD:refs/heads/${r.branch}`]);
     url = gh(top, ['pr', 'create', '--base', r.base, '--head', r.branch, '--title', title, '--body-file', bodyFile]).trim().split(/\r?\n/).pop();
     lines.push(`已 push ${r.branch} 並開 PR：${url}`);
+    // 已合併 PR 上的 CodeRabbit 意見：先回覆附上修正 PR，等修正 PR 合併後下次 collect 才解決審查串
+    const byKey = new Map(triage.items.map((t) => [t.key, t]));
+    for (const it of r.items.filter((x) => x.src === 'coderabbit' && x.fromPr)) {
+      try { replyComment(top, it.fromPr, it.commentId, `${replyText(byKey.get(it.key))}\n\n修正 PR：${url}（合併後解決這個審查串）`); }
+      catch (e) { lines.push(`回覆 ${it.key} 失敗：${e.message}`); }
+    }
   }
   writeJson(runFile(sd, id), { ...r, status: 'done', doneAt: new Date().toISOString(), prUrl: url });
   return { code: 0, lines, url };

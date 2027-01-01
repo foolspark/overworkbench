@@ -305,6 +305,54 @@ test('沒存 key：略過 Deep Scan，表格裡有 ds: 誤報的合併 PR 留到
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test('已合併 PR 上沒解決的 CodeRabbit 意見：轉進累積組 → 修正 PR 開好先回覆附連結 → 修正 PR 合併後才解決審查串、自動清掉 worktree', async () => {
+  const { root, repo, ghDir, g } = setupRepo();
+  const recent = new Date(Date.now() - 2 * 864e5).toISOString(), old = new Date(Date.now() - 30 * 864e5).toISOString();
+  const th = (id, cid, extra) => ({ ...thread(id, cid, 'coderabbitai', extra), path: 'a.js', line: 1 });
+  fs.writeFileSync(path.join(ghDir, 'state.json'), JSON.stringify({
+    alerts: [],
+    prs: [
+      { number: 7, state: 'merged', headRefName: 'feat/done', body: '', url: 'fake://pr/7', mergedAt: recent },
+      { number: 8, state: 'merged', headRefName: 'feat/old', body: '', url: 'fake://pr/8', mergedAt: old }, // 太久以前合併：不收
+    ],
+    threads: { 7: [th('T7', 701), th('T7b', 702, { isResolved: true }), th('T7c', 703, { isOutdated: true })], 8: [th('T8', 801)] },
+  }));
+  try {
+    await withEnv({ CC_GH_BIN: path.join(DIR, 'fake-gh.cjs'), FAKE_GH_DIR: ghDir }, async () => {
+      assert.equal((await collect(repo, { ks: fakeKs(null) })).code, 0);
+      const it = view(repo).items.find((x) => x.key === 'cr:701');
+      assert.deepEqual(view(repo).items.map((x) => x.key), ['cr:701']);
+      assert.deepEqual([it.target.kind, it.fromPr, it.status], ['main', 7, 'todo']);
+
+      const s = start(repo, ['cr:701'], { date: '20270102' });
+      assert.equal(s.code, 0, s.lines.join('\n'));
+      const run = s.runs[0];
+      fs.writeFileSync(path.join(run.cwd, 'a.js'), 'fixed\n');
+      g(run.cwd, 'commit', '-am', 'fix(review): 修正');
+      writeTriage(run, [{ key: 'cr:701', verdict: 'real', reason: 'r', fixed: true, fix: '改好了' }]);
+      const r = await openPr(repo, run.id);
+      assert.equal(r.code, 0, r.lines.join('\n'));
+      let gs = ghState(ghDir);
+      assert.deepEqual(gs.replies, [{ pr: 7, commentId: 701, body: `已修正：改好了（自動修正工具）\n\n修正 PR：${r.url}（合併後解決這個審查串）` }]);
+      assert.equal(gs.threads[7][0].isResolved, false); // 修正 PR 還沒合併：先不解決
+
+      assert.equal((await collect(repo, { ks: fakeKs(null) })).code, 0);
+      assert.equal(view(repo).items.find((x) => x.key === 'cr:701').status, 'inpr');
+      assert.ok(fs.existsSync(run.cwd)); // 修正 PR 還沒合進 main：worktree 留著
+      gs.prs.find((p) => p.url === r.url).state = 'merged'; // 修正 PR 合併
+      fs.writeFileSync(path.join(ghDir, 'state.json'), JSON.stringify(gs));
+      const c = await collect(repo, { ks: fakeKs(null) });
+      assert.match(c.lines.join('\n'), /已解決 PR 7 的 CodeRabbit 意見 cr:701/);
+      assert.equal(ghState(ghDir).threads[7][0].isResolved, true);
+      assert.deepEqual(view(repo).items, []);
+      // 修正 PR 合進 main：重新整理時自動清掉 worktree
+      assert.match(c.lines.join('\n'), /已合併進 main，已清理修正/);
+      assert.ok(!fs.existsSync(run.cwd));
+      assert.deepEqual(view(repo).runs.map((x) => x.cleaned), [true]);
+    });
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test('路由：遠端裝置除了查 key 一律 403；key 只回 saved 不回值；本機存刪經假憑證庫；資料夾不存在回 400', async () => {
   const express = (await import('express')).default;
   const { default: mountCodeql } = await import('../server/routes/codeql.js');

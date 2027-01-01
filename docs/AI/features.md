@@ -263,7 +263,7 @@
 - **檔案**：`v2/core/codeql/codeql.js`；`v2/core/codeql/codeql-cli.js`；`v2/core/codeql/run.js`；`v2/server/routes/codeql.js`；`v2/web/js/codeql-map.js`；`v2/web/js/ui/codeql.js`
 - **測試**：`v2/test/codeql.test.js`
 - **文件**：`docs/AI/codeql.md`
-- **不變量**：只經 codeql-cli 的 pr 指令 push：累積組只 push fix/codeql-*，PR 組只 push 回那張開著、同 repo PR 的分支（拒絕 fork 與預設分支）；不 force push；避免重複修正：同一項同時只能在一個開著的 run 裡；已列在開著工具 PR 的表格、或 run 做完但清單還沒重抓的項目不能再勾；不同來源指同一處的合併成一項；只關閉已合併 PR 描述工具區塊裡「判為誤報」表格還列著的項目（使用者合併前刪掉的列不關）；同一個合併 PR 只處理一次，Deep Scan 項目沒 key 時留待下次；清理 worktree 先拆 node_modules 連結再 git worktree remove（不加 --force），有未 commit 的修改就拒絕；CodeRabbit key 只存系統憑證庫、只送到 api.coderabbit.ai（測試覆寫只收本機位址）；路由不回值；遠端裝置除了查 key 一律 403；測試只用假 gh（CC_GH_BIN）、本機 bare remote、本機假 CodeRabbit 與假憑證庫，不打真的 GitHub／CodeRabbit
+- **不變量**：只經 codeql-cli 的 pr 指令 push：累積組只 push fix/codeql-*，PR 組只 push 回那張開著、同 repo PR 的分支（拒絕 fork 與預設分支）；不 force push；避免重複修正：同一項同時只能在一個開著的 run 裡；已列在開著工具 PR 的表格、或 run 做完但清單還沒重抓的項目不能再勾；不同來源指同一處的合併成一項；只關閉已合併 PR 描述工具區塊裡「判為誤報」表格還列著的項目（使用者合併前刪掉的列不關）；同一個合併 PR 只處理一次，Deep Scan 項目沒 key 時留待下次；清理 worktree 先拆 node_modules 連結再 git worktree remove（不加 --force），有未 commit 的修改就拒絕；自動清理只清修正已合進預設分支的 run（放棄的、還沒合進去的留著）；已合併 PR 上的 CodeRabbit 意見轉進累積組時，審查串要等修正 PR 合併後才解決（開 PR 時只回覆附連結）；CodeRabbit key 只存系統憑證庫、只送到 api.coderabbit.ai（測試覆寫只收本機位址）；路由不回值；遠端裝置除了查 key 一律 403；測試只用假 gh（CC_GH_BIN）、本機 bare remote、本機假 CodeRabbit 與假憑證庫，不打真的 GitHub／CodeRabbit
 - **合併候選**：無
 
 ### conversations
