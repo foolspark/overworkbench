@@ -5,15 +5,16 @@
 import { $, h, icon, debounce, toast } from './util.js';
 import { bus } from './api.js';
 import { S, saveAppState, tabTui } from './store.js';
-import { activeTab, feed, pasteInto, openUploadPicker } from './tabs.js';
+import { activeTab, feed, pasteInto, openUploadPicker, openWebLink } from './tabs.js';
 import { holdToSort, flashDrop } from './ui/dragsort.js';
 import { openLayer } from './ui/layer.js';
 import { openTermText } from './termtext.js';
+import { linkAtPoint } from './chat-links.js';
 import { SOFT_KEYS, softKeySeq, createRepeater, keyboardInset, panLines, mergeSoftKeyOrder, visibleSoftKeys, normalizeSoftKeyHidden, toggleSoftKeyHidden, isDefaultSoftKeys } from './softkeys-map.js';
 
 const KEY = new Map(SOFT_KEYS.map((k) => [k.id, k]));
 const termFocused = (t) => !!t && t.pane.contains(document.activeElement);
-const keyFace = (k) => (k.icon ? icon(k.icon) : k.label);
+const keyFace = (k) => [k.label, k.icon && icon(k.icon)].filter(Boolean);
 const idList = (keys) => keys.map((k) => k.id).join();
 
 // 存鍵列設定（#55）：patch 是 { softkeyOrder?, softkeyHidden? }（null＝預設）。清單的拖曳落定、顯示切換、還原與設定頁的還原共用這一支。
@@ -206,19 +207,24 @@ function wireViewport() {
   vv.addEventListener('scroll', later);
 }
 
-// 觸控捲動：xterm 6 沒有接觸控手勢，手指在終端上滑動什麼都不會捲。這裡把單指的上下位移換成 term.scrollLines。
-// 超過門檻、而且是上下為主才接手（點一下聚焦、叫出鍵盤照常）；多指（pinch-zoom）放手不管。
-// claude 啟動時的信任提示畫在一般緩衝區、沒開滑鼠回報（實測；對話畫面在拋棄式環境進不去，沒量到）。alternate screen 沒有回看緩衝，這時只擋住頁面捲動、不送任何東西。
 const SLOP = 8;
+const TAP_MAX_MS = 500;
 function wireTouchScroll() {
   const box = $('#terms');
   let pan = null;
   const end = () => { pan = null; };
+  const openTappedLink = (e) => {
+    const press = pan; end();
+    if (!press || press.on || !e.cancelable || e.timeStamp - press.at > TAP_MAX_MS) return;
+    const url = linkAtPoint(press.t, press.x0, press.y0);
+    if (!url) return;
+    e.preventDefault();
+    openWebLink(url);
+  };
   box.addEventListener('touchstart', (e) => {
     const t = activeTab();
     const p = e.touches[0];
-    // 只在觸控裝置接手（body.touch，跟 style.css 的 touch-action 同一個條件）；滑鼠為主的觸控螢幕筆電維持原樣
-    pan = (document.body.classList.contains('touch') && e.touches.length === 1 && t && t.pane.contains(e.target)) ? { t, x0: p.clientX, y0: p.clientY, y: p.clientY, rem: 0, on: false } : null;
+    pan = (document.body.classList.contains('touch') && e.touches.length === 1 && t && t.pane.contains(e.target)) ? { t, at: e.timeStamp, x0: p.clientX, y0: p.clientY, y: p.clientY, rem: 0, on: false } : null;
   }, { passive: true });
   box.addEventListener('touchmove', (e) => {
     if (!pan) return;
@@ -226,18 +232,18 @@ function wireTouchScroll() {
     const p = e.touches[0];
     if (!pan.on) {
       const dx = Math.abs(p.clientX - pan.x0), dy = Math.abs(p.clientY - pan.y0);
-      if (dx > SLOP && dx > dy) return end(); // 左右滑不是捲動
+      if (dx > SLOP && dx > dy) return end();
       if (dy < SLOP) return;
       pan.on = true; pan.y = p.clientY;
     }
-    if (e.cancelable) e.preventDefault(); // 不讓頁面跟著動（下拉重新整理、iOS 回彈），滑完也不會被當成點一下而叫出鍵盤
+    if (e.cancelable) e.preventDefault();
     const { t } = pan;
     const screen = t.pane.querySelector('.xterm-screen');
     const n = panLines(pan, p.clientY - pan.y, screen ? screen.getBoundingClientRect().height / t.term.rows : 0);
     pan.y = p.clientY;
     if (n && t.term.buffer.active.type === 'normal') t.term.scrollLines(n);
   }, { passive: false });
-  box.addEventListener('touchend', end, { passive: true });
+  box.addEventListener('touchend', openTappedLink, { passive: false });
   box.addEventListener('touchcancel', end, { passive: true });
 }
 
