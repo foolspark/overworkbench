@@ -7,7 +7,8 @@ import { mustAnswer } from '../../brief.js';
 const one = (s) => String(s ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(' ');
 // 假設的信心標籤：待查證＝第 5 步讀不到檔的推測，開工時讀檔確認（不問人、不擋定案）
 const asmTag = (a) => (a.confidence === '待查證' ? '（開工時查證）' : `（信心：${a.confidence}）`);
-const cell = (s) => one(s).replace(/\|/g, '\\|') || '—';
+// 表格格子：反斜線與 | 都跳脫（只跳脫 | 時，原文的 \| 會變成 \\| 而被當成分隔或吃掉反斜線）；預覽器 spec-md.js 對稱還原
+const cell = (s) => one(s).replace(/[\\|]/g, (c) => '\\' + c) || '—';
 // 多段文字：保留換行，每行 trim、行首 # 跳脫成 \#（預覽器還原），連續空行壓成一行、去頭尾空行
 const paras = (s) => {
   const out = [];

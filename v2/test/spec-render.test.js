@@ -356,3 +356,16 @@ test('AC5.3 第 5 步提示詞要求 AC 範例只引用掃描事實', () => {
   assert.ok(p.includes('只能引用掃描結果'));
   assert.ok(p.includes('不寫死行號'));
 });
+
+test('renderSpec：表格格子裡的反斜線也跳脫，預覽還原成原文', () => {
+  const s = spec();
+  s.impactMap[0].contact = 'x\\|y';
+  s.impactMap[0].where = 'C:\\a\\';
+  const run = { input: { ticketId: 'T-1', raw: 'r', mode: 'gate', model: 'opus', source: {} }, steps: { classify: { out: { title: 't', type: 'bug', sizeGuess: 'S' } }, scan: { out: { size: 'M', clarity: '清楚', costOfError: '貴' } } }, decisions: [] };
+  const md = renderSpec(run, s, { meta: { version: 'v1', date: '2026-11-06', head: 'abc1234' } });
+  assert.ok(md.includes('x\\\\\\|y'));
+  assert.ok(md.includes('C:\\\\a\\\\ |'));
+  const html = mdToHtml(md);
+  assert.ok(html.includes('<td>x\\|y</td>'));
+  assert.ok(html.includes('<td>C:\\a\\</td>'));
+});
