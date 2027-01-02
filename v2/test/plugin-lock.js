@@ -4,10 +4,11 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { FEATURES_ROOT, MARKETPLACE_ROOT } from '../core/plugin-roots.js';
 import { fileURLToPath } from 'node:url';
 
-export const PLUGINS_DIR = fileURLToPath(new URL('../plugins/', import.meta.url));
-export const LOCK_FILE = path.join(PLUGINS_DIR, 'manifest-lock.json');
+export const PLUGINS_DIR = FEATURES_ROOT;
+export const LOCK_FILE = path.join(MARKETPLACE_ROOT, 'manifest-lock.json');
 const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
 export const manifestHash = (m) => { const { version, ...rest } = m; return crypto.createHash('sha256').update(JSON.stringify(canon(rest))).digest('hex').slice(0, 16); };
 export function readManifests(root = PLUGINS_DIR) {

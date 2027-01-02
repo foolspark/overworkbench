@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DATA_DIR, folderOf } from '../core/paths.js';
-import { saveResult, readLatest, readPrev, isResultName, prune, triageKey } from '../core/triage.js';
+import { saveResult, readLatest, readPrev, isResultName, prune, triageKey } from '../../features/handoff/lib/triage.js';
 
 const mk = (dir, at, status = 'pending') => ({
   version: 1, dir, key: triageKey(dir), at, snapshot: {}, classified: [], trimmed: false, ai: { status },
@@ -27,7 +27,7 @@ test('AC12.1 結果檔依時間戳命名存在 triage 子目錄、帶 file 時�
   const latest = await readLatest(dir);
   assert.equal(latest.file, file);
   assert.equal(latest.result.ai.status, 'ok');
-  const src = fs.readFileSync(fileURLToPath(new URL('../core/triage.js', import.meta.url)), 'utf8');
+  const src = fs.readFileSync(fileURLToPath(new URL('../../features/handoff/lib/triage.js', import.meta.url)), 'utf8');
   assert.match(src, /writeTextAtomic\(/);
   // 沒有結果時
   assert.deepEqual(await readLatest(path.join(dir, 'none')), { file: null, result: null });

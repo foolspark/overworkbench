@@ -158,9 +158,36 @@ test('openTerminal（macOS）：osascript＋macTerminalArgs、以結束碼判斷
 test('AC1.2：TermManager 不再直接引用 claude 的 bin／env／relay，也沒有 extraArgs', () => {
   const src = fs.readFileSync(fileURLToPath(new URL('../core/pty.js', import.meta.url)), 'utf8');
   for (const re of [/claudeBin/, /interactiveEnv/, /relayArgs/, /extraArgs/, /from '\.\/claude\.js'/, /from '\.\/ctxwin\.js'/]) assert.doesNotMatch(src, re);
-  for (const f of ['../core/account.js', '../core/plugins.js', '../core/feedback.js', '../server/index.js', '../server/routes/misc.js']) {
+  for (const f of ['../core/account.js', '../core/plugins.js', '../core/feedback.js', '../server/index.js', '../server/wshub.js', '../server/watchhub.js', '../server/routes/misc.js']) {
     const s = fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
     assert.doesNotMatch(s, /import \{[^}]*\b(claudeBin|interactiveEnv|relayArgs|openExternal)\b[^}]*\} from '[^']*claude\.js'/, f);
     assert.doesNotMatch(s, /import \{[^}]*\brelayArgs\b/, f);
   }
+});
+
+test('AC7.6 claude adapter 的 account 轉接成員通過 checkShape', async () => {
+  const ad = agents.get('claude');
+  assert.ok(ad.account && typeof ad.account === 'object', 'claude adapter 有 account 成員');
+  for (const k of ['status', 'login', 'logout', 'test']) assert.ok(k === 'login' ? ad.account.login && Array.isArray(ad.account.login.args) : typeof ad.account[k] === 'function', `account.${k}`);
+  // checkShape：用同一份 adapter 再註冊一個換 id 的副本，形狀檢查要過（id 不重複）
+  const off = agents.register({ ...ad, id: 'claude-shape-probe' });
+  off();
+  // status：注入假的 core/account 函式（不碰登錄檔、不 spawn claude）
+  const calls = [];
+  const fakeAcc = {
+    envScopes: async () => ({ User: { CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-' + 'a'.repeat(30) }, Machine: {}, Process: {} }),
+    readEnvScopes: async () => ({}),
+    envFor: (mode) => ({ mode }),
+    authStatus: async (env, { signal } = {}) => { calls.push({ env, signal }); return { loggedIn: true, authMethod: 'oauth_token' }; },
+    countClaudeProcs: async () => 2,
+    tokenInfo: (v) => (v ? { set: true } : { set: false }),
+  };
+  const ac = new AbortController();
+  const r = await ad.account.status({ bin: '/x/claude', env: {}, signal: ac.signal, deps: { account: fakeAcc, setAt: '2026-01-01T00:00:00.000Z' } });
+  for (const k of ['token', 'stale', 'procs', 'effective', 'tokenDates']) assert.ok(k in r, `status 回的物件含 ${k}`);
+  assert.equal(r.procs, 2);
+  assert.equal(r.effective.loggedIn, true);
+  assert.equal(r.tokenDates.setAt, '2026-01-01T00:00:00.000Z');
+  assert.ok(r.tokenDates.expiresAt, 'expiresAt 有值');
+  assert.equal(calls[0].signal, ac.signal, 'signal 傳到 authStatus');
 });

@@ -1,4 +1,4 @@
-// node --test v2/test/spec-card.test.js — CC-95 ②：全自動開發派工卡（core/spec/card.js＋card-cli.js）。
+// node --test v2/test/spec-card.test.js — CC-95 ②：全自動開發派工卡（core/spec/toolchain/card.js＋card-cli.js）。
 // spec md 由 renderSpec 產生（守住產生器與切卡的格式一致），專案是拋棄式 git repo，內容全是假的。
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
 import { test, before, after } from 'node:test';
@@ -9,10 +9,11 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { noFile } from './history-skip.js';
-import { toolPaths, parseSpec, parseWhere, guardList, guardHits, buildCard, parseHunks, mapLine, blockRange, excerptsFor, cardPath, writeCard, modelHint } from '../core/spec/card.js';
-import { renderSpec } from '../core/spec/render.js';
+import { toolPaths, parseSpec, parseWhere, guardList, guardHits, buildCard, parseHunks, mapLine, blockRange, excerptsFor, cardPath, writeCard, modelHint } from '../core/spec/toolchain/card.js';
+import { renderSpec } from '../core/spec/flow/render.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'spec', 'card-cli.js');
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const GUARDS = path.join(path.dirname(CLI), 'guards-cli.js');
 const ID = 'T-9';
 const plan = {
@@ -304,9 +305,9 @@ test('CC-103 guards-cli：印機器可讀清單；--files／--diff 列出碰到�
   assert.equal(spawnSync(process.execPath, [GUARDS], { encoding: 'utf8' }).status, 1);
 });
 
-// CC-95 ⑥：切片子代理定義（core/spec/agent.js），裝在拋棄式家目錄
+// CC-95 ⑥：切片子代理定義（core/spec/toolchain/agent.js），裝在拋棄式家目錄
 test('CC-95 ⑥ 切片子代理：沒裝就寫、相同不重寫、舊版覆寫、使用者同名檔不動', async () => {
-  const { ensureSliceAgent, agentMd, SLICE_AGENT } = await import('../core/spec/agent.js');
+  const { ensureSliceAgent, agentMd, SLICE_AGENT } = await import('../core/spec/toolchain/agent.js');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-agent-'));
   try {
     const f = path.join(home, 'agents', `${SLICE_AGENT}.md`);
@@ -327,9 +328,50 @@ test('CC-95 ⑥ 切片子代理：沒裝就寫、相同不重寫、舊版覆寫�
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
+// T-039 S4（AC2.2）：agent.js 搬進 toolchain/ 後，hook 路徑仍指回根目錄的 slice-guard.js（拋棄式 CC_HOME）
+test('AC2.2 toolchain/agent.js 寫入的 slice-guard 路徑不變', async () => {
+  const { ensureSliceAgent, SLICE_AGENT } = await import('../core/spec/toolchain/agent.js');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-agent22-'));
+  // 檢查實際傳給 ensureSliceAgent 的 home（全域 CC_HOME 可能是使用者另設的拋棄式目錄，這裡不用它）
+  assert.notEqual(path.resolve(home), path.resolve(os.homedir(), '.claude'), '傳入的 home 是拋棄式目錄，不碰真家目錄');
+  try {
+    assert.equal(ensureSliceAgent(home), 'cc-slice');
+    const f = path.join(home, 'agents', `${SLICE_AGENT}.md`);
+    const md = fs.readFileSync(f, 'utf8');
+    const m = md.match(/command: 'node "([^"]+)"'/);
+    assert.ok(m, 'frontmatter 有 hook 指令');
+    assert.ok(m[1].endsWith('/v2/core/spec/slice-guard.js'), m[1]);
+    assert.ok(!m[1].includes('/toolchain/'), '不含 /toolchain/');
+    assert.equal(m[1], path.resolve(REPO_ROOT, 'v2/core/spec/slice-guard.js').replace(/\\/g, '/'), '解析出的絕對路徑逐字守住');
+    assert.ok(fs.existsSync(m[1]), 'slice-guard.js 存在');
+    const t0 = fs.statSync(f).mtimeMs;
+    assert.equal(ensureSliceAgent(home), 'cc-slice');
+    assert.equal(fs.statSync(f).mtimeMs, t0, '內容沒變不重寫（mtime 不變）');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+// T-039 S4（AC2.1）：card.js 搬進 toolchain/ 後，toolPaths 退路仍指回 v2/core/spec 根目錄的九支 CLI
+test('AC2.1 toolchain/card.js 的 toolPaths 退路指回 v2/core/spec 根目錄', () => {
+  const names = ['preflight', 'evidence', 'related', 'ask', 'commit', 'finish', 'guards', 'shot-unity', 'report'];
+  const keys = ['preflightCli', 'evidenceCli', 'relatedCli', 'askCli', 'commitCli', 'finishCli', 'guardsCli', 'shotUnityCli', 'reportCli'];
+  const p = toolPaths(null);
+  keys.forEach((k, i) => {
+    const want = path.resolve(REPO_ROOT, 'v2/core/spec', `${names[i]}-cli.js`).replace(/\\/g, '/');
+    assert.equal(p[k], want, k);
+    assert.ok(!p[k].includes('/toolchain/'), `${k} 不該含 /toolchain/`);
+    assert.ok(fs.existsSync(p[k]), `${k} 檔案存在`);
+  });
+  assert.equal(toolPaths({}).preflightCli, p.preflightCli);
+  // 邊界：meta.tools 有給就照 meta，不走退路
+  const q = toolPaths({ preflightCli: '/x/pre.js', reportCli: '/x/rep.js' });
+  assert.equal(q.preflightCli, '/x/pre.js');
+  assert.equal(q.reportCli, '/x/rep.js');
+  assert.equal(q.evidenceCli, p.evidenceCli, '沒給的 key 仍走退路');
+});
+
 // T-033 回顧：派工卡的指令規則被違反（沒帶 timeout 被移到背景→sleep 輪詢、git checkout、拿掉 skip 硬跑），改由 cc-slice 的 PreToolUse hook 機械強制
 test('切片守門：frontmatter 掛 PreToolUse hook 指向 slice-guard.js', async () => {
-  const { agentMd } = await import('../core/spec/agent.js');
+  const { agentMd } = await import('../core/spec/toolchain/agent.js');
   const md = agentMd();
   assert.match(md, /^hooks:\n {2}PreToolUse:\n {4}- matcher: "Bash\|PowerShell"$/m);
   const m = md.match(/command: 'node "([^"]+)"'/);

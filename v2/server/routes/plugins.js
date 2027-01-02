@@ -18,7 +18,7 @@ export default function mount(app, { jobs, broadcast, isRemote, remote, quota, s
     const st = isEnabled(await settings.get(), 'claude') ? await plugins.claudeStatus({ signal, fresh: !!req.query.fresh }) : null;
     if (signal.aborted) return;
     const se = await settings.get();
-    res.json({ ok: true, base: se.pluginBase, marketplace: plugins.MARKETPLACE, root: plugins.PLUGINS_ROOT,
+    res.json({ ok: true, base: se.pluginBase, marketplace: plugins.MARKETPLACE, root: plugins.MARKETPLACE_ROOT,
       list: plugins.registry.list().map((m) => ({ ...m, on: plugins.registry.active(se, m), claudeStatus: st ? st[m.id] || null : m.claude ? CLAUDE_OFF_STATUS : null })) });
   });
 
@@ -33,6 +33,8 @@ export default function mount(app, { jobs, broadcast, isRemote, remote, quota, s
     if (id === REMOTE_ID && isRemote(req)) return res.status(403).json({ ok: false, error: '遠端存取的開關只能在這台電腦上操作' });
     // 「用量額度」的開關＝同意讀這台電腦的登入 token（macOS 可能跳 Keychain 視窗在這台電腦上）：同樣只能在這台電腦上動
     if (id === QUOTA_ID && isRemote(req)) return res.status(403).json({ ok: false, error: '用量額度的開關只能在這台電腦上操作' });
+    // 核心級（tier=core，T-038 O-15）：使用者不能關；放在遠端 403 之後，原有的 403 照舊
+    if (m.tier === 'core') return res.status(400).json({ error: 'core-locked' });
     const on = m.explicit ? req.body?.on === true : !!req.body?.on; // 必須明確打開的插件只認布林 true（"false" 這類字串不算開）
     // 宣告的 agent 一個都沒啟用（claude 關掉時的 claude 專屬插件，D20）：不讓打開——畫面上的開關是停用的，這裡只擋直接打 API 的（關掉照常可以）
     if (on) { const no = declGate(m, null, await settings.get(), m.name); if (no) return res.json(no); }

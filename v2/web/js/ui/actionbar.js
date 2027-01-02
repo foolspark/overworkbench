@@ -16,7 +16,7 @@ export function renderActionbar() {
   const pins = S.actions.pins.map((id) => byId.get(id)).filter(Boolean);
   $('#actionbar').replaceChildren(
     ...pins.map((a) => {
-      const b = h('button', { title: (a.desc ? a.desc + '\n' : '') + (a.text || '').slice(0, 300) + (a.submit === false ? '\n（只填入、不送出）' : '') + '\n（桌面版面：長按可左右拖曳調整順序；手機版面到「更多」裡排）', on: { click: () => runAction(a) } }, actionLabel(a));
+      const b = h('button', { title: (a.desc ? a.desc + '\n' : '') + (a.text || '').slice(0, 300) + (a.submit === false ? '\n（只填入、不送出）' : '') + '\n（桌面版面：長按可左右拖曳調整順序；手機版面到「更多」裡排）', on: { click: () => runAction(a) } }, actionLabel(a)); // 使用計數在共用的 runAction() 記（D7），這裡不另記
       b.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         menu(e.clientX, e.clientY, [

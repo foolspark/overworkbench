@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../core/spec/store.js';
-import { createEngine } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
+import { createEngine } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let tmp, project;
@@ -77,4 +77,51 @@ test('CC-62 runner 沒回報 token 時那一筆記 null，不當成 0', async ()
   assert.equal(c.in, null);
   assert.equal(c.out, null);
   assert.equal(r.steps.classify.tokensUnknown, true);
+});
+
+// T-039 AC3.1：回合用完（MAX_TURNS）也花了 token，run.tokens 要跟 run.calls 那一筆一致
+function maxTurnsSetup(tokens) {
+  const store = createStore(path.join(tmp, `data-${Math.random().toString(36).slice(2)}`));
+  let n = 0;
+  const fake = async (o) => {
+    if (n++ === 0) throw Object.assign(new Error('回合用完'), { code: 'MAX_TURNS', tokens, cost: 0.25, turns: 5 });
+    return runClaude(o);
+  };
+  return { store, engine: createEngine({ store, runClaude: fake }), calls: () => n };
+}
+async function firstFailed(store, engine, id) {
+  for (let i = 0; i < 3000; i++) {
+    const r = store.loadRun(id);
+    if (r.status !== 'running' && !engine.active.has(id)) return r;
+    await new Promise((s) => setTimeout(s, 15));
+  }
+  throw new Error('run 沒有結束');
+}
+
+test('AC3.1 MAX_TURNS 時 run.tokens 補記該次 token', async () => {
+  const { store, engine, calls } = maxTurnsSetup({ in: 700, out: 70 });
+  const run = engine.start({ raw: '加一個按鈕', project, ticketId: 'T-003', mode: 'gate' });
+  const r = await firstFailed(store, engine, run.id);
+  assert.equal(calls(), 1, '只呼叫一次就停');
+  assert.equal(r.calls.length, 1, '呼叫次數不變');
+  assert.deepEqual(r.tokens, { in: 700, out: 70 }, 'run.tokens 含 e.tokens');
+  assert.equal(r.calls[0].output, 70, '和 run.calls 那一次一致');
+  assert.equal(r.cost, 0.25);
+  assert.deepEqual(r.steps[r.calls[0].step].tokens, { in: 700, out: 70 }, '步驟也記一次，不重複');
+});
+
+test('AC3.1 邊界：e.tokens 是 null → run.tokens 不變、不丟例外', async () => {
+  const { store, engine } = maxTurnsSetup(null);
+  const run = engine.start({ raw: '加一個按鈕', project, ticketId: 'T-004', mode: 'gate' });
+  const r = await firstFailed(store, engine, run.id);
+  assert.equal(r.calls.length, 1);
+  assert.equal(r.tokens, undefined, 'run.tokens 不變');
+});
+
+test('AC3.1 邊界：正常路徑 token 只加一次，不重複', async () => {
+  const { store, engine } = setup(() => ({ in: 100, out: 10 }));
+  const run = engine.start({ raw: '加一個按鈕', project, ticketId: 'T-005', mode: 'auto' });
+  const r = await settle(store, engine, run.id);
+  const per = Object.values(r.steps).flatMap((st) => st.calls || []).reduce((a, c) => a + c.out, 0);
+  assert.equal(r.tokens.out, per, "run 合計＝每次呼叫各加一次");
 });

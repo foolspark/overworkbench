@@ -1,4 +1,4 @@
-// node --test v2/test/spec-report-theme.test.js — 開發報告的版面範本（core/spec/report-theme.js＋report-theme-cli.js）。
+// node --test v2/test/spec-report-theme.test.js — 開發報告的版面範本（core/spec/report/report-theme.js＋report-theme-cli.js）。
 // 守住：產生器輸出用到範本的每個 class 與 id（走樣檢查）、報告嵌的範本抽得回來、--from 只寫到 CC_REPORT_THEME_DIR 指的暫存資料夾。
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
 import { test, after } from 'node:test';
@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { extractTheme, cssClasses, jsRefs, themeDrift, sampleReport, readTheme } from '../core/spec/report-theme.js';
+import { extractTheme, cssClasses, jsRefs, themeDrift, sampleReport, readTheme } from '../core/spec/report/report-theme.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'spec', 'report-theme-cli.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-report-theme-'));
@@ -18,6 +18,31 @@ const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding:
 test('走樣檢查：範本用到的 class 與 id，示範報告都有', () => {
   const d = themeDrift({ ...readTheme(), html: sampleReport() });
   assert.deepEqual(d, { css: [], jsIds: [], jsClasses: [] });
+});
+
+test('報告頁 JS：網址 hash、搜尋字、切片名組進 innerHTML 前先跳脫（CodeQL xss-through-dom）', () => {
+  const js = readTheme().js;
+  const line = js.split(/\r?\n/).find((l) => l.startsWith('const esc='));
+  assert.ok(line, '範本有 esc');
+  const esc = new Function(`${line};return esc`)();
+  assert.equal(esc(`<img src=x onerror="a('1')">&`), '&lt;img src=x onerror=&quot;a(&#39;1&#39;)&quot;&gt;&amp;');
+  for (const raw of [`'+F.q+'`, `'+F.ac+'`, `'+F.slice+'</b>`, `'+F.type)`, `'+sname[sl]+'`, `'+c.dataset.slice+'）`]) assert.ok(!js.includes(raw), `沒跳脫：${raw}`);
+  assert.ok(js.includes(`esc(F.q)`) && js.includes(`esc(sl+' '+sname[sl])`));
+});
+
+test('報告頁 JS：apply() 把切片名寫進麵包屑前先跳脫（含 HTML 字元的切片名不會變成標記）', () => {
+  const evil = `<img src=x onerror="a(1)">`;
+  const el = () => ({ classList: { toggle() {} }, style: {}, dataset: {}, innerHTML: '', textContent: '' });
+  const els = { '#crumb': el(), '#none': el(), '#cnt-acs': el(), '.all': el(), '.sg[data-slice="S1"] .sl': { ...el(), title: evil } };
+  const document = { documentElement: { dataset: {}, style: { setProperty() {} } }, querySelector: (q) => els[q] || null, querySelectorAll: () => [], getElementById: () => null };
+  const page = new Function('document', 'localStorage', 'matchMedia', 'addEventListener', 'history', 'location',
+    `${readTheme().js}
+;return { F, apply };`)(document, undefined, () => ({ matches: false }), () => {}, { replaceState() {} }, { hash: '', pathname: '/' });
+  page.F.slice = 'S1';
+  page.apply();
+  const crumb = els['#crumb'].innerHTML;
+  assert.ok(!crumb.includes('<img'), `麵包屑有未跳脫的標記：${crumb}`);
+  assert.ok(crumb.includes('&lt;img src=x onerror=&quot;a(1)&quot;&gt;'), crumb);
 });
 
 test('產生的報告嵌著範本，抽回來和範本檔一樣', () => {

@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { impactPaths, inScope, normPath, gitPaths, matchGitPath } from './scope.js';
+import { impactPaths, inScope, normPath, gitPaths, matchGitPath } from './toolchain/scope.js';
 
 const list = (x) => (Array.isArray(x) ? x : x == null || x === '' ? [] : [x]);
 const str = (x) => (x == null ? '' : String(x));

@@ -1,5 +1,6 @@
 // node --test v2/test/spec-pipeline.test.js — 端到端：真的 spawn 假 claude（spec-fake-claude.js），在拋棄式 git 專案跑完整流程。共用設定在 spec-pipeline-setup.js。
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
+import { fileURLToPath } from 'node:url';
 import { test, assert, fs, os, path, createStore, createEngine, suggestTicketId, ymd, runClaude, SCAN_ANGLES, tmp, project, store, engine, argsLog, promptLog, setClaudeHook, setEnv, until, input, readLog, settle, finish, doneRun, changelog, TEXT, adjustDone, rejects } from './spec-pipeline-setup.js';
 
 test('關鍵題才停：一次問完只停必答題，草案與審查停一次給人看，繼續後寫出 spec', async () => {
@@ -201,4 +202,94 @@ test('AC2.3 缺 source 警告不觸發修訂', async () => {
   assert.deepEqual([r.steps.spec.rounds.length, r.steps.spec.passed], [1, true], 'T-016：⚠ 不算不過，第 5 步一輪就過');
   assert.ok(r.steps.spec.log.some((l) => l.text === '第 1 輪通過'));
   assert.ok(r.steps.plan.log.some((l) => l.text === '審查全部通過，不需修訂'));
+});
+
+// ── T-039 AC3.6：引擎所有存檔路徑保留磁碟上的 devCost（usage-cli 在引擎之外寫它）──
+const DEV = { at: '2026-12-02T00:00:00.000Z', rounds: 2, sessions: ['a', 'b'], agent: 'claude', complete: true, slices: [{ id: 'S1', calls: 3, input: 1, cacheWrite: 2, cacheRead: 3, output: 4, total: 10 }], main: { calls: 1 }, finish: { calls: 2 }, unassigned: { calls: 0 } };
+const runJson = (id) => path.join(store.dataDir, 'runs', id, 'run.json');
+const onDisk = (id) => JSON.parse(fs.readFileSync(runJson(id), 'utf8'));
+const putDev = (id, dev = DEV) => { const r = onDisk(id); r.devCost = dev; fs.writeFileSync(runJson(id), JSON.stringify(r, null, 1)); };
+// 引擎手上拿到的是沒有 devCost 的舊 run：讀檔時拿掉它，模擬「記憶體 run 在 usage-cli 寫入前就讀進來」
+const stripped = () => {
+  const strip = (r) => { if (r) delete r.devCost; return r; };
+  const s = Object.create(store);
+  s.loadRun = (id) => strip(store.loadRun(id));
+  s.listRuns = () => store.listRuns().map(strip);
+  return s;
+};
+
+test('AC3.6 mergeDevCost：磁碟有 devCost 就設到 run 並回傳同一個物件；沒有或讀不到原樣回傳；不寫檔', () => {
+  const r = { id: 'mdc-1', steps: {}, status: 'done' };
+  store.saveRun({ ...r });
+  putDev('mdc-1');
+  const before = fs.readFileSync(runJson('mdc-1'), 'utf8');
+  assert.equal(store.mergeDevCost(r), r);
+  assert.deepEqual(r.devCost, DEV);
+  assert.equal(fs.readFileSync(runJson('mdc-1'), 'utf8'), before, '不寫檔');
+  const plain = { id: 'mdc-2', steps: {} };
+  store.saveRun({ ...plain });
+  const snap = JSON.stringify(plain);
+  assert.equal(store.mergeDevCost(plain), plain);
+  assert.equal(JSON.stringify(plain), snap, '磁碟沒有 devCost：不動');
+  const none = { id: 'mdc-nofile', steps: {} };
+  assert.equal(store.mergeDevCost(none), none);
+  assert.ok(!('devCost' in none), '讀檔失敗：不動');
+  const bad = { id: '../x' };
+  assert.equal(store.mergeDevCost(bad), bad);
+});
+
+test('AC3.6 drive：每一步和 finally 的存檔都保留磁碟上的 devCost；沒有 devCost 的 run 存檔不多出 devCost 鍵', async () => {
+  setEnv({ FAKE_EASY: '1' });
+  let injected = false;
+  setClaudeHook((o) => {
+    if (!injected) { injected = true; for (const r of store.listRuns()) if (r.input?.ticketId === 'T-801') putDev(r.id); }
+    return runClaude(o);
+  });
+  try {
+    const run = engine.start(input('auto', { ticketId: 'T-801' }));
+    const r = await until(run.id, (x) => x.status === 'done' || x.status === 'error');
+    assert.equal(r.status, 'done', r.error);
+    assert.deepStrictEqual(onDisk(run.id).devCost, DEV);
+  } finally { setClaudeHook(null); }
+  const r2 = await doneRun({ ticketId: 'T-802' });
+  assert.ok(!('devCost' in onDisk(r2.id)), '沒有 devCost 的 run 存檔後仍沒有這個鍵');
+});
+
+test('AC3.6 引擎所有存檔路徑保留磁碟上的 devCost（recover、取消、只換基準）：手上的 run 沒有 devCost，存檔後磁碟上的 devCost 仍在', async () => {
+  const s = stripped();
+  const events = [];
+  const eng = createEngine({ store: s, runClaude, emit: (e) => events.push(e) });
+  // 取消（等待中）
+  setEnv({});
+  const w = engine.start(input('gate', { ticketId: 'T-803' }));
+  await until(w.id, (x) => x.status === 'waiting');
+  putDev(w.id);
+  eng.cancel(w.id);
+  assert.equal(onDisk(w.id).status, 'cancelled');
+  assert.deepStrictEqual(onDisk(w.id).devCost, DEV, '取消');
+  // recover：running 的殘留紀錄
+  store.saveRun({ ...onDisk(w.id), status: 'running', error: null });
+  putDev(w.id);
+  eng.recover();
+  assert.equal(onDisk(w.id).status, 'error');
+  assert.deepStrictEqual(onDisk(w.id).devCost, DEV, 'recover');
+  // 只換基準（judgeRun 之後的存檔走同一個 push 出口）：done 的 run
+  const d = await doneRun({ ticketId: 'T-804' });
+  putDev(d.id);
+  events.length = 0;
+  eng.rebaseOnly(d.id, { base: d.result.head, head: 'f'.repeat(40) });
+  assert.equal(onDisk(d.id).result.head, 'f'.repeat(40));
+  assert.deepStrictEqual(onDisk(d.id).devCost, DEV, '只換基準');
+  assert.deepEqual(events.filter((e) => e.type === 'run').map((e) => [e.type, !!e.noSync]), [['run', true]], 'WS 推播次數與 noSync 照舊');
+});
+
+test('AC3.6 原始碼斷言：pipeline 只有 save() 包裝直接呼叫 store.saveRun，且先呼叫 mergeDevCost；usage-cli 不呼叫 mergeDevCost；路由存檔點都先保留', () => {
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const src = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+  const p = src('v2/core/spec/flow/pipeline.js');
+  assert.equal((p.match(/store\.saveRun\(/g) || []).length, 1, 'pipeline 只剩 save() 包裝一處');
+  assert.match(p, /store\.mergeDevCost\?\.\(run\);\s*store\.saveRun\(run\);/);
+  assert.ok(!/mergeDevCost/.test(src('v2/core/spec/usage-cli.js').replace(/\/\/.*$/gm, '')), 'usage-cli 寫 devCost 時不呼叫 mergeDevCost');
+  const sv = src('features/spec/server/spec.js');
+  assert.equal((sv.match(/store\.saveRun\(run\)/g) || []).length, (sv.match(/store\.mergeDevCost\(run\); store\.saveRun\(run\)/g) || []).length, '路由每個整份存檔點都先 mergeDevCost');
 });

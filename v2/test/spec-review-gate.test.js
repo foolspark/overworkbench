@@ -9,9 +9,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../core/spec/store.js';
-import { createEngine, roundPass, refIds, trimEdges, scopeLate, EDGE_MAX } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
-import { CHECKLIST, reviewPrompt } from '../core/spec/prompts.js';
+import { createEngine, roundPass, refIds, trimEdges, scopeLate, EDGE_MAX } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
+import { CHECKLIST, reviewPrompt } from '../core/spec/flow/prompts.js';
 import { upsertSpecTicket } from '../core/issues.js';
 import { reviewWaitHtml, unpassed, doneToastText } from '../web/js/spec-metrics-map.js';
 
@@ -265,7 +265,7 @@ test('AC5.5 停下時的等待卡', () => {
   const src = fs.readFileSync(path.join(HERE, '..', 'web', 'js', 'ui', 'spec.js'), 'utf8');
   assert.match(src, /act\('review', \{ choice: 'again'/);
   assert.match(src, /act\('review', \{ choice: 'write'/);
-  const route = fs.readFileSync(path.join(HERE, '..', 'server', 'routes', 'spec.js'), 'utf8');
+  const route = fs.readFileSync(path.join(HERE, '..', '..', 'features', 'spec', 'server', 'spec.js'), 'utf8');
   assert.match(route, /action === 'review'/);
 });
 

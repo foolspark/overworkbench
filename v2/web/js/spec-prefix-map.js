@@ -1,5 +1,5 @@
 // spec-prefix-map.js — 需求規格表單的專案編號前綴（CC-49）純邏輯。不碰 DOM，node 測試直接載入。
-// 格式規則同 core/spec/prefix.js 的 PREFIX_RE（前端先擋一次，伺服器照樣再驗）。
+// 格式規則同 core/spec/flow/prefix.js 的 PREFIX_RE（前端先擋一次，伺服器照樣再驗）。
 
 const PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,11}$/;
 

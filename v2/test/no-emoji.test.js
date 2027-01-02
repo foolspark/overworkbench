@@ -23,8 +23,8 @@ function walk(dir) {
     return /\.(js|css|html)$/.test(d.name) && !SKIP.has(d.name) ? [p] : [];
   });
 }
-const sources = () => [...walk(WEB), ...fs.readdirSync(path.join(ROOT, 'plugins'), { withFileTypes: true })
-  .filter((d) => d.isDirectory()).map((d) => path.join(ROOT, 'plugins', d.name, 'plugin.json')).filter((p) => fs.existsSync(p))];
+const sources = () => [...walk(WEB), ...fs.readdirSync(path.join(ROOT, '..', 'features'), { withFileTypes: true })
+  .filter((d) => d.isDirectory()).map((d) => path.join(ROOT, '..', 'features', d.name, 'plugin.json')).filter((p) => fs.existsSync(p))];
 
 test('前端、插件 manifest、內建動作沒有 emoji 或單色圖示符號（emoji-ok 註記的行除外）', () => {
   const hits = [];

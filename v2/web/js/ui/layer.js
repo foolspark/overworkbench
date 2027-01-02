@@ -1,6 +1,7 @@
 // layer.js — 圖層堆疊（關上層回到下一層，不會一路退回主畫面）、對話框、右鍵選單。
 import { $, h, icon, withIcon } from '../util.js';
 import { leave } from '../leave.js';
+import { track } from '../track.js';
 
 const stack = [];
 export const hasLayer = () => stack.length > 0 || !!openMenu;
@@ -8,7 +9,9 @@ export const hasLayer = () => stack.length > 0 || !!openMenu;
 // beforeClose()：回傳 false 可阻止關閉（例：編輯中未存檔）
 // icon：標題前的 SVG 圖示名稱（見 util.js icon()）
 // sheet：手機版面改成貼底的底部面板（.layer.sheet，高度依內容、太多才接近滿版、點背景關閉；#58）。桌面照常是置中的對話框
-export function openLayer({ title = '', icon: ic = '', wide = false, cls = '', sheet = false, headExtra = null, beforeClose = null, onClose = null } = {}) {
+// track（選用，T-034 R8）：使用計數 id，只給沒經過已計數入口的開啟路徑（面板內子視窗、右鍵選單打開的層）；沒帶就不記，不拿 title 當 id
+export function openLayer({ title = '', icon: ic = '', wide = false, cls = '', sheet = false, headExtra = null, beforeClose = null, onClose = null, track: tid = null } = {}) {
+  if (tid) track(tid);
   const body = h('div.box-b');
   const foot = h('div.box-f.hide');
   const titleEl = h('div.bt');
@@ -64,7 +67,8 @@ export function ask({ title = '確認', icon: ic = '', message = '', input = nul
 }
 export const confirmBox = (message, opts = {}) => ask({ title: opts.title || '確認', message, ...opts }).then((v) => v === true);
 
-// 右鍵選單：items = [{label, icon, fn, danger, disabled, hint, cur, note} | 'sep']；icon 為 SVG 圖示名稱
+// 右鍵選單：items = [{label, icon, fn, danger, disabled, hint, cur, note, track} | 'sep']；icon 為 SVG 圖示名稱
+// track（選用，T-034 R8）：點了這一項時記的使用計數 id；沒帶就不記
 // hint：靠右的淡色小字（例「離線」）；cur：目前選中的那一項；note：只是一句說明（配 disabled）
 // side：{ icon, title, fn } 同一列尾端另一顆只有圖示的按鈕（例：切換電腦的「在新視窗開啟」），點它不觸發整列的 fn
 // anchor（選用）：打開選單的那顆按鈕。再點同一顆＝收起（toggleMenu），不會關掉又馬上重開
@@ -87,7 +91,7 @@ export function menu(x, y, items, { anchor = null } = {}) {
   for (const it of items) {
     if (!it) continue;
     if (it === 'sep') { m.append(h('hr')); continue; }
-    const b = h('button', { class: [it.danger && 'danger', it.cur && 'cur', it.note && 'note', it.hint && 'has-hint'].filter(Boolean).join(' '), disabled: !!it.disabled, on: { click: () => { closeMenu(); it.fn(); } } },
+    const b = h('button', { class: [it.danger && 'danger', it.cur && 'cur', it.note && 'note', it.hint && 'has-hint'].filter(Boolean).join(' '), disabled: !!it.disabled, on: { click: () => { closeMenu(); if (it.track) track(it.track); it.fn(); } } },
       it.icon ? withIcon(it.icon, it.label) : it.label, it.hint && h('span.mhint', it.hint));
     const sd = it.side;
     m.append(sd ? h('div.mrow', b, h('button.mside', { title: sd.title || '', 'aria-label': sd.title || '', disabled: !!it.disabled, on: { click: () => { closeMenu(); sd.fn(); } } }, icon(sd.icon))) : b);

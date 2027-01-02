@@ -1,0 +1,800 @@
+{
+  "hello": {
+    "t": "hello",
+    "pty": true,
+    "ptyMode": "inproc",
+    "ptyReason": "default",
+    "terms": []
+  },
+  "startNew": [
+    {
+      "t": "started",
+      "ref": 1,
+      "term": {
+        "id": "T1",
+        "sessionId": "S-new",
+        "cwd": "<HOME>/work/p",
+        "title": "新對話",
+        "model": "opus",
+        "startedAt": "<n>",
+        "alive": true,
+        "exitCode": null,
+        "agent": "claude",
+        "tui": {
+          "keys": {
+            "stash": "\u0013",
+            "sendNow": [
+              "\u0018",
+              "\u0013"
+            ],
+            "newline": "\u001b\r",
+            "cycleMode": "\u001b[Z",
+            "interrupt": "\u001b",
+            "killLineStart": "\u0015"
+          },
+          "input": {
+            "box": "rules"
+          },
+          "paste": {
+            "wrapInject": false,
+            "imagePath": true
+          },
+          "newSessionCommands": [
+            {
+              "cmd": "/clear",
+              "args": false
+            }
+          ],
+          "commands": {
+            "compact": "/compact",
+            "clear": "/clear",
+            "context": "/context",
+            "model": "/model",
+            "rename": "/rename",
+            "effort": "/effort",
+            "advisor": "/advisor",
+            "color": "/color"
+          }
+        }
+      },
+      "size": {
+        "cols": 100,
+        "rows": 30,
+        "owner": true,
+        "shared": false
+      }
+    },
+    {
+      "t": "term",
+      "term": {
+        "id": "T1",
+        "sessionId": "S-new",
+        "cwd": "<HOME>/work/p",
+        "title": "新對話",
+        "model": "opus",
+        "startedAt": "<n>",
+        "alive": true,
+        "exitCode": null,
+        "agent": "claude",
+        "tui": {
+          "keys": {
+            "stash": "\u0013",
+            "sendNow": [
+              "\u0018",
+              "\u0013"
+            ],
+            "newline": "\u001b\r",
+            "cycleMode": "\u001b[Z",
+            "interrupt": "\u001b",
+            "killLineStart": "\u0015"
+          },
+          "input": {
+            "box": "rules"
+          },
+          "paste": {
+            "wrapInject": false,
+            "imagePath": true
+          },
+          "newSessionCommands": [
+            {
+              "cmd": "/clear",
+              "args": false
+            }
+          ],
+          "commands": {
+            "compact": "/compact",
+            "clear": "/clear",
+            "context": "/context",
+            "model": "/model",
+            "rename": "/rename",
+            "effort": "/effort",
+            "advisor": "/advisor",
+            "color": "/color"
+          }
+        }
+      }
+    }
+  ],
+  "startShell": [
+    {
+      "t": "started",
+      "ref": 2,
+      "term": {
+        "id": "T2",
+        "sessionId": null,
+        "cwd": "<HOME>/work/p",
+        "title": "Terminal",
+        "model": null,
+        "startedAt": "<n>",
+        "alive": true,
+        "exitCode": null,
+        "agent": null,
+        "tui": null,
+        "kind": "shell"
+      },
+      "size": {
+        "cols": 90,
+        "rows": 20,
+        "owner": true,
+        "shared": false
+      }
+    },
+    {
+      "t": "term",
+      "term": {
+        "id": "T2",
+        "sessionId": null,
+        "cwd": "<HOME>/work/p",
+        "title": "Terminal",
+        "model": null,
+        "startedAt": "<n>",
+        "alive": true,
+        "exitCode": null,
+        "agent": null,
+        "tui": null,
+        "kind": "shell"
+      }
+    }
+  ],
+  "startResume": {
+    "first": [
+      {
+        "t": "started",
+        "ref": 3,
+        "term": {
+          "id": "T3",
+          "sessionId": "36363636-0000-4000-8000-000000000001",
+          "cwd": "<HOME>/work/p",
+          "title": "測試",
+          "model": null,
+          "startedAt": "<n>",
+          "alive": true,
+          "exitCode": null,
+          "agent": "claude",
+          "tui": {
+            "keys": {
+              "stash": "\u0013",
+              "sendNow": [
+                "\u0018",
+                "\u0013"
+              ],
+              "newline": "\u001b\r",
+              "cycleMode": "\u001b[Z",
+              "interrupt": "\u001b",
+              "killLineStart": "\u0015"
+            },
+            "input": {
+              "box": "rules"
+            },
+            "paste": {
+              "wrapInject": false,
+              "imagePath": true
+            },
+            "newSessionCommands": [
+              {
+                "cmd": "/clear",
+                "args": false
+              }
+            ],
+            "commands": {
+              "compact": "/compact",
+              "clear": "/clear",
+              "context": "/context",
+              "model": "/model",
+              "rename": "/rename",
+              "effort": "/effort",
+              "advisor": "/advisor",
+              "color": "/color"
+            }
+          }
+        },
+        "size": {
+          "cols": 100,
+          "rows": 30,
+          "owner": true,
+          "shared": false
+        }
+      },
+      {
+        "t": "term",
+        "term": {
+          "id": "T3",
+          "sessionId": "36363636-0000-4000-8000-000000000001",
+          "cwd": "<HOME>/work/p",
+          "title": "測試",
+          "model": null,
+          "startedAt": "<n>",
+          "alive": true,
+          "exitCode": null,
+          "agent": "claude",
+          "tui": {
+            "keys": {
+              "stash": "\u0013",
+              "sendNow": [
+                "\u0018",
+                "\u0013"
+              ],
+              "newline": "\u001b\r",
+              "cycleMode": "\u001b[Z",
+              "interrupt": "\u001b",
+              "killLineStart": "\u0015"
+            },
+            "input": {
+              "box": "rules"
+            },
+            "paste": {
+              "wrapInject": false,
+              "imagePath": true
+            },
+            "newSessionCommands": [
+              {
+                "cmd": "/clear",
+                "args": false
+              }
+            ],
+            "commands": {
+              "compact": "/compact",
+              "clear": "/clear",
+              "context": "/context",
+              "model": "/model",
+              "rename": "/rename",
+              "effort": "/effort",
+              "advisor": "/advisor",
+              "color": "/color"
+            }
+          }
+        }
+      }
+    ],
+    "joinB": [
+      {
+        "t": "started",
+        "ref": 4,
+        "term": {
+          "id": "T3",
+          "sessionId": "36363636-0000-4000-8000-000000000001",
+          "cwd": "<HOME>/work/p",
+          "title": "測試",
+          "model": null,
+          "startedAt": "<n>",
+          "alive": true,
+          "exitCode": null,
+          "agent": "claude",
+          "tui": {
+            "keys": {
+              "stash": "\u0013",
+              "sendNow": [
+                "\u0018",
+                "\u0013"
+              ],
+              "newline": "\u001b\r",
+              "cycleMode": "\u001b[Z",
+              "interrupt": "\u001b",
+              "killLineStart": "\u0015"
+            },
+            "input": {
+              "box": "rules"
+            },
+            "paste": {
+              "wrapInject": false,
+              "imagePath": true
+            },
+            "newSessionCommands": [
+              {
+                "cmd": "/clear",
+                "args": false
+              }
+            ],
+            "commands": {
+              "compact": "/compact",
+              "clear": "/clear",
+              "context": "/context",
+              "model": "/model",
+              "rename": "/rename",
+              "effort": "/effort",
+              "advisor": "/advisor",
+              "color": "/color"
+            }
+          }
+        },
+        "size": {
+          "cols": 100,
+          "rows": 30,
+          "owner": false,
+          "shared": true
+        }
+      },
+      {
+        "t": "replay",
+        "id": "T3",
+        "d": "",
+        "term": {
+          "id": "T3",
+          "sessionId": "36363636-0000-4000-8000-000000000001",
+          "cwd": "<HOME>/work/p",
+          "title": "測試",
+          "model": null,
+          "startedAt": "<n>",
+          "alive": true,
+          "exitCode": null,
+          "agent": "claude",
+          "tui": {
+            "keys": {
+              "stash": "\u0013",
+              "sendNow": [
+                "\u0018",
+                "\u0013"
+              ],
+              "newline": "\u001b\r",
+              "cycleMode": "\u001b[Z",
+              "interrupt": "\u001b",
+              "killLineStart": "\u0015"
+            },
+            "input": {
+              "box": "rules"
+            },
+            "paste": {
+              "wrapInject": false,
+              "imagePath": true
+            },
+            "newSessionCommands": [
+              {
+                "cmd": "/clear",
+                "args": false
+              }
+            ],
+            "commands": {
+              "compact": "/compact",
+              "clear": "/clear",
+              "context": "/context",
+              "model": "/model",
+              "rename": "/rename",
+              "effort": "/effort",
+              "advisor": "/advisor",
+              "color": "/color"
+            }
+          }
+        },
+        "size": {
+          "cols": 100,
+          "rows": 30,
+          "owner": false,
+          "shared": true
+        }
+      }
+    ],
+    "joinA": [
+      {
+        "t": "tsize",
+        "id": "T3",
+        "cols": 100,
+        "rows": 30,
+        "owner": true,
+        "shared": true
+      }
+    ]
+  },
+  "error": [
+    {
+      "t": "error",
+      "ref": 9,
+      "m": "找不到該對話"
+    }
+  ],
+  "attach": {
+    "attached": [
+      {
+        "t": "replay",
+        "id": "T1",
+        "d": "",
+        "term": {
+          "id": "T1",
+          "sessionId": "S-new",
+          "cwd": "<HOME>/work/p",
+          "title": "新對話",
+          "model": "opus",
+          "startedAt": "<n>",
+          "alive": true,
+          "exitCode": null,
+          "agent": "claude",
+          "tui": {
+            "keys": {
+              "stash": "\u0013",
+              "sendNow": [
+                "\u0018",
+                "\u0013"
+              ],
+              "newline": "\u001b\r",
+              "cycleMode": "\u001b[Z",
+              "interrupt": "\u001b",
+              "killLineStart": "\u0015"
+            },
+            "input": {
+              "box": "rules"
+            },
+            "paste": {
+              "wrapInject": false,
+              "imagePath": true
+            },
+            "newSessionCommands": [
+              {
+                "cmd": "/clear",
+                "args": false
+              }
+            ],
+            "commands": {
+              "compact": "/compact",
+              "clear": "/clear",
+              "context": "/context",
+              "model": "/model",
+              "rename": "/rename",
+              "effort": "/effort",
+              "advisor": "/advisor",
+              "color": "/color"
+            }
+          }
+        },
+        "size": {
+          "cols": 100,
+          "rows": 30,
+          "owner": false,
+          "shared": true
+        }
+      }
+    ],
+    "gone": [
+      {
+        "t": "gone",
+        "id": "T4"
+      }
+    ],
+    "typed": [
+      {
+        "t": "tsize",
+        "id": "T1",
+        "cols": 100,
+        "rows": 30,
+        "owner": true,
+        "shared": true
+      },
+      {
+        "t": "out",
+        "d": "echo:hi",
+        "id": "T1"
+      }
+    ],
+    "afterDetach": [],
+    "aAfter": [
+      "tsize",
+      "out"
+    ]
+  },
+  "malformed": [
+    {
+      "t": "gone",
+      "id": "T5"
+    }
+  ],
+  "bye": [
+    {
+      "t": "tsize",
+      "id": "T6",
+      "cols": 80,
+      "rows": 24,
+      "owner": true,
+      "shared": false
+    }
+  ],
+  "kill": [
+    {
+      "t": "term-closed",
+      "id": "T1"
+    }
+  ],
+  "concurrentStart": {
+    "A": [
+      {
+        "t": "started",
+        "ref": 30,
+        "term": {
+          "id": "T7",
+          "sessionId": "36363636-0000-4000-8000-000000000002",
+          "cwd": "<HOME>/work/p",
+          "title": "並行",
+          "model": null,
+          "startedAt": "<n>",
+          "alive": true,
+          "exitCode": null,
+          "agent": "claude",
+          "tui": {
+            "keys": {
+              "stash": "\u0013",
+              "sendNow": [
+                "\u0018",
+                "\u0013"
+              ],
+              "newline": "\u001b\r",
+              "cycleMode": "\u001b[Z",
+              "interrupt": "\u001b",
+              "killLineStart": "\u0015"
+            },
+            "input": {
+              "box": "rules"
+            },
+            "paste": {
+              "wrapInject": false,
+              "imagePath": true
+            },
+            "newSessionCommands": [
+              {
+                "cmd": "/clear",
+                "args": false
+              }
+            ],
+            "commands": {
+              "compact": "/compact",
+              "clear": "/clear",
+              "context": "/context",
+              "model": "/model",
+              "rename": "/rename",
+              "effort": "/effort",
+              "advisor": "/advisor",
+              "color": "/color"
+            }
+          }
+        },
+        "size": {
+          "cols": 80,
+          "rows": 24,
+          "owner": true,
+          "shared": false
+        }
+      },
+      {
+        "t": "term",
+        "term": {
+          "id": "T7",
+          "sessionId": "36363636-0000-4000-8000-000000000002",
+          "cwd": "<HOME>/work/p",
+          "title": "並行",
+          "model": null,
+          "startedAt": "<n>",
+          "alive": true,
+          "exitCode": null,
+          "agent": "claude",
+          "tui": {
+            "keys": {
+              "stash": "\u0013",
+              "sendNow": [
+                "\u0018",
+                "\u0013"
+              ],
+              "newline": "\u001b\r",
+              "cycleMode": "\u001b[Z",
+              "interrupt": "\u001b",
+              "killLineStart": "\u0015"
+            },
+            "input": {
+              "box": "rules"
+            },
+            "paste": {
+              "wrapInject": false,
+              "imagePath": true
+            },
+            "newSessionCommands": [
+              {
+                "cmd": "/clear",
+                "args": false
+              }
+            ],
+            "commands": {
+              "compact": "/compact",
+              "clear": "/clear",
+              "context": "/context",
+              "model": "/model",
+              "rename": "/rename",
+              "effort": "/effort",
+              "advisor": "/advisor",
+              "color": "/color"
+            }
+          }
+        }
+      },
+      {
+        "t": "tsize",
+        "id": "T7",
+        "cols": 80,
+        "rows": 24,
+        "owner": true,
+        "shared": true
+      }
+    ],
+    "B": [
+      {
+        "t": "term",
+        "term": {
+          "id": "T7",
+          "sessionId": "36363636-0000-4000-8000-000000000002",
+          "cwd": "<HOME>/work/p",
+          "title": "並行",
+          "model": null,
+          "startedAt": "<n>",
+          "alive": true,
+          "exitCode": null,
+          "agent": "claude",
+          "tui": {
+            "keys": {
+              "stash": "\u0013",
+              "sendNow": [
+                "\u0018",
+                "\u0013"
+              ],
+              "newline": "\u001b\r",
+              "cycleMode": "\u001b[Z",
+              "interrupt": "\u001b",
+              "killLineStart": "\u0015"
+            },
+            "input": {
+              "box": "rules"
+            },
+            "paste": {
+              "wrapInject": false,
+              "imagePath": true
+            },
+            "newSessionCommands": [
+              {
+                "cmd": "/clear",
+                "args": false
+              }
+            ],
+            "commands": {
+              "compact": "/compact",
+              "clear": "/clear",
+              "context": "/context",
+              "model": "/model",
+              "rename": "/rename",
+              "effort": "/effort",
+              "advisor": "/advisor",
+              "color": "/color"
+            }
+          }
+        }
+      },
+      {
+        "t": "started",
+        "ref": 31,
+        "term": {
+          "id": "T7",
+          "sessionId": "36363636-0000-4000-8000-000000000002",
+          "cwd": "<HOME>/work/p",
+          "title": "並行",
+          "model": null,
+          "startedAt": "<n>",
+          "alive": true,
+          "exitCode": null,
+          "agent": "claude",
+          "tui": {
+            "keys": {
+              "stash": "\u0013",
+              "sendNow": [
+                "\u0018",
+                "\u0013"
+              ],
+              "newline": "\u001b\r",
+              "cycleMode": "\u001b[Z",
+              "interrupt": "\u001b",
+              "killLineStart": "\u0015"
+            },
+            "input": {
+              "box": "rules"
+            },
+            "paste": {
+              "wrapInject": false,
+              "imagePath": true
+            },
+            "newSessionCommands": [
+              {
+                "cmd": "/clear",
+                "args": false
+              }
+            ],
+            "commands": {
+              "compact": "/compact",
+              "clear": "/clear",
+              "context": "/context",
+              "model": "/model",
+              "rename": "/rename",
+              "effort": "/effort",
+              "advisor": "/advisor",
+              "color": "/color"
+            }
+          }
+        },
+        "size": {
+          "cols": 80,
+          "rows": 24,
+          "owner": false,
+          "shared": true
+        }
+      },
+      {
+        "t": "replay",
+        "id": "T7",
+        "d": "",
+        "term": {
+          "id": "T7",
+          "sessionId": "36363636-0000-4000-8000-000000000002",
+          "cwd": "<HOME>/work/p",
+          "title": "並行",
+          "model": null,
+          "startedAt": "<n>",
+          "alive": true,
+          "exitCode": null,
+          "agent": "claude",
+          "tui": {
+            "keys": {
+              "stash": "\u0013",
+              "sendNow": [
+                "\u0018",
+                "\u0013"
+              ],
+              "newline": "\u001b\r",
+              "cycleMode": "\u001b[Z",
+              "interrupt": "\u001b",
+              "killLineStart": "\u0015"
+            },
+            "input": {
+              "box": "rules"
+            },
+            "paste": {
+              "wrapInject": false,
+              "imagePath": true
+            },
+            "newSessionCommands": [
+              {
+                "cmd": "/clear",
+                "args": false
+              }
+            ],
+            "commands": {
+              "compact": "/compact",
+              "clear": "/clear",
+              "context": "/context",
+              "model": "/model",
+              "rename": "/rename",
+              "effort": "/effort",
+              "advisor": "/advisor",
+              "color": "/color"
+            }
+          }
+        },
+        "size": {
+          "cols": 80,
+          "rows": 24,
+          "owner": false,
+          "shared": true
+        }
+      }
+    ]
+  }
+}

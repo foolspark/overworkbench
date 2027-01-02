@@ -36,6 +36,6 @@ test('AC4.3 詳細頁與清單上方顯示指標', () => {
   const src = fs.readFileSync(path.join(REPO, 'v2/web/js/ui/spec.js'), 'utf8');
   assert.ok(src.includes('summaryText(summarizeMetrics(S.runs))'), '清單上方一行');
   assert.ok(src.includes('metricsText(runMetrics(r))'), '詳細頁顯示這筆的指標');
-  const route = fs.readFileSync(path.join(REPO, 'v2/server/routes/spec.js'), 'utf8');
+  const route = fs.readFileSync(path.join(REPO, 'features/spec/server/spec.js'), 'utf8');
   assert.match(route, /metrics: runMetrics\(r\)/, 'runs 摘要帶每筆指標');
 });

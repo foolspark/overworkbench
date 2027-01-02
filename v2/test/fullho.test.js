@@ -51,7 +51,7 @@ test('AC8.1 既有接續不讀 full／brief 檔', async () => {
   assert.equal(map.has(id), true);
 });
 
-const { extractFacts, factsText, BRIEF_INPUT_MAX, REPLIES } = await import('../core/fullho.js');
+const { extractFacts, factsText, BRIEF_INPUT_MAX, REPLIES } = await import('../../features/handoff/lib/fullho.js');
 const { MASK } = await import('../web/js/fullho-map.js');
 // 假憑證在執行期串接，追蹤檔裡不留完整 token 字面值（T-017 公開閘門 D15）
 const FAKE_GH = 'gh' + 'p_' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -196,7 +196,7 @@ test('CC-82 extractFacts 的 compact：記最後一份壓縮摘要（遮蔽）�
 // 路由掛在拋棄式 express 上：假 TermManager；遠端用 header 模擬（isRemote 由測試給）
 const express = (await import('express')).default;
 const { JobManager } = await import('../core/jobs.js');
-const { default: mountHandoffFull } = await import('../server/routes/handoff-full.js');
+const { default: mountHandoffFull } = await import('../../features/handoff/server/handoff-full.js');
 async function routeEnv(lines = SECRET_LINES) {
   const t0 = Date.now() - 3 * 3600000;
   const id = `4d5e6f70-0000-4000-8000-${String(++seq).padStart(12, '0')}`;
@@ -218,7 +218,7 @@ async function routeEnv(lines = SECRET_LINES) {
 }
 
 test('CC-83 詳細接續不叫模型：fullho.js 與路由都不碰背景工作', () => {
-  for (const f of ['../core/fullho.js', '../server/routes/handoff-full.js']) {
+  for (const f of ['../../features/handoff/lib/fullho.js', '../../features/handoff/server/handoff-full.js']) {
     const src = fs.readFileSync(new URL(f, import.meta.url), 'utf8');
     assert.ok(!/bgjobs|runBackground|startBgJob/.test(src), f);
   }

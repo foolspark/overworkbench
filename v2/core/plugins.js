@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { FEATURES_ROOT, MARKETPLACE_ROOT, FEATURES_DIR, MARKETPLACE_DIR, REPO_ROOT } from './plugin-roots.js';
 import * as agents from './agents/index.js';
 import { agentOf, declOn, declGate } from './agents/gate.js';
 const claudeBinReady = () => agents.get('claude').binReady(); // claude 專屬功能：指令路徑從 claude adapter 拿（async，PATH 還在補就先等，#109）
@@ -13,8 +13,11 @@ import { createFlights, queryTimeout, runTracked } from './cliquery.js';
 import { installedManifests, USER_MARKETPLACE, LEGACY_USER_MARKETPLACE } from './packs.js';
 import { DATA_DIR } from './paths.js';
 import { parseDetails } from './plugin-details.js';
+import { migrateTiers } from './plugin-tier.js';
+import { APP_ACTIONS } from './app-actions.js'; // 純資料；不 import actions.js（它 import 本檔），避免循環
+import { settings, writeTierMigration } from './settings.js';
 
-export const PLUGINS_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins');
+export { FEATURES_ROOT, MARKETPLACE_ROOT, FEATURES_DIR, MARKETPLACE_DIR, REPO_ROOT };
 export const MARKETPLACE = 'overworkbench';
 // 舊版登記的名稱。Claude Code 以「登記當下」marketplace.json 的 name 為準，之後改檔名也不變，同一資料夾再 add 也沿用舊名
 // （claude 2.1.294 實測）；所以舊機器沿用 cc-workbench 照常安裝／更新／移除，全新登記才是 overworkbench
@@ -29,6 +32,11 @@ export function registeredAt(rows, names, dir) {
   return same ? { mk: same, same: true } : { mk: own[0] || null, same: false };
 }
 export const ID_RE = /^[a-z][a-z0-9-]{0,30}$/;
+// 三級開關（T-038 O-15）：plugin.json 的 tier。沒寫 tier 的舊格式假 manifest：explicit:true＝optional，其餘 recommended
+export const TIERS = Object.freeze(['core', 'recommended', 'optional']);
+// 舊 defaultOn 的推導來源：全新安裝（pluginBase 還是 null）時預設開的插件。前端 registry-map.js、packs.js 各有一份同值的內嵌常數（逐格比對防漂移）
+export const LEGACY_DEFAULT_ON = Object.freeze(['feedback']);
+const tierOf = (m) => (TIERS.includes(m.tier) ? m.tier : m.explicit === true ? 'optional' : 'recommended');
 
 const readJsonSync = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
@@ -61,24 +69,34 @@ export function frontContribErrors(ms, src) {
 }
 const normContrib = (c) => Object.fromEntries(CONTRIB_KINDS.filter((k) => strList(c?.[k])).map((k) => [k, c[k].map(String)]));
 
-let manifests = null;
-export function list(root = PLUGINS_ROOT) {
-  if (manifests && root === PLUGINS_ROOT) return manifests;
-  const out = [];
+let manifests = null, manifestErrs = [];
+let activeRoot = FEATURES_ROOT; // 掃描根；測試用 useRoot() 換成假的 features 根（AC3.2），null＝回正式根
+export function useRoot(root) { activeRoot = root || FEATURES_ROOT; manifests = null; manifestErrs = []; }
+// manifest 缺漏或 id 不符：不收進清單、stderr 印一行（不靜默略過）；listErrors() 回這些錯誤，start() 看到非空就拒絕啟動
+export function listErrors() { list(); return manifestErrs.map((e) => ({ ...e })); }
+export function list(root = activeRoot) {
+  if (manifests && root === activeRoot) return manifests;
+  const out = [], errs = [];
   let dirs = []; try { dirs = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && ID_RE.test(d.name)); } catch { /* */ }
+  const claudeRoot = root === FEATURES_ROOT ? MARKETPLACE_ROOT : root; // claude/ 在 marketplace 根；注入的假根兩者同處
   for (const d of dirs) {
     const m = readJsonSync(path.join(root, d.name, 'plugin.json'));
-    if (!m || m.id !== d.name) continue;
+    if (!m || m.id !== d.name) {
+      const reason = !m ? 'missing-manifest' : 'id-mismatch';
+      errs.push({ dir: d.name, reason }); console.error(`[plugins] ${d.name}: ${reason}`);
+      continue;
+    }
     const c = m.claude && typeof m.claude.plugin === 'string' ? m.claude : null;
-    const cm = c && readJsonSync(path.join(root, d.name, 'claude', '.claude-plugin', 'plugin.json'));
+    const cm = c && readJsonSync(path.join(claudeRoot, d.name, 'claude', '.claude-plugin', 'plugin.json'));
     const ags = Array.isArray(m.agents) && m.agents.length ? m.agents.map(String) : null;
     const contributes = normContrib(m.contributes);
     if (!contributes.api && strList(m.api)) contributes.api = m.api.map(String); // 舊格式：頂層的 api（測試的假 manifest）
     out.push({
       id: m.id, name: String(m.name || m.id), icon: String(m.icon || 'puzzle'), version: String(m.version || ''), desc: String(m.desc || ''),
       features: Array.isArray(m.features) ? m.features.map(String) : [],
-      defaultOn: m.defaultOn === true, // 全新安裝（pluginBase=minimal）時也預設打開
-      explicit: m.explicit === true,   // 必須明確打開：不跟 pluginBase（見 activeOn；例：遠端存取）
+      tier: tierOf(m),                 // core 一律開、recommended 預設開、optional 必須明確打開（見 switchOn）
+      defaultOn: LEGACY_DEFAULT_ON.includes(m.id), // 舊輸出照舊：由 LEGACY_DEFAULT_ON 推導
+      explicit: tierOf(m) === 'optional', // 必須明確打開：不跟 pluginBase（例：遠端存取）；由 tier 推導
       api: [...contributes.api || []], // 屬於這包的 API 路徑（regex，contributes.api）：關閉時伺服器一律回「未啟用」
       ...(ags ? { agents: ags } : {}), // 只適用這些 agent 的分頁（#80）；沒寫或空陣列＝全部，鍵也不出現（/api/plugins 回應與改動前相同）
       claude: c && { plugin: c.plugin, pluginId: `${c.plugin}@${MARKETPLACE}`, version: (cm && cm.version) || '', provides: (c.provides || []).map(String), without: String(c.without || ''), manualHooks: (c.manualHooks || []).map(String), manualSkills: (c.manualSkills || []).map(String) },
@@ -87,8 +105,19 @@ export function list(root = PLUGINS_ROOT) {
   }
   out.sort((a, b) => a.id.localeCompare(b.id));
   // 使用者包（T-011 B 段，cc-client/packs/）排在內建之後；只有正式清單才併（測試注入的假 root 不併）。撞名的不收（安裝時就會擋）
-  if (root === PLUGINS_ROOT) { for (const p of installedManifests()) if (!out.some((m) => m.id === p.id)) out.push(p); manifests = out; }
+  if (root === activeRoot) { if (root === FEATURES_ROOT) for (const p of installedManifests()) if (!out.some((m) => m.id === p.id)) out.push(p); manifests = out; manifestErrs = errs; }
   return out;
+}
+// 升級遷移（T-038 R7）：把舊規則的有效開關凍結成明確布林；全新安裝（pluginsTiered 沒設且 pluginBase 沒判定）寫 pluginsTiered＋pluginBase:'full'。
+// 一次內部寫入；寫入失敗不拋出（回 { migrated:false, error }），行為退回舊規則、下次啟動補做。also＝同一次寫入再套的草稿修改；fail＝測試注入寫入失敗
+export async function ensureTiers({ also, fail } = {}) {
+  try {
+    const result = migrateTiers(await settings.get(), { manifests: list().map((m) => ({ id: m.id, tier: m.tier })) });
+    if (!result) return { migrated: false };
+    if (fail) throw new Error('injected write failure');
+    await writeTierMigration(result, also || undefined);
+    return { migrated: true };
+  } catch (e) { return { migrated: false, error: String(e?.message || e) }; }
 }
 export const get = (id) => list().find((m) => m.id === id) || null;
 // 執行中重新載入（T-011 R1）：清掉快取、下次 list() 重讀 manifest；apiGate 每個請求都向 list() 取規則，不必重啟伺服器
@@ -107,7 +136,16 @@ export function agentGate(id, agent, se) {
 // 與 v2/web/js/store.js 的 pluginSwitch 同一條規則，改了要同步（看分頁 agent 的 pluginOn 對應 activeOn(se, m, agent)）
 export const isOn = (se, id) => (typeof se?.plugins?.[id] === 'boolean' ? se.plugins[id] : se?.pluginBase === 'full');
 // 插件本身的開關：manifest 標 explicit 的插件只認明確的 true（pluginBase:'full' 也不算開）；其餘照 isOn。前端同一條規則在 store.js 的 pluginSwitch
-export const switchOn = (se, m) => (m.explicit ? se?.plugins?.[m.id] === true : isOn(se, m.id));
+// 順序（T-038）：① core 一律開 ② optional（explicit）只認明確 true ③ 明確布林照它 ④ pluginsTiered 設了時 recommended 開
+// ⑤ 其餘走舊規則（pluginBase full 開；pluginBase 為 null 時 LEGACY_DEFAULT_ON 開）。沒有 tier 的使用者包只走 ③⑤
+export const switchOn = (se, m) => {
+  if (m.tier === 'core') return true;
+  const v = se?.plugins?.[m.id];
+  if (m.explicit) return v === true;
+  if (typeof v === 'boolean') return v;
+  if (se?.pluginsTiered === true && m.tier === 'recommended') return true;
+  return se?.pluginBase === 'full' || (se?.pluginBase === null && LEGACY_DEFAULT_ON.includes(m.id));
+};
 // 插件現在算不算開＝開關 && declOn（D20：manifest 宣告的 agent 至少一個已啟用；claude 關掉時 claude 專屬插件一律算關，不看 header）。
 // agent（#80）：給了就再看 manifest 的 agents（目前分頁的 agent 不在清單上＝視為關）；省略＝不看分頁 agent。前端同一條規則在 store.js 的 pluginOn
 // 設定頁的開關狀態（routes/plugins.js）、意見回報的環境清單不帶 agent：那是插件本身的開關，與目前分頁無關。
@@ -120,15 +158,30 @@ export const pluginActive = (se, id) => { const m = get(id); return !!m && activ
 // on('<包 id>.<入口 id>')＝active，而且那個入口寫在 contributes 裡（沒宣告的入口一律當關）。x 可以是包 id 或 manifest
 const manifestOf = (x) => (typeof x === 'string' ? get(x) : x) || null;
 const declared = (m, item) => CONTRIB_KINDS.some((k) => (m.contributes?.[k] || []).includes(item));
+// App 動作的歸屬（T-038 R10）：只在 features/<id>/plugin.json 的 contributes.actions 宣告一次，這裡讀出來。只看內建包（使用者包的動作 id 有自己的前綴，不在 APP_ACTIONS）
+const builtinOwners = () => list().filter((m) => !m.user);
+const actionOwner = (actionId) => builtinOwners().find((m) => (m.contributes?.actions || []).includes(actionId))?.id || null;
+/** contributes.actions 有什麼不對：同一個動作 id 被兩包以上宣告（duplicate），或宣告了 APP_ACTIONS 沒有的 id（unknown）。回字串陣列（空＝沒問題） */
+const actionOwnerErrors = () => {
+  const known = new Set(APP_ACTIONS.map((a) => a.id)), seen = new Map(), out = [];
+  for (const m of builtinOwners()) for (const aid of new Set(m.contributes?.actions || [])) {
+    if (!known.has(aid)) { out.push(`${m.id}：contributes.actions 的「${aid}」不是 App 動作（unknown）`); continue; }
+    if (!seen.has(aid)) seen.set(aid, [m.id]); else seen.get(aid).push(m.id);
+  }
+  for (const [aid, ids] of seen) if (ids.length > 1) out.push(`動作「${aid}」被多包宣告（duplicate）：${ids.join('、')}`);
+  return out;
+};
 export const registry = Object.freeze({
+  actionOwner,
+  actionOwnerErrors,
   list: () => list(),
   get: (id) => get(id),
   reload,
   switch: (se, x) => { const m = manifestOf(x); return !!m && switchOn(se, m); },
   active: (se, x, agent) => { const m = manifestOf(x); return !!m && activeOn(se, m, agent); },
   on: (se, key, agent) => { const [id, item] = String(key).split(/\.(.*)/s); const m = get(id); return !!m && (!item || declared(m, item)) && activeOn(se, m, agent); },
-  // GET /api/plugins/registry 的內容：只有 id、explicit、contributes、agents（有宣告才有），不跑 claudeStatus（D11）
-  info: () => list().map((m) => ({ id: m.id, explicit: m.explicit, contributes: m.contributes, ...(m.agents ? { agents: [...m.agents] } : {}) })),
+  // GET /api/plugins/registry 的內容：只有 id、tier、explicit、contributes、agents（有宣告才有），不跑 claudeStatus（D11）；使用者包沒有 tier
+  info: () => list().map((m) => ({ id: m.id, ...(m.tier ? { tier: m.tier } : {}), explicit: m.explicit, contributes: m.contributes, ...(m.agents ? { agents: [...m.agents] } : {}) })),
 });
 
 // 路徑落在某包 manifest 的 api 範圍、而該包沒啟用 → 回「未啟用」（前端當成讀取失敗，自然不顯示）；
@@ -226,11 +279,11 @@ export function installedPlugins({ fresh = false, signal } = {}) {
 async function ensureMarketplace(progress) {
   const r = await cli(['plugin', 'marketplace', 'list', '--json'], 45000);
   if (!Array.isArray(r.j)) throw new Error('無法執行 claude plugin（claude 未安裝或版本太舊）：' + failMsg(r));
-  const { mk, same } = registeredAt(r.j, OWN_NAMES, PLUGINS_ROOT);
+  const { mk, same } = registeredAt(r.j, OWN_NAMES, MARKETPLACE_ROOT);
   if (same) return mk.name;
   if (mk) { progress('repo 位置變了，重新登記 marketplace…'); await cli(['plugin', 'marketplace', 'remove', mk.name, '--json']); }
   progress(`登記本機 marketplace（${MARKETPLACE}）…`);
-  const a = await cli(['plugin', 'marketplace', 'add', PLUGINS_ROOT, '--json']);
+  const a = await cli(['plugin', 'marketplace', 'add', MARKETPLACE_ROOT, '--json']);
   if (!okOf(a)) throw new Error('加入 marketplace 失敗：' + failMsg(a));
   return OWN_NAMES.includes(a.j?.marketplace) ? a.j.marketplace : MARKETPLACE;
 }

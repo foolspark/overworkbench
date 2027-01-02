@@ -14,7 +14,7 @@ import { abortedError } from '../../cliquery.js';
 import { runChild, isNodeScript } from '../runchild.js';
 import { extractJson } from '../schema-prompt.js';
 
-export { extractJson }; // 舊的匯入點（core/spec/claude.js）照舊可用
+export { extractJson }; // 舊的匯入點（core/spec/flow/claude.js）照舊可用
 
 /** 能力（D21）：claude 做得到 BG_JOBS 的每一種需求。 */
 export const SUPPORTS = Object.freeze({ text: true, web: true, repoWrite: true, claudeSession: true, readonly: true, stream: true, effort: true, schema: 'native', system: 'flag' });

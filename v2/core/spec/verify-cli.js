@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseSpec, guardList, guardHits, cardPath } from './card.js';
+import { parseSpec, guardList, guardHits, cardPath } from './toolchain/card.js';
 import { finish } from './finish-cli.js';
-import { normPath } from './scope.js';
+import { normPath } from './toolchain/scope.js';
 
 export const VERIFY_FILE = 'verify.json';
 // diff 總長上限（字元）：約 3 萬 tokens，讓一次驗收維持在每單 $2 內；超過的檔只列檔名，子代理要看再自己 git diff

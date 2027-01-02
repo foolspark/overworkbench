@@ -9,6 +9,37 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
+// >>> 自動產生、勿手改：共用待辦解析器（來源 v2/web/js/issue-line.js；重產：node tools/gen-hook-parser.mjs）
+const IL = (() => {
+// 共用待辦解析器（T-037）：待辦行、待確認、驗證題的正規式與小工具，純 ESM，不碰 DOM 也不碰 node API。
+// 字面照 533c7cb 的 v2/core/issues.js 與 handoff-guard.cjs，行為不得改（v2/test/issue-line.test.js 守）。
+
+// 狀態字元類別的 source；非錨定使用方自行包成 RegExp
+const STATUS_CLASS = '[ xX~?-]';
+const STATUS_OF = { ' ': 'todo', '~': 'doing', '?': 'wait', x: 'done', X: 'done', '-': 'cancel' };
+const SYMBOL_OF = { todo: ' ', doing: '~', wait: '?', done: 'x', cancel: '-' };
+
+// 編號片段的 source，不含前後界，給非錨定使用方自行加原本的前後界
+const ID_BODY = '[A-Za-z][A-Za-z0-9]{0,11}-\\d+';
+const ID_RE = /^[A-Za-z][A-Za-z0-9]{0,11}-\d{1,4}$/;
+
+// 整行純判定（hook 用，沒有尾端擷取）
+const LINE_RE = /^\s*(?:[-*+]\s*)?\[([ xX~?-])\]\s*([A-Za-z][A-Za-z0-9]{0,11}-\d{1,4})(?![\w-])/;
+// 整行取尾端文字（core 用）：m[1] 狀態、m[2] 編號、m[3] 其餘
+const LINE_TAIL_RE = /^\s*(?:[-*+]\s*)?\[([ xX~?-])\]\s*([A-Za-z][A-Za-z0-9]{0,11}-\d{1,4})(?![\w-])\s*(.*)$/;
+
+// 待確認區塊：標頭、題目、驗證題子行
+const ASK_HEAD_RE = /^\s*(?:[-*+]\s*)?待確認\s*[：:]?\s*$/;
+const ASK_ITEM_RE = /^\s*(?:[-*+]\s*)?(?:\d{1,2}[.、)]\s*)(.+)$/;
+const SUB_RE = /^\s*[-*+]\s*(前置|步驟\s*\d{1,2}|預期(?:\s*\d{1,2})?)\s*[：:]\s*(.*)$/;
+const VERIFY_REF_RE = /[（(]\s*驗證預期\s*([\d\s、,，]+?)\s*[）)]\s*$/;
+
+// 前導空白數，tab 算 4
+const indentOf = (line) => line.match(/^\s*/)[0].replace(/\t/g, '    ').length;
+return { STATUS_CLASS, STATUS_OF, SYMBOL_OF, ID_BODY, ID_RE, LINE_RE, LINE_TAIL_RE, ASK_HEAD_RE, ASK_ITEM_RE, SUB_RE, VERIFY_REF_RE, indentOf };
+})();
+// <<< 自動產生結束
+
 const MARK = /(^|\n)[ \t>*_]*📌\s*接續/; // 要獨立成行；正文裡提到「📌 接續」不算
 const WRITE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash', 'PowerShell', 'Agent', 'Workflow', 'Skill']);
 const TOOL_MIN = 4;            // 純唯讀工具也算「有做事」的門檻（Read/Grep 很多＝分析工作，值得留接續）
@@ -25,21 +56,15 @@ const FORMAT = [
 ].join('\n');
 const STATE_MAX = 200; // 「目前」字數上限（約 30 秒讀完）
 const REASON = '這輪有動手但回覆結尾沒有接續小報告。請在結尾補上（不重述過程）：\n' + FORMAT;
-// issue 行：- [狀態] ID …（與 v2/core/issues.js、issues-hint.cjs 同格式，改一處要三處同步）
-const ISSUE_RE = /^\s*(?:[-*+]\s*)?\[([ xX~?-])\]\s*([A-Za-z][A-Za-z0-9]{0,11}-\d{1,4})(?![\w-])/;
-// 要使用者回覆的問題寫在 issue 行底下縮排更深的「待確認：」區塊（同 v2/core/issues.js 的 ASK_HEAD_RE）
-const ASK_HEAD_RE = /^\s*(?:[-*+]\s*)?待確認\s*[：:]?\s*$/;
+// issue 行（IL.LINE_RE）、待確認標頭、驗證題的正規式與 indentOf 都來自內嵌的共用解析器（見上方自動產生區塊）
+const { ASK_HEAD_RE, ASK_ITEM_RE, SUB_RE, VERIFY_REF_RE, indentOf } = IL;
 // 不該開 issue 的例行操作（狀態工具查得到、一個動作就完成）：只檢查未結案的行，結案（[x]／[-]）的放行讓舊項目能收掉
 const ROUTINE_RE = /(^|[^\w])push(?![\w-])|推送|刪(除)?[^｜]{0,12}分支|branch\s+-[dD]|重開|重新(登入|啟動)|\/compact/i;
 const SELF_AS_EXT_RE = /〔外部\s*[：:]\s*(使用者|用戶|我|你)\s*〕/;
 
-// 驗證題格式（T-005）：與 v2/core/issues.js 的 SUB_RE／verifyBad 同一套判定，改一處要兩處同步（plugins.test.js 有對照測試）
-const ASK_ITEM_RE = /^\s*(?:[-*+]\s*)?(?:\d{1,2}[.、)]\s*)(.+)$/;
-const SUB_RE = /^\s*[-*+]\s*(前置|步驟\s*\d{1,2}|預期(?:\s*\d{1,2})?)\s*[：:]\s*(.*)$/;
-const VERIFY_REF_RE = /[（(]\s*驗證預期\s*([\d\s、,，]+?)\s*[）)]\s*$/;
+// 驗證題格式（T-005）：與 v2/core/issues.js 的 SUB_RE／verifyBad 同一套判定（verifyBad 簽名不同，是共用解析器的已知例外，plugins.test.js 有對照測試）
 // 最後一行句尾的選項括號（可接「預設：…」「→ 答案」）：有斜線分隔才算選項
 const OPT_TAIL_RE = /[（(]([^（）()]*[／/][^（）()]*)[）)]\s*(?:預設\s*[：:][^→]*?)?\s*(?:→.*)?$/;
-const indentOf = (line) => line.match(/^\s*/)[0].replace(/\t/g, '    ').length;
 const subLabel = (s) => { const m = s.match(/^(前置|步驟|預期)\s*(\d*)$/); return m[2] ? `${m[1]} ${Number(m[2])}` : m[1]; };
 function verifyBad(text, lines, hasOptions) {
   if (!/^AC\d+\.\d+/.test(text) || !lines.length) return [];
@@ -73,7 +98,7 @@ function verifyAsks(text) {
     }));
   };
   for (const line of text.split(/\r?\n/)) {
-    const im = line.match(ISSUE_RE);
+    const im = line.match(IL.LINE_RE);
     if (im) { close(); cur = { id: im[2].toUpperCase(), indent: indentOf(line), inAsk: false, asks: [], verify: /〔驗證〕/.test(line) }; continue; }
     if (!cur || !line.trim()) continue;
     if (indentOf(line) <= cur.indent) { close(); cur = null; continue; }
@@ -154,7 +179,7 @@ function sections(block) {
   }
   return sec;
 }
-const issueIdsOf = (block) => sections(block).todo.map((l) => l.match(ISSUE_RE)).filter(Boolean).map((m) => m[2].toUpperCase());
+const issueIdsOf = (block) => sections(block).todo.map((l) => l.match(IL.LINE_RE)).filter(Boolean).map((m) => m[2].toUpperCase());
 // 格式問題：回傳要提醒的句子（空陣列＝通過）
 function problems(block, dir) {
   const out = [];
@@ -165,12 +190,12 @@ function problems(block, dir) {
   const st = state.join('');
   if (!st) out.push('缺「目前」：用白話 1–3 句說明做到哪、卡在哪');
   else if (st.length > STATE_MAX) out.push(`「目前」太長（${st.length} 字）：用白話 1–3 句、${STATE_MAX} 字內講做到哪、卡在哪，不列檔名與 commit`);
-  const openLines = todo.filter((l) => { const m = l.match(ISSUE_RE); return m && !/[xX-]/.test(m[1]); });
-  const routine = openLines.filter((l) => ROUTINE_RE.test(l.replace(ISSUE_RE, '').split('｜')[0])).map((l) => l.match(ISSUE_RE)[2].toUpperCase());
+  const openLines = todo.filter((l) => { const m = l.match(IL.LINE_RE); return m && !/[xX-]/.test(m[1]); });
+  const routine = openLines.filter((l) => ROUTINE_RE.test(l.replace(IL.LINE_RE, '').split('｜')[0])).map((l) => l.match(IL.LINE_RE)[2].toUpperCase());
   if (routine.length) out.push(`${routine.join('、')} 是例行操作（push／刪分支／重開／重新登入這類一個動作就完成、狀態工具查得到的事），不開 issue：改放「下一步」，已開的在 ISSUES.md 改成 [-] 取消`);
-  const selfExt = todo.filter((l) => ISSUE_RE.test(l) && SELF_AS_EXT_RE.test(l)).map((l) => l.match(ISSUE_RE)[2].toUpperCase());
+  const selfExt = todo.filter((l) => IL.LINE_RE.test(l) && SELF_AS_EXT_RE.test(l)).map((l) => l.match(IL.LINE_RE)[2].toUpperCase());
   if (selfExt.length) out.push(`${selfExt.join('、')} 的負責人寫成〔外部：使用者〕：使用者本人要寫〔我〕，〔外部〕只給第三方`);
-  const items = todo.map((l) => l.match(ISSUE_RE)).filter(Boolean);
+  const items = todo.map((l) => l.match(IL.LINE_RE)).filter(Boolean);
   if (items.length && dir) {
     const file = path.join(dir, 'ISSUES.md');
     let text = null;
@@ -184,7 +209,7 @@ function problems(block, dir) {
       const withAsk = new Set(); // 行底下（縮排更深）有「待確認：」區塊的 id
       let owner = null;
       for (const l of text.split(/\r?\n/)) {
-        const m = l.match(ISSUE_RE);
+        const m = l.match(IL.LINE_RE);
         if (m) { cur.set(m[2].toUpperCase(), norm(m[1])); owner = { id: m[2].toUpperCase(), ind: l.match(/^\s*/)[0].length }; continue; }
         if (!owner || !l.trim()) continue;
         if (l.match(/^\s*/)[0].length <= owner.ind) owner = null;
@@ -192,7 +217,7 @@ function problems(block, dir) {
       }
       const bad = items.filter((m) => cur.get(m[2].toUpperCase()) !== norm(m[1])).map((m) => m[2].toUpperCase());
       if (bad.length) out.push(`ISSUES.md 沒有同步這些變動：${bad.join('、')}。先重讀最新版，再改對應行的狀態／內容（新項目加一行）`);
-      const noAsk = openLines.filter((l) => /待確認/.test(l.replace(ISSUE_RE, ''))).map((l) => l.match(ISSUE_RE)[2].toUpperCase()).filter((id) => cur.has(id) && !withAsk.has(id));
+      const noAsk = openLines.filter((l) => /待確認/.test(l.replace(IL.LINE_RE, ''))).map((l) => l.match(IL.LINE_RE)[2].toUpperCase()).filter((id) => cur.has(id) && !withAsk.has(id));
       if (noAsk.length) out.push(`${noAsk.join('、')} 要使用者回覆待確認，但 ISSUES.md 該行底下沒有「待確認：」區塊：在 issue 行下縮排寫「  - 待確認：」，再逐題「    1. 問題（背景＋選項）」寫完整，讓使用者只讀 issue 就能回覆`);
       // 只看這一輪待辦列出的 issue（別的對話留下的題目不連累這一輪）
       const asks = verifyAsks(text);

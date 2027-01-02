@@ -38,6 +38,7 @@ manifest（頂層或 `contributes` 底下）帶了下列任何一個，或包根
 - `module`：App 端程式
 - `explicit`：必須明確打開的插件（使用者包一律由安裝流程打開，D1；也維持 isOn 與 registry.switch 等價，B9）
 - `defaultOn`：使用者包的預設開由安裝流程寫入 `settings.plugins[<包 id>]=true`（D1）
+- `tier`：三級開關（core／recommended／optional）只給內建插件；使用者包不套 tier，開關是明確布林加 `pluginBase` 退路（T-038 O-15）
 - `*.js`：包根目錄（`claude/` 之外、不含 `.git`）的 `.js`／`.mjs`／`.cjs` 檔
 
 `contributes` 只允許 `actions`、`themes`（內容放在 `actions.json`、`themes.json`）。`claude/` 底下的腳本是 Claude Code 的 hook，不算 App 端程式。

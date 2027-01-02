@@ -50,7 +50,7 @@ npm run web         # 瀏覽器版（http://127.0.0.1:4848），見下方說明
 ## 使用
 
 - **側欄**：最愛、各專案、已歸檔三段。對話可「釘選在專案最上面」（長按拖曳調整順序），或「加入最愛」拉到最上方獨立一段。右鍵對話可檢視全文、重新命名、AI 命名、萃取技術知識、歸檔／還原、刪除、開啟工作目錄、複製 Session ID。
-- **分頁**：每個分頁是一個常駐在伺服器的 `claude`。按 Ctrl+R 重新整理頁面不會中斷對話，重新連上後會接回輸出。
+- **分頁**：每個分頁是一個常駐在背景 PTY 主機行程的 `claude`。按 Ctrl+R 重新整理頁面不會中斷對話，重新連上後會接回輸出；`cc web --restart` 只重啟伺服器、對話保留（前提是舊伺服器的終端跑在 PTY 主機行程；它以 `CC_PTY_HOST=0` 啟動或主機起不來退回行程內 PTY 時接不回。Electron 下伺服器在 App 裡，不支援）。
 - **動作列**：終端下方的釘選按鈕，點了就送進目前的對話。
 - **Ctrl+K 萬用面板**：同一個輸入框找對話、動作、知識與指令；輸入 `/` 只列動作，輸入 `?` 搜尋所有對話的內文（至少 2 個字，含已歸檔）。
 - **資訊欄**：目前對話所在的 git 分支、內容用量、歸檔／刪除，以及啟用插件後的接續卡片、相關知識、相關筆記等。
@@ -84,11 +84,12 @@ macOS 上修飾鍵是 Cmd（介面文字會自動顯示 Cmd；Ctrl 也照樣能�
 | 🎨 配色模板 | 內建配色、自訂模板、匯入匯出與 AI 配色 | — |
 | 📝 相關筆記 | 資訊欄列出這個對話讀過或產出的 .md／.html | — |
 | 🏷 分頁顏色 | 在對話裡用 `/color` 設的顏色，同步標示在分頁與側欄；資訊欄點色塊就能換色 | — |
-| ✨ Vibe code 製作 | 把白話需求整理成可以直接交給 Claude 的需求簡報 | — |
+| ✨ 需求簡報 | 把白話需求整理成可以直接交給 Claude 的需求簡報 | — |
+| ❓ 需求問答 | 把一個主題拷問到有共識：每輪題目在面板逐題點選、自己寫或略過，AI 接著出下一輪，最後整理成定案；全程不碰對話，定案後可一鍵開新對話照做 | `cc-grill`：對話裡的題目也開成面板作答 |
 | 🐞 意見回報 | 回報錯誤或提供意見：AI 整理成固定格式、附上環境資訊（路徑裡的使用者名稱會遮掉），再開好預填內容的 GitHub Issue 頁，由你自己按送出。全新安裝也預設啟用 | — |
 | 🌐 遠端存取 | 在外面用手機或另一台電腦的瀏覽器操作這台電腦上的工作台（透過 Tailscale）。預設關閉，要自己打開；設定在 **設定 → 遠端存取** | — |
 | 📊 用量額度 | 資訊欄顯示 Claude 訂閱方案的額度（本週、模型專屬額度等的已用百分比與重置時間，與 claude 的 `/usage` 同一份資料）。預設關閉，要自己打開；打開代表同意工作台讀取本機 Claude Code 的登入 token、只送到 api.anthropic.com 查詢 | — |
-| 🧭 需求 → Spec | 貼上原始需求、選目標專案，AI 自動跑完分類 → 掃描程式碼 → 初步確認 → Plan → 草案提問 → 定案審查，在專案的 `docs/specs/` 寫出規格（含驗收條件與追溯表）；同時在專案的 `ISSUES.md` 記一行 ticket，待辦區顯示驗收條件的 commit 進度（AC n/m）。可關掉視窗讓它在背景跑 | — |
+| 🧭 需求規格 | 貼上原始需求、選目標專案，AI 自動跑完分類 → 詳細掃描 → 一次問完 → 草案與審查 → 寫出規格，在專案的 `docs/specs/` 產出 spec（含驗收條件與追溯表）；同時在專案的 `ISSUES.md` 記一行 ticket，待辦區顯示驗收條件的 commit 進度（AC n/m）。產出後可一鍵開新對話照 spec 開發，全自動開發模式做完或停下前會交出報告。可關掉視窗讓它在背景跑 | — |
 
 ### 遠端存取（手機／另一台電腦）
 
@@ -119,8 +120,11 @@ macOS 上修飾鍵是 Cmd（介面文字會自動顯示 Cmd；Ctrl 也照樣能�
 ~/.claude/cc-client/edit-backups/               存檔前的自動備份
 ~/.claude/cc-client/feedback/                   送出過的意見回報副本
 ~/.claude/cc-client/spec/                       需求 → Spec 的執行紀錄（移除的在 trash/）
+~/.claude/cc-client/usage.json                  使用計數：只記功能入口 id 的次數與最後使用日，只存本機、不外送
 ~/.claude/cache/cc-client-v2-index.json         清單索引快取（可再生）
 ```
+
+使用計數（`cc-client/usage.json`）只存本機、不外送，只記功能入口 id 的次數與最後使用日，不記輸入文字、路徑或對話內容。查看與匯出用 `node tools/usage-report.mjs`（加 `--json` 印 JSON）；清除用 `node tools/usage-report.mjs --clear`。要手動刪檔，請把 `usage.json` 和 `usage.json.bak` 兩個檔一起刪，只刪 `usage.json` 的話，下次會從 `.bak` 讀回舊計數。
 
 設定環境變數 `CC_HOME` 可以把 `~/.claude` 換成別的資料夾，適合用假資料試用：
 
@@ -148,13 +152,14 @@ electron/main.js  Electron 殼：在主行程啟動 v2/server，再開視窗
 v2/core/          資料與邏輯（對話、PTY、jobs、知識、待辦、插件…）
 v2/server/        Express＋WebSocket＋API
 v2/web/           前端（vanilla JS、無 bundler，xterm 以 UMD 載入）
-v2/plugins/       插件包；本身也是 Claude Code 的本機 marketplace（overworkbench）
+features/         插件的宣告、manifest、CHANGELOG
+v2/plugins/       插件的 Claude 端（Claude 端留在 v2/plugins）；本身也是 Claude Code 的本機 marketplace（overworkbench）
 v2/test/          node --test 測試、示範資料、Electron 自檢
 tools/install.ps1 安裝檔本體（由 安裝.cmd 呼叫）
 ```
 
 - 前端 `v2/web/*` 改完按 Ctrl+R 即生效；`v2/server`、`v2/core` 要完全關閉再重開。`npm run electron:dev` 會在前端存檔時自動重載。
-- 測試：`npm test`（使用拋棄式 `CC_HOME`，不碰真實資料）；開發中可只跑和改動有關的：`npm test -- --changed`，或指定模組：`npm test -- spec agents`。
+- 測試：`npm test`（使用拋棄式 `CC_HOME`，不碰真實資料）；開發中可只跑和改動有關的：`npm test -- --changed`，或指定模組：`npm test -- spec agents`；只跑某一層：`npm test -- --tier=unit`（unit／integration／e2e）。完整 `npm test` 會分階段執行（unit → main → 低平行階段）。
 - 給 AI 協作的開發指引見 `CLAUDE.md`。
 - 想參與開發：流程（開分支、發 PR、版號與發布）見 `CONTRIBUTING.md`，圖解見 `docs/dev-flow.html`。
 

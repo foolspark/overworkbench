@@ -10,8 +10,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { parseSpec } from './card.js';
-import { impactPaths, inScope, normPath, gitPaths } from './scope.js';
+import { parseSpec } from './toolchain/card.js';
+import { impactPaths, inScope, normPath, gitPaths } from './toolchain/scope.js';
 
 const fail = (msg) => { console.error(msg); process.exit(1); };
 const warn = (msg) => console.error(`警告：${msg}`);

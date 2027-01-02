@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readPrefix } from '../core/spec/prefix.js';
-import { suggestTicketId } from '../core/spec/pipeline.js';
+import { readPrefix } from '../core/spec/flow/prefix.js';
+import { suggestTicketId } from '../core/spec/flow/pipeline.js';
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'cc49-prefix-'));
 after(() => { try { fs.rmSync(ROOT, { recursive: true, force: true }); } catch { /* Windows 偶爾還鎖著 */ } });
@@ -69,8 +69,8 @@ test('AC3.4 純邏輯：預覽與 placeholder 依前綴，沒設定是 T', async
 // ── S4：SessionStart hook（issues-hint.cjs）有前綴時的下一號，必須和 suggestTicketId（taken 為空）一致 ──
 test('AC4.2 hook 與 suggestTicketId 對同一組案例建議同一號', async () => {
   const { execFileSync } = await import('node:child_process');
-  const { PLUGINS_ROOT } = await import('../core/plugins.js');
-  const HOOK = path.join(PLUGINS_ROOT, 'handoff', 'claude', 'scripts', 'issues-hint.cjs');
+  const { MARKETPLACE_ROOT } = await import('../core/plugins.js');
+  const HOOK = path.join(MARKETPLACE_ROOT, 'handoff', 'claude', 'scripts', 'issues-hint.cjs');
   const hookNext = (dir) => execFileSync(process.execPath, [HOOK], { input: JSON.stringify({ cwd: dir }), env: { ...process.env, CLAUDE_PROJECT_DIR: '' }, encoding: 'utf8' }).match(/新開項目從 (\S+) 編起/)?.[1];
   const CASES = [
     { prefix: 'WB', specs: ['WB-002_x.md'], issues: '- [ ] WB-004 〔我〕〔執行〕甲\n- [ ] CC-1 〔我〕〔執行〕乙\n- [ ] CC-2 〔我〕〔執行〕丙\n' },

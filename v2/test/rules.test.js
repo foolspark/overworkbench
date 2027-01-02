@@ -6,16 +6,16 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noCommit } from './history-skip.js';
-import { renderSpec } from '../core/spec/render.js';
-import { sliceRules } from '../core/spec/card.js';
-import { planPrompt, scanPrompt, adjustPlanPrompt, howWhyPrompt } from '../core/spec/prompts.js';
+import { renderSpec } from '../core/spec/flow/render.js';
+import { sliceRules } from '../core/spec/toolchain/card.js';
+import { planPrompt, scanPrompt, adjustPlanPrompt, howWhyPrompt } from '../core/spec/flow/prompts.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-// T-005：驗證題硬性分行格式。spec 追溯鏈段落（core/spec/render.js）與開發指示（web/js/ui/spec.js 的 devPrompt）
+// T-005：驗證題硬性分行格式。spec 追溯鏈段落（core/spec/flow/render.js）與開發指示（web/js/ui/spec.js 的 devPrompt）
 // 各寫一份規則（web 端不 import core），靠這份關鍵字串清單保持同一套。
 const VERIFY_KEYS = ['一題只放一個 AC', '基準線寫進', '前置：', '步驟 1：', '預期 1：', '驗證預期', '不超過 80 字', '最後一行預期的句尾', '→ 符合（AI 自驗：'];
-const VERIFY_FILES = ['v2/core/spec/render.js', 'v2/web/js/ui/spec.js'];
+const VERIFY_FILES = ['v2/core/spec/flow/render.js', 'v2/web/js/ui/spec.js'];
 const missingKeys = (text, keys = VERIFY_KEYS) => keys.filter((k) => !text.includes(k));
 const missingReport = (files, keys = VERIFY_KEYS) => files.flatMap(([f, text]) => missingKeys(text, keys).map((k) => `${f} 少了「${k}」`));
 
@@ -93,7 +93,7 @@ const renderWith = (head, spec = fixtureSpec()) => renderSpec(fixtureRun(), spec
 function sixOutputs() {
   const dev = loadPrompt('devPrompt'), auto = loadPrompt('autoDevPrompt'), { withRow, noRow } = promptR();
   return [
-    ['v2/core/spec/render.js（有 head）', renderWith('abc1234')], ['v2/core/spec/render.js（沒有 head）', renderWith('')],
+    ['v2/core/spec/flow/render.js（有 head）', renderWith('abc1234')], ['v2/core/spec/flow/render.js（沒有 head）', renderWith('')],
     ['devPrompt（有那一行）', dev(withRow)], ['devPrompt（沒有那一行）', dev(noRow)],
     ['autoDevPrompt（有那一行）', auto(withRow)], ['autoDevPrompt（沒有那一行）', auto(noRow)],
   ];
@@ -210,7 +210,7 @@ test('AC7.1 回顧文件規則在三處都要在', () => {
 });
 
 test('AC7.4 拿掉回顧文件關鍵字串會被抓到', () => {
-  const f = 'v2/core/spec/render.js', text = renderWith('abc1234');
+  const f = 'v2/core/spec/flow/render.js', text = renderWith('abc1234');
   assert.deepEqual(missingReport([[f, text]], RETRO_KEYS), []);
   assert.deepEqual(missingReport([[f, text.split('_回顧.md').join('')]], RETRO_KEYS), [`${f} 少了「_回顧.md」`]);
 });
@@ -322,7 +322,7 @@ test('commit 粒度規則在 renderSpec、devPrompt、autoDevPrompt 都要在', 
 });
 test('結案規則在 renderSpec、devPrompt、autoDevPrompt 都要在，沒有那一行時不帶', () => {
   const dev = loadPrompt('devPrompt'), auto = loadPrompt('autoDevPrompt'), { withRow, noRow } = promptR();
-  const files = [['v2/core/spec/render.js', renderWith('abc1234')], ['devPrompt', dev(withRow)], ['autoDevPrompt', auto(withRow)]];
+  const files = [['v2/core/spec/flow/render.js', renderWith('abc1234')], ['devPrompt', dev(withRow)], ['autoDevPrompt', auto(withRow)]];
   assert.deepEqual(missingReport(files, CLOSE_KEYS), []);
   for (const k of CLOSE_KEYS) assert.deepEqual(missingReport([['devPrompt', dev(withRow).split(k).join('')]], CLOSE_KEYS), [`devPrompt 少了「${k}」`], k);
   for (const t of [dev(noRow), auto(noRow)]) assert.ok(!t.includes('檢查能不能結案'));
@@ -501,7 +501,7 @@ test('AC1.16 結果面板與插件說明寫明兩種模式都出報告', () => {
   const panel = src.match(/function resultPanel\(r\) \{[\s\S]*?\n\}\n/)?.[0] || '';
   const hint = panel.match(/<p class="hint">「開新對話照 spec 開發」[\s\S]*?<\/p>/)?.[0] || '';
   assert.ok(hint, '找不到結果面板的說明文字');
-  const desc = JSON.parse(fs.readFileSync(path.join(REPO, 'v2/plugins/spec/plugin.json'), 'utf8')).desc;
+  const desc = JSON.parse(fs.readFileSync(path.join(REPO, 'features/spec/plugin.json'), 'utf8')).desc;
   for (const [name, t] of [['resultPanel hint', hint], ['spec plugin.json desc', desc]]) {
     for (const k of ['_報告.html', '每個切片', '停下前', '接續與待辦']) assert.ok(t.includes(k), `${name} 少了「${k}」`);
   }
@@ -643,5 +643,49 @@ test('AC12.2 沒有 meta 時用預留路徑、鎖字串不受影響、devPrompt 
   for (const r of [withRow, noRow]) {
     const d = dev(r, { shotUnityCli: '/t/shot-unity-cli.js' });
     assert.ok(!d.includes('shot-unity-cli') && !d.includes('Unity 專案的畫面類'));
+  }
+});
+
+// ── T-039 S10：子代理 description 命名約定（R3、AC3.8）──
+const NAMING_KEYS = ['所有子代理的 description 以 S<n> 開頭', 'S4a、S4b 歸 S4', '以「收尾」或「驗收」開頭'];
+test('AC3.8 autoDevPrompt 與派工卡含 description 命名約定', () => {
+  const auto = autoOf('withRow'), rules = sliceRules('T-9', 'S2').join('\n');
+  assert.deepEqual(missingKeys(auto, NAMING_KEYS), [], 'autoDevPrompt');
+  assert.deepEqual(missingKeys(rules, NAMING_KEYS), [], 'sliceRules');
+  // 失敗檢查點：只改其中一處會被抓到
+  for (const k of NAMING_KEYS) {
+    assert.deepEqual(missingKeys(auto.split(k).join(''), NAMING_KEYS), [k]);
+    assert.deepEqual(missingKeys(rules.split(k).join(''), NAMING_KEYS), [k]);
+  }
+  // 邊界：原有關鍵字保留、NAMING_KEYS 互不為子字串
+  assert.deepEqual(missingKeys(auto, AUTO_KEYS), []);
+  assert.deepEqual(missingKeys(auto, TDD_KEYS), []);
+  for (const a of NAMING_KEYS) for (const b of NAMING_KEYS) if (a !== b) assert.ok(!a.includes(b), `「${b}」是「${a}」的子字串`);
+  // 第一句仍被 devmark 認得
+  assert.match(auto, /^請照 \S+ 全自動開發 \S+?：/);
+});
+
+// ── T-039 S16：守護型測試同片規則（R6、AC6.4）──
+// 獨立一組，不加進 TDD_KEYS，也不進 devPrompt（devprompt-73f8f0b fixture 逐字比對）
+const GUARD_KEYS = ['守護型測試', '和它守的實作放在同一片', '--guard <理由>'];
+test('AC6.4 GUARD_KEYS 同片規則出現在 render、autoDevPrompt、sliceRules', () => {
+  const render = renderWith(), auto = autoOf('withRow'), rules = sliceRules('T-9', 'S2').join('\n');
+  const outs = { renderSpec: render, autoDevPrompt: auto, sliceRules: rules };
+  for (const [n, t] of Object.entries(outs)) {
+    assert.deepEqual(missingKeys(t, GUARD_KEYS), [], n);
+    // 失敗檢查點：任一句拿掉都會被抓到
+    for (const k of GUARD_KEYS) assert.deepEqual(missingKeys(t.split(k).join(''), GUARD_KEYS), [k], `${n} 拿掉「${k}」`);
+  }
+  // SLICE 規則（planPrompt 帶）含同片規則
+  const plan = planPrompt({ input: { ticketId: 'T-1', raw: 'x', source: {} }, notes: [], steps: { classify: { out: {} }, scan: { out: { size: 'M', clarity: '清楚', costOfError: '貴' } }, plan: {} }, decisions: [] }, {});
+  assert.ok(plan.includes('和它守的實作放在同一片'), 'SLICE 規則');
+  assert.ok(render.includes('同一行為的測試、守護型測試和它守的實作放在同一片'));
+  // 邊界：互不為子字串；TDD_KEYS 原封不動
+  for (const a of GUARD_KEYS) for (const b of GUARD_KEYS) if (a !== b) assert.ok(!a.includes(b), `「${b}」是「${a}」的子字串`);
+  assert.deepEqual(TDD_KEYS, ['先寫會失敗的測試', '紅燈', '綠燈', '紅燈的測試輸出存進證據']);
+  // 失敗檢查點：devPrompt 不得帶 GUARD_KEYS（AC11.3 fixture 逐字）
+  for (const r of [promptR().withRow, promptR().noRow]) {
+    const d = loadPrompt('devPrompt')(r);
+    for (const k of GUARD_KEYS) assert.ok(!d.includes(k), `devPrompt 不該含「${k}」`);
   }
 });

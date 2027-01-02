@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createGrill, buildPrompt } from '../core/grill-run.js';
+import { createGrill, buildPrompt } from '../../features/grill/lib/grill-run.js';
 import { createStore } from '../core/spec/store.js';
 
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-v2-grillrun-'));

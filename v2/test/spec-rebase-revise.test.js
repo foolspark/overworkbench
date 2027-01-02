@@ -53,7 +53,7 @@ after(() => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const lines = (f) => { try { return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
-const routesMod = () => import('../server/routes/spec.js');
+const routesMod = () => import('../../features/spec/server/spec.js');
 const mapMod = () => import('../web/js/spec-rebase-map.js');
 const engineOf = async () => (await routesMod()).specEngineRef.engine;
 
@@ -150,7 +150,7 @@ function adjustFixture() {
 const VT = { head: 'abc1234', versions: [{ file: 'package.json', version: '0.16.1', name: 'x' }] };
 
 test('AC15.2 一般調整提示詞不受重審影響', async () => {
-  const P = await import('../core/spec/prompts.js');
+  const P = await import('../core/spec/flow/prompts.js');
   const now = { ask: P.adjustAskPrompt(adjustFixture(), SCHEMA), plan: P.adjustPlanPrompt(adjustFixture(), SCHEMA, VT) };
   if (process.env.SNAP_UPDATE === '1') fs.writeFileSync(SNAP, JSON.stringify(now, null, 1) + '\n');
   const snap = JSON.parse(fs.readFileSync(SNAP, 'utf8'));

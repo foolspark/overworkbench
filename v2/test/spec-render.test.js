@@ -1,8 +1,8 @@
 // node --test v2/test/spec-*.test.js— 純函式：lint、確認訊息、Markdown 輸出
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lintSpec, lintOutline, confirmMessage, renderSpec, traceRows, touchedPaths, mustAnswer } from '../core/spec/render.js';
-import { extractJson } from '../core/spec/claude.js';
+import { lintSpec, lintOutline, confirmMessage, renderSpec, traceRows, touchedPaths, mustAnswer } from '../core/spec/flow/render.js';
+import { extractJson } from '../core/spec/flow/claude.js';
 import { mdToHtml } from '../web/js/spec-md.js';
 
 const spec = () => ({
@@ -175,7 +175,7 @@ test('AC4.3 單行或空 summary 輸出與舊版相同（# 開頭照 AC4.2 跳�
 });
 
 test('AC4.4 PLAN schema 的 summary 描述要求分段', async () => {
-  const { PLAN } = await import('../core/spec/schemas.js');
+  const { PLAN } = await import('../core/spec/flow/schemas.js');
   const d = PLAN.properties.summary;
   assert.equal(d.type, 'string');
   assert.match(d.description, /2～4 段/);
@@ -317,4 +317,55 @@ test('AC16.3 舊紀錄與寫回照舊輸出調整', () => {
     { kind: '寫回', version: 'v1.2', date: '2026-11-21', text: '寫回待辦回覆：GAP-2、GAP-3', decisions: ['D9'] },
   ]) } });
   assert.deepEqual(changelog(md), [V1, '- v1.1 2026-11-19 調整：舊紀錄沒有 kind（無新決策）', '- v1.2 2026-11-21 調整：寫回待辦回覆：GAP-2、GAP-3（新決策 D9）']);
+});
+
+// ── T-039 S14（R5）：AC 寫死行號與基準查證 ──
+import { detailPrompt } from '../core/spec/flow/prompts.js';
+const warnsOf = (l, head) => l.filter((x) => String(x.item).startsWith(head));
+
+test('AC5.1 lintSpec 以 warn 標出 AC 寫死行號', () => {
+  // 基準也帶 falsify：main 的 falsify 檢查只在 AC 有這個欄位時才多一項，兩邊要一致才比得出行號 warn 只多一條
+  const b = spec();
+  b.acceptance[0].falsify = 'bar 也不對';
+  const base = lintSpec(b);
+  const s = spec();
+  s.acceptance[0].then = 'foo.js:123 回傳 1';
+  s.acceptance[0].falsify = 'bar.js:9 也不對';
+  s.acceptance[0].checks = [{ kind: '邊界', text: 'baz.js:7' }];
+  s.impactMap[0].where = 'foo.js:123';
+  s.baseline[0].where = 'foo.js:123';
+  const w = warnsOf(lintSpec(s), 'AC 寫死行號：');
+  assert.equal(w.length, 1, '同一條 AC 多處行號只出一條');
+  assert.equal(w[0].item, 'AC 寫死行號：AC1.1');
+  assert.equal(w[0].warn, true);
+  assert.equal(w[0].level, 'warn');
+  assert.equal(w[0].ok, true, '不能是 fail 等級（會多跑一輪自我審查）');
+  assert.equal(lintSpec(s).length, base.length + 1, '既有項目數量不變');
+  assert.deepEqual(lintSpec(s).filter((x) => !String(x.item).startsWith('AC 寫死行號')), base);
+});
+test('AC5.1 只寫檔名、沒有 :行號 → 不 warn', () => {
+  const s = spec();
+  s.acceptance[0].then = 'foo.js 回傳 1';
+  assert.equal(warnsOf(lintSpec(s), 'AC 寫死行號：').length, 0);
+});
+
+test('AC5.3 第 5 步提示詞要求 AC 範例只引用掃描事實', () => {
+  const run = { input: { raw: 'x' }, steps: { classify: { out: { restate: 'r', requirements: [] } }, scan: { out: { size: 'M' } }, plan: { out: {} } }, decisions: [] };
+  const p = detailPrompt(run, {}, {});
+  assert.ok(p.startsWith('［步驟 5／'));
+  assert.ok(p.includes('只能引用掃描結果'));
+  assert.ok(p.includes('不寫死行號'));
+});
+
+test('renderSpec：表格格子裡的反斜線也跳脫，預覽還原成原文', () => {
+  const s = spec();
+  s.impactMap[0].contact = 'x\\|y';
+  s.impactMap[0].where = 'C:\\a\\';
+  const run = { input: { ticketId: 'T-1', raw: 'r', mode: 'gate', model: 'opus', source: {} }, steps: { classify: { out: { title: 't', type: 'bug', sizeGuess: 'S' } }, scan: { out: { size: 'M', clarity: '清楚', costOfError: '貴' } } }, decisions: [] };
+  const md = renderSpec(run, s, { meta: { version: 'v1', date: '2026-11-06', head: 'abc1234' } });
+  assert.ok(md.includes('x\\\\\\|y'));
+  assert.ok(md.includes('C:\\\\a\\\\ |'));
+  const html = mdToHtml(md);
+  assert.ok(html.includes('<td>x\\|y</td>'));
+  assert.ok(html.includes('<td>C:\\a\\</td>'));
 });

@@ -4,7 +4,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/core/agents/{claude,codex,gemini}/store.js`、`claude/jsonl.js`、`codex/rollout.js`、`gemini/chat.js`、`agents/fsread.js`、`v2/core/bgsessions.js`（背景 session 黑名單）、`v2/core/conversations.js`（`scanAll`／`activeStores`／`storeOf`／`lifecycleOk`／歸檔類／`rename`）、`v2/core/pty.js` 的綁定與重綁、`v2/server/index.js` 的 `storeWatch`／`onRebind`／`autoNamer`／`resolveStart`、`v2/core/cleararchive.js`、`v2/core/convmeta.js`、`v2/core/autotitle.js`、`v2/server/routes/conversations.js`（歸檔類守門、`/color`、`/autotitle`、`/usage`）、前端 `tabs.js` 的 `ws:rebind`、`ui/inspector.js`（色塊、`noRecordText`）、`agents-map.js` 的 `resumeBlocked`
+- 涵蓋：`v2/core/agents/{claude,codex,gemini}/store.js`、`claude/jsonl.js`、`codex/rollout.js`、`gemini/chat.js`、`agents/fsread.js`、`v2/core/bgsessions.js`（背景 session 黑名單）、`v2/core/conversations.js`（`scanAll`／`activeStores`／`storeOf`／`lifecycleOk`／歸檔類／`rename`）、`v2/core/pty.js` 的綁定與重綁、`v2/server/watchhub.js` 的 `storeWatch`、`v2/server/index.js` 的 `onRebind`／`autoNamer`／`resolveStart`、`v2/core/cleararchive.js`、`v2/core/convmeta.js`、`v2/core/autotitle.js`、`v2/server/routes/conversations.js`（歸檔類守門、`/color`、`/autotitle`、`/usage`）、前端 `tabs.js` 的 `ws:rebind`、`ui/inspector.js`（色塊、`noRecordText`）、`agents-map.js` 的 `resumeBlocked`
 - 測試：`sessionstore.test.js`＋`sessionstore.snap.json`（claude 清單／全文／搜尋／用量的零差異基準）、`agents-store.test.js`（codex store、綁定、唯讀間諜）、`gemini-agent.test.js`、`gemini-runner.test.js`（黑名單）、`convmeta.test.js`、`agent-readonly.test.js`、`core.test.js` 的 pty／歸檔測試
 - 重錄 claude 基準：`CC_SNAPSHOT_UPDATE=1 node --test v2/test/sessionstore.test.js`（只在刻意改清單內容時）
 
@@ -32,7 +32,7 @@
 | `newSessionSince(cwd, snap)` | `[{ sessionId, file, born }]`：快照後才出現、屬於這個 cwd，依建立時間由早到晚 | `[]` |
 | `messages(file, q)`／`search(file, q)`／`usage(file)`／`excerpt(file)` | 全文（截 8000 字、標 `hit`）／`{count, snippet}`／`{ tokens, model, contextWindow? }`／摘錄 | 拋（路由 500）／`null`／`null`／`''` |
 | `rename(conv, title)`（選填） | 有＝寫進自己的檔（claude append `custom-title`）；沒有＝`conversations.rename` 寫 convmeta | 拋 |
-| `noteTouches(text, cwd, acc, { isNote })`（選填） | 「相關筆記」：從一段完整的存檔行抓碰過的檔，就地 push 進 `acc.uses`（`{ id, path, ts }`）回傳 `acc`；`core/notes.js` 的 `touchesOf(file, cwd, collector)` 增量餵文字（claude 沒有這個成員，用 `notes.js` 自己的 jsonl 解析：Read／Write／Edit 的 `file_path`（可靠）＋Bash 的 `command` 走同一支 `commandReads`（候選）＋回覆文字的絕對路徑（候選，`mention`）＋`subagents/*.jsonl` 的 Write／Edit（可靠））。codex（`codex/notes.js`）＝apply_patch 標頭（可靠）＋指令裡讀的檔；gemini（`gemini/notes.js`）＝`read_file`／`write_file`／`replace` 的 `file_path`（可靠）＋`run_shell_command` 讀的檔。「指令裡讀的檔」共用 `agents/notescan.js`：只收讀寫檔指令（cat／sed／head／rg／python／node…）的參數，略過 glob 與 `-g` 這類樣式；一段開頭的 `cd <目錄>` 改之後的相對路徑基準，`f=路徑` 之後的 `$f`／`${f}` 換成該路徑（賦值本身不算），回成候選 `maybe:true`，存在與否由 `notes.js` 每次回清單時判斷；codex 的相對路徑以那次呼叫的 `workdir` 為準；gemini 同一 id 之後變成 error／cancelled＝記進 `acc.failed`。路由 `routes/notes.js` 另擋「這筆對話的 agent 沒啟用」（manifest 宣告三家，claude 關掉時 `convGate` 會放行 claude 的對話）| 不拋（解析不了的行略過） |
+| `noteTouches(text, cwd, acc, { isNote })`（選填） | 「相關筆記」：從一段完整的存檔行抓碰過的檔，就地 push 進 `acc.uses`（`{ id, path, ts }`）回傳 `acc`；`core/notes.js` 的 `touchesOf(file, cwd, collector)` 增量餵文字（claude 沒有這個成員，用 `notes.js` 自己的 jsonl 解析：Read／Write／Edit 的 `file_path`（可靠）＋Bash 的 `command` 走同一支 `commandReads`（候選）＋回覆文字的絕對路徑（候選，`mention`）＋`subagents/*.jsonl` 的 Write／Edit（可靠））。codex（`codex/notes.js`）＝apply_patch 標頭（可靠）＋指令裡讀的檔；gemini（`gemini/notes.js`）＝`read_file`／`write_file`／`replace` 的 `file_path`（可靠）＋`run_shell_command` 讀的檔。「指令裡讀的檔」共用 `agents/notescan.js`：只收讀寫檔指令（cat／sed／head／rg／python／node…）的參數，略過 glob 與 `-g` 這類樣式；一段開頭的 `cd <目錄>` 改之後的相對路徑基準，`f=路徑` 之後的 `$f`／`${f}` 換成該路徑（賦值本身不算），回成候選 `maybe:true`，存在與否由 `notes.js` 每次回清單時判斷；codex 的相對路徑以那次呼叫的 `workdir` 為準；gemini 同一 id 之後變成 error／cancelled＝記進 `acc.failed`。路由 `features/notes/server/notes.js` 另擋「這筆對話的 agent 沒啟用」（manifest 宣告三家，claude 關掉時 `convGate` 會放行 claude 的對話）| 不拋（解析不了的行略過） |
 | `notice()`（選填） | 設定頁「對話存檔」列的提示字串｜`null` | — |
 
 - claude store 的專屬成員（不屬於 interface）：`sidecarOf(file)`／`restoreTarget(conv)`（歸檔路徑規則，`conversations.js` 只負責搬檔、回收區與 `assertLifecycle`；`caps.lifecycle.archive=true` 的 agent 才需要）、`withResumableCopy(conv, fn)`（萃取知識把 jsonl 複製到拋棄式 cwd 再 resume）。
@@ -63,9 +63,9 @@
 - `activeAt`＝`promptTs` → `firstTs` → mtime。同 id 多處只留生命週期最前面的（recent 優先，再看 mtime）。不給 `folder` 的 agent 與同 cwd 的 claude 對話同一組。
 - 清單索引 `cache/cc-client-v2-index.json` 版號 8（`CACHE_V`；v8 claude 記錄多了 `apiTs`／`compact`，T-025）：`items[file] = { sig:'<mtimeMs>:<size>', agent, data }`；`agent` 不符也重新解析。convmeta 的 title／color 疊在副本上、**不寫進快取**。
 - **mayVanish**（gemini 空 session 結束時自刪）：stat 後 parse 前 `ENOENT`、而且 `caps.store.mayVanish` → 不列、從快取拿掉（其他 agent 照舊記 `error` 記錄）。分頁那邊資訊欄寫「結束時已被 agent 自己刪除」。
-- **resumable**（只有 gemini 有這個鍵；`=== false` 才擋，沒有＝可接續）：至少一則內容非空的 user 訊息或有內容／`toolCalls`／`thoughts` 的 gemini 訊息。`resolveStart` 拋 `RESUME_EMPTY`（不 spawn）；前端 `openConversation` 先看 `tabOf`（開著就切過去），否則 toast 不開分頁；側欄列加 `dim noresume`。
+- **resumable**（只有 gemini 有這個鍵；`=== false` 才擋，沒有＝可接續）：至少一則內容非空的 user 訊息或有內容／`toolCalls`／`thoughts` 的 gemini 訊息。`v2/server/wshub.js` 的 `resolveStart` 拋 `RESUME_EMPTY`（不 spawn）；前端 `openConversation` 先看 `tabOf`（開著就切過去），否則 toast 不開分頁；側欄列加 `dim noresume`。
 
-## 存檔監看（`server/index.js` 的 `storeWatch`）
+## 存檔監看（`server/watchhub.js` 的 `storeWatch`）
 
 - `sync()`：`activeStores(設定)` 的每個 `roots()` 以 `${agent}\0${dir}` 比對現有 watcher：多的關、少的開、沒變的不動（存設定不中斷 claude 的監看）；排隊執行、不拋。`trustMs` 有 watcher＝10 秒、沒有＝1.5 秒。同時 `terms.dropNewSessionWatches(active)`：停用的 agent 的分頁綁定監看一併收掉（永久，再啟用也不補）。
 - 何時 sync：啟動、`/api/settings` 改到 `agents`、`rebind` 的 `reason:'bind'`（第一次寫出存檔時資料夾可能剛建立）、`resync` 的檔變了（300ms 與 2 秒後各一次）。`fs.watch` 的 `'error'`：記一次 log、關掉、拿掉、`index.touch()`。

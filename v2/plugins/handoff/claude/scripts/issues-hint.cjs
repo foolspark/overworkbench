@@ -1,24 +1,54 @@
 #!/usr/bin/env node
 // SessionStart hook：工作目錄有 ISSUES.md 時注入未完成項＋下一個新編號，讓新開項目不撞號；沒有檔就不輸出。
-// 行格式與 v2/core/issues.js、handoff-guard.cjs 同步。錯誤一律放行（fail-open）。
+// 待辦行格式來自 v2/web/js/issue-line.js，下方內嵌區塊由 tools/gen-hook-parser.mjs 產生。錯誤一律放行（fail-open）。
 // 自動歸檔：新開對話（非 resume）時已結案（[x]／[-]）的條目達 ARCHIVE_MIN 條，就連同底下縮排的子行附加到 ISSUES-archive.md 檔尾，
 // 讓整份讀 ISSUES.md 的成本只剩未完成項；統計與下一個編號照兩份合算，不會撞號。寫入前再比一次 mtime，有人剛改過就這次不搬。
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
-const ISSUE_RE = /^\s*(?:[-*+]\s*)?\[([ xX~?-])\]\s*([A-Za-z][A-Za-z0-9]{0,11}-\d{1,4})(?![\w-])/;
+// >>> 自動產生、勿手改：共用待辦解析器（來源 v2/web/js/issue-line.js；重產：node tools/gen-hook-parser.mjs）
+const IL = (() => {
+// 共用待辦解析器（T-037）：待辦行、待確認、驗證題的正規式與小工具，純 ESM，不碰 DOM 也不碰 node API。
+// 字面照 533c7cb 的 v2/core/issues.js 與 handoff-guard.cjs，行為不得改（v2/test/issue-line.test.js 守）。
+
+// 狀態字元類別的 source；非錨定使用方自行包成 RegExp
+const STATUS_CLASS = '[ xX~?-]';
+const STATUS_OF = { ' ': 'todo', '~': 'doing', '?': 'wait', x: 'done', X: 'done', '-': 'cancel' };
+const SYMBOL_OF = { todo: ' ', doing: '~', wait: '?', done: 'x', cancel: '-' };
+
+// 編號片段的 source，不含前後界，給非錨定使用方自行加原本的前後界
+const ID_BODY = '[A-Za-z][A-Za-z0-9]{0,11}-\\d+';
+const ID_RE = /^[A-Za-z][A-Za-z0-9]{0,11}-\d{1,4}$/;
+
+// 整行純判定（hook 用，沒有尾端擷取）
+const LINE_RE = /^\s*(?:[-*+]\s*)?\[([ xX~?-])\]\s*([A-Za-z][A-Za-z0-9]{0,11}-\d{1,4})(?![\w-])/;
+// 整行取尾端文字（core 用）：m[1] 狀態、m[2] 編號、m[3] 其餘
+const LINE_TAIL_RE = /^\s*(?:[-*+]\s*)?\[([ xX~?-])\]\s*([A-Za-z][A-Za-z0-9]{0,11}-\d{1,4})(?![\w-])\s*(.*)$/;
+
+// 待確認區塊：標頭、題目、驗證題子行
+const ASK_HEAD_RE = /^\s*(?:[-*+]\s*)?待確認\s*[：:]?\s*$/;
+const ASK_ITEM_RE = /^\s*(?:[-*+]\s*)?(?:\d{1,2}[.、)]\s*)(.+)$/;
+const SUB_RE = /^\s*[-*+]\s*(前置|步驟\s*\d{1,2}|預期(?:\s*\d{1,2})?)\s*[：:]\s*(.*)$/;
+const VERIFY_REF_RE = /[（(]\s*驗證預期\s*([\d\s、,，]+?)\s*[）)]\s*$/;
+
+// 前導空白數，tab 算 4
+const indentOf = (line) => line.match(/^\s*/)[0].replace(/\t/g, '    ').length;
+return { STATUS_CLASS, STATUS_OF, SYMBOL_OF, ID_BODY, ID_RE, LINE_RE, LINE_TAIL_RE, ASK_HEAD_RE, ASK_ITEM_RE, SUB_RE, VERIFY_REF_RE, indentOf };
+})();
+// <<< 自動產生結束
+
 const MAX_LINES = 40, MAX_LEN = 220, ARCHIVE_MIN = 20;
 const ARCHIVE = 'ISSUES-archive.md';
 const ARCHIVE_HEAD = ['# ISSUES 歸檔', '', '已結案的待辦，開新對話時由 hook 從 ISSUES.md 自動搬來。查舊結論用 grep 找編號，不要整份讀。', ''];
-const indentOf = (l) => l.match(/^\s*/)[0].length;
+const indentOf = IL.indentOf; // tab 算 4 空白，與 core／handoff-guard 同一套
 
 // 一條＝issue 行＋底下縮排更深的子行；同 id 多行以最後一行的狀態為準，結案就整組搬走。不到門檻回 null
 function splitClosed(text) {
   const lines = text.split(/\r?\n/), owner = new Array(lines.length).fill(null), last = new Map();
   let cur = null;
   lines.forEach((l, i) => {
-    const m = l.match(ISSUE_RE);
+    const m = l.match(IL.LINE_RE);
     if (m) { cur = { id: m[2].toUpperCase(), ind: indentOf(l) }; owner[i] = cur.id; last.set(cur.id, m[1]); return; }
     if (cur && l.trim() && indentOf(l) > cur.ind) owner[i] = cur.id;
     else if (l.trim()) cur = null;
@@ -46,8 +76,8 @@ function archiveClosed(dir, file, text) {
   return { text: keepText, count: cut.count };
 }
 
-// 專案編號前綴（CC-49）：docs/specs/.ticket-prefix 有合格的前綴時，下一號照這個前綴編；算法與 v2/core/spec/prefix.js＋pipeline.js 的
-// suggestTicketId 相同（同前綴的 spec 檔名分大小寫、ISSUES.md 的「- [.] 前綴-n」不分大小寫，取最大號加 1、至少 3 位），改一處要兩處同步。
+// 專案編號前綴（CC-49）：docs/specs/.ticket-prefix 有合格的前綴時，下一號照這個前綴編；算法與 v2/core/spec/flow/prefix.js＋pipeline.js 的
+// suggestTicketId 相同（同前綴的 spec 檔名分大小寫、ISSUES.md 的「- [.] 前綴-n」不分大小寫，取最大號加 1、至少 3 位）；取號掃描是共用解析器的已知例外，由 plugins.test.js 對照。
 // 沒設定、空檔或格式不合回 null，照舊取出現最多的前綴。
 const PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,11}$/;
 function prefixNext(dir, text) {
@@ -79,7 +109,7 @@ try {
   const last = new Map();   // id → { s, line }（同 id 多行以後面為準）
   const nums = new Map();   // 前綴 → { max, width, count }
   for (const line of all.split(/\r?\n/)) {
-    const m = line.match(ISSUE_RE);
+    const m = line.match(IL.LINE_RE);
     if (!m) continue;
     const id = m[2].toUpperCase();
     last.set(id, { s: m[1], line: line.trim() });

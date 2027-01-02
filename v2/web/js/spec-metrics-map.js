@@ -67,7 +67,7 @@ export function reviewWaitHtml(r, esc) {
 
 // 審查深度三檔（CC-69，表單上叫「規格檢查次數」）：邊界審查用 haiku 同時跑幾次；預估效果來自 docs/specs/T-024_evidence/CC-68c-haiku-15runs.md
 // （5 份草稿實測：倍數用 T-023 算：整份流程不含邊界審查約 63 萬 token、每次邊界審查約 7.4 萬（5 份草稿平均約 5 萬，haiku 每次約 US$0.015，所以 token 倍數高於費用倍數）；常見問題 5 次內大多出現，之後多的是少見情境）。效果只用定性說法，不寫百分比，避免被當成保證
-// 次數改了要一起改 core/spec/pipeline.js 的 EDGE_RUNS
+// 次數改了要一起改 core/spec/flow/pipeline.js 的 EDGE_RUNS
 export const reviewDepthOptions = () => [
   { value: 'simple', name: '簡易', desc: '檢查 1 次，token 約 1 倍，可能漏掉部分常見問題' },
   { value: 'standard', name: '標準', desc: '檢查 5 次，token 約 1.6 倍，常見問題大多能抓到' },

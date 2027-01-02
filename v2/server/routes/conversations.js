@@ -18,7 +18,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const HARVEST_GROW = 2048;
 const harvestedOf = (h, c) => (h ? { at: h.at, fresh: c.size > h.size + HARVEST_GROW } : null);
 
-export default function mount(app, { terms, jobs, broadcast, convs, findConv, convChanged: changed }) {
+export default function mount(app, { terms, ptyInfo, jobs, broadcast, convs, findConv, convChanged: changed }) {
   const need = async (req, res) => {
     const c = await findConv(req.params.id);
     if (!c) { res.status(404).json({ ok: false, error: '找不到該對話' }); return null; }
@@ -28,7 +28,7 @@ export default function mount(app, { terms, jobs, broadcast, convs, findConv, co
   app.get('/api/conversations', async (req, res) => {
     const [list, st] = await Promise.all([convs(!!req.query.fresh), state.get()]);
     const pinned = new Set(st.pinned);
-    res.json({ ok: true, list: list.map((c) => ({ ...c, pinned: pinned.has(c.id), harvested: harvestedOf(st.harvested[c.id], c) })), terms: terms.list(), pty: terms.available });
+    res.json({ ok: true, list: list.map((c) => ({ ...c, pinned: pinned.has(c.id), harvested: harvestedOf(st.harvested[c.id], c) })), terms: terms.list(), pty: terms.available, ptyMode: ptyInfo.mode, ptyReason: ptyInfo.reason });
   });
 
   app.get('/api/conversations/:id/messages', async (req, res) => {

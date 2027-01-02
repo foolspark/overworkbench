@@ -1,4 +1,4 @@
-// T-026（CC-73）詳細接續文件的純邏輯：不碰 DOM、不 import 延後載入的面板；node 測試、伺服器（core/fullho.js）與前端共用這一份。
+// T-026（CC-73）詳細接續文件的純邏輯：不碰 DOM、不 import 延後載入的面板；node 測試、伺服器（features/handoff/lib/fullho.js）與前端共用這一份。
 // 新對話第一句（D7）、憑證遮蔽（R9）。
 // CC-82：拿掉定時自動詳細接續（排程、逐筆開關、模型設定），只留手動「用詳細接續開新對話」。
 export const MASK = '［已遮蔽］';

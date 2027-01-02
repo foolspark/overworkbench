@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from '../paths.js';
 import { createStore } from './store.js';
-import { runsCsv, callsCsv } from './measure.js';
+import { runsCsv, callsCsv } from './report/measure.js';
 
 const args = process.argv.slice(2);
 const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };

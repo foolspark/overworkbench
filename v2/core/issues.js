@@ -4,12 +4,13 @@
 //   狀態 [ ] 待辦 [~] 進行中 [?] 等待／待決定 [x] 完成 [-] 取消；負責 我／Claude／外部：誰；類型 bug／決策／執行／回報／驗證／文件
 // 「📌 接續」的待辦段用同一種行格式，parseIssueLine 兩邊共用。
 // App 改檔一律「重讀最新 → 只改那一行的狀態符號 → 原子寫入」，不重寫其他行（Claude 可能同時在改）。
-// 行格式改了要同步 v2/plugins/handoff/claude/scripts 兩支 hook 的 ISSUE_RE。
+// 行格式（ISSUE_RE）的單一來源是 v2/web/js/issue-line.js，這裡只引用；hook 內嵌區塊由 tools/gen-hook-parser.mjs 產生，守門測試 issue-line-single-source.test.js。
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { BACKUP_DIR, folderOf } from './paths.js';
+import { STATUS_CLASS, STATUS_OF, SYMBOL_OF, ID_RE, LINE_TAIL_RE, ASK_HEAD_RE, ASK_ITEM_RE, SUB_RE, VERIFY_REF_RE, indentOf } from '../web/js/issue-line.js';
 import { writeTextAtomic } from './store.js';
 
 export const ISSUES_FILE = 'ISSUES.md';
@@ -23,13 +24,11 @@ export function readAllText(dir) {
   try { arch = fs.readFileSync(path.join(dir, ARCHIVE_FILE), 'utf8'); } catch { /* 沒有歸檔 */ }
   return arch ? `${arch}\n${main}` : main;
 }
-export const STATUS_OF = { ' ': 'todo', '~': 'doing', '?': 'wait', x: 'done', X: 'done', '-': 'cancel' };
-export const SYMBOL_OF = { todo: ' ', doing: '~', wait: '?', done: 'x', cancel: '-' };
+export { STATUS_OF, SYMBOL_OF, ID_RE };
+const MARK_RE = new RegExp(`\\[${STATUS_CLASS}\\]`); // 行內的狀態符號 [x]
 export const OPEN = new Set(['todo', 'doing', 'wait']);
 const KIND_OF = { bug: 'bug', 錯誤: 'bug', 決策: '決策', 決定: '決策', 執行: '執行', 回報: '回報', 驗證: '驗證', 測試: '驗證', 文件: '文件' };
 const PRIO_OF = { 高: '高', 中: '中', 低: '低', high: '高', medium: '中', low: '低' };
-export const ID_RE = /^[A-Za-z][A-Za-z0-9]{0,11}-\d{1,4}$/;
-const LINE_RE = /^\s*(?:[-*+]\s*)?\[([ xX~?-])\]\s*([A-Za-z][A-Za-z0-9]{0,11}-\d{1,4})(?![\w-])\s*(.*)$/;
 const MAX_BYTES = 2 * 1024 * 1024;
 
 // 負責人標籤：我／Claude／外部（：誰）；其他名字（〔設計師〕）視為外部
@@ -43,7 +42,7 @@ export function ownerOf(tag) {
 }
 
 export function parseIssueLine(line) {
-  const m = String(line || '').match(LINE_RE);
+  const m = String(line || '').match(LINE_TAIL_RE);
   if (!m) return null;
   const it = { id: m[2].toUpperCase(), status: STATUS_OF[m[1]], owner: '', ownerName: '', kind: '', title: '', priority: '', next: '', doneWhen: '', blockedBy: '', result: '', note: '', spec: '' };
   let rest = m[3];
@@ -174,16 +173,11 @@ function withVerify(it, asks) {
 //       1. 問題（背景＋選項）
 //       2. …
 // 比 issue 行縮排更深、到下一個 issue 行或縮排回退為止；編號項各算一題，沒編號的續行併進上一題。
-// ASK_HEAD_RE 要與 handoff-guard.cjs 同步。
-const ASK_HEAD_RE = /^\s*(?:[-*+]\s*)?待確認\s*[：:]?\s*$/;
-const ASK_ITEM_RE = /^\s*(?:[-*+]\s*)?(?:\d{1,2}[.、)]\s*)(.+)$/;
-const indentOf = (line) => line.match(/^\s*/)[0].replace(/\t/g, '    ').length;
+// ASK_HEAD_RE 來自 v2/web/js/issue-line.js（單一來源，hook 內嵌同一份）。
 
 // T-005 驗證題子行：題目底下帶列點與標籤的「- 前置：」「- 步驟 n：」「- 預期 n：」（冒號全形半形都收、數字前空白可省；
 // 全形數字、沒有列點的不算）。子行用換行接進題目，askOf 之後再拆成 q.lines；不帶標籤的續行照舊用空白併進目前最後一行。
-// 判定規則要與 handoff-guard.cjs 同步。
-const SUB_RE = /^\s*[-*+]\s*(前置|步驟\s*\d{1,2}|預期(?:\s*\d{1,2})?)\s*[：:]\s*(.*)$/;
-const VERIFY_REF_RE = /[（(]\s*驗證預期\s*([\d\s、,，]+?)\s*[）)]\s*$/;
+// SUB_RE 來自 v2/web/js/issue-line.js；verifyBad 是 handoff-guard.cjs 的已知例外（簽名不同），plugins.test.js 有對照測試。
 const subLabel = (s) => { const m = s.match(/^(前置|步驟|預期)\s*(\d*)$/); return m[2] ? `${m[1]} ${Number(m[2])}` : m[1]; };
 // 以 ACx.y 開頭、至少一行子行的題目才檢查（沒有子行的舊題一律不標）；80 字只算標籤後的內文，不含（驗證預期 n）
 export function verifyBad(q) {
@@ -278,7 +272,7 @@ export async function setStatus(dir, id, status) {
   let hit = 0;
   for (let i = 0; i < lines.length; i++) {
     const it = parseIssueLine(lines[i]);
-    if (it && it.id === ID) { lines[i] = lines[i].replace(/\[[ xX~?-]\]/, `[${SYMBOL_OF[status]}]`); hit++; }
+    if (it && it.id === ID) { lines[i] = lines[i].replace(MARK_RE, `[${SYMBOL_OF[status]}]`); hit++; }
   }
   if (!hit) {
     if (!(await fromArchive(dir, ID, status))) throw new Error(`ISSUES.md 裡找不到 ${ID}（可能剛被改掉，請重新整理）`);
@@ -299,12 +293,12 @@ async function fromArchive(dir, ID, status) {
     const it = parseIssueLine(l);
     if (it) own = it.id === ID ? indentOf(l) : null;
     else if (own !== null && l.trim() && indentOf(l) <= own) own = null;
-    if (own !== null && (it || l.trim())) block.push(it ? l.replace(/\[[ xX~?-]\]/, `[${SYMBOL_OF[status]}]`) : l);
+    if (own !== null && (it || l.trim())) block.push(it ? l.replace(MARK_RE, `[${SYMBOL_OF[status]}]`) : l);
     else keep.push(l);
   }
   if (!block.length) return false;
   if (!OPEN.has(status)) {
-    await writeBacked(dir, arch, text, lines.map((l) => (parseIssueLine(l)?.id === ID ? l.replace(/\[[ xX~?-]\]/, `[${SYMBOL_OF[status]}]`) : l)).join(eol));
+    await writeBacked(dir, arch, text, lines.map((l) => (parseIssueLine(l)?.id === ID ? l.replace(MARK_RE, `[${SYMBOL_OF[status]}]`) : l)).join(eol));
     return true;
   }
   const file = path.join(dir, ISSUES_FILE);

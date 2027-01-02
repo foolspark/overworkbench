@@ -279,7 +279,7 @@ test('AC3.4 呼叫逾時值計算正確、win32 經 .cmd 逾時時殺整棵行�
 });
 
 test('AC14.1 新執行器與測試登記到 module.json、package.json、selftest.md 並同步 features.md', () => {
-  const mod = JSON.parse(fs.readFileSync(path.join(REPO, 'v2', 'plugins', 'spec', 'module.json'), 'utf8'));
+  const mod = JSON.parse(fs.readFileSync(path.join(REPO, 'features', 'spec', 'module.json'), 'utf8'));
   assert.ok(mod.files.includes('v2/core/spec/shot-unity-cli.js'));
   assert.ok(mod.tests.includes('v2/test/spec-shot-unity.test.js'));
   assert.ok(allTests(REPO).includes('v2/test/spec-shot-unity.test.js'), 'npm test 會跑 spec-shot-unity.test.js');
@@ -719,12 +719,12 @@ test('AC8.3 原型確認報告可讀性（報告原文存 docs/specs/T-030_evide
 
 test('AC14.2 第 8 條 invariant 列入拍照執行器、版號不變', () => {
   const rd = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
-  const m = JSON.parse(rd('v2/plugins/spec/module.json'));
+  const m = JSON.parse(rd('features/spec/module.json'));
   const inv = m.invariants[7];
   assert.ok(inv.includes('shot-unity-cli'), '第 8 條含 shot-unity-cli');
   assert.ok(inv.includes('拍照清單 JSON 與操作 UI 的 .cs 算資料'), '第 8 條含固定字樣');
   const decls = loadDecls();
   assert.equal(syncError(decls, rd(FEATURES_MD)), null, 'features.md 已重產');
   assert.ok(rd(FEATURES_MD).includes('拍照清單 JSON 與操作 UI 的 .cs 算資料'));
-  assert.equal(JSON.parse(rd('v2/plugins/spec/plugin.json')).version, '1.7.0');
+  assert.equal(JSON.parse(rd('features/spec/plugin.json')).version, '1.9.0'); // T-039 S5 升 1.9.0
 });

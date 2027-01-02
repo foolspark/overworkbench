@@ -137,7 +137,7 @@ test('顏色名稱：server 的白名單與前端 CONV_COLORS 是同一組（沿
 });
 
 test('tabcolor 插件沒有 agent 限制（分頁顏色是 b 類、所有 agent 可用；被標成 claude 專屬時 codex 的色塊與色條會一起消失）', () => {
-  const man = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../plugins/tabcolor/plugin.json', import.meta.url)), 'utf8'));
+  const man = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../features/tabcolor/plugin.json', import.meta.url)), 'utf8'));
   assert.ok(!Array.isArray(man.agents) || !man.agents.length, JSON.stringify(man.agents));
 });
 

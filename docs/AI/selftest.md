@@ -17,7 +17,18 @@
 - `CC_BOOT_TABOUT=1`：分頁拖出成新視窗，量 `tabout.json`；配 `CC_CLAUDE_BIN=v2/test/fake-claude-tui.cjs`。
 - `CC_BOOT_QUIT=1|skip`：關閉 App 前確認，假對話框走真的 before-quit／close，量 `quit.json`；配假 claude＋`FAKE_CLAUDE_SPIN=1`，細節見 `windows.md`。
 - `CC_BOOT_RESULT=<檔案>`：結果不寫 `electron-boot-ok.txt`，同一個工作樹同時跑兩個自檢時用。
-- `CC_BOOT_PROBE=<js 檔>`（T-013）：改跑這支 probe（預設匯出在畫面裡執行的程式碼字串），結果檔多一行 `boot=`（`whenReadyAt` 與 server 的 `bootTimings`）；側欄第一筆對話出現的絕對時刻由 dom-ready 注入的觀察器記在 `window.__ccConvlistAt`。截圖與腳本都跑完、結束前另寫 `errors-after.txt`（在 `CC_BOOT_SHOT` 資料夾，沒截圖就在結果檔旁）。例：`docs/specs/T-013_evidence/tools/boot-timing-probe.js`、`measure.mjs`
+- `CC_BOOT_PROBE=<js 檔>`（T-013）：改跑這支 probe（預設匯出在畫面裡執行的程式碼字串），結果檔多一行 `boot=`（`whenReadyAt` 與 server 的 `bootTimings`）；側欄第一筆對話出現的絕對時刻由 dom-ready 注入的觀察器記在 `window.__ccConvlistAt`。截圖與腳本都跑完、結束前另寫 `errors-after.txt`（在 `CC_BOOT_SHOT` 資料夾，沒截圖就在結果檔旁）。現成的量測工具是 `tools/bench.mjs`（`npm run bench`，probe 用 `tools/bench-probe.js`，說明見 `workflow.md`「基準量測」）。
+
+## PTY 主機開關：CC_PTY_HOST（T-035）
+
+不需要 `CC_BOOT_TEST`，任何 server 啟動（`cc web`、Electron、測試）都讀。`resolvePtyMode`（`v2/ptyhost/client.js`）判定，結果在 `/api/health`、hello 的 `ptyMode`／`ptyReason`。
+
+- `'0'`：行程內 node-pty（舊行為），`ptyReason='env'`；不起主機。
+- `'1'`：起 detached 的 PTY 主機行程，`ptyReason='env'`；連不上主機（逾時、協定不合、no-pty）退回行程內 node-pty，並記原因。
+- 沒設（或其他值）：走預設＝等同 `'1'`（主機），`ptyReason='default'`；其他值（例如 `true`、空字串）不當成開關。
+- 測試一律先設 `'0'`：`tools/test.mjs` 與 `v2/test/fake-env.js` 在沒設時補 `'0'`；要明確測主機的測試自己設 `'1'` 並用拋棄式 `CC_HOME`，主機日誌與連線檔都在 `CC_HOME` 底下，測完必須收掉主機（`tools/ptyhost-leftovers.mjs` 檢查殘留，`npm test` 結束時跑；完整 `npm test` 分階段執行，每個階段後都查殘留，`npm test -- --tier=<unit|integration|e2e>` 只跑一層也一樣查）。
+- `CC_PTYHOST_TAG`：`tools/test.mjs` 設的標記，主機指令列多帶 `--cc-ptyhost-tag=<tag>`，殘留檢查靠它辨認。
+- `CC_PTYHOST_PTY_MODULE=<模組路徑>`：主機行程改載這個假 PTY 模組（`v2/test/ptyhost-fake-pty.mjs`），不開真的 node-pty。
 
 ## 拍照工具（CC-85）
 

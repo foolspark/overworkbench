@@ -4,7 +4,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/core/termshare.js`（owner 判定，純邏輯）、`v2/server/index.js` 的共用終端段落（`shares`／`attachTerm`／`detachTerm`／`takeOver`／`pushSize`）、`v2/core/pty.js` 的 `t.cols`／`t.rows`／`t.screen`、`v2/core/termmirror.js`（重播用的終端鏡像）、`v2/web/js/termshare-map.js`（前端該用哪個欄列數，純邏輯）、`v2/web/js/tabs.js` 的共用終端段落（`setShare`／`followTab`／`fitTab` 的分支／提示條）、`v2/web/js/api.js` 的 `VIEW`、`v2/web/style.css` 的 `.pane.follow`／`#sharebar`、`v2/test/termshare.test.js`
+- 涵蓋：`v2/core/termshare.js`（owner 判定，純邏輯）、`v2/server/wshub.js` 的共用終端段落（`shares`／`attachTerm`／`detachTerm`／`takeOver`／`pushSize`）、`v2/core/pty.js` 的 `t.cols`／`t.rows`／`t.screen`、`v2/core/termmirror.js`（重播用的終端鏡像）、`v2/web/js/termshare-map.js`（前端該用哪個欄列數，純邏輯）、`v2/web/js/tabs.js` 的共用終端段落（`setShare`／`followTab`／`fitTab` 的分支／提示條）、`v2/web/js/api.js` 的 `VIEW`、`v2/web/style.css` 的 `.pane.follow`／`#sharebar`、`v2/test/termshare.test.js`
 - 相關 issue：#49；spec `docs/specs/T-001_遠端存取插件.md` 變更紀錄的 v1.5（補記）
 - 相關人類文件：無
 

@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { scanPrompt, mergeScanPrompt, SCAN_ANGLES } from '../core/spec/prompts.js';
-import * as S from '../core/spec/schemas.js';
+import { scanPrompt, mergeScanPrompt, SCAN_ANGLES } from '../core/spec/flow/prompts.js';
+import * as S from '../core/spec/flow/schemas.js';
 import { baseRun, baseCtx } from './t033-angles.fixture.js';
 
 const BASE = fs.readFileSync(fileURLToPath(new URL('./fixtures/t033-scan-prompt-483e6b3.txt', import.meta.url)), 'utf8');

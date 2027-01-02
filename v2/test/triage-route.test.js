@@ -1,4 +1,4 @@
-// T-031 S7：盤點路由（v2/server/routes/issues.js 的 GET/POST /api/issues/triage、POST /api/issues/triage/retry）。
+// T-031 S7：盤點路由（features/handoff/server/issues.js 的 GET/POST /api/issues/triage、POST /api/issues/triage/retry）。
 // 拋棄式 CC_HOME／HOME 起 server（假 PTY）；AI 一律用測試註冊的假 agent（bgtriage）的 runner，不打真的 claude。
 // 測試順序有意義：AC1.3（不寫檔）→ AC11.3（斷言 triage/ 下只有一個子目錄）→ AC11.2（自己放結果檔）。
 import './fake-env.js'; // 第一個載入：憑證庫 fail-closed、git 不跑使用者 hook
@@ -29,7 +29,7 @@ process.env.SP_CLAUDE_BIN = path.join(ROOT, 'bin', 'no-such-claude.cjs');
 fs.writeFileSync(path.join(CC, 'cc-client', 'v2-settings.json'), JSON.stringify({ version: 1, plugins: { handoff: true } }));
 
 const P = await import('../core/paths.js');
-const { triageKey } = await import('../core/triage.js');
+const { triageKey } = await import('../../features/handoff/lib/triage.js');
 const agents = await import('../core/agents/index.js');
 
 // 每個目錄一筆 claude 對話，讓它進 knownDirs 白名單

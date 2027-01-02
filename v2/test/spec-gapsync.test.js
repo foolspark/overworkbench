@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseIssues } from '../core/issues.js';
-import { gapReplies, allAnswered } from '../core/spec/gapsync.js';
+import { gapReplies, allAnswered } from '../core/spec/flow/gapsync.js';
 
 const item = (asks) => parseIssues(`# I\n- [?] T-9 〔Claude〕〔執行〕x｜優先：中｜下一步：y｜spec：docs/specs/T-9_x.md\n  - 待確認：\n${asks.map((a, i) => `    ${i + 1}. ${a}`).join('\n')}\n`)[0];
 

@@ -1,7 +1,7 @@
 // node --test v2/test/spec-pipeline-adjust.test.js — 端到端：真的 spawn 假 claude（spec-fake-claude.js），在拋棄式 git 專案跑完整流程。共用設定在 spec-pipeline-setup.js。
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
 import { test, assert, fs, os, path, createStore, createEngine, suggestTicketId, ymd, runClaude, SCAN_ANGLES, tmp, project, store, engine, argsLog, promptLog, setClaudeHook, setEnv, until, input, readLog, settle, finish, doneRun, changelog, TEXT, adjustDone, rejects } from './spec-pipeline-setup.js';
-import { stripDigest } from '../core/spec/render.js';
+import { stripDigest } from '../core/spec/flow/render.js';
 
 // ── 調整已完成的 spec（T-003）之一
 

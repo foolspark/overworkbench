@@ -81,7 +81,8 @@ test('插件閘控：知識庫／相關筆記／開發流程／Vibe／配色／�
   assert.equal((await get('/api/knowledge')).off, true);
   assert.equal((await post(`/api/conversations/${SID}/harvest`, {})).off, true);
   assert.equal((await get(`/api/conversations/${SID}/notes`)).off, true);
-  assert.equal((await get('/api/git/status?dir=' + encodeURIComponent(PROJ))).off, true);
+  assert.equal((await post('/api/git/reorganize', { dir: PROJ })).off, true);
+  assert.notEqual((await get('/api/git/status?dir=' + encodeURIComponent(PROJ))).off, true, 'git 狀態脫離 devflow 閘門（T-036 D8）');
   assert.equal((await post('/api/vibe', { text: 'x' })).off, true);
   assert.equal((await post('/api/themes/ai', { keyword: 'Nord' })).off, true);
   assert.equal((await post('/api/feedback/draft', { text: 'x' })).off, true);

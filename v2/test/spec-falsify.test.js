@@ -1,10 +1,10 @@
 // node --test v2/test/spec-falsify.test.js — AC 的失敗情況（falsify）與 spec 開頭的「人讀重點」
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lintSpec, renderSpec, renderOutline, stripDigest } from '../core/spec/render.js';
-import { CHECKLIST, FALSIFY, detailPrompt, reviewPrompt, polishPrompt } from '../core/spec/prompts.js';
-import * as S from '../core/spec/schemas.js';
-import { parseSpec, modelHint } from '../core/spec/card.js';
+import { lintSpec, renderSpec, renderOutline, stripDigest } from '../core/spec/flow/render.js';
+import { CHECKLIST, FALSIFY, detailPrompt, reviewPrompt, polishPrompt } from '../core/spec/flow/prompts.js';
+import * as S from '../core/spec/flow/schemas.js';
+import { parseSpec, modelHint } from '../core/spec/toolchain/card.js';
 
 const ac = (id, req, kind, extra = {}) => ({ id, req, kind, given: 'g', when: 'w', then: `then ${id}`, test: `${id} x`, ...extra });
 const spec = (withFalsify = true) => {

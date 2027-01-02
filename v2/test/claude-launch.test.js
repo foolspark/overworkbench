@@ -101,7 +101,7 @@ async function startCase(c, name, msg) {
   const { bin, args, opts } = spawned[n];
   const sidAt = args.indexOf('--session-id');
   if (sidAt >= 0) assert.equal(args[sidAt + 1], st.term.sessionId, name + '：--session-id 就是分頁的 sessionId');
-  const { env, ...rest } = opts;
+  const { env, id: _id, meta: _meta, ...rest } = opts; // T-035 S8 加的 opts.id／opts.meta（主機領養用）不屬於啟動快照守護的範圍
   const term = st.term;
   results[name] = {
     bin: normStr(bin), args: normArgs(args),
@@ -142,6 +142,8 @@ after(async () => { await srv?.shutdown(); try { fs.rmSync(ROOT, { recursive: tr
 
 test('claude 啟動快照：新對話／resume／接續鏈／model・effort／prefill／statusline relay／env 清洗／外部終端', async () => {
   const c = client(); await c.ready;
+  // T-038 S10：全新安裝建議級全開，grill 預設是開的；基準快照是「一次問完關著」，先明確關掉（回歸：S10 改全新安裝判定造成快照多 CC_WB_ASK）
+  assert.equal((await post('/api/settings', { plugins: { grill: false } })).ok, true);
   // 設定預設值（agents.claude：model=opus、effort=medium；#79 前是 newConvModel／newConvEffort，快照沒變）
   await startCase(c, 'new/settings-default', { cwd: PROJ });
   await startCase(c, 'new/explicit-model-effort-prefill', { cwd: PROJ, model: 'sonnet', effort: 'high', prefill: '請看 README' });

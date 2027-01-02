@@ -9,8 +9,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../core/spec/store.js';
-import { createEngine } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
+import { createEngine } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
 import * as G from '../web/js/spec-goal.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

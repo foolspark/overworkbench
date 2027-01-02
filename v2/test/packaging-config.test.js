@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pickDownload } from '../core/update.js';
@@ -84,4 +85,31 @@ test('App 圖示：視窗（非 macOS）帶 icon、網頁有 favicon、原始碼
   assert.match(ps, /\$Icon = Join-Path \$Root 'electron\\icon\\app\.ico'/);
   assert.match(ps, /\$s\.IconLocation = "\$Icon,0"/);
   assert.match(ps, /\$s\.IconLocation -eq "\$Icon,0"/, '舊捷徑（electron.exe 圖示）算過期、會重建');
+});
+
+// T-038 S3（R5）：打包清單與換行規則要涵蓋 features/；檢查函式吃 package.json 與 .gitattributes 的內容
+export function featuresPackagingErrors(pkgJson, gitattributes) {
+  const errs = [];
+  if (!Array.isArray(pkgJson?.build?.files) || !pkgJson.build.files.includes('features/**')) errs.push("package.json build.files 缺 'features/**'");
+  if (!/^features\/\*\*\/\*\.md\s+text\s+eol=lf\s*$/m.test(String(gitattributes))) errs.push('.gitattributes 缺 features/**/*.md text eol=lf');
+  return errs;
+}
+
+test('AC5.1 打包清單、換行與忽略規則涵蓋 features', () => {
+  assert.ok(pkg.build.files.includes('features/**'));
+  assert.match(read('.gitattributes'), /^features\/\*\*\/\*\.md\s+text\s+eol=lf\s*$/m);
+  for (const f of ['features/handoff/plugin.json', 'features/handoff/CHANGELOG.md']) {
+    const r = spawnSync('git', ['check-ignore', '--no-index', '-q', f], { cwd: ROOT });
+    assert.equal(r.status, 1, `${f} 不能被忽略規則排除（1＝未忽略；128＝git 執行失敗）：${r.stderr}`);
+  }
+});
+
+test('AC5.2 打包清單或換行規則漏掉 features 時守門會紅', () => {
+  const attrs = read('.gitattributes');
+  const noPkg = { ...pkg, build: { ...pkg.build, files: pkg.build.files.filter((f) => f !== 'features/**') } };
+  const e1 = featuresPackagingErrors(noPkg, attrs);
+  assert.equal(e1.length, 1); assert.match(e1[0], /features\/\*\*/);
+  const e2 = featuresPackagingErrors(pkg, attrs.split('\n').filter((l) => !l.startsWith('features/')).join('\n'));
+  assert.equal(e2.length, 1); assert.match(e2[0], /eol=lf/);
+  assert.deepEqual(featuresPackagingErrors(pkg, attrs), []);
 });

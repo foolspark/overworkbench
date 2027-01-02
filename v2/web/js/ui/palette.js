@@ -6,6 +6,7 @@ import { openLayer } from './layer.js';
 import { openConversation, inject, feed, activeTab, openTerminal, isShell } from '../tabs.js';
 import { openTranscript } from './transcript.js';
 import { lazyCall } from '../lazy.js';
+import { track } from '../track.js';
 const openDoc = (it) => lazyCall('knowledge', 'openDoc', it); // 知識庫面板用到才載（T-013）
 import { actionText, resumeHandoff } from './issues.js';
 import { holdToSort, flashDrop } from './dragsort.js';
@@ -34,6 +35,7 @@ export const tuiOf = tabTui; // 規則見 store.js 的 tabTui（#90：tab.tui �
 export const visibleActions = () => (!actionsReady() ? [] : isShell(activeTab()) ? shellActions(S.actions.list) : actionsFor(S.actions.list, tuiOf(activeTab())));
 
 export function runAction(a) {
+  track('action'); // 使用計數只記「動作」類別、不記動作名稱（D7）；動作列、命令面板、「更多」共用這個記錄點
   if (a.app === 'terminal') { openTerminal(); bus.emit('action-run'); return; }
   const t = activeTab();
   if (!t) { toast('先開一個對話再執行動作'); return; }

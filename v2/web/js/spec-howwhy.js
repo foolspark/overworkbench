@@ -1,5 +1,5 @@
 // spec-howwhy.js — 純邏輯（不碰 DOM，node 測試直接載入）：需求規格步驟 2 卡片的「現在怎麼運作」「為什麼長這樣」（T-007 R1）。
-// 查證文字與 core/spec/render.js 的 verifyText 同一套；舊紀錄沒有這些欄位就回空字串（整段不顯示）。
+// 查證文字與 core/spec/flow/render.js 的 verifyText 同一套；舊紀錄沒有這些欄位就回空字串（整段不顯示）。
 const list = (a) => (Array.isArray(a) ? a : []);
 
 export function verifyLabel(t) {

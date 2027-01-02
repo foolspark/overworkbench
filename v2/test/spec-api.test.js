@@ -455,7 +455,7 @@ test('插件關閉時 API 一律回未啟用', async () => {
 
 // ── T-007 S2：舊紀錄相容 ─────────────────────────────────
 test('AC11.1 舊 spec 紀錄能開啟與重跑', async () => {
-  const { renderSpec, lintSpec } = await import('../core/spec/render.js');
+  const { renderSpec, lintSpec } = await import('../core/spec/flow/render.js');
   const fx = fs.readFileSync(path.join(HERE, 'fixtures', 'spec-run-old.json'), 'utf8');
   const old = JSON.parse(fx.split('__PROJ__').join(JSON.stringify(PROJ).slice(1, -1)));
   for (const k of ['goalRestated']) assert.ok(!(k in old.steps.classify.out));
@@ -624,7 +624,7 @@ test('T-008 AC3.3 釘選不在清單的路徑回 400 且不進白名單', async 
   const r = await recent({ dir: Z, action: 'pin' });
   assert.equal(r.status, 400); assert.equal(r.ok, false);
   assert.equal(fs.readFileSync(PREFS, 'utf8'), before);
-  const { knownDirsOf } = await import('../server/routes/issues.js');
+  const { knownDirsOf } = await import('../server/routes/known-dirs.js');
   const map = await knownDirsOf({ convs: async () => [], terms: { list: () => [] } }).knownDirs();
   assert.ok(!map.has(path.resolve(Z).toLowerCase()));
   assert.ok(map.has(path.resolve(A).toLowerCase()));
@@ -835,4 +835,21 @@ test('AC11.2 meta 的 shotUnityCli 與既有 key 不變', async () => {
   assert.equal(m.shotUnityCli.split('/').pop(), 'shot-unity-cli.js');
   for (const k of ['usageCli', 'reportCli', 'cardCli', ...NEW_CLIS]) assert.equal(typeof m[k], 'string', k);
   assert.ok('sliceAgent' in m && m.prefs && m.steps);
+});
+
+// T-038 S5（R2、B9）：spec 路由搬家後 meta 的 CLI 路徑不變，路徑改由 core/spec 的 cliPath 組
+test('AC2.3 spec 路由搬家後 meta 的 13 個 CLI 絕對路徑不變', async () => {
+  const REPO = path.resolve(HERE, '..', '..');
+  const NAMES = { usageCli: 'usage', reportCli: 'report', cardCli: 'card', preflightCli: 'preflight', evidenceCli: 'evidence', relatedCli: 'related', askCli: 'ask', commitCli: 'commit', finishCli: 'finish', guardsCli: 'guards', shotUnityCli: 'shot-unity', verifyCli: 'verify', baselineCli: 'baseline' };
+  const m = await get('/api/spec/meta');
+  for (const [k, n] of Object.entries(NAMES)) {
+    const want = path.resolve(REPO, 'v2/core/spec', `${n}-cli.js`).split(path.sep).join('/');
+    assert.equal(m[k], want, k);
+    assert.ok(fs.existsSync(m[k]), k + ' 實際存在');
+  }
+  const { cliPath } = await import('../core/spec/cli-path.js');
+  assert.equal(cliPath('shot-unity'), m.shotUnityCli);
+  const home = path.join(REPO, 'features/spec/server/spec.js');
+  const src = fs.readFileSync(fs.existsSync(home) ? home : path.join(REPO, 'v2/server/routes/spec.js'), 'utf8');
+  assert.ok(!/new URL\(\s*'(\.\.\/)+core\/spec\//.test(src), '路由原始碼不再用 new URL 拼 CLI');
 });

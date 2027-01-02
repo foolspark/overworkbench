@@ -11,6 +11,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
+import { realPtySkip } from './real-pty.js';
 
 const FAKE = fileURLToPath(new URL('./fake-codex.cjs', import.meta.url));
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-v2-readonly-'));
@@ -262,7 +263,7 @@ const waitMsg = async (c, fn, ms = 8000, what = '訊息') => { const end = Date.
 const files = (t) => t.filter((l) => l.startsWith('f ')); // tree() 裡的檔案列（名稱、大小、mtime）
 const names = (t) => t.map((l) => l.split(' ').slice(0, 2).join(' ')); // 只看檔名與資料夾名
 
-test('AC7.3（端到端，真 PTY＋假 codex）：archiveAfterClear=true，codex 分頁 /clear＋送一句 → 重綁 → 歸檔時窗過完，CODEX_HOME 的檔名清單與 mtime（含 session_index.jsonl）不變；同一個 server 裡 claude 分頁 /clear 照舊自動歸檔', { skip: process.platform === 'win32' && '真 PTY＋假 codex（node 腳本）在 Windows 的 conpty 起不來' }, { skip: !realSpawn && 'node-pty 不可用', timeout: 40000 }, async () => {
+test('AC7.3（端到端，真 PTY＋假 codex）：archiveAfterClear=true，codex 分頁 /clear＋送一句 → 重綁 → 歸檔時窗過完，CODEX_HOME 的檔名清單與 mtime（含 session_index.jsonl）不變；同一個 server 裡 claude 分頁 /clear 照舊自動歸檔', { skip: realPtySkip(process.platform, realSpawn), timeout: 40000 }, async () => {
   assert.equal((await settings.get()).archiveAfterClear, true);
   fs.mkdirSync(PROJ_C, { recursive: true });
   const SI = path.join(CODEX_HOME, 'session_index.jsonl'), si0 = fs.statSync(SI);

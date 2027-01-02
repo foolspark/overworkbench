@@ -21,6 +21,8 @@ import { openNewConversation } from './ui/newconv.js';
 import { panels, lazyCall } from './lazy.js';
 import { runsToLoad } from './lazy-map.js';
 import { closeAllLayers, menu } from './ui/layer.js';
+import { track } from './track.js';
+import { PLUGIN_COMMANDS } from './action-registry-map.js';
 import { openIssues } from './ui/issues.js';
 import { wireGrill } from './ui/grill.js';
 import { wirePeers, peerMoreItem } from './ui/peers.js';
@@ -181,10 +183,10 @@ function renderEmpty() {
   const reopen = WIN.extra ? [] : (S.app.openTabs || []).map((id) => S.byId.get(id)).filter((c) => c && c.state === 'recent');
   box.replaceChildren(...[
     h('h2', '今天要做什麼？'),
-    h('div.row', h('button.primary', { on: { click: () => openNewConversation() } }, noAgent ? withIcon('settings', NO_AGENT_TEXT) : withIcon('plus', '新對話')), h('button', { on: { click: () => openPalette() } }, withIcon('search', keyHint('搜尋（Ctrl+K）'))), plug.on('knowledge.empty-kb') && h('button', { on: { click: () => openKnowledge() } }, withIcon('library', '知識庫')), plug.bg('vibe.empty-vibe') && h('button', { on: { click: () => openVibe() } }, withIcon('sparkles', '需求簡報')), plug.bg('spec.empty-spec') && h('button', { on: { click: () => openSpec() } }, withIcon('compass', '需求規格'))),
-    reopen.length ? h('div.row', h('button', { on: { click: async () => { for (const c of reopen) await openConversation(c); } } }, withIcon('rotate-ccw', `恢復上次開著的 ${reopen.length} 個對話`))) : null,
+    h('div.row', h('button.primary', { on: { click: () => { track('tab.new'); openNewConversation(); } } }, noAgent ? withIcon('settings', NO_AGENT_TEXT) : withIcon('plus', '新對話')), h('button', { on: { click: () => { track('palette.open'); openPalette(); } } }, withIcon('search', keyHint('搜尋（Ctrl+K）'))), plug.on('knowledge.empty-kb') && h('button', { on: { click: () => { track('kb.open'); openKnowledge(); } } }, withIcon('library', '知識庫')), plug.bg('vibe.empty-vibe') && h('button', { on: { click: () => { track('vibe.open'); openVibe(); } } }, withIcon('sparkles', '需求簡報')), plug.bg('spec.empty-spec') && h('button', { on: { click: () => { track('spec.open'); openSpec(); } } }, withIcon('compass', '需求規格'))),
+    reopen.length ? h('div.row', h('button', { on: { click: async () => { track('conv.resume'); for (const c of reopen) await openConversation(c); } } }, withIcon('rotate-ccw', `恢復上次開著的 ${reopen.length} 個對話`))) : null,
     recent.length ? h('div', { style: { textAlign: 'left', maxWidth: '640px', width: '100%' } }, h('div.dim', { style: { marginBottom: '6px' } }, withIcon('pin', '接著上次的進度')),
-      ...recent.map((r) => h('div.conv', { on: { click: () => openConversation(r.conv) } }, h('div.t', r.title), h('div.m', `${r.project}・${r.time}・`, h('span.next', r.next))))) : null,
+      ...recent.map((r) => h('div.conv', { on: { click: () => { track('conv.resume'); openConversation(r.conv); } } }, h('div.t', r.title), h('div.m', `${r.project}・${r.time}・`, h('span.next', r.next))))) : null,
   ].filter(Boolean));
 }
 
@@ -196,12 +198,12 @@ function moreMenu(btn) {
   at([
     pc,
     pc && 'sep',
-    { icon: 'plus', label: '新對話', fn: () => openNewConversation() },
-    plug.on('knowledge.more-kb') && { icon: 'library', label: '知識庫', fn: () => openKnowledge() },
+    { icon: 'plus', label: '新對話', fn: () => openNewConversation(), track: 'tab.new' },
+    plug.on('knowledge.more-kb') && { icon: 'library', label: '知識庫', fn: () => openKnowledge(), track: 'kb.open' },
     plug.on('handoff.more-issues') && { icon: 'clipboard-list', label: '待辦', fn: () => run('issues') },
-    plug.bg('vibe.more-vibe') && { icon: 'sparkles', label: '需求簡報', fn: () => openVibe() },
-    plug.bg('spec.more-spec') && { icon: 'compass', label: '需求規格', fn: () => openSpec() },
-    plug.on('feedback.more-feedback') && { icon: 'bug', label: '回報問題／提供意見', fn: () => openFeedback() },
+    plug.bg('vibe.more-vibe') && { icon: 'sparkles', label: '需求簡報', fn: () => openVibe(), track: 'vibe.open' },
+    plug.bg('spec.more-spec') && { icon: 'compass', label: '需求規格', fn: () => openSpec(), track: 'spec.open' },
+    plug.on('feedback.more-feedback') && { icon: 'bug', label: '回報問題／提供意見', fn: () => openFeedback(), track: 'feedback.open' },
     !ms.hidden && !ms.disabled && 'sep',
     // 模型選單在手機頂列放不下：改成第二層選單，選了之後交回原本的 <select>（送 /model 的邏輯只有一份）
     // optgroup（其他版本）前加分隔線；不可選的那一行（不在清單，#128）照樣列出但按不了
@@ -209,7 +211,9 @@ function moreMenu(btn) {
   ]);
 }
 
-const run = (cmd) => ({
+// 使用計數（T-034 R8）：run() 是快捷鍵、命令面板、#issues-btn 這類入口的唯一記錄點，同一功能共用 id；走 run() 的入口不另外 track
+const CMD_USAGE = { palette: 'palette.open', new: 'tab.new', 'close-tab': 'tab.close', 'next-tab': 'tab.next', 'prev-tab': 'tab.prev', 'toggle-side': 'sidebar.toggle', 'toggle-insp': 'inspector.toggle', kb: 'kb.open', issues: 'handoff.open', settings: 'settings.open' };
+const run = (cmd) => { track(CMD_USAGE[cmd]); return ({
   palette: () => openPalette(),
   new: () => openNewConversation(),
   'close-tab': () => T.active && closeTab(T.active),
@@ -222,25 +226,33 @@ const run = (cmd) => ({
   issues: () => plug.on('handoff.issues') && openIssues(currentConv()?.projectCwd || activeTab()?.cwd),
   settings: () => openSettings(),
 })[cmd]?.();
+};
+// 插件指令（T-038 R11）：名稱、when 閘控的插件 key、使用計數 id 讀 action-registry-map 的 PLUGIN_COMMANDS；
+// 經 run() 的指令（viaRun）由 run() 記錄，其餘在這裡依 registry 的 track 記一次（沒有 track 的不記）
+const PLUG_BG = new Set(['vibe.vibe', 'spec.spec', 'grill.grill']); // 這幾包用 plug.bg 判斷，其餘用 plug.on
+const pc = (key, fn, { keys, viaRun } = {}) => {
+  const c = PLUGIN_COMMANDS.find((x) => x.run === key);
+  return { name: c.name, ...(keys && { keys }), when: () => (PLUG_BG.has(c.when) ? plug.bg(c.when) : plug.on(c.when)), run: () => { if (!viaRun && c.track) track(c.track); return fn(); } };
+};
 setCommands([
   { name: '新對話', keys: keyHint('Ctrl+Shift+N'), run: () => run('new') },
-  { name: '知識庫', keys: keyHint('Ctrl+Shift+L'), when: () => plug.on('knowledge.kb'), run: () => run('kb') },
-  { name: '待辦清單（各目錄的 ISSUES.md）', when: () => plug.on('handoff.issues'), run: () => run('issues') },
-  { name: '設定：插件管理', run: () => openSettings('插件') },
-  { name: '需求簡報（白話需求 → 給 Claude 的需求簡報）', when: () => plug.bg('vibe.vibe'), run: () => openVibe() },
-  { name: '需求規格（原始需求自動跑成規格）', when: () => plug.bg('spec.spec'), run: () => openSpec() },
-  { name: '需求問答（輸入主題，逐輪出題、在面板逐題作答）', when: () => plug.bg('grill.grill'), run: () => openGrillRuns() },
-  { name: '回報問題／提供意見', when: () => plug.on('feedback.feedback'), run: () => openFeedback() },
+  pc('knowledge.kb', () => run('kb'), { keys: keyHint('Ctrl+Shift+L'), viaRun: true }),
+  pc('handoff.issues', () => run('issues'), { viaRun: true }),
+  { name: '設定：插件管理', run: () => { track('settings.open'); openSettings('插件'); } },
+  pc('vibe.vibe', () => openVibe()),
+  pc('spec.spec', () => openSpec()),
+  pc('grill.grill', () => openGrillRuns()),
+  pc('feedback.feedback', () => openFeedback()),
   { name: '設定', run: () => run('settings') },
-  { name: '設定：動作管理', run: () => openSettings('動作') },
-  { name: '設定：Claude 帳號與長效 token', when: () => featureOn('account', 'claude'), run: () => openSettings('Agent', { agent: 'claude', focus: 'account' }) }, // claude 專屬（#86）；在 Agent 頁的 Claude 列（#120），claude 啟用就列、不看目前分頁
-  { name: '設定：外觀與配色模板', run: () => openSettings('外觀') },
+  { name: '設定：動作管理', run: () => { track('settings.open'); openSettings('動作'); } },
+  { name: '設定：Claude 帳號與長效 token', when: () => featureOn('account', 'claude'), run: () => { track('settings.open'); openSettings('Agent', { agent: 'claude', focus: 'account' }); } }, // claude 專屬（#86）；在 Agent 頁的 Claude 列（#120），claude 啟用就列、不看目前分頁
+  { name: '設定：外觀與配色模板', run: () => { track('settings.open'); openSettings('外觀'); } },
   { name: '切換深色／淺色主題', run: () => import('./store.js').then((m) => m.saveSettings({ theme: S.settings.theme === 'dark' ? 'light' : 'dark' })) },
   { name: '顯示／隱藏側欄', keys: keyHint('Ctrl+Shift+B'), run: () => run('toggle-side') },
   { name: '顯示／隱藏對話資訊', keys: keyHint('Ctrl+Shift+I'), run: () => run('toggle-insp') },
   { name: '關閉目前分頁', keys: keyHint('Ctrl+Shift+W'), run: () => run('close-tab') },
   { name: '重新整理對話清單', run: () => loadConvs(true).then(() => toast('已重新整理')) },
-  { name: '重建知識索引（tech-kb INDEX）', when: () => plug.on('knowledge.kb-reindex'), run: () => api.post('/api/knowledge/reindex').then((r) => toast(r.ok ? `索引已更新（${r.count} 篇）` : r.error)) },
+  pc('knowledge.kb-reindex', () => api.post('/api/knowledge/reindex').then((r) => toast(r.ok ? `索引已更新（${r.count} 篇）` : r.error))),
   { name: '在家目錄開新對話（不選目錄）', run: () => startConversation({ cwd: 'home' }) },
 ]);
 
@@ -288,15 +300,16 @@ async function boot() {
     $('#palette-btn').title = keyHint('Ctrl+K'); $('#palette-btn kbd').textContent = '⌘ K';
     $('#side-toggle').title = keyHint($('#side-toggle').title); $('#insp-toggle').title = keyHint($('#insp-toggle').title);
   }
-  $('#palette-btn').onclick = () => openPalette();
-  $('#new-btn').onclick = () => openNewConversation();
-  $('#kb-btn').onclick = () => openKnowledge();
+  // 使用計數（T-034 R8）：直接開 openXxx、不經 run() 的入口在這裡 track；走 run() 的由 run() 記
+  $('#palette-btn').onclick = () => { track('palette.open'); openPalette(); };
+  $('#new-btn').onclick = () => { track('tab.new'); openNewConversation(); };
+  $('#kb-btn').onclick = () => { track('kb.open'); openKnowledge(); };
   $('#issues-btn').onclick = () => run('issues');
-  $('#vibe-btn').onclick = () => openVibe();
-  $('#spec-btn').onclick = () => openSpec();
-  $('#grill-btn').onclick = () => openGrillRuns();
-  $('#fb-btn').onclick = () => openFeedback();
-  $('#settings-btn').onclick = () => openSettings();
+  $('#vibe-btn').onclick = () => { track('vibe.open'); openVibe(); };
+  $('#spec-btn').onclick = () => { track('spec.open'); openSpec(); };
+  $('#grill-btn').onclick = () => { track('grill.open'); openGrillRuns(); };
+  $('#fb-btn').onclick = () => { track('feedback.open'); openFeedback(); };
+  $('#settings-btn').onclick = () => { track('settings.open'); openSettings(); };
   $('#side-toggle').onclick = () => run('toggle-side');
   $('#insp-toggle').onclick = () => run('toggle-insp');
   $('#more-btn').onclick = (e) => moreMenu(e.currentTarget);

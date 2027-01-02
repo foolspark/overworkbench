@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import * as git from '../../core/git.js';
 import { settings } from '../../core/settings.js';
 import { startBgJob, pickRunner, bgUnsupported } from '../../core/bgjobs.js';
-import { knownDirsOf } from './issues.js';
+import { knownDirsOf } from './known-dirs.js';
 import { openUrl } from '../../core/browser.js';
 import { openDir } from '../../core/reveal.js';
 

@@ -2,9 +2,9 @@
   "id": "relay",
   "purpose": "「傳給…」：把選取的文字或這個對話的最後一則回覆，傳到另一個開著的對話（任何 agent 之間都可以），使用者只選對話、不碰 session ID 與指令",
   "entry": [
-    { "what": "動作 b-relay（app:'relay'）", "at": "v2/core/actions.js" },
+    { "what": "動作 b-relay（app:'relay'）", "at": "v2/core/app-actions.js" },
     { "what": "前端 openRelay", "at": "v2/web/js/ui/relay.js" },
-    { "what": "WS relay → relayed", "at": "v2/server/index.js" },
+    { "what": "WS relay → relayed", "at": "v2/server/wshub.js" },
     { "what": "TermManager.relay", "at": "v2/core/pty.js" }
   ],
   "data": "無",

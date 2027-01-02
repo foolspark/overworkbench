@@ -4,7 +4,20 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>
 const inline = (s) => esc(s)
   .replace(/`([^`]+)`/g, '<code>$1</code>')
   .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-const cells = (row) => row.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+// 表格列切格子：\\ 還原成 \、\| 還原成 |（對應 render.js 的 cell 跳脫），其餘未跳脫的 | 是分隔
+const cells = (row) => {
+  const s = row.trim().replace(/^\|/, '');
+  const out = [];
+  let cur = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\' && (s[i + 1] === '\\' || s[i + 1] === '|')) { cur += s[++i]; continue; }
+    if (ch === '|') { out.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+};
 
 export function mdToHtml(src) {
   const lines = String(src || '').replace(/\r\n/g, '\n').split('\n');

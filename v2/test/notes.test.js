@@ -63,7 +63,7 @@ test('openNote（dry run）：.html 走瀏覽器、.md 走系統預設', { skip:
 });
 
 test('視覺化 html：從回應挖出完整 HTML，容忍 code fence 與前後說明', async () => {
-  const { extractHtml, buildVisualizePrompt } = await import('../core/visualize.js');
+  const { extractHtml, buildVisualizePrompt } = await import('../../features/notes/lib/visualize.js');
   assert.equal(extractHtml('好的：\n```html\n<!DOCTYPE html><html><body>x</body></html>\n```\n完成'), '<!DOCTYPE html><html><body>x</body></html>\n');
   assert.equal(extractHtml('<html lang="zh"><p>a</p></HTML>'), '<html lang="zh"><p>a</p></HTML>\n');
   assert.equal(extractHtml('沒有 html'), null);

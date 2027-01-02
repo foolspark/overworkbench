@@ -8,10 +8,10 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { versionTable, gitInfo } from '../core/spec/git.js';
-import { lintSpec } from '../core/spec/render.js';
+import { lintSpec } from '../core/spec/flow/render.js';
 import { createStore } from '../core/spec/store.js';
-import { createEngine } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
+import { createEngine } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let tmp;

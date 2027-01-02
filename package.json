@@ -29,6 +29,7 @@
     "electron": "electron electron/main.js",
     "electron:dev": "node bin/cc.js electron --dev",
     "test": "node tools/test.mjs",
+    "bench": "node tools/bench.mjs",
     "pack": "node tools/pack.mjs",
     "release": "node tools/release.mjs",
     "icon": "electron tools/app-icon.cjs",
@@ -68,6 +69,7 @@
       "electron/**",
       "!electron/icon/app.icns",
       "v2/**",
+      "features/**",
       "!v2/test/**",
       "v2/test/boot-probe.js",
       "node_modules/**"

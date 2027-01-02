@@ -1,6 +1,11 @@
 // 盤點（T-031）分類純函式：把一筆對話分成 進行中／等我／可關／不確定。
 // S2：進行中／等我／不確定；S12：可關四條規則（a–d）、無 handoff、問句已結案、rowsOf 勾選規則。
 import { hasOpenIssue, waitChip } from './sidebar-map.js';
+import { ID_RE } from './issue-line.js';
+
+// 編號本體取自共用 ID_RE（去掉 ^$），四種前後界各自保留
+const ID_CORE = ID_RE.source.slice(1, -1);
+export { ID_RE };
 
 export const LIVE_UNKNOWN = 'live 未知，依輸出推測';
 const ACTIVE = new Set(['busy', 'waiting']);
@@ -60,7 +65,7 @@ export function classify(conv, ctx = {}) {
 const DAY = 86400000;
 const NOARCH = '此 agent 不支援歸檔';
 const OPEN = new Set(['todo', 'doing', 'wait']);
-const ID_G = /(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9]{0,11}-\d{1,4}(?![A-Za-z0-9])/g;
+export const ID_G = new RegExp(`(?<![A-Za-z0-9])${ID_CORE}(?![A-Za-z0-9])`, 'g');
 
 // handoff（快照形狀 {next, owner, ask}）→ waitChip 讀的 step {owner, ask, text}；next 開頭的〔我／Claude／外部：x〕優先決定 owner
 export function toStep(h) {
@@ -189,7 +194,7 @@ export function rowsOf(classified, verdicts = [], gone = null) {
 
 // ---- S6：和前幾份比較 ----
 export const NO_PREV_ORDER_TEXT = '上次沒有建議順序';
-const TICKET_RE = /(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9]{0,11}-\d{1,4}(?![0-9])/g; // issues.js ID_RE 的非錨定版（拆主旨用）
+export const TICKET_RE = new RegExp(`(?<![A-Za-z0-9])${ID_CORE}(?![0-9])`, 'g'); // issues.js ID_RE 的非錨定版（拆主旨用）
 
 // prevList：[{file, result}] 從新到舊、不含 current；current：{snapshot}。結案判定只讀 current.snapshot.issues
 export function compareLast(prevList, current) {
@@ -220,7 +225,6 @@ export function compareLast(prevList, current) {
 }
 
 // ---- T-031 S8：批次歸檔與不一致修正文字 ----
-const ID_RE = /^[A-Za-z][A-Za-z0-9]{0,11}-\d{1,4}$/; // 與 v2/core/issues.js 的 ID_RE 相同（前端不能 import core）
 
 // post(id, opt?) 回 api.post 形狀；開著分頁＝{conflict:true, live:true}。確認框只問開著的，只有勾選的才帶 force
 // 刪除（CC-112）走同一個流程，post 換成刪除 API、failMsg 換成「刪除失敗」

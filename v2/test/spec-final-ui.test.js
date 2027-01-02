@@ -132,7 +132,7 @@ test('AC7.1 草案與審查卡片標明以修訂後的大綱為準', async () =>
   const wait = between(src, 'function waitPanel(', 'function updateLeft(');
   const cont = wait.slice(0, wait.indexOf('const qs = waitQs(r)'));
   assert.ok(cont.includes('細分') && !cont.includes('修訂一次再寫出規格'), '等你面板說明改成細分');
-  const { STEPS } = await import('../core/spec/pipeline.js');
+  const { STEPS } = await import('../core/spec/flow/pipeline.js');
   assert.ok(STEPS.find((s) => s.id === 'plan').sub.includes('大綱'));
   assert.ok(STEPS.find((s) => s.id === 'spec').sub.includes('細分'));
 });
@@ -157,10 +157,10 @@ test('AC8.5 spec 插件升到 1.6.0 並同步文件', () => {
   const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8');
   // 之後的 spec 可以再升版（T-027 升 1.7.0）：這裡只守「至少 1.6.0」與 1.6.0 的紀錄還在
   const atLeast = (v, min) => { const x = v.split('.').map(Number), y = min.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return true; };
-  const ver = JSON.parse(read('v2/plugins/spec/plugin.json')).version;
+  const ver = JSON.parse(read('features/spec/plugin.json')).version;
   assert.ok(atLeast(ver, '1.6.0'), `基準 b310bf9 是 1.5.0，現在 ${ver} 要至少 1.6.0`);
   assert.equal(JSON.parse(read('v2/plugins/manifest-lock.json')).spec.version, ver);
-  assert.match(read('v2/plugins/spec/CHANGELOG.md'), /^### 1\.6\.0 /m);
+  assert.match(read('features/spec/CHANGELOG.md'), /^### 1\.6\.0 /m);
   const ai = read('docs/AI/plugins.md');
   assert.ok(ai.includes('大綱') && ai.includes('細分') && ai.includes('3 輪'), 'plugins.md 描述第 4 步大綱、第 5 步細分與上限 3 輪');
   assert.ok(!ai.includes('沒過才修訂一次'));

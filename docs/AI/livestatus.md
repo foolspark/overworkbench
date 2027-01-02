@@ -5,7 +5,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/server/index.js` 的 `lives`／`liveTrack`／`liveDrop`／`pushLive` 與 `storeWatch.sync` 裡的開關、`v2/core/agents/codex/live.js`、`v2/core/pty.js` 的 `t.pid`／`setLive`／`pub()` 的 `live`、`v2/test/live-status.test.js`、`v2/test/codex-live.test.js`、`v2/test/codex-live-status.test.js`、`v2/test/fake-claude-tui.cjs` 的 `FAKE_CLAUDE_SESSIONS`
+- 涵蓋：`v2/server/livetrack.js` 的 `lives`／`liveTrack`／`liveDrop`／`pushLive`／`freshLive`（`v2/server/index.js` 建立並接到 `onEvent`）與 `v2/server/watchhub.js` 的 `storeWatch.sync` 裡的開關、`v2/server/wshub.js` 的 `toAttached`（`{t:'live'}` 只給接著該終端的前端）、`v2/core/agents/codex/live.js`、`v2/core/pty.js` 的 `t.pid`／`setLive`／`pub()` 的 `live`、`v2/test/live-status.test.js`、`v2/test/codex-live.test.js`、`v2/test/codex-live-status.test.js`、`v2/test/fake-claude-tui.cjs` 的 `FAKE_CLAUDE_SESSIONS`
 - 不涵蓋：`sessions/<pid>.json` 的格式、解析規則、`createLiveWatch` 的去重與輪詢（agents.md「live」）
 
 ## 資料流
@@ -21,7 +21,7 @@ watch.onChange(key, v|null) ─▶ lives.get(agent).keys: key → 終端 id ─�
 ```
 
 - `lives`：每個有 `adapter.live` 的 agent 一份 `{ by, watch, keys }`；`by`＝終端上拿哪一欄當 key（claude 沒寫＝`'pid'`，codex＝`'sessionId'`）。下面幾條講的是 claude（pid）；codex 見「codex」。
-- **claude 用 PTY pid 對應，不用 sessionId**：`/clear`、continued-in 換 session 時 pid 不變，狀態照常更新；也不必等 jsonl 綁定。`TermManager.start` 與 `startShell` 經 `_takePid` 記 `t.pid`（`_unavailable` 不記）；**Windows 的 node-pty 在 `spawn()` 剛回傳時 `pid` 是 0**，改在第一次輸出補記並發內部事件 `pid`（server 這時才 `liveTrack`，不轉給前端；測試 `pty-latepid.test.js`）；**agent 終端的 `pid` 不進 `pub()`**，只有 Terminal（`kind:'shell'`）的 termInfo 帶 `pid`（資訊欄的 PID 分類，terminal.md）。Terminal 有 pid 也不追蹤（`liveTrack` 擋 `kind:'shell'`）。
+- **claude 用 PTY pid 對應，不用 sessionId**：`/clear`、continued-in 換 session 時 pid 不變，狀態照常更新；也不必等 jsonl 綁定。`TermManager.start` 與 `startShell` 經 `_takePid` 記 `t.pid`（`_unavailable` 不記）；PTY 在主機行程時 `t.pid` 來自主機代理物件的 `pid`（事件順序同樣是 pid、out、out；領養回來的 meta 目前只有 id，見 `ISSUES.md`）；**Windows 的 node-pty 在 `spawn()` 剛回傳時 `pid` 是 0**，改在第一次輸出補記並發內部事件 `pid`（server 這時才 `liveTrack`，不轉給前端；測試 `pty-latepid.test.js`）；**agent 終端的 `pid` 不進 `pub()`**，只有 Terminal（`kind:'shell'`）的 termInfo 帶 `pid`（資訊欄的 PID 分類，terminal.md）。Terminal 有 pid 也不追蹤（`liveTrack` 擋 `kind:'shell'`）。
 - **只追蹤有 `adapter.live` 的 agent、非 `kind:'shell'`、活著、有 key（`t[by]`）的終端**：`liveTrack(t)` 在 WS `start` 開新終端後呼叫（`by:'sessionId'` 的另在 `rebind` 時重新追蹤）；接回既有終端（`start` 遇到同 sessionId、`attach`）不重新 track（重新 track 同 pid 會先發一次 null）。
 - **`live` 只有四欄** `{ status, raw, name, nameSource }`（`setLive` 投影並凍結）：`status` 是 `idle`／`busy`／`waiting` 或 `null`（白名單外，例：`shell`），`raw` 是原字串；`name`＝claude 的 session 名稱，`nameSource` `derived`／`user`／`null`。**不帶 `messagingSocketPath`、`cwd`、`sessionId`、`pid`**——遠端前端也會收到 termInfo。
 - **值沒變不推**：`createLiveWatch` 比的是整份解析結果（含 sessionId、cwd、startedAt），所以 `/clear` 後即使四欄相同也會呼叫 onChange；去重在 `setLive`（四欄逐一比），只有它回 true 才推。
@@ -80,7 +80,7 @@ watch.onChange(key, v|null) ─▶ lives.get(agent).keys: key → 終端 id ─�
 - 前提：PTY 的 pid 就是 claude 自己的 pid。macOS 實測（#145，真的 `@lydell/node-pty` 起 `fake-claude-tui.cjs`，經 shebang `/usr/bin/env node`）：`pty.pid`＝狀態檔名＝檔內 pid。shebang／`exec` 換程式不換 pid。
 - 中間隔了一層會 **fork** 的包裝（Windows 的 npm `.cmd` shim、某些 shell wrapper）時 pid 對不上：檔名不同就讀不到、檔內 pid 不同 `parseLive` 回 null → 沒有 `live`，前端行為與沒有這個功能時相同。Windows 尚未實機驗證。
 - 同目錄的 `<pid>.<hash>.key` 是機密：live 模組只用追蹤中的 pid 組 `<pid>.json`，不列目錄。
-- 盤點快照（T-031，`v2/core/triage.js` 的 `readSessions`／`buildSnapshot`）是另一條獨立的讀取路徑：它**會列** `sessions/`，但只收檔名符合 `^\d+\.json$` 的檔（`.key` 連名字都不配對），開檔前先 `process.kill(pid, 0)` 確認行程還活著（EPERM 視為活著），死掉的不開；內容照樣用 `parseLive(text, {pid})` 解析，取 `sessionId` 對應對話（讀不到 sessionId 的檔不對應任何對話）。分頁開著時盤點分類以 session 檔的 status 優先，其次才是這裡的 `live`。這條路徑只在盤點時讀一次，不 track、不寫入，不影響上面的 pid 追蹤生命週期，`parseLive`／`createLiveWatch` 也不改。
+- 盤點快照（T-031，`features/handoff/lib/triage.js` 的 `readSessions`／`buildSnapshot`）是另一條獨立的讀取路徑：它**會列** `sessions/`，但只收檔名符合 `^\d+\.json$` 的檔（`.key` 連名字都不配對），開檔前先 `process.kill(pid, 0)` 確認行程還活著（EPERM 視為活著），死掉的不開；內容照樣用 `parseLive(text, {pid})` 解析，取 `sessionId` 對應對話（讀不到 sessionId 的檔不對應任何對話）。分頁開著時盤點分類以 session 檔的 status 優先，其次才是這裡的 `live`。這條路徑只在盤點時讀一次，不 track、不寫入，不影響上面的 pid 追蹤生命週期，`parseLive`／`createLiveWatch` 也不改。
 
 ## 測試與自檢
 

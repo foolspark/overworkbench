@@ -6,11 +6,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CHECKLIST, reviewPrompt, patchPrompt } from '../core/spec/prompts.js';
-import { renderSpec, lintSpec } from '../core/spec/render.js';
+import { CHECKLIST, reviewPrompt, patchPrompt } from '../core/spec/flow/prompts.js';
+import { renderSpec, lintSpec, baselineLines } from '../core/spec/flow/render.js';
 import { createStore } from '../core/spec/store.js';
-import { createEngine } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
+import { createEngine } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let tmp;
@@ -100,7 +100,7 @@ test('邊界／失敗寫成 AC 底下的檢查點就算數，舊格式另開成 
 });
 
 test('檢查點印在 AC 底下、失敗情況之前；schema 的 AC 種類只剩正向與原型確認', async () => {
-  const { PLAN } = await import('../core/spec/schemas.js');
+  const { PLAN } = await import('../core/spec/flow/schemas.js');
   const ac = PLAN.properties.acceptance.items;
   assert.deepEqual(ac.properties.kind.enum, ['正向', '原型確認']);
   assert.deepEqual(ac.properties.checks.items.properties.kind.enum, ['邊界', '失敗']);
@@ -124,7 +124,7 @@ test('第 5 步修訂每一輪都帶正向＋邊界檢查點硬限制，不論�
 });
 
 test('CC-100 細分、補細節、草案提示詞不出現 AC 總數上限數字，每片 8 條仍保留；AC 規則要求邊界寫成檢查點', async () => {
-  const P = await import('../core/spec/prompts.js');
+  const P = await import('../core/spec/flow/prompts.js');
   const run = { input: { raw: 'x', source: {}, ticketId: 'T-1' }, notes: [], steps: { classify: { out: {} }, scan: { out: { size: 'L' } }, plan: { out: {} } }, decisions: [] };
   const limit = /10 條|25 條|40 條|規模上限|AC 總數/;
   for (const [name, p] of [['detail', P.detailPrompt(run, {}, {})], ['plan', P.planPrompt(run, {})], ['polish', P.polishPrompt(run, scaled(40), {})]]) {
@@ -135,8 +135,8 @@ test('CC-100 細分、補細節、草案提示詞不出現 AC 總數上限數字
 });
 
 test('CC-100 有大綱估的條數時細分拿它當參考、不寫上限數字；修訂不再拿它壓條數', async () => {
-  const P = await import('../core/spec/prompts.js');
-  const { OUTLINE } = await import('../core/spec/schemas.js');
+  const P = await import('../core/spec/flow/prompts.js');
+  const { OUTLINE } = await import('../core/spec/flow/schemas.js');
   assert.equal(OUTLINE.properties.acEstimate.type, 'integer', '大綱要估 AC 條數');
   const op = P.outlinePrompt({ input: { raw: 'x', source: {}, ticketId: 'T-1' }, notes: [], steps: { classify: { out: {} }, scan: { out: { size: 'L' } } }, decisions: [] }, {});
   assert.ok(op.includes('acEstimate：估第 5 步要寫幾條 AC') && op.includes('不算條數'), '估條數時檢查點不算');
@@ -161,8 +161,8 @@ const MUST = {
 };
 
 test('CC-102 掃描 schema 與提示詞要求四類必查事實，專案沒有才回空陣列', async () => {
-  const { SCAN, FACTCHECK } = await import('../core/spec/schemas.js');
-  const P = await import('../core/spec/prompts.js');
+  const { SCAN, FACTCHECK } = await import('../core/spec/flow/schemas.js');
+  const P = await import('../core/spec/flow/prompts.js');
   for (const k of ['structure', 'projectSync', 'testability']) assert.ok(SCAN.required.includes(k), k);
   assert.deepEqual(SCAN.properties.tests.items.required, ['where', 'covers', 'guards', 'breaksWhen']);
   for (const t of ['test', 'structure', 'sync', 'testability']) assert.ok(FACTCHECK.properties.checks.items.properties.target.enum.includes(t), t);
@@ -171,7 +171,7 @@ test('CC-102 掃描 schema 與提示詞要求四類必查事實，專案沒有�
 });
 
 test('CC-102 事實查核把四類每一筆列入必驗；掃描沒有時提示詞不變', async () => {
-  const P = await import('../core/spec/prompts.js');
+  const P = await import('../core/spec/flow/prompts.js');
   const p = P.factCheckPrompt(mustRun({ facts: [], impacts: [], questions: [], ...MUST }), {});
   for (const k of ['既有測試連帶（target＝test）', '結構事實（target＝structure）', '專案管線連帶（target＝sync）', '測試可行性（target＝testability）', '每一筆都要驗', 'Tests/SceneGuard.cs', 'Explicit 導覽']) assert.ok(p.includes(k), k);
   const bare = P.factCheckPrompt(mustRun({ facts: [{ q: 'q', answer: 'a', evidence: 'e' }] }), {});
@@ -179,7 +179,7 @@ test('CC-102 事實查核把四類每一筆列入必驗；掃描沒有時提示�
 });
 
 test('CC-102 事實查核的更正套回四類欄位', async () => {
-  const { applyFactChecks } = await import('../core/spec/pipeline.js');
+  const { applyFactChecks } = await import('../core/spec/flow/pipeline.js');
   const out = JSON.parse(JSON.stringify(MUST));
   const kept = applyFactChecks(out, [
     { target: 'test', index: 0, claim: 'c', verdict: '錯', correct: '只比對列數', evidence: 'x:1' },
@@ -196,7 +196,7 @@ test('CC-102 事實查核的更正套回四類欄位', async () => {
 });
 
 test('CC-102 草案與細分帶四類事實與用法；spec 本文輸出結構事實、管線連帶、測試可行性', async () => {
-  const P = await import('../core/spec/prompts.js');
+  const P = await import('../core/spec/flow/prompts.js');
   const run = mustRun(MUST);
   for (const [name, p] of [['plan', P.planPrompt(run, {})], ['detail', P.detailPrompt(run, {}, {})], ['outline', P.outlinePrompt(run, {})]]) {
     for (const k of ['"structure"', '"projectSync"', '"testability"', '"breaksWhen"']) assert.ok(p.includes(k), `${name} ${k}`);
@@ -206,4 +206,12 @@ test('CC-102 草案與細分帶四類事實與用法；spec 本文輸出結構�
   const md = renderSpec(run, scaled(3), { meta: { version: 'v1' } });
   for (const k of ['## 結構事實', '區網與線上共用同一組按鈕、Explicit 導覽｜限制：不能只改線上', '## 專案管線連帶', '工具：tools/sort-loc 會重排整檔', '## 測試可行性', 'R1 EditMode：無先例｜測法：改原始碼斷言', '｜守：整份 Match.unity diff', '｜會紅：R1 改暫停頁就紅']) assert.ok(md.includes(k), k);
   assert.ok(md.indexOf('## 結構事實') < md.indexOf('## 相關測試') && md.indexOf('## 相關測試') < md.indexOf('## 變更紀錄'));
+});
+
+test('單行化：大量空白不會讓正規式回溯到平方時間（CodeQL polynomial-redos），輸出照舊', () => {
+  assert.equal(baselineLines({ id: 'B1', text: ' a \r\n\n  b\t\n c ' })[0], '- **B1** a b c');
+  assert.equal(baselineLines({ id: 'B1', text: 'a  b' })[0], '- **B1** a  b', '行內空白不動');
+  const t0 = performance.now();
+  baselineLines({ id: 'B1', text: ' '.repeat(100000) + 'x' });
+  assert.ok(performance.now() - t0 < 500, `花了 ${Math.round(performance.now() - t0)}ms`);
 });

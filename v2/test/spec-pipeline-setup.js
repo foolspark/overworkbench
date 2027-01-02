@@ -10,9 +10,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../core/spec/store.js';
-import { createEngine, suggestTicketId, ymd } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
-import { SCAN_ANGLES } from '../core/spec/prompts.js';
+import { createEngine, suggestTicketId, ymd } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
+import { SCAN_ANGLES } from '../core/spec/flow/prompts.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export let tmp, project, store, engine, argsLog, promptLog;

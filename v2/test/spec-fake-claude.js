@@ -32,7 +32,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { CHECKLIST, OUTLINE_CHECKLIST } from '../core/spec/prompts.js';
+import { CHECKLIST, OUTLINE_CHECKLIST } from '../core/spec/flow/prompts.js';
 
 const args = process.argv.slice(2);
 let prompt = '';

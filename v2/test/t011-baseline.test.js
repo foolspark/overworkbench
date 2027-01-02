@@ -77,7 +77,7 @@ test('T-011 基準：閘控相關回應在各組設定下與遷移前快照相�
   }
   await setSe((d) => { d.plugins = Object.fromEntries(IDS.map((id) => [id, true])); });
   out.allTrue = await capture();
-  await setSe((d) => { d.pluginBase = 'minimal'; d.plugins = {}; });
+  await setSe((d) => { d.pluginBase = 'minimal'; d.plugins = {}; d.pluginsTiered = false; }); // T-038 S10：server 啟動已遷移（pluginsTiered:true）；舊規則的 minimal 要關掉 tier 才算
   out.minimal = await capture();
   // B9：grill、notes、handoff、spec 開關為 true，但 claude 關掉（declOn 為 false）
   await setSe((d) => { d.pluginBase = 'full'; d.plugins = { grill: true, notes: true, handoff: true, spec: true }; d.agents.claude.enabled = false; });
@@ -88,9 +88,10 @@ test('T-011 基準：閘控相關回應在各組設定下與遷移前快照相�
 
   if (process.env.CC_SNAPSHOT_UPDATE) { fs.writeFileSync(SNAP, JSON.stringify(out, null, 1) + '\n'); return; }
   const snap = JSON.parse(fs.readFileSync(SNAP, 'utf8'));
-  // B4：/api/plugins 唯一允許新增的鍵是 contributes
-  // version 的值在 S4 刻意升版（AC13.2：改了 manifest 就升 App 端版號），只比鍵還在
+  // B4：/api/plugins 唯一允許新增的鍵是 contributes（T-011）與 tier（T-038 S8：刻意重錄，tier 也進快照）
+  // version 的值在 S4、S8 刻意升版（AC13.2：改了 manifest 就升 App 端版號），只比鍵還在；contributes、tier 的值另有測試守（registry.test、tier.test）
   const noContrib = (x) => JSON.parse(JSON.stringify(x, (k, v) => (k === 'contributes' ? undefined : k === 'version' && typeof v === 'string' ? '<ver>' : v)));
   for (const k of Object.keys(snap)) assert.deepEqual(noContrib(out[k]), noContrib(snap[k]), k);
-  for (const m of out.fullAllUnset.plugins) assert.deepEqual(Object.keys(m).filter((k) => !Object.keys(snap.fullAllUnset.plugins.find((x) => x.id === m.id)).includes(k)), m.contributes ? ['contributes'] : [], `${m.id} 只多出 contributes`);
+  for (const m of out.fullAllUnset.plugins) assert.deepEqual(Object.keys(m).filter((k) => !Object.keys(snap.fullAllUnset.plugins.find((x) => x.id === m.id)).includes(k)), [], `${m.id} 的鍵和快照一致`);
+  for (const m of out.fullAllUnset.plugins) assert.ok(['recommended', 'optional'].includes(m.tier), `${m.id} 有 tier`);
 });

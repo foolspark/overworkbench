@@ -26,16 +26,17 @@ import { packThemes } from '../../core/packs.js';
 import { THEMES, THEME_VARS, KIND_NAME, MAX_CUSTOM } from '../../core/themes.js';
 import { donateList, donateUrl } from '../../core/donate.js';
 import { openNote } from '../../core/notes.js';
+import { flushWithTimeout } from '../../core/usage.js';
 
 // 即時狀態要使用者明確打開的設定鍵（adapter.live.setting，例：codex 的 codexLive）；改到它們要重算監看
 const LIVE_SETTINGS = agents.list().map((a) => a.live?.setting).filter(Boolean);
 
-export default function mount(app, { jobs, convs, pickDir, appRoot, terms, isRemote, remote, updateSchedule, quota, storeWatch, convChanged }) {
+export default function mount(app, { jobs, convs, pickDir, appRoot, terms, ptyInfo, isRemote, remote, updateSchedule, quota, storeWatch, convChanged, usage }) {
   const themes = { list: THEMES.map(({ key, name, kind, c }) => ({ key, name, kind, c })), vars: THEME_VARS, kinds: KIND_NAME, maxCustom: MAX_CUSTOM };
   // themes.packs：開著的使用者包帶的配色（T-011；跟著包的開關，不跟「配色模板」插件）
   app.get('/api/settings', async (req, res) => { const se = await settings.get(); res.json({ ok: true, settings: se, state: await state.get(), themes: { ...themes, packs: packThemes(se) }, platform: process.platform }); }); // platform：檔案所在那台機器（前端可能是手機）
   app.post('/api/settings', async (req, res) => {
-    const patch = req.body && typeof req.body === 'object' ? req.body : {};
+    let patch = req.body && typeof req.body === 'object' ? req.body : {};
     // 遠端裝置（即使已配對）不能開關「遠端存取」：這道門只能在這台電腦上動
     if (isRemote(req) && 'plugins' in patch && remoteEnabled({ plugins: patch.plugins }) !== remoteEnabled(await settings.get()))
       return res.status(403).json({ ok: false, error: '遠端存取的開關只能在這台電腦上操作' });
@@ -50,6 +51,9 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, isRem
     // 登入方式（authMethod，T-002 R17、AC13.6）會決定子行程帶哪一把金鑰：同 bin，只能在這台電腦上改（含「不指定」＝null）
     if (isRemote(req) && patch.agents && typeof patch.agents === 'object' && Object.values(patch.agents).some((a) => a && typeof a === 'object' && 'authMethod' in a))
       return res.status(403).json({ ok: false, error: '登入方式只能在這台電腦上設定' });
+    // 核心級（tier=core，T-038 O-15）使用者不能關：plugins 裡的核心鍵剔除不寫入，其餘照常（上面遠端 403 的判斷用的是原 patch）
+    if (patch.plugins && typeof patch.plugins === 'object' && Object.keys(patch.plugins).some((k) => registry.get(k)?.tier === 'core'))
+      patch = { ...patch, plugins: Object.fromEntries(Object.entries(patch.plugins).filter(([k]) => registry.get(k)?.tier !== 'core')) };
     // agents 逐 id 逐欄位合併，其他鍵照舊整個換掉。啟用規則的不變式（R13、D18：不關掉最後一個、關掉預設 agent 時移到下一個）在 settleAgentSwitch：拒絕就不存檔
     let refused = null;
     const s = await settings.update((d) => { const before = structuredClone(d); applySettingsPatch(d, patch); if ((refused = agents.settleAgentSwitch(before, d))) throw new Error(refused); })
@@ -115,7 +119,7 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, isRem
   app.post('/api/jobs/:id/cancel', (req, res) => res.json({ ok: jobs.cancel(req.params.id) }));
 
   // 與 CLI /model 同源；失敗時前端用內建後備
-  // 會跑 claude 的查詢（這裡、/api/account、/api/plugins*）：瀏覽器先關掉請求就不再等，沒有別人在等時收掉子行程
+  // 會跑 claude 的查詢（這裡、/api/agents/:id/account、/api/plugins*）：瀏覽器先關掉請求就不再等，沒有別人在等時收掉子行程
   // claude 沒啟用＝不跑（R13）。只看 claude 是否啟用、不看 x-cc-agent：claude 開著時從 codex 分頁打開新對話框選 claude，照樣要拿得到模型清單
   app.get('/api/models', async (req, res) => {
     if (!isEnabled(await settings.get(), 'claude')) return res.json(needsEnabled('模型清單', ['claude']));
@@ -187,13 +191,18 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, isRem
     res.json({ ok: await openTerminal(cwd, () => r.agent.launch({ mode: 'new', cwd, target: 'external', ...r.extra }), r.term) }); // macOS 回 Promise（Terminal.app，#122）
   });
 
-  // 帳號（Claude 的帳號區）：routes/account.js（T-002 #121）
+  // 帳號（Claude 的帳號區）：routes/account.js（T-002 #121、T-036 S9 三家合一）
 
   const git = (args) => new Promise((resolve) => execFile('git', args, { cwd: appRoot, windowsHide: true, timeout: 30000 }, (e, out) => resolve(e ? null : String(out).trim())));
+  // 健康與版本（T-035 R13）：頂層帶 pty／ptyMode／ptyReason，和 hello、/api/conversations 一致；仍要 token（照 /api 的閘門）
+  const ptyFields = () => ({ pty: terms.available, ptyMode: ptyInfo.mode, ptyReason: ptyInfo.reason });
+  const appVersion = async () => { try { return JSON.parse(await fsp.readFile(path.join(appRoot, 'package.json'), 'utf8')).version; } catch { return '?'; } };
+  app.get('/api/health', (req, res) => res.json({ ok: true, ...ptyFields() }));
+  app.get('/api/version', async (req, res) => res.json({ ok: true, version: await appVersion(), ...ptyFields() }));
   app.get('/api/about', async (req, res) => {
     let version = '?'; try { version = JSON.parse(await fsp.readFile(path.join(appRoot, 'package.json'), 'utf8')).version; } catch { /* */ }
     const [commit, date, branch] = await Promise.all([git(['rev-parse', '--short', 'HEAD']), git(['log', '-1', '--format=%cs']), git(['rev-parse', '--abbrev-ref', 'HEAD'])]);
-    res.json({ ok: true, version, commit, date, branch, pty: terms.available, appRoot, donate: donateList() });
+    res.json({ ok: true, version, commit, date, branch, ...ptyFields(), appRoot, donate: donateList() });
   });
   // 贊助：只收 id，網址查白名單；開不了回 url 讓前端複製
   app.post('/api/donate/open', async (req, res) => {
@@ -220,6 +229,24 @@ export default function mount(app, { jobs, convs, pickDir, appRoot, terms, isRem
     if (r.status === 413) res.set('Connection', 'close'); // 超過上限：回完就斷線，不把剩下的本體收完
     res.status(r.ok ? 200 : r.status).json(r.ok ? { ok: true, path: r.path } : { ok: false, error: r.error });
   });
-  app.post('/api/shutdown', (req, res) => { res.json({ ok: true }); setTimeout(() => process.exit(0), 200); });
+  // 使用計數（T-034）：只記功能入口 id；遠端裝置一律 403
+  const noRemote = (req, res) => (isRemote(req) ? (res.status(403).json({ ok: false, error: 'forbidden' }), true) : false);
+  app.post('/api/usage', (req, res) => {
+    if (noRemote(req, res)) return;
+    const ids = req.body && req.body.ids;
+    if (!Array.isArray(ids) || ids.length > 50 || ids.some((x) => typeof x !== 'string')) return res.status(400).json({ ok: false, error: 'bad ids' });
+    usage.add(ids);
+    res.status(204).end();
+  });
+  app.get('/api/usage', async (req, res) => {
+    if (noRemote(req, res)) return;
+    res.json(await usage.snapshot());
+  });
+  app.delete('/api/usage', async (req, res) => {
+    if (noRemote(req, res)) return;
+    try { await usage.clear(); } catch { return res.status(500).json({ error: '清除使用計數失敗' }); }
+    res.status(204).end();
+  });
+  app.post('/api/shutdown', async (req, res) => { res.json({ ok: true }); await flushWithTimeout(usage, 2000); setTimeout(() => process.exit(0), 200); });
 }
 

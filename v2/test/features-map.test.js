@@ -1,11 +1,12 @@
-// T-013 R1／R2：功能清單＝模組宣告（v2/plugins/<id>/module.json、v2/modules/*.module.json）。
+// T-013 R1／R2：功能清單＝模組宣告（features/<id>/module.json、v2/modules/*.module.json）。
 // 守門：插件、路由、核心功能都有宣告；宣告欄位完整、證據路徑存在；docs/AI/features.md 與宣告同步（node tools/features.mjs 重產）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
-  REPO, KEYS, LABELS, loadDecls, builtinPlugins, serverMounts, coverageErrors, declErrors, evidenceErrors, renderFeatures, syncError, FEATURES_MD, testErrors,
+  REPO, KEYS, LABELS, loadDecls, builtinPlugins, serverMounts, coverageErrors, declErrors, evidenceErrors, renderFeatures, syncError, FEATURES_MD, testErrors, trustMsLines,
 } from '../../tools/features.mjs';
 import { readManifests, lockErrors, manifestHash, LOCK_FILE } from './plugin-lock.js';
 
@@ -13,7 +14,7 @@ const decls = loadDecls();
 const byId = (id) => decls.find((d) => d.id === id);
 const md = () => fs.readFileSync(path.join(REPO, FEATURES_MD), 'utf8').replace(/\r\n/g, '\n');
 const PLUGIN_MOUNTS = { mountKnowledge: 'knowledge', mountIssues: 'handoff', mountHandoffFull: 'handoff', mountNotes: 'notes', mountFeedback: 'feedback', mountSpec: 'spec', mountGrill: 'grill', mountRemote: 'remote', mountQuota: 'quota' };
-const CORE_MOUNTS = ['mountConversations', 'mountMisc', 'mountAccount', 'mountAgentAccount', 'mountGit', 'mountView', 'mountPlugins', 'mountUpdate', 'mountAgents'];
+const CORE_MOUNTS = ['mountConversations', 'mountMisc', 'mountAccount', 'mountGit', 'mountView', 'mountPlugins', 'mountUpdate', 'mountAgents'];
 const CORE6 = ['terminal', 'pty', 'agents', 'windows', 'mobile', 'packs'];
 const mountsOf = (d) => (Array.isArray(d.entry) ? d.entry : []).filter((e) => e && e.mount).map((e) => e.mount);
 
@@ -23,7 +24,7 @@ test('AC1.1 功能清單涵蓋全部內建插件、路由群組與核心功能',
   const pluginDecls = decls.filter((d) => d._kind === 'plugin').map((d) => d.id).sort();
   assert.deepEqual(pluginDecls, [...plugins].sort(), '插件層剛好列出這 12 包');
   const mounts = serverMounts();
-  assert.equal(mounts.length, 18, 'index.js 掛了 18 組 mount*（T-026 加 mountHandoffFull）');
+  assert.equal(mounts.length, 17, 'index.js 掛了 17 組 mount*（T-026 加 mountHandoffFull、T-036 S9 帳號路由合併成 mountAccount）');
   assert.deepEqual(coverageErrors({ plugins, mounts, decls }), [], '每組路由只出現在一份宣告裡、每包插件都有宣告');
   for (const [m, id] of Object.entries(PLUGIN_MOUNTS)) {
     const owner = decls.find((d) => mountsOf(d).includes(m));
@@ -65,16 +66,63 @@ test('AC1.4 對話快照兩段信任時間照實記錄', () => {
   assert.ok(c, '有 conversations 宣告');
   const inv = [].concat(c.invariants).join('\n');
   assert.match(inv, /沒有監看 1500ms、有監看 10000ms/, '宣告的 invariants 寫兩段');
-  // 引用的行號照目前的程式找（基準 commit 是 index.js:206、:247、convindex.js:4；index.js 之後改過行號會跟著變）
+  // 引用的行號照目前的程式找：掃描 v2/server 實際出現 `index.trustMs =` 的處（T-036 S2 起在 watchhub.js；不寫死檔名與數量），加 convindex.js 的預設值
   const linesWith = (f, re) => fs.readFileSync(path.join(REPO, f), 'utf8').split(/\r?\n/).flatMap((l, i) => (re.test(l) ? [`${f}:${i + 1}`] : []));
-  const refs = [...linesWith('v2/server/index.js', /index\.trustMs = storeWatchers\.size \? 10000 : 1500/), ...linesWith('v2/core/convindex.js', /trustMs = 1500/)];
-  assert.equal(refs.length, 3, '程式裡有兩處切換、一處預設值：' + refs.join('、'));
+  const hits = trustMsLines();
+  assert.ok(hits.length >= 1, '至少一處切換');
+  for (const h of hits) {
+    const [f, n] = [h.slice(0, h.lastIndexOf(':')), Number(h.slice(h.lastIndexOf(':') + 1))];
+    assert.match(fs.readFileSync(path.join(REPO, f), 'utf8').split(/\r?\n/)[n - 1], /index\.trustMs =/, `${h} 確實含 index.trustMs =`);
+  }
+  assert.ok(hits.every((h) => h.startsWith('v2/server/watchhub.js:')), '監看中樞的切換都在 watchhub.js：' + hits.join('、'));
+  const refs = [...hits, ...linesWith('v2/core/convindex.js', /trustMs = 1500/)];
+  assert.equal(refs.length, hits.length + 1, '切換處加一處預設值：' + refs.join('、'));
   const text = md();
   assert.match(text, /沒有監看 1500ms、有監看 10000ms/, 'features.md 也照實寫');
   for (const ref of refs) {
     assert.ok(inv.includes(ref), `宣告附 ${ref}`);
     assert.ok(text.includes(ref), `features.md 附 ${ref}`);
   }
+});
+
+test('AC10.1 trustMs 依實際出現處同步、監看入口改指 watchhub.js', () => {
+  const inv = [].concat(byId('conversations').invariants).join('\n');
+  const text = md();
+  const hits = trustMsLines();
+  assert.ok(hits.length >= 1);
+  for (const h of hits) { assert.ok(inv.includes(h), `宣告附 ${h}`); assert.ok(text.includes(h), `features.md 附 ${h}`); }
+  // what 型入口的 at 指向的檔必須真的含對應關鍵字（搬走邏輯後不會靜默指到舊處）
+  const KEY = { knowledge: ['tech-kb', 'tech-kb 監看'], handoff: ['handoff', 'handoff 監看'], grill: ['ASK_DIR', 'asks/'] };
+  for (const [id, [kw, label]] of Object.entries(KEY)) {
+    const d = byId(id);
+    const e = d.entry.find((x) => !x.mount && x.what.includes(label));
+    assert.ok(e, `${id} 有「${label}」入口`);
+    assert.equal(e.at, 'v2/server/watchhub.js', `${id} 的監看入口改指 watchhub.js`);
+    assert.ok(d.files.includes('v2/server/watchhub.js'), `${id} 的 files 含 watchhub.js`);
+    assert.ok(fs.readFileSync(path.join(REPO, e.at), 'utf8').includes(kw), `watchhub.js 含關鍵字 ${kw}`);
+  }
+});
+
+test('AC10.4 WS 入口改指 wshub.js，文件同步', () => {
+  // what 型入口：at 指向的檔必須真的含對應關鍵字（搬走邏輯後不會靜默指到舊處）
+  const KEY = { pty: ['hello', 'WS /ws'], terminal: ['startShell', 'WS start'], termshare: ['takeOver', 'WS hi'] };
+  for (const [id, [kw, label]] of Object.entries(KEY)) {
+    const d = byId(id);
+    const e = d.entry.find((x) => !x.mount && x.what.includes(label));
+    assert.ok(e, `${id} 有「${label}」入口`);
+    assert.equal(e.at, 'v2/server/wshub.js', `${id} 的 WS 入口改指 wshub.js`);
+    assert.ok(d.files.includes('v2/server/wshub.js'), `${id} 的 files 含 wshub.js`);
+    assert.ok(fs.readFileSync(path.join(REPO, e.at), 'utf8').includes(kw), `wshub.js 含關鍵字 ${kw}`);
+  }
+  const doc = (n) => fs.readFileSync(path.join(REPO, 'docs/AI', n), 'utf8');
+  const wf = doc('workflow.md');
+  assert.ok(wf.includes('v2/server/wshub.js') && wf.includes('v2/server/watchhub.js'), 'workflow.md 的程式碼配置列出 wshub.js 與 watchhub.js');
+  // 文件裡描述 WS 位置的句子不再指向 index.js
+  assert.match(doc('termshare.md'), /v2\/server\/wshub\.js/);
+  assert.doesNotMatch(doc('termshare.md'), /server\/index\.js. 的共用終端段落/);
+  assert.match(doc('terminal.md'), /server\/wshub\.js/);
+  assert.doesNotMatch(doc('terminal.md'), /走 `server\/index\.js` 獨立的分支/);
+  for (const n of ['INDEX.md', 'livestatus.md', 'agents-session.md', 'remote.md']) assert.ok(doc(n).length > 0, n);
 });
 
 test('AC2.1 每份模組宣告都有完整的欄位', () => {
@@ -147,7 +195,7 @@ test('AC2.6 模組宣告不改 plugin.json 與鎖檔', () => {
   for (const [id, m] of Object.entries(manifests)) {
     assert.equal(manifestHash(m), lock[id].hash, `${id} 的 plugin.json 內容與鎖檔相同（沒有塞宣告欄位）`);
     for (const k of ['purpose', 'entry', 'invariants', 'mergeCandidates']) assert.ok(!(k in m), `${id} 的 plugin.json 沒有 ${k}`);
-    assert.ok(fs.existsSync(path.join(REPO, 'v2', 'plugins', id, 'module.json')), `${id} 有獨立的 module.json`);
+    assert.ok(fs.existsSync(path.join(REPO, 'features', id, 'module.json')), `${id} 有獨立的 module.json`);
   }
 });
 
@@ -168,4 +216,61 @@ test('AC3.2 模組測試不存在或被 npm test 排除時守門測試報紅', (
   assert.ok(errs.some((e) => e.includes('ghost') && e.includes('v2/test/nope.test.js') && e.includes('不存在')), '點名不存在的測試檔');
   assert.ok(errs.some((e) => e.includes('unlisted') && e.includes('v2/test/core.test.js') && e.includes('EXCLUDED')), '點名被排除、npm test 不會跑的測試檔');
   assert.ok(errs.some((e) => e.includes('none') && e.includes('沒有測試')), '「無」也算缺測');
+});
+
+// ── T-036 S7：git 與 devflow 的歸屬文字（狀態與分支屬核心，devflow 只擁有 reorganize 與 b-wrap／b-review／b-test） ──
+const OLD_OWNERSHIP = ['devflow 插件的後端', '/api/git 由 devflow 插件的閘門管'];
+const ownershipErrors = (gitText, devflowPurpose) => {
+  const errs = [];
+  for (const old of OLD_OWNERSHIP) if (gitText.includes(old)) errs.push(`git.module.json 含舊歸屬字句「${old}」`);
+  if (/status|狀態|分支/.test(devflowPurpose)) errs.push('devflow module.json 的 purpose 把 status／分支寫成 devflow 擁有');
+  return errs;
+};
+const readRaw = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
+
+test('AC6.1 git 與 devflow 宣告的歸屬文字已改寫', () => {
+  const gitRaw = readRaw('v2/modules/git.module.json');
+  const dev = JSON.parse(readRaw('features/devflow/module.json'));
+  assert.deepEqual(ownershipErrors(gitRaw, dev.purpose), []);
+  const git = JSON.parse(gitRaw);
+  assert.match(git.purpose, /狀態與分支屬於核心/);
+  assert.ok(git.invariants.some((s) => s.includes('/api/git/reorganize 由 devflow 插件的閘門管')), 'git 寫明只有 reorganize 由 devflow 閘門管');
+  for (const k of ['reorganize', 'b-wrap', 'b-review', 'b-test']) assert.ok(dev.purpose.includes(k), `devflow purpose 提到 ${k}`);
+  assert.match(readRaw('docs/AI/sidebar.md'), /GET \/api\/git\/status[^\n]*不屬於 devflow/);
+  assert.match(readRaw('docs/AI/plugins.md'), /devflow[^\n]*reorganize[^\n]*b-wrap/);
+  assert.equal(syncError(loadDecls(), md()), null, 'features.md 與宣告同步');
+});
+
+test('AC6.2 歸屬文字退回舊說法時 features-map 轉紅', () => {
+  const gitRaw = readRaw('v2/modules/git.module.json');
+  const dev = JSON.parse(readRaw('features/devflow/module.json'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-tmp-s7-'));
+  try {
+    const copy = path.join(tmp, 'git.module.json');
+    fs.writeFileSync(copy, gitRaw.replace('/api/git/reorganize 由 devflow 插件的閘門管', '/api/git 由 devflow 插件的閘門管'));
+    const errs = ownershipErrors(fs.readFileSync(copy, 'utf8'), dev.purpose);
+    assert.ok(errs.some((e) => e.includes('git.module.json') && e.includes('/api/git 由 devflow 插件的閘門管')), errs.join('\n'));
+    const errs2 = ownershipErrors(gitRaw + '（devflow 插件的後端）', '分支與狀態');
+    assert.equal(errs2.length, 2);
+    fs.writeFileSync(copy, gitRaw);
+    assert.deepEqual(ownershipErrors(fs.readFileSync(copy, 'utf8'), dev.purpose), []);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('AC9.1 帳號宣告合一且 mount 數為 17', () => {
+  assert.ok(!fs.existsSync(path.join(REPO, 'v2', 'modules', 'agent-account.module.json')), 'agent-account 宣告已刪');
+  assert.ok(!fs.existsSync(path.join(REPO, 'v2', 'server', 'routes', 'agentaccount.js')), 'routes/agentaccount.js 已刪');
+  const acct = byId('account');
+  assert.ok(acct && !decls.some((d) => d.id === 'agent-account'), '只剩 account 一份');
+  assert.ok(!JSON.stringify(acct.mergeCandidates).includes('agent-account'), 'account 不再有 agent-account 的合併候選');
+  for (const t of ['v2/test/agent-account.test.js', 'v2/test/agent-account-cli.test.js']) assert.ok(acct.tests.includes(t), `tests 列 ${t}`);
+  const idx = fs.readFileSync(path.join(REPO, 'v2', 'server', 'index.js'), 'utf8');
+  const mounts = [...idx.matchAll(/^\s*(mount[A-Z]\w*)\(/gm)].map((m) => m[1]);
+  assert.equal(mounts.length, 17);
+  assert.ok(!mounts.includes('mountAgentAccount') && mounts.includes('mountAccount'));
+  assert.deepEqual(serverMounts().sort(), [...mounts].sort());
+  assert.ok(!CORE_MOUNTS.includes('mountAgentAccount') && !CORE6.includes('agent-account'));
+  const claudeMd = fs.readFileSync(path.join(REPO, 'CLAUDE.md'), 'utf8');
+  const line = claudeMd.split('\n').find((l) => l.startsWith('- 索引——插件：'));
+  assert.ok(line && line.includes('account') && !line.includes('agent-account'), 'CLAUDE.md 的模組索引沒有 agent-account');
 });

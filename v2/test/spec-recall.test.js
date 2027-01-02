@@ -7,9 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../core/spec/store.js';
-import { createEngine } from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
-import { scanPrompt, followupPrompt, SCAN_ANGLES } from '../core/spec/prompts.js';
+import { createEngine } from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
+import { scanPrompt, followupPrompt, SCAN_ANGLES } from '../core/spec/flow/prompts.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let tmp, store, engine, promptLog;
@@ -66,7 +66,7 @@ test('AC2.2 超過上限截斷、沒有紀錄時提示詞不變', async () => {
   const empty = proj('p22e');
   const got = await prompts(empty);
   const r = store.listRuns().find((x) => x.input.project === empty);
-  assert.equal(got.scan, scanPrompt(r, { gitLog: '', head: undefined }, (await import('../core/spec/schemas.js')).SCAN, SCAN_ANGLES[0]));
+  assert.equal(got.scan, scanPrompt(r, { gitLog: '', head: undefined }, (await import('../core/spec/flow/schemas.js')).SCAN, SCAN_ANGLES[0]));
   assert.ok(!got.ask.includes('前幾份 spec') && !got.ask.includes('這個專案最近的漏問'));
 });
 

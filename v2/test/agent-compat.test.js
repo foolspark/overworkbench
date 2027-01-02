@@ -289,3 +289,26 @@ test('第 5 項（純函式）：tab.tui 整個不存在時 Shift+Enter、Ctrl+E
   assert.equal(softKeySeq('newline', { tui: null }), '', '鍵列的換行也不送');
   assert.equal(softKeySeq('newline'), '\x1b\r', '不帶 tui 照舊預設');
 });
+
+test('領養還活著、尚未綁定存檔的 agent 終端：恢復新對話監看，之後冒出的存檔照樣綁上', async () => {
+  const store = { ...flakyStore, agent: 'adoptbind', sessionIdOf: () => null, snapshot: async () => ({}), newSessionSince: async () => [{ sessionId: 'sess-adopted-new' }] };
+  const off = agents.register({ id: 'adoptbind', caps: {}, launch: fakeLaunch, store, tui: FLAKY_TUI });
+  try {
+    const evs = [];
+    const tm = new TermManager({ spawnFn: fakePty, rebindMs: 5000, onEvent: (t, ev) => evs.push(ev) });
+    const proxy = { onData() {}, onExit() {}, write() {}, resize() {}, kill() {}, snapshotSeq: async () => ({ text: '', seq: 0 }) };
+    const [t] = tm.adopt([{ id: 'adopt-1', proxy, alive: true, lastOutAt: 0, meta: { id: 'adopt-1', agent: 'adoptbind', sessionId: null, cwd: ROOT, pid: 4242 } }]);
+    assert.ok(t.newWatch, '有恢復監看');
+    const t0 = Date.now();
+    while (!t.sessionId && Date.now() - t0 < 4000) await sleep(50);
+    assert.equal(t.sessionId, 'sess-adopted-new');
+    assert.ok(evs.some((e) => e.t === 'rebind' && e.reason === 'bind'));
+    // 已綁定或已結束的不掛監看
+    const [b, d] = tm.adopt([
+      { id: 'adopt-2', proxy, alive: true, meta: { id: 'adopt-2', agent: 'adoptbind', sessionId: 'sess-x', cwd: ROOT, pid: 4243 } },
+      { id: 'adopt-3', proxy, alive: false, meta: { id: 'adopt-3', agent: 'adoptbind', sessionId: null, cwd: ROOT, pid: 4244 } },
+    ]);
+    assert.ok(!b.newWatch && !d.newWatch);
+    tm.killAll();
+  } finally { off(); }
+});

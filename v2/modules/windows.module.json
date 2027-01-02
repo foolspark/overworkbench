@@ -13,7 +13,7 @@
   "invariants": [
     "原視窗只 detach、絕不 kill",
     "關閉確認的判斷必須同步（close 的 preventDefault 不能等）",
-    "收尾要等 PTY onExit（killAllAndWait）才 app.quit()，否則 SIGABRT（#69）",
+    "收尾要等 PTY onExit（killAllAndWait；PTY 在主機行程時是等主機回 kill-all-ack／killed）才 app.quit()，否則 SIGABRT（#69）",
     "拖出與合併只傳終端 id、目標只送 attach，絕不 start（#135）",
     "整個 App 的伺服器只啟動一次，Electron 等 startServer() resolve 之後才 createWindow"
   ],

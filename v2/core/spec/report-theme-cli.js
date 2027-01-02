@@ -5,7 +5,7 @@
 // 走樣檢查列出範本用到、產生器輸出卻沒有的 class 與 id；有缺時結束碼 1：只換配色、間距、互動不會缺，新增或改名元素時要照清單改 report.js 的 html 組裝。
 import fs from 'node:fs';
 import path from 'node:path';
-import { extractTheme, themeDrift, sampleReport, readTheme, THEME_CSS, THEME_JS } from './report-theme.js';
+import { extractTheme, themeDrift, sampleReport, readTheme, THEME_CSS, THEME_JS } from './report/report-theme.js';
 
 const args = process.argv.slice(2);
 const fromAt = args.indexOf('--from');
@@ -24,6 +24,6 @@ if (fromAt >= 0) {
 const d = themeDrift({ ...readTheme(), html: sampleReport() });
 const lines = [['範本 CSS 用到、輸出沒有的 class', d.css], ['JS 會找、輸出沒有的 id', d.jsIds], ['JS 選擇器用到、輸出沒有的 class', d.jsClasses]].filter(([, v]) => v.length);
 if (!lines.length) { console.log('走樣檢查通過：範本用到的 class 與 id，產生器的輸出都有'); process.exit(0); }
-console.log('走樣檢查沒過，要照清單改 v2/core/spec/report.js 的 html 組裝（或把範本裡不用的規則拿掉）：');
+console.log('走樣檢查沒過，要照清單改 v2/core/spec/report/report.js 的 html 組裝（或把範本裡不用的規則拿掉）：');
 for (const [k, v] of lines) console.log(`- ${k}（${v.length}）：${v.join(' ')}`);
 process.exit(1);

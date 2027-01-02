@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createStore } from '../core/spec/store.js';
-import { createEngine } from '../core/spec/pipeline.js';
-import * as S from '../core/spec/schemas.js';
+import { createEngine } from '../core/spec/flow/pipeline.js';
+import * as S from '../core/spec/flow/schemas.js';
 
 function rig() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-effort-'));

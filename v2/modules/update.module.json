@@ -2,7 +2,7 @@
   "id": "update",
   "purpose": "更新檢查：source／packaged 兩種安裝的新版偵測、自動排程、前端小點與 toast、打包版手動下載安裝檔",
   "entry": [
-    { "mount": "mountUpdate", "at": "v2/server/index.js:479" }
+    { "mount": "mountUpdate", "at": "v2/server/index.js:411" }
   ],
   "data": ["cc-client 的更新狀態檔"],
   "external": [

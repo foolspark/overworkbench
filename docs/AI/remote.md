@@ -4,7 +4,7 @@
 
 ## 範圍
 
-- 涵蓋：`electron/remote-nav.js`＋`electron/peer-watch.js`＋`electron/main.js` 的遠端畫面（＋`electron/preload.cjs` 的遠端旗標）、`v2/core/remote.js`（純邏輯與 tailscale 指令）、`v2/server/index.js` 的遠端段落（listener、閘門接線、`remoteCtl`）、`v2/server/routes/remote.js`（配對頁與 `/api/remote/*`）、`v2/web/js/remotewizard.js`＋`ui/remote.js`（設定精靈）、`peerlist.js`＋`ui/peers.js`（切換電腦）、`wsurl.js`、`v2/plugins/remote/plugin.json`
+- 涵蓋：`electron/remote-nav.js`＋`electron/peer-watch.js`＋`electron/main.js` 的遠端畫面（＋`electron/preload.cjs` 的遠端旗標）、`v2/core/remote.js`（純邏輯與 tailscale 指令）、`v2/server/wshub.js` 的 `acceptWs`／`wsAuthorized`（兩個 upgrade 入口共用）、`v2/server/index.js` 的遠端段落（listener、閘門接線、`remoteCtl`）、`features/remote/server/remote.js`（配對頁與 `/api/remote/*`）、`v2/web/js/remotewizard.js`＋`ui/remote.js`（設定精靈）、`peerlist.js`＋`ui/peers.js`（切換電腦）、`wsurl.js`、`v2/plugins/remote/plugin.json`
 - 相關 Spec：`docs/specs/T-001_遠端存取插件.md`（需求 R1～R13、決策 D1～D13、S1 實測紀錄都在那裡，這份不重複）
 - 相關人類文件：無（使用者說明在 `README.md` 的「遠端存取」段）
 
@@ -48,7 +48,7 @@ serve.ensure：tailscale status --json → serve status --json → serveDecision
 
 - 閘門在所有路由、靜態檔、token 注入之前；`remoteReqs`（WeakMap）只有遠端入口的 handler 在放行後寫入，`isRemote(req)` 只讀它。
 - 未配對的遠端請求永遠拿不到 token：`pair` 分支不進 express app；`view` 分支（檔案檢視頁的簽章網址，#71）只進 `viewApp`，同樣碰不到 token 與其他路由。撤銷裝置會換檢視簽章的金鑰（`viewKeys.rotate()`）。
-- `/api/remote/*` 對遠端預設全擋，白名單是 `routes/remote.js` 的 `REMOTE_OK`（目前只有 `GET /peers`）。產生配對碼、列出／撤銷裝置、狀態、重新檢查只限本機入口。遠端也不能開關這個插件（`/api/plugins/toggle`、`/api/settings` 兩處都擋）；「用量額度」插件同樣只能在本機開關（見 `quota.md`）。新增路由預設就是擋，不要為了前端方便放寬白名單。
+- `/api/remote/*` 對遠端預設全擋，白名單是 `features/remote/server/remote.js` 的 `REMOTE_OK`（目前只有 `GET /peers`）。產生配對碼、列出／撤銷裝置、狀態、重新檢查只限本機入口。遠端也不能開關這個插件（`/api/plugins/toggle`、`/api/settings` 兩處都擋）；「用量額度」插件同樣只能在本機開關（見 `quota.md`）。新增路由預設就是擋，不要為了前端方便放寬白名單。
 - fail closed：讀不到身分、指令逾時、看不懂輸出都當拒絕或「不是自己的」。
 - 兩個 listener 都只綁 `127.0.0.1`。
 - 撤銷：先從 `devices.json` 移除，再 `remoteDevices.drop(id)`（記進 `revoked`＋切 WS）；`revoked` 在 HTTP、upgrade、連線登記三處都查，補閘門放行到登記之間的空隙。寫檔失敗也先在記憶體擋。撤銷時連 Store 的 `.bak` 一起換掉。

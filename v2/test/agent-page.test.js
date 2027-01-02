@@ -243,11 +243,23 @@ test('AC11.8：ⓘ 的實作——aria-describedby 連到提示、Esc 在 window
   for (const f of ['js/ui/agentpage.js', 'js/ui/agentaccount.js']) assert.ok(!/h\('div\.d'/.test(read(f)), `${f} 沒有常駐說明行`);
 });
 
+test('AC8.3 前端 Claude 端點表改指新路徑', () => {
+  const acc = read('js/ui/agentaccount.js');
+  const m = acc.match(/const CLAUDE_EP = Object\.freeze\(\{([^}]*)\}\)/);
+  assert.ok(m, '找得到 CLAUDE_EP');
+  const lits = m[1].match(/'[^']*'/g) || [];
+  assert.equal(lits.length, 9, 'CLAUDE_EP 剛好 9 個字面字串');
+  const want = ['', '/token', '/key', '/cred-remove', '/test', '/open', '/logout', '/import', '/env-delete'].map((s) => `'/api/agents/claude/account${s}'`);
+  assert.deepEqual([...lits].sort(), want.sort());
+  assert.ok(!acc.includes('/api/account'), '檔內不再出現舊路徑 /api/account');
+  assert.ok(!acc.includes("api.post('/api/"), '端點不寫死在呼叫處');
+});
+
 test('AC11.5：Agent 頁每一列的請求以那一列的 agent 為準（帳號區帶 x-cc-agent: <那一列>；端點只在 endpointsOf 一處，#122）', () => {
   const acc = read('js/ui/agentaccount.js');
   assert.match(acc, /slowGet\(endpointsOf\(id\)\.status, \{ fresh, agent: id \}\)/);
-  // Claude 的端點與改動前相同；codex／gemini 走 /api/agents/<id>/account
-  for (const p of ["status: '/api/account'", "token: '/api/account/token'", "key: '/api/account/key'", "test: '/api/account/test'", "login: '/api/account/open'", "remove: '/api/account/cred-remove'", "logout: '/api/account/logout'", "import: '/api/account/import'", "envDelete: '/api/account/env-delete'"]) assert.ok(acc.includes(p), p);
+  // T-036 S9（R8）：Claude 的端點改指 /api/agents/claude/account*（刻意推翻 AC11.5「Claude 端點與改動前相同」）；codex／gemini 走 /api/agents/<id>/account
+  for (const p of ["status: '/api/agents/claude/account'", "token: '/api/agents/claude/account/token'", "key: '/api/agents/claude/account/key'", "test: '/api/agents/claude/account/test'", "login: '/api/agents/claude/account/open'", "remove: '/api/agents/claude/account/cred-remove'", "logout: '/api/agents/claude/account/logout'", "import: '/api/agents/claude/account/import'", "envDelete: '/api/agents/claude/account/env-delete'"]) assert.ok(acc.includes(p), p);
   assert.match(acc, /const b = `\/api\/agents\/\$\{encodeURIComponent\(id\)\}\/account`/);
   assert.match(acc, /const AG = \(id\) => \(\{ agent: id \}\);/);
   assert.ok(!acc.includes("api.post('/api/"), '端點不寫死在呼叫處');
@@ -275,8 +287,8 @@ test('AC12.8：codex、gemini 從沒設過模型＝argv 不帶 -m／-c model_rea
   const { normalizeSettings } = await import('../core/settings.js');
   const agents = await import('../core/agents/index.js');
   const s = normalizeSettings({ agents: { codex: { enabled: true }, gemini: { enabled: true } } });
-  // 伺服器的 resolveStart 把 'default' 換成 null 再交給 launch（server/index.js 的 pick）；這裡守住那一行，再用同一條規則呼叫 adapter
-  const srv = fs.readFileSync(path.join(web, '..', 'server', 'index.js'), 'utf8');
+  // 伺服器的 resolveStart 把 'default' 換成 null 再交給 launch（server/wshub.js 的 pick）；這裡守住那一行，再用同一條規則呼叫 adapter
+  const srv = fs.readFileSync(path.join(web, '..', 'server', 'wshub.js'), 'utf8');
   assert.match(srv, /const pick = \(v\) => \(v && v !== 'default' \? v : null\);/);
   assert.match(srv, /model: pick\(m\.model \|\| pref\.model\), effort: pick\(m\.effort \|\| pref\.effort\)/);
   const pick = (v) => (v && v !== 'default' ? v : null);

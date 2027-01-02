@@ -1,5 +1,5 @@
 ﻿<#
-  Claude 工作台安裝檢查（雙擊專案根目錄的「安裝.cmd」）：逐項偵測，缺的才問要不要裝，可重複執行。
+  Overworkbench 安裝檢查（雙擊專案根目錄的「安裝.cmd」）：逐項偵測，缺的才問要不要裝，可重複執行。
     -Check  只檢查、不動手（結束碼：必要項目都好＝0，否則 1）
     -Yes    建議安裝的項目一律裝、不逐項詢問（選用項目仍不裝）
   只裝 App 需要的東西；Claude 端的插件（hooks／skills）在工作台「設定 → 插件」裝。
@@ -123,7 +123,7 @@ function New-Link($path) {
 }
 
 Write-Host ''
-Write-Host '  Claude 工作台 安裝檢查' -ForegroundColor White
+Write-Host '  Overworkbench 安裝檢查' -ForegroundColor White
 Write-Host '  （這是從原始碼執行用的；只要使用工作台的話，請到 GitHub Releases 下載 overworkbench-<版本>-win-x64-setup.exe）' -ForegroundColor DarkGray
 if ($Check) { Write-Host '  （只檢查模式：不會安裝或修改任何東西）' -ForegroundColor DarkGray }
 Refresh-Path

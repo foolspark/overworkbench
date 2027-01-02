@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { parseSpec, guardList, guardHits } from './card.js';
+import { parseSpec, guardList, guardHits } from './toolchain/card.js';
 
 const args = process.argv.slice(2);
 const take = (flag) => { const i = args.indexOf(flag); if (i < 0) return null; const v = args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : ''; args.splice(i, v ? 2 : 1); return v; };

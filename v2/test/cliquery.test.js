@@ -18,6 +18,13 @@ process.env.CC_NO_FIRST_RUN = '1'; // 不跑首次啟動偵測（D19）：拋棄
 process.env.CC_NO_SHELL_PATH = '1';
 process.env.CC_CLAUDE_BIN = FAKE;
 process.env.FAKE_CLI_MODE = 'hang';
+// 帳號路由的 codex 那一半（T-036 S9 AC7.5）：假 codex（.cjs 由 node 執行，Windows 也跑得起來）、拋棄式 CODEX_HOME、假憑證庫
+const TESTDIR = path.dirname(fileURLToPath(import.meta.url));
+process.env.CC_CODEX_BIN = path.join(TESTDIR, 'fake-codex.cjs');
+process.env.CODEX_HOME = path.join(ROOT, 'codex-home'); fs.mkdirSync(process.env.CODEX_HOME, { recursive: true });
+process.env.FAKE_CODEX_AUTH_LOG = path.join(ROOT, 'codex-auth.jsonl');
+process.env.CC_KEYSTORE_BIN = path.join(TESTDIR, 'fake-keystore.cjs');
+process.env.FAKE_KEYSTORE_DIR = path.join(ROOT, 'keystore'); fs.mkdirSync(process.env.FAKE_KEYSTORE_DIR, { recursive: true });
 
 const cq = await import('../core/cliquery.js');
 const plugins = await import('../core/plugins.js');
@@ -26,7 +33,7 @@ const { fetchModels, createModelCache } = await import('../core/claude.js');
 const { start } = await import('../server/index.js');
 
 let srv = null;
-after(async () => { if (srv) await srv.shutdown(); cq.killAll(); fs.rmSync(ROOT, { recursive: true, force: true }); });
+after(async () => { if (srv) await srv.shutdown(); cq.killAll(); fs.rmSync(ROOT, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }); // 伺服器收尾還在寫檔時（AC7.5 在 Windows 也會起 server）重試幾次
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 async function until(cond, ms = 5000, what = '條件') {
@@ -194,6 +201,47 @@ test('模型清單與帳號：同時兩個請求只跑一份；取消後收掉',
   h.abort();
   await Promise.all(h.ps);
   await until(() => allDead(f), 5000, '子行程被收掉');
+});
+
+test('AC7.5 新路徑斷線會收掉子行程，金鑰不外洩', async () => {
+  const { settings } = await import('../core/settings.js');
+  await settings.update((d) => { d.agents.codex = { ...d.agents.codex, enabled: true }; });
+  const PIDS = path.join(ROOT, 'login-pids.json'); fs.rmSync(PIDS, { force: true });
+  process.env.FAKE_CODEX_LOGIN = 'hang'; process.env.FAKE_CODEX_LOGIN_PIDS = PIDS;
+  const rejections = []; const onRej = (e) => rejections.push(e); process.on('unhandledRejection', onRej);
+  const logs = []; const orig = { log: console.log, warn: console.warn, error: console.error };
+  for (const k of Object.keys(orig)) console[k] = (...a) => { logs.push(a.map(String).join(' ')); };
+  const f = newLog();
+  try {
+    // claude 的假指令是 shebang 腳本，Windows 跑不了：那一半只在 POSIX 驗（待 CI 驗）
+    const paths = ['/api/agents/codex/account', '/api/agents/codex/account', ...(posix.skip ? [] : ['/api/agents/claude/account', '/api/agents/claude/account'])];
+    const h = await hold(paths);
+    await until(() => fs.existsSync(PIDS), 8000, 'codex login status 啟動');
+    if (!posix.skip) await until(() => runs(f, 'auth', 'status').length >= 1, 8000, 'claude auth status 啟動');
+    await settle();
+    h.abort();
+    assert.ok((await Promise.all(h.ps)).every((x) => x.fetchError === 'AbortError'));
+    const pids = JSON.parse(fs.readFileSync(PIDS, 'utf8'));
+    await until(() => pids.every((p) => !alive(p)), 8000, 'codex 整組被收掉');
+    if (!posix.skip) await until(() => allDead(f), 8000, 'claude 整組被收掉');
+    await until(() => cq.liveCount() === 0, 3000, '登記清空');
+    delete process.env.FAKE_CODEX_LOGIN;
+    // 金鑰：POST 到 /key，回應、server log、子行程 argv 都沒有原文
+    const KEY = 'sk-proj-' + 'Zz'.repeat(16) + 'zz09';
+    const { url, headers } = await server();
+    const r = await fetch(url + '/api/agents/codex/account/key', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ key: KEY }) });
+    const text = await r.text();
+    assert.equal(JSON.parse(text).ok, true); assert.ok(!text.includes(KEY), '回應沒有金鑰');
+    assert.ok(!logs.join('\n').includes(KEY), 'server log 沒有金鑰');
+    const argvs = [fs.readFileSync(process.env.FAKE_CODEX_AUTH_LOG, 'utf8'), fs.readFileSync(path.join(process.env.FAKE_KEYSTORE_DIR, 'calls.log'), 'utf8')];
+    for (const a of argvs) assert.ok(!a.includes(KEY), '子行程 argv 沒有金鑰');
+    await new Promise((res) => setTimeout(res, 100));
+    assert.deepEqual(rejections, [], '沒有未處理的 Promise 拒絕');
+  } finally {
+    Object.assign(console, orig); process.off('unhandledRejection', onRej);
+    delete process.env.FAKE_CODEX_LOGIN; delete process.env.FAKE_CODEX_LOGIN_PIDS;
+    await settings.update((d) => { d.agents.codex = { ...d.agents.codex, enabled: false }; });
+  }
 });
 
 test('claude 不回應：逾時後回可讀錯誤並收掉子行程（CC_CLI_TIMEOUT_MS 縮短等待）', posix, async () => {

@@ -13,7 +13,7 @@ import { BG_JOB_LABEL } from '../web/js/agents-map.js';
 import { classify } from '../web/js/triage-map.js';
 import {
   buildTriagePrompt, TRIAGE_SCHEMA, checkSchema, runTriage, triageKey, readLatest, TRIAGE_PROMPT_MAX, triageJobKey,
-} from '../core/triage.js';
+} from '../../features/handoff/lib/triage.js';
 
 const MIN = 60 * 1000, DAY = 86400000;
 const NOW = Date.parse('2026-12-18T10:00:00.000Z');

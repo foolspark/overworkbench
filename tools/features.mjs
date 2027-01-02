@@ -1,16 +1,17 @@
-// 功能清單（T-013 R1／R2）：讀模組宣告（v2/plugins/<id>/module.json、v2/modules/*.module.json），
+// 功能清單（T-013 R1／R2）：讀模組宣告（features/<id>/module.json、v2/modules/*.module.json），
 // 產生 docs/AI/features.md（鍵名轉中文欄名），並匯出守門測試（v2/test/features-map.test.js）用的檢查函式。
 // 改了宣告後重產：node tools/features.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXCLUDED as TEST_EXCLUDED } from './test.mjs';
+import { FEATURES_DIR, MARKETPLACE_DIR } from '../v2/core/plugin-roots.js';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const FEATURES_MD = 'docs/AI/features.md';
 export const KEYS = ['id', 'purpose', 'entry', 'data', 'external', 'files', 'tests', 'docs', 'invariants', 'mergeCandidates'];
 export const LABELS = { purpose: '目的', entry: '入口', data: '資料', external: 'app 外讀寫', files: '檔案', tests: '測試', docs: '文件', invariants: '不變量', mergeCandidates: '合併候選' };
-const PLUGINS = 'v2/plugins', MODULES = 'v2/modules';
+const MODULES = 'v2/modules';
 const NONE = '無';
 
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -19,7 +20,7 @@ const rel = (root, f) => path.relative(root, f).split(path.sep).join('/');
 /** 全部宣告：插件在前（照資料夾名排序），核心模組在後（照檔名排序）。每份帶 _src（repo 相對路徑）與 _kind（plugin｜module） */
 export function loadDecls(root = REPO) {
   const out = [];
-  const pdir = path.join(root, PLUGINS);
+  const pdir = path.join(root, FEATURES_DIR);
   for (const d of fs.readdirSync(pdir, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => x.name).sort()) {
     const f = path.join(pdir, d, 'module.json');
     if (fs.existsSync(f)) out.push({ ...readJson(f), _src: rel(root, f), _kind: 'plugin', _dir: d });
@@ -33,17 +34,24 @@ export function loadDecls(root = REPO) {
 }
 
 /** 內建插件 id（鎖檔的鍵） */
-export const builtinPlugins = (root = REPO) => Object.keys(readJson(path.join(root, PLUGINS, 'manifest-lock.json')));
+export const builtinPlugins = (root = REPO) => Object.keys(readJson(path.join(root, MARKETPLACE_DIR, 'manifest-lock.json')));
 /** v2/server/index.js 掛上的 mount* 路由群組（照出現順序） */
 export const serverMounts = (root = REPO) => [...fs.readFileSync(path.join(root, 'v2/server/index.js'), 'utf8').matchAll(/^\s*(mount\w+)\(app\b/gm)].map((m) => m[1]);
 
 const mountsOf = (d) => (Array.isArray(d.entry) ? d.entry : []).filter((e) => e && e.mount).map((e) => e.mount);
 
+/** 同一組 mount 被多份宣告認領：每組一行錯誤（CLI 檢查用，不需要 index.js 與插件鎖檔） */
+export function duplicateMountErrors(decls) {
+  const owners = new Map();
+  for (const d of decls) for (const m of mountsOf(d)) owners.set(m, [...(owners.get(m) || []), d._src || d.id]);
+  return [...owners].filter(([, list]) => list.length > 1).map(([m, list]) => `路由 ${m} 出現在多份宣告：${list.join('、')}`);
+}
+
 /** 插件／路由清單對宣告：多出未宣告的、宣告了不存在的、同一組路由歸到兩份宣告，都回一行錯誤 */
 export function coverageErrors({ plugins, mounts, decls }) {
   const errs = [];
   const pd = new Set(decls.filter((d) => d._kind === 'plugin').map((d) => d.id));
-  for (const p of plugins) if (!pd.has(p)) errs.push(`缺少插件宣告：${p}（補 v2/plugins/${p}/module.json）`);
+  for (const p of plugins) if (!pd.has(p)) errs.push(`缺少插件宣告：${p}（補 ${FEATURES_DIR}/${p}/module.json）`);
   for (const id of pd) if (!plugins.includes(id)) errs.push(`插件宣告 ${id} 不在 manifest-lock.json 裡`);
   const owners = new Map();
   for (const d of decls) for (const m of mountsOf(d)) owners.set(m, [...(owners.get(m) || []), d._src || d.id]);
@@ -153,7 +161,7 @@ export function renderFeatures(decls) {
   const head = [
     '# 功能清單（由模組宣告產生）',
     '',
-    `- 涵蓋：${plugins.length} 包內建插件（${code('v2/plugins/<id>/module.json')}）、${modules.length} 份核心模組（${code('v2/modules/*.module.json')}）、${owner.length} 組 API 路由（${code('v2/server/index.js')} 的 ${code('mount*')}）的歸屬`,
+    `- 涵蓋：${plugins.length} 包內建插件（${code(`${FEATURES_DIR}/<id>/module.json`)}）、${modules.length} 份核心模組（${code('v2/modules/*.module.json')}）、${owner.length} 組 API 路由（${code('v2/server/index.js')} 的 ${code('mount*')}）的歸屬`,
     `- 這份由 ${code('node tools/features.mjs')} 從宣告產生，不要手改；改宣告後重產，${code('v2/test/features-map.test.js')} 會比對是否同步`,
     `- 宣告格式：英文鍵 ${KEYS.map(code).join('、')}；沒有內容寫「無」。路由歸屬寫在 ${code('entry[].mount')}（${code('{"mount":"mountSpec","at":"v2/server/index.js:411"}')}）`,
     '',
@@ -175,10 +183,47 @@ export function syncError(decls, current) {
   return `${FEATURES_MD} 與模組宣告不同步：改了宣告要重產，跑 node tools/features.mjs`;
 }
 
+const TRUST_RE = /index\.trustMs\s*=/;
+const TRUST_SEG = /(沒有監看 1500ms、有監看 10000ms，由 [^（]*（)([^；）]*)(；)/;
+const serverFiles = (root) => {
+  const dir = path.join(root, 'v2/server'), out = [];
+  const walk = (d) => { for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) { if (e.isDirectory()) walk(path.join(d, e.name)); else if (e.name.endsWith('.js')) out.push(path.join(d, e.name)); } };
+  walk(dir);
+  return out.map((f) => rel(root, f)).sort();
+};
+/** v2/server 底下實際寫 `index.trustMs =` 的行（不含純註解行），回 ['檔:行', …]（照檔名、行號排序） */
+export function trustMsLines(root = REPO) {
+  const out = [];
+  for (const f of serverFiles(root)) {
+    fs.readFileSync(path.join(root, f), 'utf8').split(/\r?\n/).forEach((l, i) => { if (TRUST_RE.test(l) && !/^\s*\/\//.test(l)) out.push(`${f}:${i + 1}`); });
+  }
+  return out;
+}
+/**
+ * conversations 宣告的信任時間行號：掃描實際出現處。宣告引用的檔裡找不到 `index.trustMs =` 的行就丟錯（錯誤訊息含 trustMs 與檔路徑），
+ * 不靜默略過。回 { text, changed }；text 是改好的宣告原文（沒引用段落時原樣回）
+ */
+export function trustMsSync(root, raw) {
+  const m = TRUST_SEG.exec(raw);
+  if (!m) return { text: raw, changed: false };
+  const refs = m[2].split('、').map((s) => s.trim()).filter(Boolean);
+  for (const r of refs) {
+    const { file } = parseRef(r);
+    const abs = path.join(root, file);
+    if (!fs.existsSync(abs)) throw new Error(`trustMs：宣告引用的 ${file} 不存在`);
+    if (!fs.readFileSync(abs, 'utf8').split(/\r?\n/).some((l) => TRUST_RE.test(l) && !/^\s*\/\//.test(l))) throw new Error(`trustMs：${file} 找不到 index.trustMs = 的行（宣告引用了它；監看邏輯搬走後請改宣告）`);
+  }
+  const hits = trustMsLines(root);
+  if (!hits.length) throw new Error('trustMs：v2/server 底下找不到任何 index.trustMs = 的行');
+  const text = raw.replace(TRUST_SEG, `$1${hits.join('、')}$3`);
+  return { text, changed: text !== raw };
+}
+
 /** --sync-lines：把每份宣告 entry[].mount 的 at 改成那組路由目前所在的行（index.js 改過行號後用）；回改了幾處 */
 export function syncMountLines(root = REPO) {
   let n = 0;
-  for (const d of loadDecls(root)) {
+  const decls = loadDecls(root), pending = [];
+  for (const d of decls) {
     const f = path.join(root, d._src), raw = fs.readFileSync(f, 'utf8');
     let out = raw;
     for (const e of d.entry || []) {
@@ -188,22 +233,25 @@ export function syncMountLines(root = REPO) {
       if (i < 0 || e.at === `${file}:${i + 1}`) continue;
       out = out.replace(`"at": "${e.at}"`, `"at": "${file}:${i + 1}"`); n++;
     }
-    // conversations 的信任時間（AC1.4）：兩處 storeWatch 切換 trustMs 的行
+    // conversations 的信任時間（AC1.4）：掃描 v2/server 實際出現處；找不到就丟錯（先全部算完才寫檔，出錯時不改任何宣告）
     if (d.id === 'conversations') {
-      const at = fs.readFileSync(path.join(root, 'v2/server/index.js'), 'utf8').split(/\r?\n/).flatMap((l, i) => (/index\.trustMs = storeWatchers\.size/.test(l) ? [i + 1] : []));
-      const next = at.length === 2 ? out.replace(/v2\/server\/index\.js:\d+、v2\/server\/index\.js:\d+；/, `v2/server/index.js:${at[0]}、v2/server/index.js:${at[1]}；`) : out;
-      if (next !== out) { out = next; n++; }
+      const r = trustMsSync(root, out);
+      if (r.changed) { out = r.text; n++; }
     }
-    if (out !== raw) fs.writeFileSync(f, out);
+    if (out !== raw) pending.push([f, out]);
   }
+  for (const [f, out] of pending) fs.writeFileSync(f, out);
   return n;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes('--sync-lines')) console.log(`已更新 ${syncMountLines()} 處路由行號`);
-  const decls = loadDecls();
-  const errs = [...declErrors(decls).map((e) => `${e.src}：缺 ${e.missing.join('、') || '—'} ${e.problems.join('；')}`), ...evidenceErrors(decls)];
+  const ri = process.argv.indexOf('--root'), root = ri > 0 ? path.resolve(process.argv[ri + 1]) : REPO; // --root：測試用，在暫存目錄放假檔驗證
+  if (process.argv.includes('--sync-lines')) {
+    try { console.log(`已更新 ${syncMountLines(root)} 處路由行號`); } catch (e) { console.error(e.message); process.exit(1); }
+  }
+  const decls = loadDecls(root);
+  const errs = [...declErrors(decls).map((e) => `${e.src}：缺 ${e.missing.join('、') || '—'} ${e.problems.join('；')}`), ...evidenceErrors(decls, root), ...duplicateMountErrors(decls)];
   if (errs.length) { console.error(errs.join('\n')); process.exitCode = 1; }
-  fs.writeFileSync(path.join(REPO, FEATURES_MD), renderFeatures(decls));
+  fs.writeFileSync(path.join(root, FEATURES_MD), renderFeatures(decls));
   console.log(`已產生 ${FEATURES_MD}（${decls.length} 份宣告）`);
 }

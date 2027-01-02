@@ -6,8 +6,8 @@
 
 ## 範圍
 
-- 涵蓋：`v2/server/routes/account.js`（Claude，#121 從 misc.js 搬出）、`v2/core/account.js`（`authStatus`、`openExternal`、`logout`、`envScopes`、`testRequest`）、`v2/core/agents/codex/account.js`、`v2/core/agents/gemini/account.js`、`v2/core/agents/acctkit.js`、adapter 的 `account` 成員、
-  `v2/server/routes/agentaccount.js`、`v2/core/reveal.js` 的 `openTerminal`／`winTerminalArgs`／`macTerminalArgs`、`v2/server/routes/agents.js` 的 `firstRun`、
+- 涵蓋：`v2/server/routes/account.js`（三家合一的單一 mount，T-036 S9；原本 Claude #121 在這、codex／gemini #122 在 `agentaccount.js`，已併入並刪除）、`v2/core/account.js`（`authStatus`、`openExternal`、`logout`、`envScopes`、`testRequest`）、`v2/core/agents/claude/account.js`（claude adapter 的 `account` 轉接，只用來通過閘門檢查）、`v2/core/agents/codex/account.js`、`v2/core/agents/gemini/account.js`、`v2/core/agents/acctkit.js`、adapter 的 `account` 成員、
+  `v2/core/reveal.js` 的 `openTerminal`／`winTerminalArgs`／`macTerminalArgs`、`v2/server/routes/agents.js` 的 `firstRun`、
   `v2/web/js/ui/agentaccount.js` 的端點表與 `STATUS`、`v2/web/js/agentauth-map.js` 的 `cliStatusOf`、`v2/web/js/agentpage-map.js` 的 `cliLoginOf`／`onboardingAgent`／`loginOf`、`v2/web/js/app.js` 的 `firstRunCheck`
 - 測試：`v2/test/agent-account.test.js`（Claude 帳號路由、遷移、畫面純邏輯）、`v2/test/agent-account-cli.test.js`（codex／gemini 路由＋畫面純邏輯）、`v2/test/first-run.test.js` 的 AC12.7、`v2/test/agents.test.js` 的 `openTerminal（macOS）`、`remote.test.js`（遠端 403）
 - 假指令：`fake-codex.cjs` 的 `login status`／`login`／`logout`（狀態檔 `CODEX_HOME/fake-login`、`FAKE_CODEX_LOGIN`、`FAKE_CODEX_AUTH_LOG`、exec 的 `FAKE_CODEX_EXEC_MODE=echo`）、`fake-gemini.cjs` 的 `FAKE_GEMINI_AUTH_LOG`、`FAKE_GEMINI_FAIL=echo`
@@ -15,10 +15,10 @@
 
 ## Claude 帳號區的後端（`routes/account.js`）
 
-- `app.use('/api/account')`：先 `featureGate('account')`（claude 專屬，claude 沒啟用或分頁是別家＝`unsupported`），再**遠端裝置的非 GET 一律 403**（新路由不必各自記得擋）。`mount(app, { isRemote, accountDeps })`：`accountDeps` 可注入 `account`（`readEnvScopes`／`setUserEnv`／`testRequest`／`authStatus`／`countClaudeProcs`／`openExternal`…）、`keystore`、`platform`、`prefs`、`openOpts`（測試用）。
-- `GET /api/account`：舊欄位照舊（`effective`、`login`、`procs`、`token`、`stale`〔只有 Windows〕、`apiKey`、`authToken`），加 `auth:{ method, creds（credsView）, tokenDaysLeft, keystore:{ available, reason }, env:[{ name, scope:'User'|'Machine'|'Process', kind, tail }], platform }`。環境：`account.envScopes()`——Windows 讀登錄檔，其他平台讀 `process.env`（記成 `Process`）。**不讀系統憑證庫**；選定 token／key 時「新對話使用」看紀錄（`effective.source:'keystore'`），不拿金鑰跑 `auth status`。
-- `POST /api/account/token`：`TOKEN_RE` → 用剛貼上的值實測 haiku（`envFor('login', …, { CLAUDE_CODE_OAUTH_TOKEN })`）→ `saveCred` → `authMethod:'token'`。`/key`：只過白名單 → `saveCred` → `authMethod:'key'`。存好就選定（D32 的延伸，#121 的裁定）。`/cred-remove {kind}`：`removeCred`，選定的方式不變（之後擋下，畫面有警告）。回應只有 `{ set, tail, savedAt }`。**不寫使用者環境變數、不寫 `prefs.json`**。
-- `POST /api/account/test`：env＝claude adapter `launch({ target:'external' }).env`（＝新分頁那份）套 `authEnv` 計畫，跑 `testRequest(env, { plan })`（先遮再截 300 字）；未就緒＝`{ ok:false, notReady:true }`、不跑。
+- 單一 mount、單一閘門（T-036 R7～R9、D4、D7）：路由一律 `/api/agents/:id/account…`，舊 `/api/account…` 保留一輪當 `id=claude` 的同 handler 別名（不帶 header 放行、header 是別家＝`unsupported`；下一輪移除）。閘門順序固定：**遠端裝置的非 GET 一律 403**（包括 claude 停用時，這是從 `unsupported` 刻意改成 403）→ 不認得／沒有 `account`／沒有 `auth`＝`unsupported` → claude：header 不符與沒啟用這兩關直接呼叫 `featureGate('account')`（狀態碼與文案照它）；codex／gemini：header 不是 `:id`、沒啟用＝`unsupported`。子路徑矩陣：兩家都有 GET、`key`、`cred-remove`、`test`、`logout`、`import`、`env-delete`（依 id 分支到各自 handler）；claude 專屬 `token`、`open`（codex／gemini 打＝`unsupported:true`）；codex／gemini 專屬 `login`（claude 打＝`unsupported:true`）。`mount(app, { isRemote, accountDeps, agentAccountDeps })`：claude 分支的 `accountDeps` 可注入 `account`（`readEnvScopes`／`setUserEnv`／`testRequest`／`authStatus`／`countClaudeProcs`／`openExternal`…）、`keystore`、`platform`、`prefs`、`openOpts`（測試用）。
+- `GET /api/agents/claude/account`（別名 `/api/account`）：舊欄位照舊（`effective`、`login`、`procs`、`token`、`stale`〔只有 Windows〕、`apiKey`、`authToken`），加 `auth:{ method, creds（credsView）, tokenDaysLeft, keystore:{ available, reason }, env:[{ name, scope:'User'|'Machine'|'Process', kind, tail }], platform }`。環境：`account.envScopes()`——Windows 讀登錄檔，其他平台讀 `process.env`（記成 `Process`）。**不讀系統憑證庫**；選定 token／key 時「新對話使用」看紀錄（`effective.source:'keystore'`），不拿金鑰跑 `auth status`。
+- `POST …/account/token`（claude 專屬；別名 `/api/account/token`）：`TOKEN_RE` → 用剛貼上的值實測 haiku（`envFor('login', …, { CLAUDE_CODE_OAUTH_TOKEN })`）→ `saveCred` → `authMethod:'token'`。`/key`：只過白名單 → `saveCred` → `authMethod:'key'`。存好就選定（D32 的延伸，#121 的裁定）。`/cred-remove {kind}`：`removeCred`，選定的方式不變（之後擋下，畫面有警告）。回應只有 `{ set, tail, savedAt }`。**不寫使用者環境變數、不寫 `prefs.json`**。
+- `POST …/account/test`（claude 分支）：env＝claude adapter `launch({ target:'external' }).env`（＝新分頁那份）套 `authEnv` 計畫，跑 `testRequest(env, { plan })`（先遮再截 300 字）；未就緒＝`{ ok:false, notReady:true }`、不跑。
 - 狀態、登入、申請、登出：一律拿掉 `AUTH_VARS`、不帶金鑰（`envFor('login')`）。`/open {kind}`：`account.openExternal`（見「外部終端」；選定了方式才帶 `unset`）；`/logout`：`claude auth logout`（`runTracked`；行為待 Q16d）。
 
 ## codex／gemini：adapter 的 `account`（選填；有它＋`auth`＝有帳號區）
@@ -35,9 +35,9 @@
 - account 模組**不 import `agents/auth.js`**（會經 registry 繞回 adapter 的 index.js，常數還在 TDZ）：遮值由呼叫端傳 `mask`。
 - `acctkit.js`：`cliEnv(vars)`＝複製 `process.env` 拿掉 `auth.vars`（win32 不分大小寫）；`cliCommand(bin, args)`＝`.js/.cjs/.mjs` 用目前的 node、Windows `.cmd` 經 `cmd.exe /d /s /c "…"`（verbatim；含 `CMD_META` 或換行＝null 不跑）；`terminalArgv`；`errLine`（先遮再截）。
 
-## codex／gemini 的路由（`routes/agentaccount.js`，`/api/agents/:id/account…`）
+## codex／gemini 的路由（同在 `routes/account.js`，`/api/agents/:id/account…`）
 
-- 閘門（`app.use`，所有子路由前，順序固定）：遠端裝置的非 GET＝403 → 不認得／沒有 `account`／沒有 `auth`（含 claude，它走 `/api/account`）＝`unsupported` → `x-cc-agent` 有帶而不是 `:id`＝`unsupported` → 沒啟用＝`unsupported`（「X 還沒啟用」，沒啟用的 agent 的指令一律不碰）。**不掛在 `/api/account` 底下**：那裡的 `featureGate('account')` 只認 claude。
+- 閘門：與上面 claude 同一個（見「Claude 帳號區的後端」第一條）；codex／gemini 這邊的順序是 遠端非 GET＝403 → 不認得／沒有 `account`／沒有 `auth`＝`unsupported` → `x-cc-agent` 有帶而不是 `:id`＝`unsupported` → 沒啟用＝`unsupported`（「X 還沒啟用」，沒啟用的 agent 的指令一律不碰）。資料來源是 `agentAccountDeps` 加 `adapter.account`。
 - `GET`：`{ ok, login, auth:{ method, creds（credsView）, keystore:{available, reason}, env:[{name, scope, kind, tail}], platform, logout, noLogout, loginHint } }`。`auth.env` 只列 `auth.imports` 對得上的憑證變數（`GOOGLE_GENAI_USE_VERTEXAI` 這類開關不列，`env-delete` 也只收這些），經 `account.envScopes({ names: auth.vars })`。bin 用 `launchable`（偵測快取；先 `ensureShellPath()`），偵測不過＝`login.error`、不 spawn。**不讀系統憑證庫**。
 - `POST key {key}`：`saveCred(codex|gemini:key)` → `authMethod:'key'`；回 `{ set, tail, savedAt }`。**不 spawn `codex login --with-api-key`**（D29）。`cred-remove {kind:'key'}`、`import {name}`、`env-delete {name}`（只收 `credVars(ad)`＝`auth.vars` 裡與 `imports` 對得上的；`setUserEnv(name, '', { allowed: credVars(ad) })`）與 Claude 同一套規則（見「搬進工作台」）。
 - `POST test`：`authEnv` → 未就緒＝`{ ok:false, notReady:true }`、不 spawn；env＝`adapter.launch({ mode:'new', target:'external', bin }).env` 套計畫（＝新分頁那份）；回 `{ ok, ms, reply|error }`，錯誤先遮再截 300 字。
@@ -60,7 +60,7 @@
 
 ## 畫面
 
-- `agentaccount.js`：`endpointsOf(id)`（claude＝`/api/account/*`；其他＝`/api/agents/<id>/account/*`）是唯一寫端點的地方，每個請求帶 `AG(id)`（AC11.5 的測試守：沒有寫死的 `api.post('/api/…`）。`STATUS.codex／gemini`＝`cliStatus`（`plan`：codex 自存 key 時顯示「codex 自己保存的 API key」）。帳號那段：已登入＝「重新登入」＋（有 `logout`）「登出」／（gemini）ⓘ `noLogout`；未登入＝「登入」＋ⓘ `loginHint`；逾時／看不出來／gemini 不確定各一行說明。舊名 `fetchClaudeAccount`／`claudeLogin`… 照留（包一層）。
+- `agentaccount.js`：`endpointsOf(id)`（三家都是 `/api/agents/<id>/account/*`，T-036 S9 起 claude 也走新前綴）是唯一寫端點的地方，每個請求帶 `AG(id)`（AC11.5 的測試守：沒有寫死的 `api.post('/api/…`）。`STATUS.codex／gemini`＝`cliStatus`（`plan`：codex 自存 key 時顯示「codex 自己保存的 API key」）。帳號那段：已登入＝「重新登入」＋（有 `logout`）「登出」／（gemini）ⓘ `noLogout`；未登入＝「登入」＋ⓘ `loginHint`；逾時／看不出來／gemini 不確定各一行說明。舊名 `fetchClaudeAccount`／`claudeLogin`… 照留（包一層）。
 - 列上狀態：Claude＝`claudeLoginOf`／`claudeStatusOf`（agents-page.md）；codex／gemini＝`cliStatusOf`（選定 key＝看 creds；未指定且有環境變數＝外部設定；已登入（ChatGPT／Google）；查詢逾時；gemini 看不出來＝「不確定（第一次開 gemini 時會問）」；codex 未登入＝「未登入」＋登入連結、`needs`）。`rowsOf` 在偵測回來、而且 `info.list[i].auth` 有值時才走它（帳號沒回＝「檢查中…」）。
 - `agentpage.js`：`loadAccount(id)` 三家共用；codex／gemini 只在啟用中、偵測 `result.ok` 之後才查（`acctOn`）；「重新檢查」、存／清金鑰、登出後 `changed()` 重查。
 - **首次畫面（AC12.7）**：server 做過首次偵測＝`/api/agents` 多 `firstRun:{ at, enabled }`（沒做過＝沒有這個鍵）。`app.js` 的 `firstRunCheck`：`onboardingAgent`（有 firstRun、`localStorage cc2.firstRunSeen`≠`at`、預設 agent 啟用且有帳號區）→ 記下 `at` → 查它的帳號 → `loginOf(...).login` 才 `openSettings('Agent', { agent, focus:'account' })`。**claude 不在此列**：只用 Claude 的全新安裝第一個畫面不變。

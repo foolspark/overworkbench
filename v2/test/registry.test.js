@@ -37,18 +37,18 @@ before(async () => {
 });
 after(async () => { await srv?.shutdown(); plugins.useFakeCli?.(null); try { fs.rmSync(ROOT, { recursive: true, force: true }); } catch { /* */ } });
 const getJ = (p, h = {}) => fetch(base + p, { headers: { ...H, ...h } }).then((r) => r.json());
-const raw = (id) => JSON.parse(fs.readFileSync(path.join(plugins.PLUGINS_ROOT, id, 'plugin.json'), 'utf8'));
+const raw = (id) => JSON.parse(fs.readFileSync(path.join(plugins.FEATURES_ROOT, id, 'plugin.json'), 'utf8'));
 
 test('AC1.1 registry API 從 manifest 讀出 contributes 與 explicit 且不跑 claude', async () => {
-  const want = IDS.map((id) => { const m = raw(id); return { id, explicit: m.explicit === true, contributes: m.contributes, ...(Array.isArray(m.agents) && m.agents.length ? { agents: m.agents } : {}) }; });
+  const want = IDS.map((id) => { const m = raw(id); return { id, tier: m.tier, explicit: m.tier === 'optional', contributes: m.contributes, ...(Array.isArray(m.agents) && m.agents.length ? { agents: m.agents } : {}) }; });
   for (const w of want) assert.ok(w.contributes && typeof w.contributes === 'object', `${w.id} 的 plugin.json 有 contributes`);
   const norm = (c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, [...v]]));
-  assert.deepEqual(registry.list().map((m) => ({ id: m.id, explicit: m.explicit, contributes: norm(m.contributes), ...(m.agents ? { agents: m.agents } : {}) })), want);
+  assert.deepEqual(registry.list().map((m) => ({ id: m.id, tier: m.tier, explicit: m.explicit, contributes: norm(m.contributes), ...(m.agents ? { agents: m.agents } : {}) })), want);
   calls.length = 0;
   const r = await getJ('/api/plugins/registry');
   assert.equal(r.ok, true);
-  assert.deepEqual(r.list, want, '/api/plugins/registry 只回 id、explicit、contributes、agents');
-  for (const x of r.list) assert.deepEqual(Object.keys(x).filter((k) => !['id', 'explicit', 'contributes', 'agents'].includes(k)), [], x.id);
+  assert.deepEqual(r.list, want, '/api/plugins/registry 只回 id、tier、explicit、contributes、agents');
+  for (const x of r.list) assert.deepEqual(Object.keys(x).filter((k) => !['id', 'tier', 'explicit', 'contributes', 'agents'].includes(k)), [], x.id);
   assert.equal(calls.length, 0, '這支 API 不呼叫 claude');
   await getJ('/api/plugins');
   assert.ok(calls.length > 0, '對照：/api/plugins 會跑 claudeStatus（假 claude 收得到呼叫）');
@@ -80,7 +80,7 @@ for (const base of ['full', 'minimal']) for (const v of [true, false, undefined]
   for (const id of IDS) combos.push({ id, se: { pluginBase: base, plugins: v === undefined ? {} : { [id]: v }, agents: { claude: { enabled: claude }, codex: { enabled: !claude } } } });
 
 test('AC2.1 前後端開關真值表逐格一致（含 explicit）', () => {
-  const info = registry.list().map((m) => ({ id: m.id, explicit: m.explicit, contributes: m.contributes, ...(m.agents ? { agents: m.agents } : {}) }));
+  const info = registry.list().map((m) => ({ id: m.id, tier: m.tier, explicit: m.explicit, contributes: m.contributes, ...(m.agents ? { agents: m.agents } : {}) }));
   const ag = agentInfo({ se: null });
   for (const { id, se } of combos) {
     const tag = `${id} ${JSON.stringify(se)}`;
@@ -105,16 +105,22 @@ const bootSettings = (home) => {
   return JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, CC_HOME: home }, encoding: 'utf8', timeout: 60000 }));
 };
 
-test('AC2.2 全新安裝只開 defaultOn 的插件', () => {
+test('AC2.2 全新安裝改為建議級全開（T-038 S10：pluginBase:full＋pluginsTiered），既有安裝凍結成明確布林', () => {
   const fresh = path.join(ROOT, 'fresh');
   const a = bootSettings(fresh);
-  assert.equal(a.pluginBase, 'minimal');
-  assert.deepEqual(a.plugins, { feedback: true });
+  assert.equal(a.pluginBase, 'full');
+  assert.deepEqual(a.plugins, {}, '全新安裝不寫 plugins，建議級靠 tier 開、選用級（quota、remote）不開');
+  // 只有無關設定、沒判定過 pluginBase：同樣算全新安裝（不看設定檔存不存在）
   const old = path.join(ROOT, 'old'); fs.mkdirSync(path.join(old, 'cc-client'), { recursive: true });
   fs.writeFileSync(path.join(old, 'cc-client', 'v2-settings.json'), JSON.stringify({ theme: 'dark' }));
   const b = bootSettings(old);
   assert.equal(b.pluginBase, 'full');
   assert.deepEqual(b.plugins, {});
+  // 既有安裝（pluginBase 已判定）：沒有明確值的包凍結成布林，quota、remote 關
+  const up = path.join(ROOT, 'up'); fs.mkdirSync(path.join(up, 'cc-client'), { recursive: true });
+  fs.writeFileSync(path.join(up, 'cc-client', 'v2-settings.json'), JSON.stringify({ pluginBase: 'full' }));
+  const c = bootSettings(up);
+  assert.equal(c.plugins.feedback, true); assert.equal(c.plugins.quota, false); assert.equal(c.plugins.remote, false);
 });
 
 test('AC2.4 apiGate 先判 off 再判 unsupported，且回應形狀不變', async () => {
@@ -179,7 +185,7 @@ test('AC2.3 遠端裝置開關 remote、quota 兩個入口都回 403', async () 
 });
 
 // B9 的五個呼叫點：遷移後一律問 registry.switch（不准換成 active）；行為快照在 t011-baseline.test.js
-const SWITCH_SITES = [['../server/index.js', 'grill'], ['../server/routes/view.js', 'notes'], ['../server/routes/issues.js', 'handoff'], ['../server/routes/spec.js', 'handoff'], ['../core/actions.js', null]];
+const SWITCH_SITES = [['../server/wshub.js', 'grill'], ['../server/routes/view.js', 'notes'], ['../../features/handoff/server/issues.js', 'handoff'], ['../../features/spec/server/spec.js', 'handoff'], ['../core/actions.js', null]];
 test('AC2.6 只看開關的伺服器呼叫點語意不變（switch＝switchOn）', () => {
   for (const [f, id] of SWITCH_SITES) {
     const src = fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
@@ -191,6 +197,39 @@ test('AC2.6 只看開關的伺服器呼叫點語意不變（switch＝switchOn）
   assert.equal(registry.switch(full, 'quota'), plugins.switchOn(full, plugins.get('quota')));
   // 這五個點都不是 explicit 包：switch 與舊的 isOn 逐格相同
   for (const { id, se } of combos) if (['grill', 'notes', 'handoff', 'spec', 'devflow', 'knowledge'].includes(id)) assert.equal(registry.switch(se, id), plugins.isOn(se, id), `${id} ${JSON.stringify(se)}`);
+});
+
+// AC11.1／AC11.3：只掃 index.js 的守門清單要連新拆出的檔一起掃；清單裡的檔不存在或是空的就直接失敗（不變成空字串靜默放行）
+const readGuarded = (f) => {
+  const src = fs.readFileSync(path.isAbsolute(f) ? f : fileURLToPath(new URL(f, import.meta.url)), 'utf8'); // 檔不存在會丟 ENOENT
+  assert.ok(src.trim().length > 0, `${f} 內容不可為空`);
+  return src;
+};
+test('AC11.1 守門清單含 wshub.js、watchhub.js，且新檔不含禁用字樣', () => {
+  const sets = {
+    agents: ['../core/account.js', '../core/plugins.js', '../core/feedback.js', '../server/index.js', '../server/wshub.js', '../server/watchhub.js', '../server/routes/misc.js'],
+    sessionstore: ['../core/pty.js', '../server/index.js', '../server/wshub.js', '../server/watchhub.js', '../server/routes/conversations.js', '../core/conversations.js'],
+  };
+  for (const [name, list] of Object.entries(sets)) {
+    const own = fs.readFileSync(fileURLToPath(new URL(`./${name}.test.js`, import.meta.url)), 'utf8');
+    for (const f of ['server/wshub.js', 'server/watchhub.js']) assert.ok(own.includes(`'../${f}'`), `${name}.test.js 的清單含 ${f}`);
+    for (const f of list) {
+      const s = readGuarded(f);
+      assert.doesNotMatch(s, /import \{[^}]*\b(claudeBin|interactiveEnv|relayArgs|openExternal)\b[^}]*\} from '[^']*claude\.js'/, f);
+      assert.doesNotMatch(s, /from '[^']*jsonl\.js'/, f);
+      assert.doesNotMatch(s, /PROJECTS_DIR/, f);
+    }
+  }
+  const ws = readGuarded('../server/wshub.js');
+  assert.ok(ws.includes('registry.switch(') && ws.includes("'grill')") && !/(?<![\w$])isOn\(/.test(ws), 'wshub.js 問 registry.switch 且不含 isOn(');
+});
+
+test('AC11.3 守門清單的檔不存在時直接失敗，不變空殼', () => {
+  for (const f of ['../server/index.js', '../server/wshub.js', '../server/watchhub.js']) assert.ok(readGuarded(f).length > 100, `${f} 存在且非空`);
+  assert.throws(() => readGuarded('../server/nope.js'), /ENOENT|no such file/);
+  const tmp = path.join(ROOT, 'empty-guard.js');
+  fs.mkdirSync(ROOT, { recursive: true }); fs.writeFileSync(tmp, '');
+  assert.throws(() => readGuarded(tmp), /不可為空/);
 });
 
 test('AC3.2 不走 apiGate 的 handoff 與 notes 路徑關掉時也擋下', async () => {
@@ -212,18 +251,25 @@ const frontSrc = () => walk(path.join(V2, 'web', 'js')).map((f) => fs.readFileSy
 // 前端問 registry 的 key：plug.on／bg／fits／switch('<包 id>[.<入口 id>]')
 const frontKeys = () => [...new Set([...frontSrc().matchAll(/plug\.(on|bg|fits|switch)\('([a-z][a-z0-9-]*)(?:\.([a-z0-9-]+))?'/g)].map((m) => `${m[1]} ${m[2]}${m[3] ? '.' + m[3] : ''}`))];
 
-test('AC1.2 閘控呼叫全部經過 registry（靜態掃描）', () => {
+const forbidScan = (files) => {
   const allow = new Set([path.join(V2, 'core', 'plugins.js'), path.join(V2, 'web', 'js', 'registry-map.js')]);
   const bad = [];
-  for (const f of ['web/js', 'server', 'core'].flatMap((d) => walk(path.join(V2, d)))) {
+  for (const f of files) {
     if (allow.has(f)) continue;
     fs.readFileSync(f, 'utf8').split(/\r?\n/).forEach((ln, i) => {
       if (!FORBID.test(ln)) return;
-      // store.js：只准有舊名轉接函式的定義本身（export const pluginOn = …）與轉接之間的互相呼叫
+      // store.js：只準有舊名轉接函式的定義本身（export const pluginOn = …）與轉接之間的互相呼叫
       if (f.endsWith(path.join('web', 'js', 'store.js')) && /^export const (pluginSwitch|pluginOn|bgPlugOn|pluginFitsAgent) = /.test(ln)) return;
       bad.push(`${path.relative(V2, f)}:${i + 1}: ${ln.trim().slice(0, 120)}`);
     });
   }
+  return bad;
+};
+
+test('AC1.2 閘控呼叫全部經過 registry（靜態掃描）', () => {
+  const featFiles = walk(path.join(V2, '..', 'features'));
+  assert.ok(featFiles.some((f) => f.includes(`${path.sep}server${path.sep}`)), 'features/*/server 有檔可掃（空殼不放行）');
+  const bad = forbidScan([...['web/js', 'server', 'core'].flatMap((d) => walk(path.join(V2, d))), ...featFiles]);
   assert.deepEqual(bad, []);
   // 前端用到的每個 key 都寫在 manifest 的 contributes；宣告的入口在前端都找得到（AC1.4 的前端那一半）
   const reg = registry.info();
@@ -262,7 +308,7 @@ test('AC3.1 每個插件關掉時入口與 API 都不見（表格驅動 12 包�
   const vis = (se, k) => { const [how, key] = k.split(' '); return how === 'switch' ? fe.switchOf(reg, se, key) : how === 'fits' ? fe.fitsOf(reg, ag, se, key, 'claude') : fe.onOf(reg, ag, se, key, 'claude'); };
   for (const k of keys) assert.equal(vis(seOf(on), k), true, `全開時 ${k} 出現`);
   for (const id of IDS) {
-    const off = { ...on }; if (raw(id).explicit) delete off[id]; else off[id] = false;
+    const off = { ...on }; if (raw(id).tier === 'optional') delete off[id]; else off[id] = false;
     for (const k of keys) {
       const mine = k.split(' ')[1].split('.')[0] === id, fits = k.startsWith('fits ');
       assert.equal(vis(seOf(off), k), fits ? true : !mine, `${id} 關掉時 ${k}`);
@@ -295,4 +341,13 @@ test('AC3.3 全開時入口清單與遷移前快照相同', () => {
     assert.equal(fe.bgOf(reg, ag, se, key, 'claude'), true, key);
     assert.equal(fe.bgOf(reg, { ...ag, bgJobs: { ...ag.bgJobs, [key.split('.')[0]]: ['no-such-capability'] } }, se, key, 'claude'), false, `${key} 沒有 runner`);
   }
+});
+
+test('AC1.2 掃描對含禁用舊閘控呼叫的假 features 檔回報錯誤', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-v2-reg-feat-'));
+  try {
+    const f = path.join(dir, 'fake.js');
+    fs.writeFileSync(f, "if (pluginOn('notes')) {}\n");
+    assert.equal(forbidScan([f]).length, 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

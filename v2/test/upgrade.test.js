@@ -29,10 +29,10 @@ fs.writeFileSync(path.join(CC, 'cc-client', 'v2-settings.json'), JSON.stringify(
 const U = await import('../web/js/upgrade-map.js');
 const agents = await import('../core/agents/index.js');
 const { makeVibe } = await import('../core/vibe.js');
-const { createGrill } = await import('../core/grill-run.js');
+const { createGrill } = await import('../../features/grill/lib/grill-run.js');
 const { createStore } = await import('../core/spec/store.js');
-const { createEngine } = await import('../core/spec/pipeline.js');
-const { runClaude } = await import('../core/spec/claude.js');
+const { createEngine } = await import('../core/spec/flow/pipeline.js');
+const { runClaude } = await import('../core/spec/flow/claude.js');
 
 let srv, base, H;
 const post = async (p, body = {}) => { const r = await fetch(base + p, { method: 'POST', headers: H, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };
@@ -207,7 +207,14 @@ test('AC11.4 只開 spec 或 grill 時行為不變', async () => {
   assert.equal(calls.length, 1); assert.equal(run.input.brief, null);
   // 頂列入口與 Ctrl+K 照舊要 runner 做得到（T-011：bgPlugOn 改成經 registry 的 plug.bg）
   const a = src('js/app.js');
-  for (const s of ["$('#spec-btn').classList.toggle('hide', !plug.bg('spec.spec-btn'));", "$('#grill-btn').classList.toggle('hide', !plug.bg('grill.grill-btn'));", "$('#grill-btn').onclick = () => openGrillRuns();", "$('#spec-btn').onclick = () => openSpec();"]) assert.ok(a.includes(s), s);
-  assert.match(a, /when: \(\) => plug\.bg\('spec\.spec'\), run: \(\) => openSpec\(\)/);
-  assert.match(a, /when: \(\) => plug\.bg\('grill\.grill'\), run: \(\) => openGrillRuns\(\)/);
+  for (const s of ["$('#spec-btn').classList.toggle('hide', !plug.bg('spec.spec-btn'));", "$('#grill-btn').classList.toggle('hide', !plug.bg('grill.grill-btn'));", "$('#grill-btn').onclick = () => { track('grill.open'); openGrillRuns(); };", "$('#spec-btn').onclick = () => { track('spec.open'); openSpec(); };"]) assert.ok(a.includes(s), s);
+  // T-034 R8：直接開面板的入口先記使用計數（track）再開，開的仍是同一個面板
+  // T-038 S15：Ctrl+K 指令改由 pc() 依 action-registry-map 的 PLUGIN_COMMANDS 產生；閘控仍是 plug.bg、track 仍先記再開同一個面板
+  assert.match(a, /const PLUG_BG = new Set\(\[[^\]]*'spec\.spec'[^\]]*'grill\.grill'[^\]]*\]\);/);
+  assert.match(a, /when: \(\) => \(PLUG_BG\.has\(c\.when\) \? plug\.bg\(c\.when\) : plug\.on\(c\.when\)\), run: \(\) => \{ if \(!viaRun && c\.track\) track\(c\.track\); return fn\(\); \}/);
+  assert.match(a, /pc\('spec\.spec', \(\) => openSpec\(\)\),/);
+  assert.match(a, /pc\('grill\.grill', \(\) => openGrillRuns\(\)\),/);
+  const m = src('js/action-registry-map.js');
+  assert.match(m, /run: 'spec\.spec', track: 'spec\.open', when: 'spec\.spec' \}/);
+  assert.match(m, /run: 'grill\.grill', track: 'grill\.open', when: 'grill\.grill' \}/);
 });

@@ -30,8 +30,11 @@ export class TermManager {
   // spawnFn 測試可注入假的；要 spawn 什麼（bin／args／env）一律問 agent adapter 的 launch()（core/agents，docs/AI/agents.md）
   // onKill(id)：終端被關掉（不論從哪條路）時通知，server 用來清掉跟著終端 id 記的狀態
   // rebindMs：新對話綁定存檔的逾時（從使用者送出算起；測試可縮短）。/clear 重綁照舊用 CLEAR_REBIND_MS
-  constructor({ spawnFn, onEvent = () => {}, onKill = () => {}, rebindMs = CLEAR_REBIND_MS } = {}) {
-    this.spawnFn = spawnFn; this.onEvent = onEvent; this.onKill = onKill; this.terms = new Map(); this.rebindMs = rebindMs;
+  constructor({ spawnFn, onEvent = () => {}, onKill = () => {}, rebindMs = CLEAR_REBIND_MS, hostOps = null } = {}) {
+    this.hostOps = hostOps; // PTY 主機客戶端（killAllAndExit／killAllAndWait）；null＝行程內 PTY
+    // pid 晚到、rebind 換了 sessionId 時，把新的值推給主機保存的 meta（GAP-1）；行程內 PTY 沒有 meta()，什麼都不做
+    this.onEvent = (t, ev) => { if (ev && (ev.t === 'pid' || ev.t === 'rebind')) this._pushMeta(t); onEvent(t, ev); };
+    this.spawnFn = spawnFn; this.onKill = onKill; this.terms = new Map(); this.rebindMs = rebindMs;
     this.clearSeen = new Set(); this.clearChecks = new Map(); // /clear 新檔：已判定過的 session id／排定要檢查的（_checkClearChild）
   }
   get available() { return !!this.spawnFn; }
@@ -69,17 +72,19 @@ export class TermManager {
     const bind = sessionId ? null : this._snapshot(agent.store, cwd);
     let spawnEnv = applyAuthEnv({ ...env, ...extra }, opts.auth); // 計畫是空的＝原樣（同一個物件）
     if (opts.childAuth && agent.childAuth) spawnEnv = agent.childAuth.env(spawnEnv, opts.childAuth); // 對話裡再跑 claude 的轉接（CC-126）
-    const p = this.spawnFn(bin, args, { name: 'xterm-256color', cols, rows, cwd, env: spawnEnv });
+    const startedAt = Date.now();
+    const meta = { id, agent: agent.id, sessionId, cwd, cols, rows, title: opts.title || (resume ? '' : '新對話'), model: resume ? null : (opts.model || null), startedAt, ...(opts.specDev ? { specDev: opts.specDev } : {}) };
+    const p = this.spawnFn(bin, args, { name: 'xterm-256color', cols, rows, cwd, env: spawnEnv, id, meta }); // id／meta：主機模式用（領養還原 termInfo，GAP-1）；行程內 node-pty 忽略
     const t = {
       cols, rows, // PTY 目前的尺寸：多個前端共用時由 server 告訴每個前端（#49）
       id, sessionId, cwd, folder: folderOf(cwd), title: opts.title || (resume ? '' : '新對話'),
-      model: resume ? null : (opts.model || null), startedAt: Date.now(), lastOutAt: 0, alive: true, exitCode: null,
+      model: resume ? null : (opts.model || null), startedAt, lastOutAt: 0, alive: true, exitCode: null,
       pty: p, screen: createMirror({ cols, rows }), lineBuf: '', clearedFrom: null, clearAt: 0, clearTimer: null,
       exited: null, resolveExited: null, // PTY 的 onExit 進來時 resolve（killAllAndWait 用，#69）
     };
     t.exited = new Promise((r) => { t.resolveExited = r; });
     t.agent = agent.id; t.tui = agent.tui; // TuiProfile：追行比對 newSessionCommands、隨 termInfo 下發（#77）
-    this._takePid(t); // 即時狀態用 PTY pid 對應 sessions/<pid>.json（#145）；agent 終端的 pid 不進 termInfo
+    if (this._takePid(t)) this._pushMeta(t); // 即時狀態用 PTY pid 對應 sessions/<pid>.json（#145）；agent 終端的 pid 不進 termInfo
     if (opts.specDev) t.specDev = opts.specDev; // spec 開發分頁（T-010 R5）：'<mode>:<id>'，server 用來擋同一份 spec 開第二個實做分頁
     this.terms.set(t.id, t);
     if (note) this._out(t,`\x1b[33m[cc] ${note}\x1b[0m\r\n`);
@@ -99,19 +104,55 @@ export class TermManager {
     if (!fs.existsSync(cwd)) { note = `工作目錄不存在：${cwd}，已改用家目錄`; cwd = os.homedir(); }
     const cols = opts.cols || 100, rows = opts.rows || 30;
     const { bin, args, env } = launch();
-    const p = this.spawnFn(bin, args, { name: 'xterm-256color', cols, rows, cwd, env });
+    const id = randomUUID(), startedAt = Date.now();
+    const meta = { id, kind: 'shell', agent: null, sessionId: null, cwd, cols, rows, title: 'Terminal', model: null, startedAt };
+    const p = this.spawnFn(bin, args, { name: 'xterm-256color', cols, rows, cwd, env, id, meta }); // id／meta：主機模式用（GAP-1）
     const t = {
-      cols, rows, id: randomUUID(), sessionId: null, cwd, folder: folderOf(cwd), title: 'Terminal', kind: 'shell', agent: null, tui: null,
-      model: null, startedAt: Date.now(), lastOutAt: 0, alive: true, exitCode: null,
+      cols, rows, id, sessionId: null, cwd, folder: folderOf(cwd), title: 'Terminal', kind: 'shell', agent: null, tui: null,
+      model: null, startedAt, lastOutAt: 0, alive: true, exitCode: null,
       pty: p, screen: createMirror({ cols, rows }), lineBuf: '', clearedFrom: null, clearAt: 0, clearTimer: null, exited: null, resolveExited: null,
     };
     t.exited = new Promise((r) => { t.resolveExited = r; });
-    this._takePid(t); // 資訊欄的 PID 分類（termInfo 只有 shell 帶 pid）
+    if (this._takePid(t)) this._pushMeta(t); // 資訊欄的 PID 分類（termInfo 只有 shell 帶 pid）
     this.terms.set(t.id, t);
     if (note) this._out(t, `\x1b[33m[cc] ${note}\x1b[0m\r\n`);
     p.onData((d) => { t.lastOutAt = Date.now(); if (!t.pid && this._takePid(t)) this.onEvent(t, { t: 'pid' }); this._out(t, d); });
     p.onExit(({ exitCode }) => { t.alive = false; t.exitCode = exitCode; t.resolveExited(); this.onEvent(t, { t: 'exit', code: exitCode }); });
     return t;
+  }
+  // 領養主機上既有的終端（T-035 R6／R7）：list 的每一筆是 { id, meta, alive, lastOutAt, proxy }（proxy 是主機客戶端建好的 PTY 代理）。
+  // id 沿用主機上的原 UUID，termInfo 由 meta 還原；不經 onEvent（不廣播 start），回傳新放進來的 t，呼叫端補掛 liveTrack。
+  // t.screen 是代理：snapshot() 回 Promise<string>、snapshotSeq() 回 Promise<{text,seq}>，write 不做事（鏡像在主機，離線期間的輸出也在裡面）。
+  adopt(list) {
+    const out = [];
+    for (const e of Array.isArray(list) ? list : []) {
+      const p = e && e.proxy, m = (e && e.meta) || {};
+      const id = String((e && e.id) || '');
+      if (!p || !id || this.terms.has(id)) continue;
+      const cwd = typeof m.cwd === 'string' && m.cwd ? m.cwd : os.homedir();
+      const cols = m.cols > 0 ? m.cols | 0 : 100, rows = m.rows > 0 ? m.rows | 0 : 30;
+      const ag = m.agent ? agents.get(m.agent) : null;
+      const t = {
+        cols, rows, id, sessionId: m.sessionId || null, cwd, folder: folderOf(cwd), title: m.title || '',
+        model: m.model || null, startedAt: Number(m.startedAt) || Date.now(), lastOutAt: Number(e.lastOutAt) || 0, alive: e.alive !== false, exitCode: e.alive === false && Number.isInteger(e.exitCode) ? e.exitCode : null,
+        pty: p, lineBuf: '', clearedFrom: null, clearAt: 0, clearTimer: null, exited: null, resolveExited: null, adopted: true,
+        screen: { write() {}, resize() {}, dispose() {}, snapshot: async () => (await p.snapshotSeq()).text, snapshotSeq: () => p.snapshotSeq() },
+      };
+      if (m.kind) t.kind = m.kind;
+      t.agent = m.agent || null; t.tui = ag ? ag.tui : null;
+      if (m.specDev) t.specDev = m.specDev;
+      if (Number.isSafeInteger(m.pid) && m.pid > 0) t.pid = m.pid; else this._takePid(t);
+      t.exited = t.alive ? new Promise((r) => { t.resolveExited = r; }) : Promise.resolve();
+      this.terms.set(id, t);
+      if (t.alive) {
+        p.onData((d) => { t.lastOutAt = Date.now(); if (!t.pid && this._takePid(t)) this.onEvent(t, { t: 'pid' }); this._out(t, d); });
+        p.onExit(({ exitCode }) => { t.alive = false; t.exitCode = exitCode; t.resolveExited(); this._stopClearWatch(t); this._stopWatchNew(t); this.onEvent(t, { t: 'exit', code: exitCode }); });
+        // 還沒綁到存檔的新對話（伺服器重啟前的監看隨舊伺服器沒了）：以現在的快照重新監看，armed 規則同 start（不知道有沒有送過第一句，照沒送過算）
+        if (ag && !t.sessionId && t.kind !== 'shell') this._watchNewSession(t, { snap: this._snapshot(ag.store, cwd), armed: ag.caps?.sessionFileOn !== 'firstMessage' });
+      }
+      out.push(t);
+    }
+    return out;
   }
   // 指令找不到／版本太舊（AC1.3、AC1.4）：不 spawn，開一個已結束的分頁把原因寫在終端裡（走既有的 started＋replay，前端不必另做畫面）
   _unavailable(agent, { sessionId, cwd, cols, rows, note, message, authBlocked = false }) {
@@ -134,9 +175,17 @@ export class TermManager {
     if (!Number.isSafeInteger(pid) || pid <= 0) return false;
     t.pid = pid; return true;
   }
+  // 主機模式：把會變的欄位（pid、sessionId、標題、模型）推給主機的 meta（meta-update），領養後 termInfo 才還原得對
+  _pushMeta(t) {
+    if (!t || !t.pty || typeof t.pty.meta !== 'function') return;
+    const patch = { sessionId: t.sessionId || null, title: t.title || '', model: t.model || null };
+    if (t.pid) patch.pid = t.pid;
+    try { t.pty.meta(patch); } catch { /* 通道斷了 */ }
+  }
   _out(t, d) {
     t.screen.write(d);
-    this.onEvent(t, { t: 'out', d });
+    // 主機模式（t.screen 有 snapshotSeq）：附上主機給這段輸出的 seq，server 的 replayTo 用它去重；送前端前會拿掉
+    this.onEvent(t, t.screen.snapshotSeq && Number.isSafeInteger(t.pty?.seq) ? { t: 'out', d, seq: t.pty.seq } : { t: 'out', d });
   }
   write(id, d) {
     const t = this.terms.get(id); if (!t || !t.alive) return false;
@@ -157,17 +206,25 @@ export class TermManager {
     if (!(cols > 0 && rows > 0) || (t.cols === cols && t.rows === rows)) return false;
     t.cols = cols; t.rows = rows; t.screen.resize(cols, rows); return true;
   }
-  kill(id) {
+  kill(id, { signal = true } = {}) {
     const t = this.terms.get(id); if (!t) return;
     this._stopClearWatch(t); this._stopWatchNew(t); clearTimeout(t.contTimer);
-    if (t.alive) { try { t.pty.kill(); } catch { /* */ } }
+    // 主機模式的代理有 remove：主機收掉 PTY 並刪紀錄、釋放鏡像（PTY 已自行結束也要送，否則重啟後會被領養回來）
+    if (signal && typeof t.pty?.remove === 'function') { try { t.pty.remove(); } catch { /* */ } }
+    else if (signal && t.alive) { try { t.pty.kill(); } catch { /* */ } }
     this.terms.delete(id); t.screen.dispose();
     try { this.onKill(id); } catch { /* */ }
   }
-  killAll() {
-    for (const id of [...this.terms.keys()]) this.kill(id);
+  // 主機模式（hostOps＝PTY 主機客戶端，T-035 R9）：終端由主機一次收掉，這裡只把它們從清單移除、不逐一送 kill；行程內模式維持原本實作
+  _forgetAll() {
+    for (const id of [...this.terms.keys()]) this.kill(id, { signal: !this.hostOps });
     for (const tm of this.clearChecks.values()) clearTimeout(tm);
     this.clearChecks.clear();
+  }
+  // 主機模式回 Promise（送 kill-all-and-exit、等 ack 上限 1 秒、不等 PTY）；行程內模式回 undefined
+  killAll() {
+    this._forgetAll();
+    if (this.hostOps) return this.hostOps.killAllAndExit();
   }
   // 即時狀態（#145，docs/AI/livestatus.md）：v＝live 模組的解析結果或 null。只留前端要的四欄（socket 路徑、cwd 不外流，遠端前端也收得到），
   // 回傳這四欄有沒有變（server 據此決定要不要推 live；sessionId 變了但四欄相同＝不推）
@@ -185,6 +242,10 @@ export class TermManager {
   // Windows 的 node-pty 不支援帶 signal 的 kill，跳過 SIGKILL 那段
   async killAllAndWait({ timeout = 2000, forceTimeout = 1000 } = {}) {
     const live = [...this.terms.values()].filter((t) => t.alive);
+    if (this.hostOps) { // 主機模式：照 B3 的時序由主機等 onExit（2000／1000 ms），回 {pending}；終端先立即從清單移除
+      this._forgetAll();
+      return this.hostOps.killAllAndWait({ count: live.length });
+    }
     this.killAll();
     const until = (ms, list) => new Promise((r) => {
       const timer = setTimeout(r, ms);

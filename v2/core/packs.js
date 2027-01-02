@@ -1,12 +1,12 @@
 // 使用者插件包（T-011 B 段）：只收宣告式內容——plugin.json＋選用的 actions.json（文字動作）、themes.json（配色）、claude/（Claude Code plugin：skills、hooks）。
-// 不跑任何 App 端程式：manifest 帶了路由、資訊欄自訂畫面、App 端 js 或 explicit，或包根目錄（claude/ 之外）有 .js 檔就拒絕（PACK_FORBIDDEN）。
+// 不跑任何 App 端程式：manifest 帶了路由、資訊欄自訂畫面、App 端 js、explicit 或 tier，或包根目錄（claude/ 之外）有 .js 檔就拒絕（PACK_FORBIDDEN）。
 // 裝在 ~/.claude/cc-client/packs/<id>/（鐵律 1）；有 claude/ 的包在 Claude 端共用 marketplace overworkbench-user（舊機器沿用 cc-workbench-user；packs/.claude-plugin/marketplace.json）。
 // 這支不 import plugins.js（plugins.js 的 list() 會讀這裡的已安裝清單，避免循環）；要呼叫 claude 時在函式裡動態 import。
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { FEATURES_ROOT } from './plugin-roots.js';
 import { DATA_DIR } from './paths.js';
 import { normalizeAction, PLUGIN_ID_RE } from './settings.js';
 import { fillTheme, PACK_THEME_RE } from './themes.js';
@@ -19,7 +19,7 @@ export const PACK_ID_RE = PLUGIN_ID_RE; // 與 settings.plugins 的鍵同一條�
 const ITEM_ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/; // 包內動作、配色的原 id
 export { PACK_THEME_RE }; // 包配色 id（D12）的正則在 themes.js（settings.js 也要用）
 export const META_FILE = '.cc-pack.json'; // 安裝時寫在包資料夾裡：來源（dir／git、網址、branch）與安裝時間
-const BUILTIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins');
+const BUILTIN_ROOT = FEATURES_ROOT;
 
 // 禁止項（docs/AI/plugin-packs.md 列的就是這份，AC8.3 逐項比對）：key＝manifest 的鍵（頂層或 contributes 底下）；'*.js'＝包根目錄的程式檔
 export const PACK_FORBIDDEN = Object.freeze([
@@ -35,6 +35,7 @@ export const PACK_FORBIDDEN = Object.freeze([
   { key: 'module', what: 'App 端程式（module）' },
   { key: 'explicit', what: 'explicit（必須明確打開的插件；使用者包一律由安裝時打開，D1）' },
   { key: 'defaultOn', what: 'defaultOn（使用者包的預設開由安裝流程寫入，D1）' },
+  { key: 'tier', what: 'tier（三級開關只給內建插件；使用者包一律明確布林加 pluginBase 退路，T-038 O-15）' },
   { key: '*.js', what: '包根目錄（claude/ 之外）的 .js／.mjs／.cjs 檔' },
 ]);
 const FORBIDDEN_KEYS = PACK_FORBIDDEN.filter((f) => f.key !== '*.js').map((f) => f.key);
@@ -160,7 +161,10 @@ export function installedManifests() {
   }).filter(Boolean);
 }
 // 包本身的開關（使用者包不會是 explicit，規則＝plugins.js 的 isOn／switchOn）；配色跟著包的開關，不跟「配色模板」插件（D1）
-const packOn = (se, id) => (typeof se?.plugins?.[id] === 'boolean' ? se.plugins[id] : se?.pluginBase === 'full');
+// 沒有 tier：只走「明確布林 → 舊規則（pluginBase full 開；pluginBase 為 null 時 LEGACY_DEFAULT_ON 開）」，pluginsTiered 不影響（AC6.2）。
+// LEGACY_DEFAULT_ON 在 plugins.js 有同值的一份（packs.js 不能 import plugins.js），tier.test.js 逐格比對
+const LEGACY_DEFAULT_ON = ['feedback'];
+export const packOn = (se, id) => (typeof se?.plugins?.[id] === 'boolean' ? se.plugins[id] : se?.pluginBase === 'full' || (se?.pluginBase === null && LEGACY_DEFAULT_ON.includes(id)));
 export const packThemes = (se) => installedManifests().filter((m) => packOn(se, m.id)).flatMap((m) => m.pack.themes);
 
 // ── Claude 端：共用 marketplace overworkbench-user（舊機器沿用 cc-workbench-user；D7）──

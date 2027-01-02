@@ -4,7 +4,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/core/viewer.js`（簽章、路徑解析、能看的範圍、回應標頭、md 外殼）、`v2/server/routes/view.js`（`GET /view/…`）、`v2/server/routes/notes.js` 的 `listNotes`／`view`／`viewer` 欄位、`v2/server/index.js` 的 `viewKeys`／`viewApp`／閘門 `allowView`、`v2/core/remote.js` `createGate` 的 `view` 分支、`v2/core/notes.js` 的 `LIST_EXT`、`v2/web/js/ui/inspector.js` 的 `renderNotes`、`electron/remote-nav.js` 的 `/view/` 去向、`v2/test/viewer.test.js`、`v2/test/remote.test.js` 的 #71 測試
+- 涵蓋：`v2/core/viewer.js`（簽章、路徑解析、能看的範圍、回應標頭、md 外殼）、`v2/server/routes/view.js`（`GET /view/…`）、`features/notes/server/notes.js` 的 `listNotes`／`view`／`viewer` 欄位、`v2/server/index.js` 的 `viewKeys`／`viewApp`／閘門 `allowView`、`v2/core/remote.js` `createGate` 的 `view` 分支、`v2/core/notes.js` 的 `LIST_EXT`、`v2/web/js/ui/inspector.js` 的 `renderNotes`、`electron/remote-nav.js` 的 `/view/` 去向、`v2/test/viewer.test.js`、`v2/test/remote.test.js` 的 #71 測試
 - 相關 issue：#71（需求、取捨、為什麼不嵌進 App）、#72（standalone 網頁 App 的外殼頁）
 
 ## 設計決策（為什麼是現在這樣）

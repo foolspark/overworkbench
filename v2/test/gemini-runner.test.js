@@ -51,10 +51,10 @@ const { runBackground, pickRunner } = await import('../core/bgjobs.js');
 const { normalizeSettings } = await import('../core/settings.js');
 const { bgSessions, createBgSessions, BG_SESSIONS_FILE, MAX_ITEMS } = await import('../core/bgsessions.js');
 const conv = await import('../core/conversations.js');
-const { createGrill } = await import('../core/grill-run.js');
+const { createGrill } = await import('../../features/grill/lib/grill-run.js');
 const { BRIEF_ROUND } = await import('../core/brief.js');
 const { createStore } = await import('../core/spec/store.js');
-const { createEngine } = await import('../core/spec/pipeline.js');
+const { createEngine } = await import('../core/spec/flow/pipeline.js');
 const cq = await import('../core/cliquery.js');
 after(() => { cq.killAll(); fs.rmSync(ROOT, { recursive: true, force: true }); });
 

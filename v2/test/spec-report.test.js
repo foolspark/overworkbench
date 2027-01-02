@@ -1,4 +1,4 @@
-// node --test v2/test/spec-report.test.js — CC-95 ①：開發報告由程式從切片 JSON 組出（core/spec/report.js＋report-cli.js）。
+// node --test v2/test/spec-report.test.js — CC-95 ①：開發報告由程式從切片 JSON 組出（core/spec/report/report.js＋report-cli.js）。
 // 假資料照 T-019 的形狀（14 片、40 條 AC、實測題、缺口決策題、證據檔），內容全是假的；專案放拋棄式資料夾、spec 紀錄放拋棄式 CC_HOME。
 import './fake-env.js'; // 第一個載入：拋棄式 CC_HOME、git 不跑全域 hook
 import { test, before, after } from 'node:test';
@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildReport, loadSlices, assemble, sliceDir } from '../core/spec/report.js';
-import { MARK_START, MARK_END } from '../core/spec/usage.js';
+import { buildReport, loadSlices, assemble, sliceDir } from '../core/spec/report/report.js';
+import { MARK_START, MARK_END } from '../core/spec/report/usage.js';
 import { DATA_DIR } from '../core/paths.js';
 import { createStore } from '../core/spec/store.js';
 
@@ -201,4 +201,19 @@ test('CC-120 報告附完整測試比對基準線的結果：新增／既有／�
   // assemble 從證據資料夾讀比對結果
   write(`${ID}_evidence/fulltest-compare.json`, compare);
   try { assert.ok(assemble(reportFile(), plan).html.includes('t/b.test.js › 新壞的')); } finally { fs.rmSync(path.join(specs, `${ID}_evidence`, 'fulltest-compare.json')); }
+});
+
+test('AC6.3 報告卡片標出守護型與理由', async () => {
+  const { themeDrift, readTheme } = await import('../core/spec/report/report-theme.js');
+  const p = { title: 'x', slices: [{ id: 'S1', title: 'a', acs: ['AC1.1'], blockedBy: [] }], acceptance: [{ id: 'AC1.1', kind: '正向', given: 'g', when: 'w', then: 't', test: 'T' }], baseline: [] };
+  const s = (extra) => [{ file: 'S1.json', data: { slice: 'S1', title: 'a', status: 'done', acs: [{ id: 'AC1.1', verdict: 'pass', mode: 'auto', plain: 'p', green: 'S1_green.txt', ...extra }] } }];
+  const plain = buildReport({ id: 'T-80', plan: p, slices: s({}), exists: () => true }).html;
+  const g = buildReport({ id: 'T-80', plan: p, slices: s({ guard: 'S1_guard.txt', guardReason: '守的是既有排序' }), exists: () => true });
+  assert.deepEqual(g.problems, []);
+  assert.match(g.html, /<span class="tag[^"]*">守護型：守的是既有排序<\/span>/);
+  assert.ok(g.html.includes('S1_guard.txt'));
+  assert.ok(!plain.includes('守護型'), '沒有 guard 的卡片不標');
+  const d = themeDrift({ ...readTheme(), html: g.html });
+  assert.deepEqual(d.jsIds, themeDrift({ ...readTheme(), html: plain }).jsIds, '守護型卡片沒有讓範本 JS 少找到 id（沒有 brief 的報告本來就缺 p-brief）');
+  assert.deepEqual(d.css, themeDrift({ ...readTheme(), html: plain }).css, '守護型卡片沒有多出範本沒有的 class');
 });

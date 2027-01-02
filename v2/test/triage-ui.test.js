@@ -10,7 +10,7 @@ const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 test('AC1.1 盤點兩處入口宣告在 handoff manifest 並以 plug.on 判斷、經 lazy 載入', () => {
-  const m = JSON.parse(read('../plugins/handoff/plugin.json'));
+  const m = JSON.parse(read('../../features/handoff/plugin.json'));
   for (const id of ['issues-btn', 'more-issues', 'more-fullnew', 'triage-btn', 'triage-menu']) assert.ok(m.contributes.menu.includes(id), id);
   const iss = read('../web/js/ui/issues.js');
   const draw = iss.slice(iss.indexOf('function draw()'), iss.indexOf('\n  }\n', iss.indexOf('function draw()')));

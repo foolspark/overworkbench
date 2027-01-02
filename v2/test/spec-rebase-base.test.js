@@ -10,11 +10,11 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../core/spec/store.js';
-import * as PL from '../core/spec/pipeline.js';
-import { runClaude } from '../core/spec/claude.js';
+import * as PL from '../core/spec/flow/pipeline.js';
+import { runClaude } from '../core/spec/flow/claude.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const rebaseMod = () => import('../core/spec/rebase.js'); // 新模組：動態載入，還沒實作時只讓用到它的測試紅
+const rebaseMod = () => import('../core/spec/flow/rebase.js'); // 新模組：動態載入，還沒實作時只讓用到它的測試紅
 let tmp, store, engine, promptLog;
 const ENV_KEYS = ['FAKE_FAIL', 'FAKE_EASY', 'FAKE_ADJ_NONE', 'FAKE_STALE_VER', 'FAKE_FOLLOWUP', 'FAKE_FIX', 'FAKE_ESCAPE', 'FAKE_FIX5'];
 const setEnv = (o = {}) => { for (const k of ENV_KEYS) delete process.env[k]; Object.assign(process.env, o); };

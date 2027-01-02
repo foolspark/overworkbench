@@ -17,8 +17,8 @@
 ## 模組宣告
 
 - **改一個功能前先讀它的宣告**：在 `docs/AI/features.md` 找 id；「不變量」欄就是那個模組最不能破的事，細節再讀「文件」欄指的 `docs/AI/` 文件（索引 `docs/AI/INDEX.md`）。
-- 位置：插件 `v2/plugins/<id>/module.json`、核心 `v2/modules/` 底下一份一個 `<id>.module.json`。新功能先寫宣告（含 tests），再寫程式；改了宣告或動到 `v2/server/index.js` 的行號就跑 `node tools/features.mjs --sync-lines`。格式見 `docs/AI/workflow.md`。
-- 索引——插件：devflow、feedback、grill、handoff、knowledge、notes、quota、remote、spec、tabcolor、themes、vibe；核心：terminal、pty、agents、windows、mobile、packs、conversations、misc、account、agent-account、git、viewer、plugins、discover、update、bgjobs、termshare、motion、brief、sidebar、ctxwin、packaging、relay。
+- 位置：插件 `features/<id>/module.json`、Claude 端留在 `v2/plugins`、核心 `v2/modules/` 底下一份一個 `<id>.module.json`。新功能先寫宣告（含 tests），再寫程式；改了宣告或動到 `v2/server/index.js` 的行號就跑 `node tools/features.mjs --sync-lines`。格式見 `docs/AI/workflow.md`。
+- 索引——插件：devflow、feedback、grill、handoff、knowledge、notes、quota、remote、spec、tabcolor、themes、vibe；核心：terminal、pty、agents、windows、mobile、packs、conversations、misc、account、git、viewer、plugins、discover、update、bgjobs、termshare、motion、brief、sidebar、ctxwin、packaging、relay。
 
 ## 架構不變量
 
@@ -37,12 +37,12 @@
 ## 生效方式
 
 - `v2/web/*`：存檔後 Ctrl+R（延後載入的面板也是；首屏模組要用它們一律經 `v2/web/js/lazy.js`）。
-- `v2/server/*`、`v2/core/*`、`electron/main.js`：載入記憶體，要完全關閉再重開。回報改動時要講清楚是哪一種。
+- `v2/server/*`、`v2/core/*`、`electron/main.js`：載入記憶體，要完全關閉再重開（cc web：重啟伺服器，對話保留；Electron：強制結束後主機是否存活，待人工實測（見 ISSUES.md））。回報改動時要講清楚是哪一種。
 
 ## 驗證
 
 - 每次改 JS 至少 `node --check <檔案>`。
-- `npm test`：經 `tools/test.mjs` 自動收集全部測試，平行數上限 4、依可用記憶體往下調；發布流程打包前也跑，紅燈就不發布。開發中用 `npm test -- --changed`（只跑和改動有關的）或 `npm test -- <模組 id>`；只經 server 間接碰到的整合測試挑不到，所以 push 前跑一次完整的 `npm test`。
+- `npm test`：經 `tools/test.mjs` 自動收集全部測試，平行數上限 4、依可用記憶體往下調；發布流程打包前也跑，紅燈就不發布。完整 npm test 是分階段執行（unit → main → 低平行的負載敏感階段）。開發中用 `npm test -- --changed`（只跑和改動有關的）、`npm test -- <模組 id>` 或 `npm test -- --tier=unit`（`--tier` 取 unit／integration／e2e，只跑那一層）；只經 server 間接碰到的整合測試挑不到，所以 push 前跑一次完整的 `npm test`。
 - 修特定測試時只跑那幾支：`node --test v2/test/x.test.js`（或 `npm test -- v2/test/x.test.js`）；模組測試動輒幾十支、一次要好幾分鐘，等這一輪改完再跑一次 `npm test -- <模組 id>`，commit 前才跑。
 - Electron 自檢（`CC_BOOT_TEST=1`）、probe、量啟動時間：見 `docs/AI/workflow.md`，`CC_BOOT_*` 全表在 `docs/AI/selftest.md`。
 

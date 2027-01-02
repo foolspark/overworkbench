@@ -43,7 +43,7 @@
 
 - 前端只在內容變了才發 `convs`（`store.loadConvs` 比對整份回應，至少每 25 秒發一次讓「幾分鐘前」更新）。
 - 資訊欄的用量／筆記只在目前對話的檔案長大時重抓。
-- git 狀態與所在分支（`GET /api/branch`，不屬於 devflow 插件、插件關著也顯示）只在換對話、15 秒輪詢、手動重新整理時查。
+- git 狀態與所在分支（`GET /api/branch` 與 `GET /api/git/status` 都不屬於 devflow 插件、插件關著照常回資料；資訊欄只在 `devflow.git-buttons` 開著時才抓 status 來畫整理按鈕，只有 `/api/git/reorganize` 由 devflow 閘門管）只在換對話、15 秒輪詢、手動重新整理時查。
 
 ## 點擊去向
 
