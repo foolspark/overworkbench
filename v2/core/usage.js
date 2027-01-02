@@ -155,7 +155,7 @@ export async function flushWithTimeout(usage, ms = 2000) {
   try {
     await Promise.race([
       Promise.resolve().then(() => usage.flush()),
-      new Promise((r) => { t = setTimeout(r, ms); if (t.unref) t.unref(); }),
+      new Promise((r) => { t = setTimeout(r, ms); }), // 不 unref：flush 卡住又沒有其他 handle 時，事件迴圈會先清空、關機流程跑不到後段
     ]);
   } catch { /* 永遠 resolve */ } finally { clearTimeout(t); }
 }
