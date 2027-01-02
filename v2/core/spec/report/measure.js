@@ -1,8 +1,8 @@
 // v2/core/spec/report/measure.js — 需求規格的量測彙總（CC-99，純函式＋回填）：每次 AI 呼叫（run.calls，pipeline 的 ai() 記）→ 每步彙總 → 整份 run 彙總，
 // 加上開發結束後回填的結果（run.outcome：規格缺口數、回歸數），匯出 csv 做跨 run 比較（metrics-cli.js）。給日後省 token、提升品質、降低耗時的優化用。
 // CC-99 之前的紀錄沒有 run.calls：退回各步的 steps.*.calls（只有 in／out，快取分項、模型等記 null），被重跑清掉的呼叫找不回來。
-import path from 'node:path';
 import { parseIssues, readAllText } from '../../issues.js';
+import { pathKey } from './usage.js';
 
 const list = (a) => (Array.isArray(a) ? a : []);
 const STEP_IDS = ['classify', 'scan', 'ask', 'plan', 'spec'];
@@ -91,9 +91,9 @@ export const CALL_COLS = ['run', 'ticket', 'at', 'step', 'kind', 'agent', 'adj',
 export const callsCsv = (runs) => toCsv(CALL_COLS, list(runs).flatMap((run) => callsOf(run).map((c) => ({ ...c, run: run.id, ticket: run.input?.ticketId || '' }))));
 
 // ── 開發結束後回填（usage-cli.js 在全自動開發收尾時呼叫）──────────
-const norm = (p) => { const r = path.resolve(String(p || '')); return process.platform === 'win32' ? r.toLowerCase() : r; };
-/** 同專案同編號最新的一筆 run（runs 由 store.listRuns 給，新的在前）；報告在 worktree 裡時 project 傳主專案 */
-export const findSpecRun = (runs, ticket, project) => list(runs).find((r) => r?.input?.ticketId === ticket && norm(r.input.project) === norm(project)) || null;
+/** 同專案同編號最新的一筆 run（runs 由 store.listRuns 給，新的在前）；報告在 worktree 裡時 project 傳主專案。
+ *  路徑比對解開 symlink 與 8.3 短檔名：mainRootOf 回的是 git 的長名，run 裡記的可能是短名（例：RUNNER~1） */
+export const findSpecRun = (runs, ticket, project) => { const k = pathKey(project); return list(runs).find((r) => r?.input?.ticketId === ticket && pathKey(r.input.project) === k) || null; };
 
 /** ISSUES.md 裡該編號那一行「待確認」中 GAP-<n> 開頭的題數＝開發時回報的規格缺口數；沒有檔或沒有那一行回 null */
 export function gapCount(project, ticket) {

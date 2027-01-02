@@ -63,7 +63,9 @@ function real(p) {
     rest = path.join(path.basename(d), rest); d = up;
   }
 }
-const norm = (p) => { const r = real(path.resolve(p)); return process.platform === 'win32' ? r.toLowerCase() : r; };
+// 比對路徑用的鍵：解開 symlink 與 Windows 8.3 短檔名（RUNNER~1 → 長名，git 回的是長名）後 Windows 再轉小寫；findSpecRun 也用它
+export const pathKey = (p) => { const r = real(path.resolve(String(p || ''))); return process.platform === 'win32' ? r.toLowerCase() : r; };
+const norm = pathKey;
 // 報告所在 git 專案的主工作目錄（報告在 worktree 裡時，對話 cwd 是主專案）；不是 git 專案回 null
 export function mainRootOf(file) {
   let d = path.dirname(path.resolve(file));
