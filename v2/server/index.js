@@ -43,6 +43,7 @@ import mountSpec from '../../features/spec/server/spec.js';
 import mountGrill from '../../features/grill/server/grill.js';
 import { createWatchHub } from './watchhub.js';
 import { createWsHub } from './wshub.js';
+import { createLiveTracker } from './livetrack.js';
 import mountRemote, { servePair } from '../../features/remote/server/remote.js';
 import * as remoteCore from '../core/remote.js';
 import { openBrowser } from '../core/browser.js';
@@ -64,8 +65,6 @@ const APP_ROOT = process.env.CC_APP_ROOT || path.join(here, '..', '..');
 const NM = path.join(APP_ROOT, 'node_modules');
 // 整個請求收完的時限：Node 預設 300 秒，手機慢速上傳 100MB 的檔案（/api/upload-file）會被切斷。兩個 listener 都只綁 127.0.0.1
 const UPLOAD_REQUEST_TIMEOUT = 30 * 60 * 1000;
-// relay 寫入前重讀即時狀態最多等多久（freshLive）
-const RELAY_FRESH_MS = 1000;
 
 const okHost = (h) => /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(h || '');
 function isLocal(req) {
@@ -167,44 +166,8 @@ export async function start({ port = Number(process.env.PORT) || 4848, usage: us
 
   const spawnFn = await timed('pty', () => ptyP); // 只剩還沒載完的部分（多半已經好了）
   if (adoptFail) throw new Error(`領養 PTY 主機 ${adoptHostId} 失敗（${adoptFail}）`);
-  // 即時狀態（#145，docs/AI/livestatus.md）：有 adapter.live 的 agent 終端（非 Terminal）。claude 用 PTY pid 對應 sessions/<pid>.json，
-  // by:'sessionId' 的（codex）用 thread id，重綁時重新追蹤。監看與 storeWatch.sync 同開關：停用時 stop（不碰那個 agent 的檔，R13）。
-  // 四欄沒變不推；{t:'live'} 只給接著該終端的前端，重連靠 termInfo 帶回
-  const lives = new Map(); // agent → { by, watch, keys: key（pid／sessionId）→ 終端 id }
-  for (const ad of agents.list()) {
-    if (!ad.live) continue;
-    const keys = new Map();
-    const watch = ad.live.watch({
-      onChange: (key, v) => { const id = keys.get(key); if (id) pushLive(id, v); },
-      getBin: async () => {
-        const se = await settings.get();
-        const found = await detector.check(ad, { settingBin: binSetting(se, ad.id) });
-        return found.ok ? found.bin : null;
-      },
-    });
-    lives.set(ad.id, { by: ad.live.by || 'pid', setting: ad.live.setting || null, watch, keys }); // setting：要使用者明確打開的（codex：codexLive），沒有＝跟著 agent 啟用
-  }
-  const pushLive = (id, v) => { if (terms.setLive(id, v)) toAttached(id, { t: 'live', id, live: terms.get(id)?.live || null }); };
-  const liveTrack = (t) => {
-    const l = lives.get(t.agent), key = l && t[l.by];
-    if (!key || t.kind === 'shell' || !t.alive) return;
-    l.keys.set(key, t.id);
-    l.watch.track(key, { startedAt: t.startedAt });
-  };
-  // relay 寫入前當場重讀即時狀態（不只信 watch／輪詢的快取）：讀到的新值經 onChange → setLive 更新 t.live，TermManager.relay 再判斷。
-  // 沒有 refresh 的（codex 靠 daemon 推播）照用快取；最多等 RELAY_FRESH_MS，讀檔卡住時不讓傳送掛著。剩下的競態見 docs/AI/relay.md
-  const freshLive = async (id) => {
-    const t = terms.get(id), l = t && lives.get(t.agent), key = l && t[l.by];
-    if (!key || !l.watch.refresh) return;
-    let timer;
-    try { await Promise.race([l.watch.refresh(key), new Promise((r) => { timer = setTimeout(r, RELAY_FRESH_MS); })]); }
-    catch { /* 讀不到：沿用快取 */ } finally { clearTimeout(timer); }
-  };
-  // 終端結束或被關掉：不再追蹤（untrack 不發 onChange，自己清掉並通知）
-  const liveDrop = (id) => {
-    for (const l of lives.values()) for (const [key, x] of l.keys) if (x === id) { l.keys.delete(key); l.watch.untrack(key); }
-    pushLive(id, null);
-  };
+  // 即時狀態（#145，docs/AI/livestatus.md）：lives／liveTrack／freshLive／liveDrop／pushLive 在 livetrack.js；terms 比這裡晚建立，用 getter
+  const { lives, liveTrack, freshLive, liveDrop } = createLiveTracker({ agents, settings, detector, binSetting, getTerms: () => terms, toAttached });
   // 主機崩潰處理（T-035 R14、D16）：通道非預期 close → 名下終端標成已結束並寫 [cc] 說明，不自動 resume；
   // 下次新開對話時重起主機（一生最多一次），重起失敗退回行程內 PTY（ptyReason='host-crashed'）。spawnFn 仍同步回傳：
   // 主機不可用的空窗期回延遲代理，write／resize 先排隊，等重起（或退回行程內）後依序送出。t.pty 全程是同一個物件（B1）

@@ -5,7 +5,7 @@
 
 ## 範圍
 
-- 涵蓋：`v2/server/index.js` 的 `lives`／`liveTrack`／`liveDrop`／`pushLive` 與 `v2/server/watchhub.js` 的 `storeWatch.sync` 裡的開關、`v2/server/wshub.js` 的 `toAttached`（`{t:'live'}` 只給接著該終端的前端）、`v2/core/agents/codex/live.js`、`v2/core/pty.js` 的 `t.pid`／`setLive`／`pub()` 的 `live`、`v2/test/live-status.test.js`、`v2/test/codex-live.test.js`、`v2/test/codex-live-status.test.js`、`v2/test/fake-claude-tui.cjs` 的 `FAKE_CLAUDE_SESSIONS`
+- 涵蓋：`v2/server/livetrack.js` 的 `lives`／`liveTrack`／`liveDrop`／`pushLive`／`freshLive`（`v2/server/index.js` 建立並接到 `onEvent`）與 `v2/server/watchhub.js` 的 `storeWatch.sync` 裡的開關、`v2/server/wshub.js` 的 `toAttached`（`{t:'live'}` 只給接著該終端的前端）、`v2/core/agents/codex/live.js`、`v2/core/pty.js` 的 `t.pid`／`setLive`／`pub()` 的 `live`、`v2/test/live-status.test.js`、`v2/test/codex-live.test.js`、`v2/test/codex-live-status.test.js`、`v2/test/fake-claude-tui.cjs` 的 `FAKE_CLAUDE_SESSIONS`
 - 不涵蓋：`sessions/<pid>.json` 的格式、解析規則、`createLiveWatch` 的去重與輪詢（agents.md「live」）
 
 ## 資料流
